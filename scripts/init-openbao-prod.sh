@@ -44,13 +44,13 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-PROJ="${PROJECT_NAME:-rust-app-scaffold}"
+PROJ="${PROJECT_NAME:-truefill}"
 if [[ -f .env ]]; then
   set -a
   # shellcheck disable=SC1091
   source .env
   set +a
-  PROJ="${PROJECT_NAME:-rust-app-scaffold}"
+  PROJ="${PROJECT_NAME:-truefill}"
 fi
 
 # Resolve absolute cert directory so Docker bind mounts always work.

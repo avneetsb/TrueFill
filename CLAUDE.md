@@ -1,21 +1,11 @@
-# CLAUDE.md — Claude Code Instructions
+# CLAUDE.md — TrueFill Rules Mirror
 
-Follow [AGENTS.md](AGENTS.md) as the canonical rule set for this repository.
+> Canonical rules live in [AGENTS.md](AGENTS.md). Follow [docs/context/PROJECT_CONTEXT.md](docs/context/PROJECT_CONTEXT.md), [docs/context/DECISION_LEDGER.md](docs/context/DECISION_LEDGER.md), [docs/context/PITFALLS_LEDGER.md](docs/context/PITFALLS_LEDGER.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), and [docs/ENGINEERING_GUIDELINES.md](docs/ENGINEERING_GUIDELINES.md).
 
-## Quick Commands (Container-First)
-- `make check` — run architecture, docs (incl. Mermaid + links), lifecycle, fmt, clippy, tests (**32 `arch-tests`**), `env-sync --check`, `check-migrations`, and OSS license checks
-- `make verify` — run Verifier v4 (Clippy JSON, read-only `openapi_drift`, `cargo-deny`, AST `migrations`, repair hints)
-- `make env-sync` / `make contracts` — non-destructively sync `.env` and regenerate OpenAPI 3.1 + TS DTOs
-- `make up-ghcr` / `make up` / `make up-obs` / `make up-llm` / `make up-studio` — pull GHCR or start lean/obs/llm/studio stacks
-- `make install-hooks` — install `.githooks/pre-commit` + `.githooks/pre-push` (blocks direct `main` commits/pushes)
-- `cargo factory tx begin <slug> --from-origin` / `tx pr` / `tx sync` / `tx gc` — PR-native worktree workflow
-- `make backup` / `make restore-drill` / `make deploy-solo` / `make doctor-prod` — encrypted backups (`--profile backup` Restic+rclone), tmpfs drill, zero-downtime deploy & prod readiness doctor
-- `make mcp` — launch **22-tool** stdio MCP v3 server (`./scripts/mcp-stdio.sh`); `make graph` — pure-Rust impact graph; `make beads-ready` — Beads
-
-## Reminders
-- Bootstrap context with `cargo factory context --task "<goal>" --focus <crate|service|ui> --budget 4000` (AST v4), `.agent/cards/*.md`, and `docs/context/PITFALLS_LEDGER.md`.
-- Query CodeGraph before adding any code to prevent redundancy.
-- Use `app-pools` for all DB/Redis/HTTP/NATS/async/write/log pooling and reuse `app-auth`, `app-jobs`, `app-storage`, `app-notify`, `app-resilience`, `app-llm`, `app-io`, `app-audit`, and `app-webhooks`.
-- Use `app_http::observe_router` and `app_http::shutdown_signal` in every HTTP microservice; keep `Rust 1.100.1` pins synced.
-- `main` is strictly PR-only with zero bypass; guardrail edits require `allow-guardrail-change` label or owner `Guardrail-Change: <reason>`.
-- Enforce structured Markdown, Mermaid diagrams, and **same-commit documentation freshness** (`./scripts/check-docs-freshness.sh --staged`).
+## Key Rules for Claude Code in TrueFill
+- **Bootstrap fast:** Read `docs/context/{PROJECT_CONTEXT,DECISION_LEDGER,PITFALLS_LEDGER}.md` or run `cargo factory context --task "<goal>" --focus <crate|service|ui> --budget 4000`, `cargo factory graph`, and connect `./scripts/mcp-stdio.sh` (`.mcp.json`).
+- **TrueFill 7 Invariants:** Pure deterministic `C09` `step()` (`ARCH-01`); fixed-point `Price(i64)` / `Paise(i64)` (`i128` intermediates); 2-crate `unsafe` quarantine (`tf-sys-apple`, `tf-shm` only, `ARCH-02`); bi-temporal `C10`/`C13` PIT truth; 100% pure intraday `MIS`, zero CAS, `08:45 IST` pre-market risk, Top-20 decreasing-conviction allocator (`Dhan=1`, `Zerodha=2`, `Fyers=3`); `283 B` Ed25519 `TRUEFILL-CERT-V1` + zero manual trade UI (`ADR-UI-06`, `ARCH-14`) + triple-walled `C17` (`ARCH-04`); fail-closed `/tf_kill_watchdog_v1` SHM + 20 Chaos Drills (`D01..D20`, `tf-chaos` banned from prod `ARCH-03`).
+- **Pure Rust (`1.100.1` Edition 2024) + Free OSS Only:** Zero `unwrap()`/`expect()`/`panic!()` in production code; `publish = false` on all internal crates/services/bins; verify via `cargo deny`.
+- **Enforced Pooling, Migrations & Observability:** All DB/Valkey/HTTP/NATS/task/write clients come strictly from `crates/app-pools`; all schema changes go through reversible SeaORM migrations in `crates/app-migrations` (`m0001..m0024`); every HTTP service wires `app_http::observe_router`, `app_auth::require_auth`, `app_http::shutdown_signal`, and `utoipa` OpenAPI 3.1 (`make contracts`).
+- **Strict PR-Only `main`:** Zero bypass rulesets + classic branch protection, linear squash-only history, CodeQL + Trivy. Work on feature/worktree branches (`cargo factory tx begin <slug> --from-origin` -> `cargo factory tx pr`). Protected guardrail edits require `Guardrail-Change: <reason>` or `allow-guardrail-change`.
+- **Docs Freshness & Beads (`bd`, prefix `tf`):** Track all tasks in `bd` (`< 5 min` leaves matching `docs/implementation_plan/BEAD_DEPENDENCY_LEDGER.md`); update docs in the same commit as code (`./scripts/check-docs-freshness.sh --staged`) and verify with `./scripts/check-all.sh` and `cargo factory verify --json`.

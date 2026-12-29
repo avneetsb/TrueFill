@@ -14,7 +14,7 @@ triggers:
   - release
 ---
 
-# OpenHands Microagent — Solo Software Factory v4
+# OpenHands Microagent — TrueFill Engineering Rules
 
 1. Connect the **20-tool stdio MCP v2 server** (`./scripts/mcp-stdio.sh`, configured in `.mcp.json`) or run `cargo factory context --task "<goal>" --focus <crate|service|ui> --budget 4000` (AST Context v4).
 2. Run `cargo factory graph --symbol <name>` before modifying shared APIs.

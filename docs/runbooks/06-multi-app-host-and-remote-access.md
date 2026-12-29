@@ -14,7 +14,7 @@ Run multiple independent personal applications cleanly on one machine or VPS, wi
   --strip-demo
 ```
 
-Each cloned instance gets its own `PROJECT_NAME`, Docker network, volumes, Beads config, non-conflicting host ports, and zero leftover `scaffold-demo` files when `--strip-demo` is passed.
+Each cloned instance gets its own `PROJECT_NAME`, Docker network, volumes, Beads config, non-conflicting host ports, and zero leftover `api-gateway` files when `--strip-demo` is passed.
 
 ## 2. Choose Your Remote Access Profile
 

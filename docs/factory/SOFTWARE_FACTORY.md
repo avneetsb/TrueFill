@@ -1,6 +1,6 @@
 # Software Factory Guide (Solo Autonomous Operator)
 
-This repository operates as a **Solo Autonomous Software Factory**: a single non-technical builder describes an outcome in plain English, and local or low-cost coding agents (Pi, Codex, Claude Code, Antigravity, GitHub Copilot, DeepSeek Harness, OpenHands) deliver tested, authenticated, observable, durable, well-documented software while preserving full current and historical context.
+This repository operates as a **TrueFill**: a single non-technical builder describes an outcome in plain English, and local or low-cost coding agents (Pi, Codex, Claude Code, Antigravity, GitHub Copilot, DeepSeek Harness, OpenHands) deliver tested, authenticated, observable, durable, well-documented software while preserving full current and historical context.
 
 ## Autonomous Delivery Loop
 

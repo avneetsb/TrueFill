@@ -9,7 +9,7 @@ flowchart LR
   subgraph Services["Pure-Rust Microservices"]
     API["api-gateway (:3000)"]
     ML["ml-service (:3001)"]
-    Demo["scaffold-demo (:3002)"]
+    Demo["api-gateway (:3002)"]
     Worker["event-worker (:9092)"]
   end
 
@@ -73,7 +73,7 @@ Defined in `infra/observability/prometheus/alerts.yml`:
 - `WritePoolDroppedEvents` (critical when `write_pool_dropped_total` increases over 5m)
 - `AsyncPoolExhausted` (warning when `app_async_pool_available == 0` for 1m)
 - `HighInFlightRequests` (warning when `http_requests_in_flight > 50` for 2m)
-- `ScaffoldDemoAlertTriggered` (interactive demo alert toggled from the UI **Scaffold Demo** tab or `POST /demo/api/v1/demo/alert`)
+- `ScaffoldDemoAlertTriggered` (interactive demo alert toggled from the UI **TrueFill** tab or `POST /demo/api/v1/demo/alert`)
 - `ProvisionalDemoHeartbeat` (informational pipeline verification)
 
 Optional personal push alerts (ntfy or HMAC-signed webhook) are provided by `crates/app-notify`. For zero-SPOF delivery even when `api-gateway` is down, set `ALERTMANAGER_FALLBACK_WEBHOOK_URL` in `.env` so Alertmanager sends directly via Envoy (`EGRESS_PROXY_URL`).

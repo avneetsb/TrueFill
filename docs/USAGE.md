@@ -36,13 +36,13 @@ curl -b /tmp/cj -X POST http://127.0.0.1:8080/studio-api/api/v1/studio/specs/dra
   -H 'Content-Type: application/json' \
   -d '{"prompt":"Track recurring subscriptions with amount cents, renewal date, and nightly reminder"}'
 
-# 7. Run the 7-step Scaffold Demo E2E verification
+# 7. Run the 7-step TrueFill E2E verification
 curl -b /tmp/cj -X POST http://127.0.0.1:8080/demo/api/v1/demo/run-e2e
 
 # 8. Backup, verify restore drill, and deploy signed GHCR release
 make backup
 make restore-drill
-./scripts/deploy-solo.sh --prod --pull --version v1.0.0
+./scripts/deploy-solo.sh --prod --pull --version v0.1.0
 
 # 9. Ship a change through an isolated worktree PR against protected main
 cargo factory tx begin add-widget --from-origin

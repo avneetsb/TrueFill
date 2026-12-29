@@ -226,7 +226,7 @@ services:
   tailscale:
     profiles: ["tailnet"]
     image: tailscale/tailscale:v1.106.6
-    container_name: ${PROJECT_NAME:-rust-app-scaffold}-tailscale
+    container_name: ${PROJECT_NAME:-truefill}-tailscale
     restart: always
     cap_drop:
       - ALL
@@ -235,7 +235,7 @@ services:
     environment:
       TS_USERSPACE: "true"
       TS_AUTHKEY: ${TS_AUTHKEY:-}
-      TS_HOSTNAME: ${TS_HOSTNAME:-rust-app-scaffold}
+      TS_HOSTNAME: ${TS_HOSTNAME:-truefill}
       TS_STATE_DIR: /var/lib/tailscale
       TS_SERVE_CONFIG: /config/tailscale-serve.json
       TS_EXTRA_ARGS: ${TS_EXTRA_ARGS:-}
@@ -259,7 +259,7 @@ services:
   ingress-public:
     profiles: ["public"]
     image: caddy:2.11.9-alpine
-    container_name: ${PROJECT_NAME:-rust-app-scaffold}-ingress-public
+    container_name: ${PROJECT_NAME:-truefill}-ingress-public
     restart: always
     read_only: true
     tmpfs:

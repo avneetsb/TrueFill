@@ -224,9 +224,9 @@ Every epic, feature, technical spike, human gate, and atomic `< 5 min` implement
 
 ---
 
-## 7. Inherited Scaffold Platform Guides, Standards & Templates
+## 7. Platform Operations, Runtime & Developer Guides
 
-In addition to the 106 TrueFill specification documents above (including [ARCHITECTURE.md](ARCHITECTURE.md), [DEVELOPMENT_LIFECYCLE.md](DEVELOPMENT_LIFECYCLE.md), and [ADR_RFC_INDEX.md](ADR_RFC_INDEX.md)), all `rust-app-scaffold v1.2.3` engineering guides, runbooks, and templates remain available below:
+Operational, configuration, testing, observability, security, release, and contributor guides for TrueFill (alongside [ARCHITECTURE.md](ARCHITECTURE.md), [DEVELOPMENT_LIFECYCLE.md](DEVELOPMENT_LIFECYCLE.md), and [ADR_RFC_INDEX.md](ADR_RFC_INDEX.md)):
 
 ### Core Guides
 - [Installation](INSTALLATION.md)

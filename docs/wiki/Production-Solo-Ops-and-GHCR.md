@@ -7,8 +7,8 @@ Deploy a single-owner stack reliably with zero local compilation using signed mu
 ```mermaid
 flowchart LR
   Tag["Tag vX.Y.Z (Immutable)"] --> Rel["release.yml (amd64 + arm64 + SBOM + SLSA + Cosign)"]
-  Rel --> GHCR["ghcr.io/avneetsb/rust-app-scaffold/*"]
-  GHCR -->|"deploy-solo.sh --prod --pull --version v1.0.0"| TagRB["Tag :rollback Images"]
+  Rel --> GHCR["ghcr.io/avneetsb/truefill/*"]
+  GHCR -->|"deploy-solo.sh --prod --pull --version v0.1.0"| TagRB["Tag :rollback Images"]
   TagRB --> Pull["Pull + Run Migrator"]
   Pull --> Up["docker compose up -d --no-build --wait"]
   Up --> Probe{"/healthz + /readyz + /api/v1/meta"}
@@ -23,14 +23,14 @@ flowchart LR
 
 ## Multi-Arch GHCR Packages (`compose.ghcr.yaml`)
 
-**9 images** are published on every `v*` tag (or 8 after `scripts/remove-demo.sh --apply`): `api-gateway`, `event-worker`, `ml-service`, `migrator`, `factory-control`, `scaffold-demo` (inside `DEMO` markers), `ui`, `db`, and `tools`.
+**9 images** are published on every `v*` tag (or 8 after `scripts/remove-demo.sh --apply`): `api-gateway`, `event-worker`, `ml-service`, `migrator`, `factory-control`, `api-gateway` (inside `DEMO` markers), `ui`, `db`, and `tools`.
 
 ```bash
 # Zero-compile pull start
 make up-ghcr
 
 # Zero-downtime production update with CA preflight, Cosign verify, pre-deploy backup & GHCR :rollback
-./scripts/deploy-solo.sh --prod --pull --verify-signatures --version v1.2.0 --profile tailnet
+./scripts/deploy-solo.sh --prod --pull --verify-signatures --version v0.1.0 --profile tailnet
 
 # Production readiness doctor (zero secret values printed)
 make doctor-prod

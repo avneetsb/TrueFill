@@ -19,7 +19,7 @@ services:
   backup-restic:
     profiles: ["backup"]
     image: restic/restic:0.19.0
-    container_name: ${PROJECT_NAME:-rust-app-scaffold}-backup-restic
+    container_name: ${PROJECT_NAME:-truefill}-backup-restic
     restart: unless-stopped
     environment:
       RESTIC_REPOSITORY: ${RESTIC_REPOSITORY:-}
@@ -44,7 +44,7 @@ services:
         restic snapshots >/dev/null 2>&1 || restic init
         while true; do
           echo "[BACKUP-RESTIC] Running snapshot..."
-          restic backup /backups /data/blobs --tag "${PROJECT_NAME:-rust-app-scaffold}"
+          restic backup /backups /data/blobs --tag "${PROJECT_NAME:-truefill}"
           restic forget --prune \
             --keep-daily "$${RESTIC_KEEP_DAILY}" \
             --keep-weekly "$${RESTIC_KEEP_WEEKLY}" \
@@ -64,7 +64,7 @@ services:
   backup-rclone:
     profiles: ["backup"]
     image: rclone/rclone:1.76.1
-    container_name: ${PROJECT_NAME:-rust-app-scaffold}-backup-rclone
+    container_name: ${PROJECT_NAME:-truefill}-backup-rclone
     restart: unless-stopped
     environment:
       BACKUP_RCLONE_REMOTE: ${BACKUP_RCLONE_REMOTE:-}

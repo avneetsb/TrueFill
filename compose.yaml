@@ -1,7 +1,7 @@
 # Purely containerized enterprise pure-Rust stack (100% free open-source components).
 # Monorepo & microservice names automatically flow from .env into container names, image tags,
 # networks, volumes, OpenAPI titles, logs, and the UI header.
-name: ${PROJECT_NAME:-rust-app-scaffold}
+name: ${PROJECT_NAME:-truefill}
 
 x-logging: &default-logging
   driver: json-file
@@ -33,7 +33,7 @@ services:
   # Dedicated Ingress Reverse Proxy (Caddy 2, Apache-2.0)
   ingress:
     image: caddy:2.11.9-alpine
-    container_name: ${PROJECT_NAME:-rust-app-scaffold}-ingress
+    container_name: ${PROJECT_NAME:-truefill}-ingress
     restart: unless-stopped
     ports:
       - "${INGRESS_HTTP_PORT:-8080}:80"
@@ -66,7 +66,7 @@ services:
   # Dedicated Egress Forward Proxy (Envoy, Apache-2.0) with strict outbound allowlist
   egress:
     image: envoyproxy/envoy:v1.40.0
-    container_name: ${PROJECT_NAME:-rust-app-scaffold}-egress
+    container_name: ${PROJECT_NAME:-truefill}-egress
     restart: unless-stopped
     command: ["-c", "/etc/envoy/envoy.yaml", "--log-level", "warn"]
     volumes:
@@ -85,8 +85,8 @@ services:
 
   # Single-machine hybrid DB: PostgreSQL 17 + pgvector (OLTP + Vector + Partitioned Timeseries + OLAP views + Export)
   db:
-    image: ${PROJECT_NAME:-rust-app-scaffold}/db:local
-    container_name: ${PROJECT_NAME:-rust-app-scaffold}-db
+    image: ${PROJECT_NAME:-truefill}/db:local
+    container_name: ${PROJECT_NAME:-truefill}-db
     build:
       context: ./infra/db
       dockerfile: Dockerfile
@@ -113,7 +113,7 @@ services:
   # Redis-compatible Cache (Valkey 8, BSD-3-Clause — strictly free OSS drop-in)
   redis:
     image: valkey/valkey:8.1-alpine
-    container_name: ${PROJECT_NAME:-rust-app-scaffold}-redis
+    container_name: ${PROJECT_NAME:-truefill}-redis
     restart: unless-stopped
     command: ["valkey-server", "/etc/valkey/valkey.conf"]
     volumes:
@@ -133,7 +133,7 @@ services:
   # Dedicated Event / Queue Broker (NATS JetStream, Apache-2.0)
   nats:
     image: nats:2.15-alpine
-    container_name: ${PROJECT_NAME:-rust-app-scaffold}-nats
+    container_name: ${PROJECT_NAME:-truefill}-nats
     restart: unless-stopped
     command: ["-c", "/etc/nats/nats-server.conf"]
     volumes:
@@ -153,7 +153,7 @@ services:
   # Dedicated Secret Manager (OpenBao, MPL-2.0)
   openbao:
     image: ghcr.io/openbao/openbao:2.7.4
-    container_name: ${PROJECT_NAME:-rust-app-scaffold}-openbao
+    container_name: ${PROJECT_NAME:-truefill}-openbao
     restart: unless-stopped
     environment:
       BAO_DEV_ROOT_TOKEN_ID: ${OPENBAO_TOKEN:-dev-root-token-change-in-prod}
@@ -175,8 +175,8 @@ services:
 
   # One-shot Database Migrator
   migrator:
-    image: ${PROJECT_NAME:-rust-app-scaffold}/${MIGRATOR_NAME:-migrator}:local
-    container_name: ${PROJECT_NAME:-rust-app-scaffold}-${MIGRATOR_NAME:-migrator}
+    image: ${PROJECT_NAME:-truefill}/${MIGRATOR_NAME:-migrator}:local
+    container_name: ${PROJECT_NAME:-truefill}-${MIGRATOR_NAME:-migrator}
     build:
       context: .
       dockerfile: infra/docker/Dockerfile.rust
@@ -186,7 +186,7 @@ services:
       - path: .env
         required: false
     environment:
-      PROJECT_NAME: ${PROJECT_NAME:-rust-app-scaffold}
+      PROJECT_NAME: ${PROJECT_NAME:-truefill}
       SERVICE_NAME: ${MIGRATOR_NAME:-migrator}
     depends_on:
       db:
@@ -203,8 +203,8 @@ services:
 
   # Primary API Gateway Microservice (OpenAPI 3.1)
   api-gateway:
-    image: ${PROJECT_NAME:-rust-app-scaffold}/${API_GATEWAY_NAME:-api-gateway}:local
-    container_name: ${PROJECT_NAME:-rust-app-scaffold}-${API_GATEWAY_NAME:-api-gateway}
+    image: ${PROJECT_NAME:-truefill}/${API_GATEWAY_NAME:-api-gateway}:local
+    container_name: ${PROJECT_NAME:-truefill}-${API_GATEWAY_NAME:-api-gateway}
     build:
       context: .
       dockerfile: infra/docker/Dockerfile.rust
@@ -215,7 +215,7 @@ services:
       - path: .env
         required: false
     environment:
-      PROJECT_NAME: ${PROJECT_NAME:-rust-app-scaffold}
+      PROJECT_NAME: ${PROJECT_NAME:-truefill}
       SERVICE_NAME: ${API_GATEWAY_NAME:-api-gateway}
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
     volumes:
@@ -247,8 +247,8 @@ services:
 
   # Async Queue Consumer & Batched Writer Microservice
   event-worker:
-    image: ${PROJECT_NAME:-rust-app-scaffold}/${EVENT_WORKER_NAME:-event-worker}:local
-    container_name: ${PROJECT_NAME:-rust-app-scaffold}-${EVENT_WORKER_NAME:-event-worker}
+    image: ${PROJECT_NAME:-truefill}/${EVENT_WORKER_NAME:-event-worker}:local
+    container_name: ${PROJECT_NAME:-truefill}-${EVENT_WORKER_NAME:-event-worker}
     build:
       context: .
       dockerfile: infra/docker/Dockerfile.rust
@@ -259,7 +259,7 @@ services:
       - path: .env
         required: false
     environment:
-      PROJECT_NAME: ${PROJECT_NAME:-rust-app-scaffold}
+      PROJECT_NAME: ${PROJECT_NAME:-truefill}
       SERVICE_NAME: ${EVENT_WORKER_NAME:-event-worker}
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
     stop_grace_period: 30s
@@ -285,8 +285,8 @@ services:
 
   # Dedicated Machine Learning Flow Microservice
   ml-service:
-    image: ${PROJECT_NAME:-rust-app-scaffold}/${ML_SERVICE_NAME:-ml-service}:local
-    container_name: ${PROJECT_NAME:-rust-app-scaffold}-${ML_SERVICE_NAME:-ml-service}
+    image: ${PROJECT_NAME:-truefill}/${ML_SERVICE_NAME:-ml-service}:local
+    container_name: ${PROJECT_NAME:-truefill}-${ML_SERVICE_NAME:-ml-service}
     build:
       context: .
       dockerfile: infra/docker/Dockerfile.rust
@@ -297,7 +297,7 @@ services:
       - path: .env
         required: false
     environment:
-      PROJECT_NAME: ${PROJECT_NAME:-rust-app-scaffold}
+      PROJECT_NAME: ${PROJECT_NAME:-truefill}
       SERVICE_NAME: ${ML_SERVICE_NAME:-ml-service}
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
     stop_grace_period: 30s
@@ -319,8 +319,8 @@ services:
 
   # UI Console & shadcn/ui Design System (Static SPA served by Caddy 2, Apache-2.0)
   ui:
-    image: ${PROJECT_NAME:-rust-app-scaffold}/${UI_NAME:-ui}:local
-    container_name: ${PROJECT_NAME:-rust-app-scaffold}-${UI_NAME:-ui}
+    image: ${PROJECT_NAME:-truefill}/${UI_NAME:-ui}:local
+    container_name: ${PROJECT_NAME:-truefill}-${UI_NAME:-ui}
     build:
       context: ./ui
       dockerfile: Dockerfile
@@ -343,7 +343,7 @@ services:
   tempo:
     profiles: ["obs"]
     image: grafana/tempo:2.7.2
-    container_name: ${PROJECT_NAME:-rust-app-scaffold}-tempo
+    container_name: ${PROJECT_NAME:-truefill}-tempo
     restart: unless-stopped
     command: ["-config.file=/etc/tempo.yaml"]
     volumes:
@@ -366,7 +366,7 @@ services:
   prometheus:
     profiles: ["obs"]
     image: prom/prometheus:v3.17.0
-    container_name: ${PROJECT_NAME:-rust-app-scaffold}-prometheus
+    container_name: ${PROJECT_NAME:-truefill}-prometheus
     restart: unless-stopped
     command:
       - "--config.file=/etc/prometheus/prometheus.yml"
@@ -393,7 +393,7 @@ services:
   alertmanager:
     profiles: ["obs"]
     image: prom/alertmanager:v0.35.1
-    container_name: ${PROJECT_NAME:-rust-app-scaffold}-alertmanager
+    container_name: ${PROJECT_NAME:-truefill}-alertmanager
     restart: unless-stopped
     environment:
       OWNER_API_KEY: ${OWNER_API_KEY:-dev-owner-api-key-change-me}
@@ -439,7 +439,7 @@ services:
   grafana:
     profiles: ["obs"]
     image: grafana/grafana-oss:11.5.2
-    container_name: ${PROJECT_NAME:-rust-app-scaffold}-grafana
+    container_name: ${PROJECT_NAME:-truefill}-grafana
     restart: unless-stopped
     environment:
       GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}

@@ -6,7 +6,7 @@ services:
   ollama:
     profiles: ["llm"]
     image: ollama/ollama:0.40.26
-    container_name: ${PROJECT_NAME:-rust-app-scaffold}-ollama
+    container_name: ${PROJECT_NAME:-truefill}-ollama
     restart: unless-stopped
     ports:
       - "127.0.0.1:11434:11434"

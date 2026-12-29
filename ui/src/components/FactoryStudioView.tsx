@@ -465,7 +465,7 @@ export function FactoryStudioView({ health }: { health: HealthStatus | null }) {
                   Guided Solo Onboarding Checklist
                 </CardTitle>
                 <CardDescription>
-                  Four quick steps to verify your personal Software Factory before building.
+                  Four quick steps to verify your TrueFill workspace before building.
                 </CardDescription>
               </div>
               <Button size="sm" variant="ghost" onClick={dismissOnboarding}>

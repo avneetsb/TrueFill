@@ -1,6 +1,6 @@
 # References
 
-Primary upstream documentation for every major open-source component in this scaffold.
+Primary upstream documentation for every major open-source component in TrueFill.
 
 ## Core Stack
 
