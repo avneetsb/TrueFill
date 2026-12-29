@@ -220,7 +220,7 @@ run_agent_cmd() {
     return $?
   fi
 
-  local proj="${PROJECT_NAME:-rust-app-scaffold}"
+  local proj="${PROJECT_NAME:-truefill}"
   local img="${SANDBOX_IMAGE}"
   if [[ -z "${img}" ]]; then
     if docker image inspect "${proj}-tools" >/dev/null 2>&1; then

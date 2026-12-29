@@ -85,7 +85,7 @@ trap 'restart_stopped; rm -rf "${WORK_DIR}"' EXIT
 
 docker compose exec -T db pg_restore -U "${POSTGRES_USER:-app}" -d "${POSTGRES_DB:-appdb}" --no-owner --no-privileges --clean --if-exists < "${WORK_DIR}/appdb.dump"
 
-PROJ="${PROJECT_NAME:-rust-app-scaffold}"
+PROJ="${PROJECT_NAME:-truefill}"
 BLOBS_VOL="${PROJ}_blobs_data"
 if [[ -f "${WORK_DIR}/blobs.tar.gz" ]]; then
   docker volume create "${BLOBS_VOL}" >/dev/null

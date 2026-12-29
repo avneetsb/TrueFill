@@ -1,54 +1,38 @@
-# Architecture Overview
+# TrueFill Architecture Overview
 
-Pure-Rust `1.100.1` (Edition 2024) libraries-first monorepo with **23 workspace crates**, **6 thin microservices**, and a **dark-mode React 19 PWA** running behind Caddy 2 ingress and Envoy 1.40 egress on an isolated `internal: true` Docker network.
+**TrueFill** is a pure-Rust (`1.100.1`, Edition 2024) libraries-first monorepo combining **21 foundation `app-*` crates** + `arch-tests` + `xtask` with **22 TrueFill domain/hardware `tf-*` crates** (`20` `#![forbid(unsafe_code)]` + `2` audited FFI leaves `tf-sys-apple` & `tf-shm`), **9 production binaries** (`7` services + `tf-watchdog` + `tf-cli`), `1` CI-only `tf-chaos-runner`, and a **React 19 + shadcn/ui dark-mode PWA** (`102` approved Paper UI screens, zero manual custom trade controls).
 
-## Crate Layering DAG & Services
+## Layered Architecture & Execution Topology
 
 ```mermaid
 flowchart TB
-  subgraph Foundation["Foundation & Domain Layer"]
-    Core["app-core (zero-I/O domain)"]
-    Cfg["app-config (figment + validation)"]
-    Tel["app-telemetry (tracing + OTLP)"]
-    Pools["app-pools (sole pool constructor)"]
+  subgraph Foundation["Foundation & Platform Layer (21 app-* Crates)"]
+    Core["app-core | app-config | app-telemetry | app-pools"]
+    Ports["app-auth | app-secrets | app-cache | app-events | app-db | app-migrations (m0001..m0024)"]
+    Ops["app-jobs (C11) | app-notify (C12) | app-storage | app-audit | app-io | app-webhooks | app-resilience"]
   end
-  subgraph Ports["Platform & Hexagonal Ports"]
-    Auth["app-auth (Argon2id + CSRF)"]
-    Sec["app-secrets (OpenBao KVv2)"]
-    Cache["app-cache (Valkey TTL + jitter)"]
-    Events["app-events (NATS JetStream + DLQ)"]
-    DB["app-db + app-migrations (m0001..m0006)"]
-    Jobs["app-jobs (SKIP LOCKED + cron)"]
-    Store["app-storage (LocalFsBlobStore)"]
-    Notify["app-notify (ntfy + webhook)"]
-    Res["app-resilience (limit + breaker)"]
-    ML["app-ml (BurnLinearEmbedder)"]
-    LLM["app-llm (Ollama / OpenAI / Anthropic)"]
-    IO["app-io (CSV / JSON / NDJSON)"]
-    Audit["app-audit (audit_logs + trash_bin)"]
-    WH["app-webhooks (HMAC-SHA256)"]
-    Http["app-http (observe_router + shutdown)"]
+  subgraph Domain["TrueFill Domain Layer (20 Safe tf-* Crates + 2 Audited FFI Leaves)"]
+    Base["tf-core (Price/Paise/TickL5) | tf-black76 | tf-rules (C10) | tf-lakehouse (C13) | tf-brokers (C01) | tf-compute (C15)"]
+    Exec["tf-oms (C02) | tf-rms (C03) | tf-constraints (C16) | tf-governance (C18/C19) | tf-kernel (C09 <36.21us)"]
+    Alpha["tf-strategy (C04) | tf-ml (C05) | tf-regime (C06) | tf-position (C07) | tf-ledger (C08/C14) | tf-tax (C21) | tf-screener (C22) | tf-analytics (C23)"]
+    FFI["Quarantined FFI Only: tf-sys-apple (Metal/AMX/16KiB) | tf-shm (/tf_kill_watchdog_v1 384B)"]
   end
-  subgraph Tooling["Factory Tooling & Fitness"]
-    Xtask["xtask (cargo factory + 22-tool MCP v3)"]
-    Arch["arch-tests (32 executable tests)"]
-    Testkit["app-testkit (fakes + fixtures)"]
+  subgraph Runtime["Runtime Services & Native Apple Silicon Daemons"]
+    PCore["Native P-Core: tf-market-ingestor | tf-trading-engine | tf-watchdog"]
+    ECore["Native E-Core + Metal: tf-research-worker (C17 Isolated) | tf-ml-service"]
+    Docker["Docker Internal Net: truefill-api-gateway | truefill-event-worker | truefill-migrator | truefill-ui"]
   end
-  subgraph Services["Thin Driving Microservices (no cross-imports)"]
-    GW["api-gateway (:3000)"]
-    WK["event-worker (:9092)"]
-    MLS["ml-service (:3001)"]
-    MIG["migrator (one-shot)"]
-    FC["factory-control (:3099, --profile studio)"]
-    DEMO["scaffold-demo (:3002, throwaway)"]
-  end
-  Foundation --> Ports --> Services
-  Tooling -. "enforces & generates" .-> Services
+
+  Foundation --> Domain
+  Domain --> Runtime
+  FFI --> Base
+  FFI --> Exec
 ```
 
-## Non-Negotiable Architectural Rules
+## Key Architectural Guarantees
 
-- **Strict Hexagonal Boundaries:** Domain → Ports → Adapters → Driving Surfaces; zero cross-imports between `services/*`.
-- **Single Pool Constructor:** Only `crates/app-pools` may construct DB, Redis/Valkey, HTTP, NATS, async semaphore, batched `WritePool`, or log guards.
-- **Governed Data & Contracts:** SeaORM migrations (`m0001..m0006`) + `cargo factory check-migrations` + OpenAPI 3.1 (`utoipa`) synced to `ui/src/generated/*.d.ts`.
-- **Network Perimeter:** Internal services live exclusively on `internal: true`; outbound HTTPS passes through Envoy 1.40 `CONNECT` allowlist; inbound traffic enters through Caddy 2.
+- **One Engine Rule (`C09`, `ARCH-01`):** Backtest, ML training, optimization, paper, and live run the exact same deterministic pure-Rust `step()` kernel (`BTreeMap`-only state, `ChaCha8` RNG, `TFWL` CRC32C WAL).
+- **Strict Perimeter Isolation:** Only `truefill-ingress` (Caddy 2 over private Tailscale HTTPS) terminates external operator traffic, and only `truefill-egress` (Envoy 1.40 `:3128` static SEBI-whitelisted IP) dials external brokers (`Dhan`, `Zerodha`, `Fyers`), Indian exchanges (`NSE`, `BSE`, `MCX`), and alerting endpoints (`Telegram`, `ntfy`).
+- **Storage & Hardware Envelope:** `~15 GB/yr` live capture / `~29 GB` 5-yr bootstrap (`<= 45 GB` cap on `256 GB` SSD) with zero-hardware-lock-in auto-sizing via `tf-cli host detect` (`infra/.env.host-auto`).
+
+For full deep-dive architecture specs, see [docs/ARCHITECTURE.md](https://github.com/avneetsb/TrueFill/blob/main/docs/ARCHITECTURE.md) and [docs/pillars/NAMING_AND_TOPOLOGY_REGISTRY.md](https://github.com/avneetsb/TrueFill/blob/main/docs/pillars/NAMING_AND_TOPOLOGY_REGISTRY.md).

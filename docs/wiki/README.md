@@ -6,7 +6,7 @@ All Markdown files in `docs/wiki/` (except this `README.md`) are automatically s
 
 - `Home.md` — Wiki landing page with architecture diagram & navigation table
 - `Getting-Started.md` — Zero-compile `make up-ghcr`, local bootstrap, dynamic naming, dark-mode PWA
-- `architecture-overview.md` — 23-crate DAG, 6 microservices, hexagonal boundaries & network isolation
+- `architecture-overview.md` — 23-crate DAG, 5 core containerized services (+ 5 native Apple Silicon daemons), hexagonal boundaries & network isolation
 - `Factory-Studio-and-Blueprints.md` — Opt-in `factory-control` sidecar, AI Spec Drafter & Time Machine
 - `Production-Solo-Ops-and-GHCR.md` — Production overlays (`tailnet`/`public`), GHCR pull, backups & drills
 - `Git-Workflow-and-Branch-Governance.md` — Zero-bypass rulesets, `cargo factory tx pr/sync/gc` & hooks

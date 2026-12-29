@@ -11,25 +11,25 @@ Upgrade your running stack using signed multi-arch GHCR images (`amd64` + `arm64
    ```
 3. Preview the deployment plan without making changes:
    ```bash
-   ./scripts/deploy-solo.sh --dry-run --prod --pull --version v1.0.0 --profile tailnet
+   ./scripts/deploy-solo.sh --dry-run --prod --pull --version v0.1.0 --profile tailnet
    ```
 
 ## Verify Image Signatures & Provenance (Optional, Recommended)
 
 ```bash
 cosign verify \
-  --certificate-identity-regexp="https://github.com/avneetsb/rust-app-scaffold/.github/workflows/release.yml@refs/tags/.*" \
+  --certificate-identity-regexp="https://github.com/avneetsb/TrueFill/.github/workflows/release.yml@refs/tags/.*" \
   --certificate-oidc-issuer="https://token.actions.githubusercontent.com" \
-  ghcr.io/avneetsb/rust-app-scaffold/api-gateway:v1.0.0
+  ghcr.io/avneetsb/truefill/api-gateway:v0.1.0
 
-gh attestation verify "oci://ghcr.io/avneetsb/rust-app-scaffold/api-gateway:v1.0.0" \
-  --repo "avneetsb/rust-app-scaffold"
+gh attestation verify "oci://ghcr.io/avneetsb/truefill/api-gateway:v0.1.0" \
+  --repo "avneetsb/TrueFill"
 ```
 
 ## Execute Zero-Downtime Upgrade
 
 ```bash
-./scripts/deploy-solo.sh --prod --pull --verify-signatures --version v1.2.0 --profile tailnet
+./scripts/deploy-solo.sh --prod --pull --verify-signatures --version v0.1.0 --profile tailnet
 ```
 
 What `deploy-solo.sh` does automatically:

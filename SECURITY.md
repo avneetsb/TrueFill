@@ -1,28 +1,28 @@
-# Security Policy
+# TrueFill Security Policy
 
 ## Supported Versions
 
-Only the latest stable release line receives security fixes and multi-arch GHCR container updates.
+Only the latest release line on `main` receives security fixes and signed multi-arch GHCR container updates (`ghcr.io/avneetsb/truefill/*`).
 
 | Version | Supported |
 |---------|-----------|
-| `1.x` | Yes |
-| `< 1.0` | No |
+| `0.1.x` / `main` | Yes |
+| Older pre-releases | No |
 
 ## Private Vulnerability Reporting
 
 Do **not** open a public issue for security vulnerabilities.
 
-1. Use GitHub's **Security → Advisories → Report a vulnerability** form (Private Vulnerability Reporting is enabled via `infra/github/repo-settings.json` and `./scripts/bootstrap-github-repo.sh`).
-2. Include reproduction steps, affected component/commit or container digest, and impact assessment.
-3. Maintainers will acknowledge receipt promptly and coordinate a fix, advisory, and patched release tag.
+1. Use GitHub's **Security -> Advisories -> Report a vulnerability** form (`https://github.com/avneetsb/TrueFill/security/advisories/new`, Private Vulnerability Reporting enabled).
+2. Include reproduction steps, affected crate/service/commit or GHCR image digest, and impact assessment.
+3. Maintainers will acknowledge receipt promptly and coordinate a patched release tag.
 
-## Security Baseline
+## TrueFill Defense-in-Depth Security Baseline
 
-- **Authentication on All `/api/*`:** `app-auth` (`SingleOwnerAuth` with Argon2id + HMAC cookies/API keys) is enforced in all environments; login is rate-limited via `app-resilience::RateLimiter`.
-- **Zero Secrets in Git:** Only `.env.example` is committed (synced non-destructively via `cargo factory env-sync`). Production secrets live in OpenBao (`app-secrets`), are wrapped in `SecretString` (redacted in `Debug`/`Display`), and `APP_ENV=production` rejects all default dev secrets.
-- **Isolated Webhook Secret:** Inbound HMAC-SHA256 verification uses dedicated `WEBHOOK_SIGNING_SECRET` (never falls back to `OWNER_API_KEY`).
-- **HTTP Hardening:** `app_http::observe_router` enforces a 2 MiB default request body limit, `x-content-type-options: nosniff`, and `cache-control: no-store` on `/api/*`.
-- **Network Isolation:** Services run on an `internal: true` Docker network. Inbound traffic enters only through Caddy (`ingress`); outbound traffic traverses Envoy (`egress`), with internal DNS bypass via `no_proxy`.
-- **Container & Supply-Chain Hardening:** Non-root UID `10001`, `cap_drop: [ALL]`, `no-new-privileges:true`, Trivy SARIF scanning, `cargo-deny` OSS/advisory gates, SPDX SBOM, SLSA provenance attestations, and keyless Cosign OIDC signatures on every GHCR release package.
-- **Safe Rust & Data Safety:** `unsafe_code = "forbid"` is enforced workspace-wide; runtime queries use SeaORM or parameterized SQL inside transactions; `cargo factory check-migrations` guards against destructive `up()` migrations; `LocalFsBlobStore` rejects path traversal.
+- **Operator Authentication (`app-auth`):** `SingleOwnerAuth` (Argon2id + HMAC-SHA256 cookies/API keys + RFC 6238 TOTP overrides for sensitive governance/tax actions) is enforced on all `/api/*` routes; login is rate-limited via `app-resilience::RateLimiter`.
+- **Zero Plaintext Broker or Platform Secrets:** Only `.env.example` is committed; Secret Scanning and Push Protection are enforced on GitHub alongside local `.githooks/pre-commit`. All broker tokens (`secret/truefill/c01/brokers/*`), alert keys, and backup keys live in **OpenBao KVv2** (Raft + TLS in production, `IPC_LOCK`, never `disable_mlock`), wrapped in zeroized `SecretString` / `RedactedText`. Anti-CAPTCHA manual OAuth fallback is mandatory (`ADR-C01-03`).
+- **Cryptographic Promotion Certificates (`C18`):** Every live opening order requires a valid `283 B` canonical `TRUEFILL-CERT-V1` signed by OpenBao Transit Ed25519 (`ed25519-dalek` `verify_strict`).
+- **Triple-Walled Research Isolation (`C17`):** `tf-research-worker` is blocked from live broker submission, live OpenBao secrets, and live PG/NATS subjects via `ARCH-04`, PostgreSQL `tf_autofactory_role`, and NATS ACLs.
+- **Static-IP Egress Allowlist (`truefill-egress`):** Outbound HTTPS traffic routes exclusively through Envoy 1.40 (`:3128`) allowlisting only Dhan, Zerodha, Fyers, NSE/BSE/MCX archives, Telegram, and ntfy; all other FQDNs return `403`.
+- **Fail-Closed Kill Switch (`C19`):** Out-of-band `/oob-kill/trip` -> `127.0.0.1:9199` (`tf-watchdog`) and `384 B` POSIX SHM `/tf_kill_watchdog_v1` enforce `< 5 s` emergency cancellation even under engine deadlock.
+- **Supply-Chain & Image Scanning:** `cargo-deny` (100% free OSS, zero advisories/yanked crates), `npm audit`, blocking Trivy FS + container image scans (`exit-code: "1"`), CodeQL (`code_scanning` ruleset), SPDX SBOM, SLSA provenance, and keyless Cosign OIDC signatures on every release.

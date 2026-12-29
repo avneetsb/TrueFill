@@ -14,7 +14,7 @@ if [[ -f .env ]]; then
   set +a
 fi
 
-PROJ="${PROJECT_NAME:-rust-app-scaffold}"
+PROJ="${PROJECT_NAME:-truefill}"
 BLOBS_VOL="${PROJ}_blobs_data"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 OUT_DIR="${BACKUP_OUT_DIR:-${ROOT_DIR}/backups}"

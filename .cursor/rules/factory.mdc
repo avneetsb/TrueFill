@@ -1,9 +1,9 @@
 ---
-description: Canonical Solo Software Factory v4 rules for Cursor agents
+description: Canonical TrueFill engineering & verification rules for Cursor agents
 alwaysApply: true
 ---
 
-# Solo Software Factory v4 Rules
+# TrueFill Agent Rules
 
 - Canonical source of truth: `AGENTS.md`.
 - Bootstrap with `./scripts/mcp-stdio.sh` (20-tool MCP v2 server) or `cargo factory context --task "<goal>" --focus <crate|service|ui> --budget 4000`.

@@ -5,19 +5,19 @@
 #   docker compose -f compose.yaml -f compose.ghcr.yaml up -d --no-build
 services:
   db:
-    image: ghcr.io/${GHCR_OWNER:-avneetsb}/${GHCR_REPO:-rust-app-scaffold}/db:${APP_VERSION:-latest}
+    image: ghcr.io/${GHCR_OWNER:-avneetsb}/${GHCR_REPO:-truefill}/db:${APP_VERSION:-latest}
 
   migrator:
-    image: ghcr.io/${GHCR_OWNER:-avneetsb}/${GHCR_REPO:-rust-app-scaffold}/migrator:${APP_VERSION:-latest}
+    image: ghcr.io/${GHCR_OWNER:-avneetsb}/${GHCR_REPO:-truefill}/migrator:${APP_VERSION:-latest}
 
   api-gateway:
-    image: ghcr.io/${GHCR_OWNER:-avneetsb}/${GHCR_REPO:-rust-app-scaffold}/api-gateway:${APP_VERSION:-latest}
+    image: ghcr.io/${GHCR_OWNER:-avneetsb}/${GHCR_REPO:-truefill}/api-gateway:${APP_VERSION:-latest}
 
   event-worker:
-    image: ghcr.io/${GHCR_OWNER:-avneetsb}/${GHCR_REPO:-rust-app-scaffold}/event-worker:${APP_VERSION:-latest}
+    image: ghcr.io/${GHCR_OWNER:-avneetsb}/${GHCR_REPO:-truefill}/event-worker:${APP_VERSION:-latest}
 
   ml-service:
-    image: ghcr.io/${GHCR_OWNER:-avneetsb}/${GHCR_REPO:-rust-app-scaffold}/ml-service:${APP_VERSION:-latest}
+    image: ghcr.io/${GHCR_OWNER:-avneetsb}/${GHCR_REPO:-truefill}/ml-service:${APP_VERSION:-latest}
 
   ui:
-    image: ghcr.io/${GHCR_OWNER:-avneetsb}/${GHCR_REPO:-rust-app-scaffold}/ui:${APP_VERSION:-latest}
+    image: ghcr.io/${GHCR_OWNER:-avneetsb}/${GHCR_REPO:-truefill}/ui:${APP_VERSION:-latest}

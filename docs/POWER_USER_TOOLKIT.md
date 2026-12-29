@@ -1,6 +1,6 @@
 # Solo Power-User Toolkit
 
-Phase 6 completes the Solo Autonomous Software Factory roadmap with six lightweight, zero-extra-container power-user capabilities for safely operating, exporting, auditing, and scaling personal applications on a single machine.
+Phase 6 completes the TrueFill roadmap with six lightweight, zero-extra-container power-user capabilities for safely operating, exporting, auditing, and scaling personal applications on a single machine.
 
 ## Architecture Overview
 
@@ -32,7 +32,7 @@ flowchart TD
 5. **PWA Offline Shell (`ui/`):**
    - Adds `ui/public/manifest.webmanifest`, `ui/public/icon.svg`, and `ui/public/sw.js` (caching static shell assets only while bypassing `/api/*`, `/ml/*`, `/demo/*`, `/studio-api/*`, `/metrics`, `/readyz`, and `/healthz`), plus an offline connectivity banner in `App.tsx`.
 6. **Multi-App Solo Host Pack (`scripts/new-app-instance.sh`):**
-   - Clones the scaffold into an isolated directory with unique `PROJECT_NAME` and non-conflicting HTTP/HTTPS/Studio ports (optionally stripping `scaffold-demo` via `--strip-demo`).
+   - Clones the scaffold into an isolated directory with unique `PROJECT_NAME` and non-conflicting HTTP/HTTPS/Studio ports (optionally stripping `api-gateway` via `--strip-demo`).
 
 ```bash
 ./scripts/new-app-instance.sh --name ledger-app --dest ../ledger-app --http-port 8090 --https-port 8453 --studio-port 3199 --strip-demo

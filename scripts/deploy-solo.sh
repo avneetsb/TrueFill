@@ -56,7 +56,7 @@ if [[ -f .env ]]; then
   set +a
 fi
 
-PROJ="${PROJECT_NAME:-rust-app-scaffold}"
+PROJ="${PROJECT_NAME:-truefill}"
 HAS_PUBLIC=0
 if [[ ${#PROFILES[@]} -gt 0 ]]; then
   for p in "${PROFILES[@]}"; do
@@ -123,7 +123,7 @@ TAGGED_IMAGES=()
 PREV_GHCR_REFS=()
 PREV_GHCR_ROLLBACKS=()
 if [[ "${PULL_GHCR}" -eq 1 ]]; then
-  GHCR_BASE="ghcr.io/${GHCR_OWNER:-avneetsb}/${GHCR_REPO:-rust-app-scaffold}"
+  GHCR_BASE="ghcr.io/${GHCR_OWNER:-avneetsb}/${GHCR_REPO:-truefill}"
   GHCR_TAG="${APP_VERSION:-latest}"
   GHCR_SVCS=(db migrator api-gateway event-worker ml-service ui)
   if [[ -d "services/scaffold-demo" ]]; then
@@ -180,7 +180,7 @@ if [[ "${PULL_GHCR}" -eq 1 ]]; then
   docker compose "${COMPOSE_ARGS[@]}" pull || rollback
   if [[ "${VERIFY_SIGS}" -eq 1 ]]; then
     OWNER="${GHCR_OWNER:-avneetsb}"
-    REPO_NAME="${GHCR_REPO:-rust-app-scaffold}"
+    REPO_NAME="${GHCR_REPO:-truefill}"
     VER_TAG="${APP_VERSION:-latest}"
     ID_RE="https://github.com/${OWNER}/${REPO_NAME}/.github/workflows/release.yml@refs/tags/.*"
     echo "Verifying Cosign keyless OIDC signatures for ${OWNER}/${REPO_NAME}:${VER_TAG}..."

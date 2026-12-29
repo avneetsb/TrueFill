@@ -9,7 +9,7 @@ Pull signed multi-arch (`linux/amd64,linux/arm64`) images directly from GitHub C
 ```bash
 make up-ghcr
 # Or pin a specific release tag:
-APP_VERSION=v1.0.0 make up-ghcr
+APP_VERSION=v0.1.0 make up-ghcr
 ```
 
 ## Option B — Local Build & Developer Bootstrap
@@ -41,4 +41,4 @@ Open `http://127.0.0.1:8080/` and sign in with `OWNER_USERNAME` and `OWNER_PASSW
 
 - Defaults to **dark mode** (with anti-FOUC script and `localStorage` persistence).
 - Installable as a Progressive Web App (`/manifest.webmanifest`, `/sw.js` safely bypasses `/api/*`).
-- Tabs include **Overview**, **Items** (CRUD + CSV/JSON/NDJSON export + 30-day Trash Bin restore + Audit Log), **ML Flows**, **API & Metrics**, **Design System**, **Factory Studio**, and throwaway **Scaffold Demo** (remove cleanly with `./scripts/remove-demo.sh --apply`).
+- Tabs include **Overview**, **Items** (CRUD + CSV/JSON/NDJSON export + 30-day Trash Bin restore + Audit Log), **ML Flows**, **API & Metrics**, **Design System**, **Factory Studio**, and throwaway **TrueFill** (remove cleanly with `./scripts/remove-demo.sh --apply`).

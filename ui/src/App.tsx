@@ -228,7 +228,7 @@ export function App() {
     }
   };
 
-  const projectName = meta?.project_name ?? "rust-app-scaffold";
+  const projectName = meta?.project_name ?? "truefill";
 
   if (!authChecked) {
     return (

@@ -17,7 +17,7 @@ import {
 } from "@/components/ui/table";
 import { api, type CreateJobRequest, type JobDto, type JobRunDto } from "@/lib/api";
 
-/** Production Background & Scheduled Jobs view (survives removing Scaffold Demo). */
+/** Production Background & Scheduled Jobs view (TrueFill C11 Jobs & Scheduler). */
 export function JobsView({
   onError,
   onNotify,

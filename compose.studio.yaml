@@ -3,8 +3,8 @@
 services:
   factory-control:
     profiles: ["studio"]
-    image: ${PROJECT_NAME:-rust-app-scaffold}/${FACTORY_CONTROL_NAME:-factory-control}:local
-    container_name: ${PROJECT_NAME:-rust-app-scaffold}-${FACTORY_CONTROL_NAME:-factory-control}
+    image: ${PROJECT_NAME:-truefill}/${FACTORY_CONTROL_NAME:-factory-control}:local
+    container_name: ${PROJECT_NAME:-truefill}-${FACTORY_CONTROL_NAME:-factory-control}
     build:
       context: .
       dockerfile: infra/docker/Dockerfile.rust
@@ -17,7 +17,7 @@ services:
       - path: .env
         required: false
     environment:
-      PROJECT_NAME: ${PROJECT_NAME:-rust-app-scaffold}
+      PROJECT_NAME: ${PROJECT_NAME:-truefill}
       SERVICE_NAME: ${FACTORY_CONTROL_NAME:-factory-control}
       APP_ENV: development
       FACTORY_WORKSPACE_DIR: /workspace

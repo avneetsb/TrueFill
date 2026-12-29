@@ -270,7 +270,7 @@ struct DefaultConfig<'a> {
 impl Default for DefaultConfig<'static> {
     fn default() -> Self {
         Self {
-            project_name: "rust-app-scaffold",
+            project_name: "truefill",
             service_name: "app",
             api_gateway_name: "api-gateway",
             event_worker_name: "event-worker",
@@ -395,7 +395,7 @@ impl AppConfig {
         match figment.extract::<Self>() {
             Ok(cfg) => cfg,
             Err(_) => Self {
-                project_name: "rust-app-scaffold".to_string(),
+                project_name: "truefill".to_string(),
                 service_name: "app".to_string(),
                 api_gateway_name: "api-gateway".to_string(),
                 event_worker_name: "event-worker".to_string(),
