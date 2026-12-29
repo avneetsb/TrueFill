@@ -1,6 +1,6 @@
 {
-  "name": "Enterprise Rust Platform",
-  "short_name": "RustPlatform",
+  "name": "truefill",
+  "short_name": "truefill",
   "description": "Self-hosted pure-Rust Software Factory & application console.",
   "start_url": "/",
   "display": "standalone",

@@ -121,9 +121,6 @@ struct ServiceNamesDto {
     ml_service: String,
     migrator: String,
     ui: String,
-    // DEMO_BEGIN
-    scaffold_demo: String,
-    // DEMO_END
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -726,9 +723,6 @@ async fn platform_meta(State(state): State<AppState>) -> Json<PlatformMetaDto> {
             ml_service: state.config.ml_service_name.clone(),
             migrator: state.config.migrator_name.clone(),
             ui: state.config.ui_name.clone(),
-            // DEMO_BEGIN
-            scaffold_demo: state.config.scaffold_demo_name.clone(),
-            // DEMO_END
         },
     })
 }

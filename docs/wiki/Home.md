@@ -1,6 +1,6 @@
-# Rust App Scaffold Wiki
+# TrueFill Wiki
 
-Welcome to the official documentation wiki for **Enterprise Pure-Rust Application Scaffold (Solo Autonomous Software Factory)** — a purely containerized, 100% free open-source, libraries-first Rust `1.100.1` monorepo (**23 crates**, **6 microservices**, **dark-mode React 19 PWA**) built for solo operators and autonomous AI coding agents.
+Welcome to the official documentation wiki for **TrueFill** — a solo-maintained, pure-Rust (`1.100.1` Edition 2024) autonomous algorithmic trading, research, risk, and Indian ITR tax platform for NSE, BSE, NFO, BFO, and MCX, built on `rust-app-scaffold v1.2.3`.
 
 ## Platform Architecture
 
@@ -40,7 +40,11 @@ flowchart LR
 
 ## Quick Links
 
-- [Repository on GitHub](https://github.com/avneetsb/rust-app-scaffold)
-- [Releases & GHCR Packages](https://github.com/avneetsb/rust-app-scaffold/releases)
-- [MIT / Apache-2.0 License](https://github.com/avneetsb/rust-app-scaffold/blob/main/LICENSE)
-- [Canonical Agent Rules (`AGENTS.md`)](https://github.com/avneetsb/rust-app-scaffold/blob/main/AGENTS.md)
+- [Repository on GitHub](https://github.com/avneetsb/TrueFill)
+- [TrueFill Master Specification Hub (`docs/README.md`)](https://github.com/avneetsb/TrueFill/blob/main/docs/README.md)
+- [TrueFill System Architecture (`docs/ARCHITECTURE.md`)](https://github.com/avneetsb/TrueFill/blob/main/docs/ARCHITECTURE.md)
+- [Recursive Beads Implementation Plan (`docs/implementation_plan/README.md`)](https://github.com/avneetsb/TrueFill/blob/main/docs/implementation_plan/README.md)
+- [Paper UI Design Book (`docs/design/paper/README.md`)](https://github.com/avneetsb/TrueFill/blob/main/docs/design/paper/README.md)
+- [Releases & GHCR Packages](https://github.com/avneetsb/TrueFill/releases)
+- [MIT / Apache-2.0 License](https://github.com/avneetsb/TrueFill/blob/main/LICENSE)
+- [Canonical Agent Rules (`AGENTS.md`)](https://github.com/avneetsb/TrueFill/blob/main/AGENTS.md)

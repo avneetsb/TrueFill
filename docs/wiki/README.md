@@ -1,6 +1,6 @@
 # GitHub Wiki Sources
 
-All Markdown files in `docs/wiki/` (except this `README.md`) are automatically synced to the live [GitHub Wiki](https://github.com/avneetsb/rust-app-scaffold/wiki) whenever commits touching `docs/wiki/**` land on `main` (via `.github/workflows/wiki-sync.yml`).
+All Markdown files in `docs/wiki/` (except this `README.md`) are automatically synced to the live [GitHub Wiki](https://github.com/avneetsb/TrueFill/wiki) whenever commits touching `docs/wiki/**` land on `main` (via `.github/workflows/wiki-sync.yml`).
 
 ## Pages
 

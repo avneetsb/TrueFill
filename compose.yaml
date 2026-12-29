@@ -57,11 +57,6 @@ services:
         condition: service_healthy
       ml-service:
         condition: service_healthy
-      # DEMO_BEGIN
-      scaffold-demo:
-        condition: service_healthy
-        required: false
-      # DEMO_END
       ui:
         condition: service_healthy
     networks:
@@ -343,50 +338,6 @@ services:
     networks:
       - internal
 
-  # DEMO_BEGIN
-  # THROWAWAY End-to-End Microservice ("Scaffold Demo") — remove via ./scripts/remove-demo.sh
-  scaffold-demo:
-    profiles: ["demo"]
-    image: ${PROJECT_NAME:-rust-app-scaffold}/${SCAFFOLD_DEMO_NAME:-scaffold-demo}:local
-    container_name: ${PROJECT_NAME:-rust-app-scaffold}-${SCAFFOLD_DEMO_NAME:-scaffold-demo}
-    build:
-      context: .
-      dockerfile: infra/docker/Dockerfile.rust
-      args:
-        BIN_NAME: scaffold-demo
-    restart: unless-stopped
-    env_file:
-      - path: .env
-        required: false
-    environment:
-      PROJECT_NAME: ${PROJECT_NAME:-rust-app-scaffold}
-      SERVICE_NAME: ${SCAFFOLD_DEMO_NAME:-scaffold-demo}
-      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
-    volumes:
-      - blobs_data:/data/blobs
-    stop_grace_period: 30s
-    security_opt:
-      - no-new-privileges:true
-    cap_drop:
-      - ALL
-    logging: *default-logging
-    depends_on:
-      migrator:
-        condition: service_completed_successfully
-      redis:
-        condition: service_healthy
-      nats:
-        condition: service_healthy
-      openbao:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3002/healthz"]
-      interval: 10s
-      timeout: 3s
-      retries: 5
-    networks:
-      - internal
-  # DEMO_END
 
   # Distributed Tracing Backend (Grafana Tempo OSS, AGPLv3 — opt-in via `--profile obs`)
   tempo:

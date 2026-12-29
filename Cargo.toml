@@ -28,7 +28,6 @@ members = [
     "services/event-worker",
     "services/ml-service",
     "services/migrator",
-    "services/scaffold-demo",
     "services/factory-control",
     # FACTORY_ANCHOR:workspace_members
 ]

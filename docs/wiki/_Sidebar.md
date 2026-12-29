@@ -13,7 +13,9 @@
 - [[CI/CD & Operations|CI-CD-and-Operations]]
 
 **Repository**
-- [GitHub Repo](https://github.com/avneetsb/rust-app-scaffold)
-- [Releases](https://github.com/avneetsb/rust-app-scaffold/releases)
-- [Issues](https://github.com/avneetsb/rust-app-scaffold/issues)
-- [Actions](https://github.com/avneetsb/rust-app-scaffold/actions)
+- [GitHub Repo](https://github.com/avneetsb/TrueFill)
+- [TrueFill Specs](https://github.com/avneetsb/TrueFill/blob/main/docs/README.md)
+- [Beads Plan](https://github.com/avneetsb/TrueFill/blob/main/docs/implementation_plan/README.md)
+- [Releases](https://github.com/avneetsb/TrueFill/releases)
+- [Issues](https://github.com/avneetsb/TrueFill/issues)
+- [Actions](https://github.com/avneetsb/TrueFill/actions)

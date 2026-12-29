@@ -1,5 +1,5 @@
 # Ephemeral tmpfs-backed integration test stack (zero persistent volumes, zero host port bindings).
-name: rust-app-scaffold-test
+name: truefill-test
 
 networks:
   test_net:

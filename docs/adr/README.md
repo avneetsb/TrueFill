@@ -2,7 +2,12 @@
 
 ADRs capture durable architectural decisions and trade-offs. Use [ADR_TEMPLATE.md](../templates/ADR_TEMPLATE.md) when adding a new record.
 
-## Accepted ADRs
+## TrueFill Domain ADRs (93 ADRs)
+
+- [Master ADR & RFC Index (`ADR-C01..C23`, `ADR-UI-01..06`)](../ADR_RFC_INDEX.md)
+- [Historical Decision Ledger](../context/DECISION_LEDGER.md)
+
+## Accepted Scaffold Foundation ADRs
 
 - [ADR-0001: Single-Machine Hybrid Database Stack](0001-database-stack.md)
 - [ADR-0002: Valkey (BSD-3-Clause) as Redis-Compatible Cache](0002-redis-valkey-cache.md)

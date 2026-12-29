@@ -55,16 +55,14 @@ jobs:
             ml-service
             migrator
             factory-control
-            # DEMO_BEGIN
-            scaffold-demo
-            # DEMO_END
             ui
             db
             tools
           )
+          REPO_LC="$(printf '%s' "${REPO}" | tr '[:upper:]' '[:lower:]')"
           for pkg in "${PKGS[@]}"; do
             [[ "${pkg}" == \#* ]] && continue
-            IMG="ghcr.io/${REPO}/${pkg}"
+            IMG="ghcr.io/${REPO_LC}/${pkg}"
             echo "Checking ${IMG}:${VER}..."
             DIGEST="$(docker buildx imagetools inspect "${IMG}:${VER}" --format '{{json .Manifest.Digest}}' | tr -d '"[:space:]')"
             if [[ -z "${DIGEST}" ]]; then

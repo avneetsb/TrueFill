@@ -2,9 +2,6 @@ import type { components as ApiComponents } from "@/generated/api-gateway";
 import type { components as MlComponents } from "@/generated/ml-service";
 import type { components as StudioComponents } from "@/generated/factory-control";
 import { encodeBlobKeyPath } from "@/lib/encoding";
-// DEMO_BEGIN
-import type { components as DemoComponents } from "@/generated/scaffold-demo";
-// DEMO_END
 
 export type DependencyStatus = ApiComponents["schemas"]["DependencyStatus"];
 export type HealthStatus = ApiComponents["schemas"]["HealthStatus"];
@@ -42,13 +39,6 @@ export type IncidentsResponse = StudioComponents["schemas"]["IncidentsResponse"]
 export type SelfHealResponse = StudioComponents["schemas"]["SelfHealResponse"];
 export type IntegrationsDto = StudioComponents["schemas"]["IntegrationsDto"];
 
-// DEMO_BEGIN
-export type DemoStepResult = DemoComponents["schemas"]["DemoStepResult"];
-export type DemoE2eResponse = DemoComponents["schemas"]["DemoE2eResponse"];
-export type DemoJobDto = DemoComponents["schemas"]["JobDto"];
-export type DemoCreateJobPayload = DemoComponents["schemas"]["CreateJobRequest"];
-export type DemoAlertResponse = DemoComponents["schemas"]["DemoAlertResponse"];
-// DEMO_END
 // FACTORY_ANCHOR:api_types
 
 export async function requestJson<T>(
@@ -192,25 +182,6 @@ export const api = {
     }
     return res.text();
   },
-  // DEMO_BEGIN
-  demoRunE2e: () => requestJson<DemoE2eResponse>("/demo/api/v1/demo/run-e2e", { method: "POST" }),
-  demoListJobs: () => requestJson<DemoJobDto[]>("/demo/api/v1/demo/jobs"),
-  demoCreateJob: (payload: DemoCreateJobPayload) =>
-    requestJson<DemoJobDto>("/demo/api/v1/demo/jobs", {
-      method: "POST",
-      body: JSON.stringify(payload),
-    }),
-  demoCancelJob: (id: string) =>
-    requestJson<DemoComponents["schemas"]["JobCancelResponse"]>(
-      `/demo/api/v1/demo/jobs/${encodeURIComponent(id)}/cancel`,
-      { method: "POST" },
-    ),
-  demoSetAlert: (active: boolean) =>
-    requestJson<DemoAlertResponse>("/demo/api/v1/demo/alert", {
-      method: "POST",
-      body: JSON.stringify({ active }),
-    }),
-  // DEMO_END
   studioStatus: () => requestJson<StudioStatus>("/studio-api/api/v1/studio/status"),
   studioDoctor: () => requestJson<StudioDoctorDto>("/studio-api/api/v1/studio/doctor"),
   studioBlueprints: () => requestJson<BlueprintDto[]>("/studio-api/api/v1/studio/blueprints"),

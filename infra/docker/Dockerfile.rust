@@ -19,7 +19,7 @@ RUN --mount=type=cache,id=cargo-reg,target=/usr/local/cargo/registry \
 
 FROM debian:bookworm-slim AS runtime
 ARG BIN_NAME="service"
-ARG OCI_SOURCE="https://github.com/avneetsb/rust-app-scaffold"
+ARG OCI_SOURCE="https://github.com/avneetsb/TrueFill"
 LABEL org.opencontainers.image.source="${OCI_SOURCE}" \
       org.opencontainers.image.title="${BIN_NAME}" \
       org.opencontainers.image.description="Pure-Rust containerized microservice (Solo Autonomous Software Factory)" \
