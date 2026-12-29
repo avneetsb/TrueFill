@@ -1,0 +1,105 @@
+groups:
+  - name: platform_provisional_alerts
+    rules:
+      - alert: ServiceDown
+        expr: up{tier!="studio"} == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Target {{ $labels.job }} is down"
+          description: "Prometheus cannot scrape {{ $labels.instance }} for > 30s."
+
+      - alert: HighHttpErrorRate
+        expr: |
+          (
+            sum by (service) (rate(http_requests_total{status=~"5.."}[5m]))
+            /
+            clamp_min(sum by (service) (rate(http_requests_total[5m])), 0.001)
+          ) > 0.05
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High 5xx error rate on {{ $labels.service }}"
+          description: "5xx rate exceeded 5% over 5 minutes."
+
+      - alert: HighHttpLatencyP95
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum by (le, service) (rate(http_request_duration_seconds_bucket[5m]))
+          ) > 0.5
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High p95 latency on {{ $labels.service }}"
+          description: "p95 HTTP latency exceeded 500ms for 2 minutes."
+
+      - alert: BackgroundJobFailures
+        expr: increase(jobs_failed_total[15m]) > 0
+        for: 30s
+        labels:
+          severity: warning
+        annotations:
+          summary: "Background job failures detected ({{ $labels.kind }})"
+          description: "One or more background jobs of kind {{ $labels.kind }} failed in the last 15m."
+
+      - alert: EventWorkerDlqSpike
+        expr: increase(event_worker_dlq_total[10m]) > 0
+        for: 30s
+        labels:
+          severity: warning
+        annotations:
+          summary: "Event worker DLQ activity on {{ $labels.subject }}"
+          description: "Malformed or poison-pill messages were routed to DLQ for {{ $labels.subject }}."
+
+      - alert: WritePoolDroppedEvents
+        expr: increase(write_pool_dropped_total[5m]) > 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "WritePool dropped events"
+          description: "Batched write pool failed to flush events and dropped items in the last 5m."
+
+      - alert: AsyncPoolExhausted
+        expr: app_async_pool_available == 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Async task pool exhausted on {{ $labels.service }}"
+          description: "Zero concurrency permits available for > 1 minute."
+
+      - alert: HighInFlightRequests
+        expr: http_requests_in_flight > 50
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High in-flight requests on {{ $labels.service }}"
+          description: "More than 50 concurrent in-flight HTTP requests for > 2 minutes."
+
+      # DEMO_BEGIN
+      - alert: ScaffoldDemoAlertTriggered
+        expr: scaffold_demo_alert_active == 1
+        for: 5s
+        labels:
+          severity: warning
+          demo: "true"
+        annotations:
+          summary: "Scaffold Demo provisional alert fired"
+          description: "Triggered via POST /demo/api/v1/demo/alert to verify Prometheus -> Alertmanager pipeline."
+
+      - alert: ProvisionalDemoHeartbeat
+        expr: vector(1)
+        for: 0s
+        labels:
+          severity: info
+          demo: "true"
+        annotations:
+          summary: "Provisional alerting pipeline heartbeat"
+          description: "Informational demo alert confirming Prometheus rule evaluation and Alertmanager routing work."
+      # DEMO_END

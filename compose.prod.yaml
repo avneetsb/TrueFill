@@ -1,0 +1,303 @@
+# Production single-owner hardening overlay for compose.yaml.
+# Usage:
+#   Private Tailnet HTTPS (zero open ports):
+#     docker compose -f compose.yaml -f compose.prod.yaml --profile tailnet up -d --build
+#   Public domain HTTPS (automatic Let's Encrypt TLS + HSTS):
+#     docker compose -f compose.yaml -f compose.prod.yaml --profile public up -d --build
+
+x-prod-logging: &prod-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+volumes:
+  caddy_data:
+  caddy_config:
+  caddy_public_data:
+  caddy_public_config:
+  tailscale_state:
+
+services:
+  ingress:
+    restart: always
+    read_only: true
+    tmpfs:
+      - /tmp
+    volumes:
+      - ./infra/ingress/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 256M
+    logging: *prod-logging
+
+  egress:
+    restart: always
+    read_only: true
+    tmpfs:
+      - /tmp
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 256M
+    logging: *prod-logging
+
+  db:
+    restart: always
+    shm_size: 256mb
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 2G
+    logging: *prod-logging
+
+  redis:
+    restart: always
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+    logging: *prod-logging
+
+  nats:
+    restart: always
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+    logging: *prod-logging
+
+  openbao:
+    restart: always
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    command: ["server", "-config=/openbao/prod-config.hcl"]
+    environment:
+      BAO_ADDR: https://127.0.0.1:8200
+      BAO_CACERT: /openbao/ca/ca.crt
+      BAO_DEV_LISTEN_ADDRESS: ""
+      BAO_DEV_ROOT_TOKEN_ID: ""
+    volumes:
+      - openbao_data:/openbao/data
+      - ./infra/openbao/prod-config.hcl:/openbao/prod-config.hcl:ro
+      - ./infra/openbao/certs/server:/openbao/certs:ro
+      - ./infra/openbao/certs/ca:/openbao/ca:ro
+    healthcheck:
+      test: ["CMD", "bao", "status"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 256M
+    logging: *prod-logging
+
+  migrator:
+    environment:
+      APP_ENV: production
+      OPENBAO_ADDR: https://openbao:8200
+      OPENBAO_CA_CERT_PATH: ${OPENBAO_CA_CERT_PATH:-/openbao/ca/ca.crt}
+    volumes:
+      - ./infra/openbao/certs/ca:/openbao/ca:ro
+    logging: *prod-logging
+
+  api-gateway:
+    restart: always
+    read_only: true
+    tmpfs:
+      - /tmp
+    environment:
+      APP_ENV: production
+      OPENBAO_ADDR: https://openbao:8200
+      OPENBAO_CA_CERT_PATH: ${OPENBAO_CA_CERT_PATH:-/openbao/ca/ca.crt}
+    volumes:
+      - blobs_data:/data/blobs
+      - ./infra/openbao/certs/ca:/openbao/ca:ro
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+    logging: *prod-logging
+
+  event-worker:
+    restart: always
+    read_only: true
+    tmpfs:
+      - /tmp
+    environment:
+      APP_ENV: production
+      OPENBAO_ADDR: https://openbao:8200
+      OPENBAO_CA_CERT_PATH: ${OPENBAO_CA_CERT_PATH:-/openbao/ca/ca.crt}
+    volumes:
+      - ./infra/openbao/certs/ca:/openbao/ca:ro
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+    logging: *prod-logging
+
+  ml-service:
+    restart: always
+    read_only: true
+    tmpfs:
+      - /tmp
+    environment:
+      APP_ENV: production
+      OPENBAO_ADDR: https://openbao:8200
+      OPENBAO_CA_CERT_PATH: ${OPENBAO_CA_CERT_PATH:-/openbao/ca/ca.crt}
+    volumes:
+      - ./infra/openbao/certs/ca:/openbao/ca:ro
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 1G
+    logging: *prod-logging
+
+  ui:
+    restart: always
+    read_only: true
+    tmpfs:
+      - /tmp
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 128M
+    logging: *prod-logging
+
+  alertmanager:
+    restart: always
+    read_only: true
+    tmpfs:
+      - /tmp
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 128M
+    logging: *prod-logging
+
+  prometheus:
+    restart: always
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+    logging: *prod-logging
+
+  tempo:
+    restart: always
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+    logging: *prod-logging
+
+  grafana:
+    restart: always
+    environment:
+      GF_SERVER_ROOT_URL: "${GRAFANA_ROOT_URL:-%(protocol)s://%(domain)s/grafana/}"
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+    logging: *prod-logging
+
+  # Opt-in private Tailnet HTTPS access (Tailscale Serve, zero open router ports).
+  tailscale:
+    profiles: ["tailnet"]
+    image: tailscale/tailscale:v1.106.6
+    container_name: ${PROJECT_NAME:-rust-app-scaffold}-tailscale
+    restart: always
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      TS_USERSPACE: "true"
+      TS_AUTHKEY: ${TS_AUTHKEY:-}
+      TS_HOSTNAME: ${TS_HOSTNAME:-rust-app-scaffold}
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_SERVE_CONFIG: /config/tailscale-serve.json
+      TS_EXTRA_ARGS: ${TS_EXTRA_ARGS:-}
+    volumes:
+      - tailscale_state:/var/lib/tailscale
+      - ./infra/prod/tailscale-serve.json:/config/tailscale-serve.json:ro
+    depends_on:
+      ingress:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 256M
+    logging: *prod-logging
+    networks:
+      - edge
+      - internal
+
+  # Opt-in public HTTPS edge with automatic Let's Encrypt TLS and HSTS.
+  ingress-public:
+    profiles: ["public"]
+    image: caddy:2.11.9-alpine
+    container_name: ${PROJECT_NAME:-rust-app-scaffold}-ingress-public
+    restart: always
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      PUBLIC_DOMAIN: ${PUBLIC_DOMAIN:-localhost}
+      ACME_EMAIL: ${ACME_EMAIL:-admin@example.com}
+    volumes:
+      - ./infra/ingress/Caddyfile.prod:/etc/caddy/Caddyfile:ro
+      - caddy_public_data:/data
+      - caddy_public_config:/config
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    depends_on:
+      api-gateway:
+        condition: service_healthy
+      ml-service:
+        condition: service_healthy
+      ui:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 256M
+    logging: *prod-logging
+    networks:
+      - edge
+      - internal

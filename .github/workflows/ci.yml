@@ -1,0 +1,228 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Quality, OSS License, Arch, Docs & Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Install pinned Rust toolchain
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.100.1"
+          components: rustfmt, clippy
+
+      - name: Cache Cargo registry & target
+        uses: Swatinem/rust-cache@v2
+
+      - name: Architecture, Docs, Freshness & Lifecycle Enforcement
+        run: |
+          chmod +x scripts/*.sh .githooks/*
+          ./scripts/check-architecture.sh
+          ./scripts/check-docs.sh
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            if [ "${{ github.actor }}" = "dependabot[bot]" ]; then
+              DOCS_EXEMPT_REASON="Automated Dependabot dependency bump" ./scripts/check-docs-freshness.sh --range "${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}"
+            else
+              ./scripts/check-docs-freshness.sh --range "${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}"
+            fi
+          else
+            ./scripts/check-docs-freshness.sh
+          fi
+          ./scripts/check-lifecycle.sh
+
+      - name: Validate Docker Compose Configs
+        run: |
+          docker compose -f compose.yaml -f compose.dev.yaml -f compose.tools.yaml -f compose.llm.yaml config --quiet
+          docker compose -f compose.yaml -f compose.prod.yaml --profile tailnet --profile public config --quiet
+          docker compose -f compose.yaml -f compose.studio.yaml --profile studio config --quiet
+          docker compose -f compose.yaml -f compose.backup.yaml --profile backup config --quiet
+          docker compose -f compose.yaml -f compose.ghcr.yaml config --quiet
+          docker compose -f compose.test.yaml config --quiet
+
+      - name: Rust Format Check
+        run: cargo fmt --all -- --check
+
+      - name: Clippy Lint Gate
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Unit & Architecture Tests
+        run: cargo test --workspace --all-targets
+
+      - name: Benchmark Compilation Check
+        run: cargo check --workspace --benches
+
+      - name: Environment Template Sync Check
+        run: cargo factory env-sync --check
+
+      - name: Migration Safety Check
+        run: cargo factory check-migrations
+
+      - name: OpenAPI Contract Drift Check
+        run: |
+          cargo factory openapi-export
+          git diff --exit-code contracts/openapi/
+
+      - name: Remove-Demo Smoke Check
+        run: |
+          tmp_dir="$(mktemp -d)"
+          trap 'rm -rf "${tmp_dir}"' EXIT
+          tar --exclude='./target' --exclude='./ui/node_modules' --exclude='./ui/dist' --exclude='./.git' -cf - . | tar -xf - -C "${tmp_dir}"
+          (
+            cd "${tmp_dir}"
+            bash ./scripts/remove-demo.sh --apply
+            docker compose -f compose.yaml -f compose.ghcr.yaml config --quiet
+            ./scripts/check-docs.sh
+            CARGO_TARGET_DIR="${PWD}/../nodemo-target" cargo check --workspace
+          )
+          rm -rf "${tmp_dir}/../nodemo-target"
+
+      - name: OSS License & Advisory Audit (cargo-deny)
+        uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check advisories bans licenses sources
+
+  lint-infra:
+    name: Shell, YAML & Dockerfile Lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: ShellCheck
+        run: shellcheck --severity=warning scripts/*.sh evals/run-eval.sh .githooks/* infra/openbao/init.sh infra/db/export.sh
+
+      - name: YAML Lint
+        run: |
+          python3 -m pip install --quiet yamllint
+          yamllint -c .yamllint.yml \
+            compose.yaml compose.dev.yaml compose.tools.yaml compose.llm.yaml compose.test.yaml compose.prod.yaml compose.studio.yaml compose.backup.yaml compose.ghcr.yaml \
+            .github/workflows/*.yml \
+            infra/observability/prometheus/*.yml \
+            infra/observability/alertmanager/*.yml \
+            infra/observability/tempo/*.yaml \
+            infra/egress/*.yaml
+
+      - name: Hadolint (Dockerfiles)
+        run: |
+          for df in infra/docker/Dockerfile.rust infra/docker/Dockerfile.tools infra/db/Dockerfile ui/Dockerfile; do
+            echo "=== Linting ${df} ==="
+            docker run --rm -i -v "${PWD}/.hadolint.yaml:/.hadolint.yaml:ro" \
+              hadolint/hadolint hadolint --config /.hadolint.yaml - < "${df}"
+          done
+
+  ui-build:
+    name: UI Typecheck, Lint, Build & Image
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: ui/package-lock.json
+
+      - name: Install, Typecheck, Lint, Test & Build UI
+        working-directory: ui
+        run: |
+          npm ci --no-audit --no-fund
+          npm run typecheck
+          npm run lint
+          npm test
+          npm run build
+
+      - name: Build UI Container Image
+        run: docker build -t "${{ github.event.repository.name }}/ui:ci" ./ui
+
+  docker-build:
+    name: Container Build Verification
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    needs: [checks, lint-infra, ui-build]
+    strategy:
+      matrix:
+        include:
+          - service: api-gateway
+            context: .
+            dockerfile: infra/docker/Dockerfile.rust
+            bin_name: api-gateway
+          - service: event-worker
+            context: .
+            dockerfile: infra/docker/Dockerfile.rust
+            bin_name: event-worker
+          - service: ml-service
+            context: .
+            dockerfile: infra/docker/Dockerfile.rust
+            bin_name: ml-service
+          - service: migrator
+            context: .
+            dockerfile: infra/docker/Dockerfile.rust
+            bin_name: migrator
+          - service: factory-control
+            context: .
+            dockerfile: infra/docker/Dockerfile.rust
+            bin_name: factory-control
+          # DEMO_BEGIN
+          - service: scaffold-demo
+            context: .
+            dockerfile: infra/docker/Dockerfile.rust
+            bin_name: scaffold-demo
+          # DEMO_END
+          - service: db
+            context: ./infra/db
+            dockerfile: infra/db/Dockerfile
+            bin_name: ""
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build ${{ matrix.service }} image
+        uses: docker/build-push-action@v7
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.dockerfile }}
+          push: false
+          load: false
+          build-args: |
+            BIN_NAME=${{ matrix.bin_name }}
+          tags: ${{ github.event.repository.name }}/${{ matrix.service }}:ci
+          cache-from: type=gha,scope=${{ matrix.service }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.service }}
+
+  ci-gate:
+    name: CI Gate
+    runs-on: ubuntu-latest
+    needs: [checks, lint-infra, ui-build, docker-build]
+    if: always()
+    steps:
+      - name: Verify all CI jobs succeeded
+        run: |
+          if [[ "${{ needs.checks.result }}" != "success" \
+             || "${{ needs.lint-infra.result }}" != "success" \
+             || "${{ needs.ui-build.result }}" != "success" \
+             || "${{ needs.docker-build.result }}" != "success" ]]; then
+            echo "[CI GATE FAILED] checks=${{ needs.checks.result }} lint-infra=${{ needs.lint-infra.result }} ui-build=${{ needs.ui-build.result }} docker-build=${{ needs.docker-build.result }}" >&2
+            exit 1
+          fi
+          echo "[CI GATE OK] All required CI jobs succeeded."

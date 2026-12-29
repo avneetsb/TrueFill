@@ -1,0 +1,30 @@
+[package]
+name = "app-ml"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[features]
+default = []
+# Pure-Rust tensor backend (`cargo test -p app-ml --features tensor` or `--features burn`).
+tensor = ["dep:ndarray"]
+burn = ["tensor"]
+
+[dependencies]
+app-core.workspace = true
+ndarray = { workspace = true, optional = true }
+serde.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+criterion.workspace = true
+proptest.workspace = true
+
+[[bench]]
+name = "similarity"
+harness = false
+
+[lints]
+workspace = true

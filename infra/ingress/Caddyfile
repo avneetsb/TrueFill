@@ -1,0 +1,92 @@
+# Dedicated Ingress Proxy (Caddy 2, Apache-2.0)
+:80 {
+	encode gzip zstd
+
+	header {
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	handle /ml/* {
+		uri strip_prefix /ml
+		reverse_proxy ml-service:3001
+	}
+
+	# DEMO_BEGIN
+	handle /demo/* {
+		uri strip_prefix /demo
+		reverse_proxy scaffold-demo:3002
+	}
+
+	handle /openapi/demo.json {
+		rewrite * /openapi.json
+		reverse_proxy scaffold-demo:3002
+	}
+	# DEMO_END
+
+	handle /studio-api/* {
+		uri strip_prefix /studio-api
+		reverse_proxy factory-control:3099
+	}
+
+	handle /openapi/studio.json {
+		rewrite * /openapi.json
+		reverse_proxy factory-control:3099
+	}
+
+	# FACTORY_ANCHOR:caddy_routes
+
+	handle /grafana* {
+		reverse_proxy grafana:3000
+	}
+
+	handle /prometheus/* {
+		forward_auth api-gateway:3000 {
+			uri /api/v1/auth/me
+		}
+		uri strip_prefix /prometheus
+		reverse_proxy prometheus:9090
+	}
+
+	handle /alerts/* {
+		forward_auth api-gateway:3000 {
+			uri /api/v1/auth/me
+		}
+		uri strip_prefix /alerts
+		reverse_proxy alertmanager:9093
+	}
+
+	handle /openapi/ml.json {
+		rewrite * /openapi.json
+		reverse_proxy ml-service:3001
+	}
+
+	handle /api/* {
+		reverse_proxy api-gateway:3000
+	}
+
+	handle /openapi.json {
+		reverse_proxy api-gateway:3000
+	}
+
+	handle /healthz {
+		reverse_proxy api-gateway:3000
+	}
+
+	handle /readyz {
+		reverse_proxy api-gateway:3000
+	}
+
+	handle /metrics {
+		forward_auth api-gateway:3000 {
+			uri /api/v1/auth/me
+		}
+		reverse_proxy api-gateway:3000
+	}
+
+	handle {
+		reverse_proxy ui:8080
+	}
+}

@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Repository pre-commit guardrail (install via `make install-hooks`).
+ROOT_DIR="$(git rev-parse --show-toplevel)"
+cd "${ROOT_DIR}"
+
+# 0. Block direct commits on `main` (strict PR-only workflow)
+BRANCH="$(git symbolic-ref --quiet --short HEAD 2>/dev/null || true)"
+if [[ "${BRANCH}" == "main" && "${ALLOW_MAIN_COMMIT:-0}" != "1" ]]; then
+  echo "[PRE-COMMIT ERROR] Direct commits on 'main' are blocked (strict PR-only ruleset)." >&2
+  echo "Start an isolated worktree or branch first:" >&2
+  echo "  cargo factory tx begin <slug>   # or: git checkout -b feat/<slug>" >&2
+  echo "(Emergency local override only: ALLOW_MAIN_COMMIT=1 git commit ...)" >&2
+  exit 1
+fi
+
+# 1. Block committing .env, private key, or unseal key files
+STAGED="$(git diff --cached --name-only 2>/dev/null || true)"
+if [[ -n "${STAGED}" ]]; then
+  while IFS= read -r f; do
+    [[ -z "${f}" ]] && continue
+    base_name="$(basename "${f}")"
+    case "${base_name}" in
+      .env|*.pem|*.key|*.p12|*.pfx|id_rsa|id_ed25519|id_ecdsa|unseal-keys.json)
+        echo "[PRE-COMMIT ERROR] Refusing to commit secret/env file: ${f}" >&2
+        exit 1
+        ;;
+      .env.*)
+        if [[ "${base_name}" != ".env.example" ]]; then
+          echo "[PRE-COMMIT ERROR] Refusing to commit secret/env file: ${f}" >&2
+          exit 1
+        fi
+        ;;
+    esac
+  done <<< "${STAGED}"
+fi
+
+# 2. Enforce documentation freshness, structural checks, Mermaid diagrams & safe-edit policy
+./scripts/check-docs-freshness.sh --staged
+./scripts/check-docs.sh
+./scripts/policy-proxy.sh
