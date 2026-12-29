@@ -3923,40 +3923,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "scaffold-demo"
-version = "1.2.3"
-dependencies = [
- "anyhow",
- "app-auth",
- "app-cache",
- "app-config",
- "app-core",
- "app-db",
- "app-events",
- "app-http",
- "app-jobs",
- "app-ml",
- "app-pools",
- "app-secrets",
- "app-storage",
- "app-telemetry",
- "async-trait",
- "axum",
- "chrono",
- "metrics",
- "metrics-exporter-prometheus",
- "serde",
- "serde_json",
- "tokio",
- "tower",
- "tower-http",
- "tracing",
- "utoipa",
- "utoipa-axum",
- "uuid",
-]
-
-[[package]]
 name = "schannel"
 version = "0.1.31"
 source = "registry+https://github.com/rust-lang/crates.io-index"

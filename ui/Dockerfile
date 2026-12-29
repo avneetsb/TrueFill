@@ -7,7 +7,7 @@ COPY . .
 RUN npm run build
 
 FROM alpine:3.23 AS runtime
-ARG OCI_SOURCE="https://github.com/avneetsb/rust-app-scaffold"
+ARG OCI_SOURCE="https://github.com/avneetsb/TrueFill"
 LABEL org.opencontainers.image.source="${OCI_SOURCE}" \
       org.opencontainers.image.description="React 19 + shadcn/ui Console for Solo Autonomous Software Factory" \
       org.opencontainers.image.licenses="MIT OR Apache-2.0"

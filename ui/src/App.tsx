@@ -12,9 +12,6 @@ import {
   Moon,
   Palette,
   RefreshCw,
-  // DEMO_BEGIN
-  Sparkles,
-  // DEMO_END
   Sun,
   Wand2,
   X,
@@ -24,9 +21,6 @@ import { FactoryStudioView } from "@/components/FactoryStudioView";
 import { ItemsView } from "@/components/ItemsView";
 import { JobsView } from "@/components/JobsView";
 import { StorageView } from "@/components/StorageView";
-// DEMO_BEGIN
-import { ScaffoldDemoView } from "@/components/ScaffoldDemoView";
-// DEMO_END
 // FACTORY_ANCHOR:ui_imports
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -410,11 +404,6 @@ export function App() {
             <TabsTrigger value="design">
               <Palette className="h-4 w-4" /> Design System
             </TabsTrigger>
-            {/* DEMO_BEGIN */}
-            <TabsTrigger value="demo">
-              <Sparkles className="h-4 w-4" /> Scaffold Demo
-            </TabsTrigger>
-            {/* DEMO_END */}
             <TabsTrigger value="studio">
               <Wand2 className="h-4 w-4" /> Factory Studio
             </TabsTrigger>
@@ -628,11 +617,6 @@ export function App() {
             <DesignSystemView dark={dark} onToggleDark={setDark} />
           </TabsContent>
 
-          {/* DEMO_BEGIN */}
-          <TabsContent value="demo">
-            <ScaffoldDemoView dark={dark} onToggleDark={setDark} />
-          </TabsContent>
-          {/* DEMO_END */}
 
           <TabsContent value="studio">
             <FactoryStudioView health={health} />

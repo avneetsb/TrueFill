@@ -2,7 +2,7 @@
 # For native in-DB columnar OLAP via pg_duckdb, swap base image with ghcr.io/pglayers/pglayers-full:17
 # (documented in docs/adr/0001-database-stack.md).
 FROM pgvector/pgvector:pg17
-ARG OCI_SOURCE="https://github.com/avneetsb/rust-app-scaffold"
+ARG OCI_SOURCE="https://github.com/avneetsb/TrueFill"
 LABEL org.opencontainers.image.source="${OCI_SOURCE}" \
       org.opencontainers.image.description="PostgreSQL 17 + pgvector hybrid DB for Solo Autonomous Software Factory" \
       org.opencontainers.image.licenses="MIT OR Apache-2.0"

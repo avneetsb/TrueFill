@@ -14,17 +14,6 @@
 		reverse_proxy ml-service:3001
 	}
 
-	# DEMO_BEGIN
-	handle /demo/* {
-		uri strip_prefix /demo
-		reverse_proxy scaffold-demo:3002
-	}
-
-	handle /openapi/demo.json {
-		rewrite * /openapi.json
-		reverse_proxy scaffold-demo:3002
-	}
-	# DEMO_END
 
 	handle /studio-api/* {
 		uri strip_prefix /studio-api

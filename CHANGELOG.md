@@ -4,6 +4,11 @@ All notable changes to this project are documented in this file following [Keep 
 
 ## [Unreleased]
 
+### Added & Changed (TrueFill Repository Setup & Full Specification Port)
+- **Project Identity & Demo Cleanup:** Initialized project naming (`--project truefill --owner avneetsb --repo TrueFill`), configured `.beads/config.yaml` (`issue_prefix: tf`), stripped throwaway `services/scaffold-demo` cleanly via `./scripts/remove-demo.sh --apply`, regenerated OpenAPI (`contracts/openapi/api-gateway.json`) and TypeScript DTOs (`ui/src/generated/`), and updated `Cargo.lock`.
+- **GitHub Repo-as-Code & Governance:** Configured `infra/github/repo-settings.json` for `avneetsb/TrueFill` (`is_template: false`, 20 TrueFill topics, squash-only linear history), synced all 18 labels, security/CodeQL posture, and zero-bypass rulesets (`main-strict-pr-only`, `immutable-release-tags`), and ported mixed-case repository lowercase Docker/GHCR fixes across CI/release/rollback/cleanup workflows.
+- **Complete TrueFill Documentation Port (332 Files, Zero Omissions):** Ported the entire `avneetsb/truefill-documentation` specification suite into `docs/` — 106 interlinked Markdown specs (`ARCHITECTURE.md`, `DEVELOPMENT_LIFECYCLE.md`, `ADR_RFC_INDEX.md`, 11 `pillars/` + 5 `pillars/libraries/`, 24 `components/` + 17 `components/subspecs/`, 39 `implementation_plan/` docs with 370 Beads), merged harmonized `docs/context/{PROJECT_CONTEXT,DECISION_LEDGER,PITFALLS_LEDGER}.md`, `docs/STYLE_GUIDE.md`, `docs/GLOSSARY.md`, `docs/README.md`, root `README.md`, and `docs/wiki/*`, plus the full bundled Paper UI Design Book (`docs/design/paper/`: 102 screens, 122 TSX components, `tokens.json`, `TrueFill_UI_Design_Book.pdf`).
+
 ## [1.2.3] - 2026-12-27
 
 ### Fixed (v1.2.3 — Alpine 3.23 Security-Patched Nginx UI Runtime)

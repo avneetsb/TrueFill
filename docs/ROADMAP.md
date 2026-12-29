@@ -1,8 +1,18 @@
 # Roadmap
 
-Tracking completed milestones and upcoming capabilities for the Solo Autonomous Software Factory.
+Tracking completed scaffold milestones and TrueFill's phased implementation roadmap (`Phases 0–4`, `370` Beads).
 
-## Completed (Through `v1.0.0`)
+## TrueFill Implementation Roadmap (`tf-root`)
+
+- [Master Implementation Plan (`tf-root`)](implementation_plan/README.md)
+- [Machine-Synced Bead Dependency Ledger (`370` Beads)](implementation_plan/BEAD_DEPENDENCY_LEDGER.md)
+- [Phase 0 — Scaffold Bootstrap, 22 Crates, `ARCH-01..14`, 6 Spikes & `HG-01..03`](implementation_plan/phase0/README.md)
+- [Phase 1 — Data, Bi-Temporal Rules (`2021–2026+`), Brokers, Lakehouse, C22 Screener, C23 Analytics & UI v1](implementation_plan/phase1/README.md)
+- [Phase 2 — Deterministic Kernel, OMS/RMS, Top-20 MIS Allocator, Kill Switch, 20 Chaos Drills & UI v2](implementation_plan/phase2/README.md)
+- [Phase 3 — Apple Silicon Compute, Search Registry, Strategy Discovery, Decision Ledger & UI v3](implementation_plan/phase3/README.md)
+- [Phase 4 — Strategy ML, Regime Engine, AutoFactory, Closed-Loop RL, Indian ITR Tax & UI v4 Go-Live](implementation_plan/phase4/README.md)
+
+## Completed Scaffold Foundation (Through `v1.2.3`)
 
 - [x] Pure-Rust monorepo, enforced connection pooling (`app-pools`), microservices, Docker ingress/egress, multi-agent lifecycle.
 - [x] Dynamic naming (`PROJECT_NAME` + `<SERVICE>_NAME` + `init-project.sh`), UI Console (`shadcn/ui` + AllShadcn), dark-mode default, throwaway `Scaffold Demo`.

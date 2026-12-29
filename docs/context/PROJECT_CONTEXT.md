@@ -1,57 +1,82 @@
 # Living Project Context (Single-Read Agent Orientation)
 
-> Read this file + [DECISION_LEDGER.md](DECISION_LEDGER.md) + [PITFALLS_LEDGER.md](PITFALLS_LEDGER.md) at session start before exploring files.
-> Refresh the auto-generated structural snapshot anytime with `make refresh-context` (`./scripts/refresh-context.sh`).
+> Read this file + [DECISION_LEDGER.md](DECISION_LEDGER.md) + [PITFALLS_LEDGER.md](PITFALLS_LEDGER.md) + [STYLE_GUIDE.md](../STYLE_GUIDE.md) at session start before exploring files.
+> Authoritative Spec Baseline: `106` `.md` docs · `102` Paper screens · `24` components (`C01..C23 + UI`) · `22` `crates/tf-*` · `21` `app-*` + `arch-tests` + `xtask` (`45` total workspace crates) · `7` `services/*` · `3` `bins/*` · `18` migrations (`m0007..m0024`, `120` unique tables) · `93` ADRs · `58` RFCs · `26` races (`RACE-01..RACE-26`) · `14` `ARCH-*` (`ARCH-01..ARCH-14`) · `20` C20 Chaos Drills (`D01..D20`) · `370` total beads (`298` atomic `< 5 min` tasks) · `~15 GB/yr` live / `~29 GB` 5-yr bootstrap / `<= 45 GB` cap on `256 GB` SSD · Top-20 conviction intraday MIS per broker (`Dhan=1`, `Zerodha=2`, `Fyers=3`).
 
-## Workspace Crates (`crates/*`)
+## TrueFill Domain Crates (`crates/tf-*` — 22 Crates)
+
+| Crate | Layer | Responsibility & Safety Boundary | Key Exports / Modules |
+|-------|-------|----------------------------------|-----------------------|
+| `tf-core` | Layer 0 | Zero-I/O domain primitives (`#![forbid(unsafe_code)]`) | `Price(i64)`, `Paise(i64)`, `InstrumentId`, `InstrumentKey(u64)`, `TickL5` (`256 B`, `align(128)`), `BrokerId`, `Provenance`, `OrderIntent`, `codec`, `time` (`jiff 1.1.1`) |
+| `tf-black76` | Layer 0 | Pure Black-76 option pricing math (`#![forbid(unsafe_code)]`) | `pricing`, `greeks`, `iv_solver` (Newton-Raphson + Brent), `svi`, `gex` |
+| `tf-rules` | Layer 1 | Bi-temporal market calendar, rules, 2021–2026+ corpus & CAS windows (`#![forbid(unsafe_code)]`) | `bitemporal`, `calendar`, `amo`, `fees`, `tax_rules`, `corporate_actions`, `radar`, `snapshot` (`Arc<RulesSnapshot>`), `auto_updater` (`18` sources) |
+| `tf-lakehouse` | Layer 1 | Medallion Bronze/Silver/Gold Arrow+Parquet+DataFusion (`#![forbid(unsafe_code)]`) | `bronze`, `silver`, `gold`, `bars`, `dq` (`DQ-01..07`), `asof_pit`, `datafusion`, `snapshot_hash`, `connectors`, `backup` |
+| `tf-compute` | Layer 1 | Hardware abstraction & `host_probe` scaling (`#![forbid(unsafe_code)]`) | `backend`, `host_probe`, `metal`, `amx`, `cpu_simd`, `spsc` (`SpscRing128`), `qos`, `memory_pressure`, `parity` |
+| `tf-brokers` | Layer 1 | 3 segment-locked broker adapters + 4 WS lanes (`#![forbid(unsafe_code)]`) | `traits`, `auth` (OpenBao TOTP), `l5_agg`, `reconciler`, `ws_proxy`, `adapters::{dhan,zerodha,fyers}` |
+| `tf-rms` | Layer 2 | Indian RMS, SPAN 16-scenario, Budget 2026 STT & expiry ELM (`#![forbid(unsafe_code)]`) | `span`, `collateral`, `stress`, `delivery_ramp`, `charges` (`i128 -> Paise`), `premarket_risk` |
+| `tf-oms` | Layer 2 | 11-state OMS FSM, MPP collars, Disaster SL-L, OTR guard & L5 sim (`#![forbid(unsafe_code)]`) | `fsm`, `smart`, `split`, `basket` (Hedge-First), `stp_netting`, `l5_sim`, `calibration` |
+| `tf-constraints` | Layer 2 | User risk constraints, Top-20 MIS allocator policy & anti-tilt (`#![forbid(unsafe_code)]`) | `policy`, `table` (`EffectivePolicyTable`), `anti_tilt`, `dry_run`, `mis_allocator` |
+| `tf-governance` | Layer 2 | C18 lifecycle/certs + C19 kill-switch/flatten (`#![forbid(unsafe_code)]`) | `lifecycle`, `cert` (`283 B TRUEFILL-CERT-V1`), `cusum`, `dossier`, `kill_latch`, `flatten` |
+| `tf-strategy` | Layer 2 | Shared causal features, typed `StrategyIr` & gauntlet (`#![forbid(unsafe_code)]`) | `features`, `ir`, `payoff`, `evolution`, `gauntlet` (CPCV/WFO/DSR/PBO) |
+| `tf-ml` | Layer 2 | Meta-labeling GBDT, drift monitor & safe Offline RL (`#![forbid(unsafe_code)]`) | `gbdt_fast`, `clamp`, `drift` (PSI/Brier), `triple_barrier`, `cql` (`CQL`/`IQL` + DR-OPE) |
+| `tf-position` | Layer 2 | House-Money pyramiding, scale-out & rolls (`#![forbid(unsafe_code)]`) | `spec`, `state`, `pyramid`, `scale_out`, `options_roll`, `hedge` |
+| `tf-regime` | Layer 2 | Causal HMM, BOCPD shock bypass & allocator (`#![forbid(unsafe_code)]`) | `taxonomy`, `hmm_forward`, `bocpd`, `hysteresis`, `affinity`, `allocator` |
+| `tf-ledger` | Layer 2 | C08 decision ledger + C14 search registry (`#![forbid(unsafe_code)]`) | `waterfall`, `counterfactual`, `rl_pack`, `similarity` (`vector(64)`), `postmortem`, `registry` |
+| `tf-tax` | Layer 2 | Indian ITR, cross-broker FIFO & CA pack (`#![forbid(unsafe_code)]`) | `types` (`LiveFillOnly`), `fifo`, `grandfather_112a`, `icai_turnover`, `sec44ab`, `advance_tax`, `ca_pack` |
+| `tf-screener` | Layer 2 | Autonomous Top-20 conviction intraday MIS screener (`#![forbid(unsafe_code)]`) | `scorer`, `tiers`, `budget`, `selector`, `host_lock` |
+| `tf-analytics` | Layer 2 | Zero-copy Parquet analytics & 4-stage readiness gate (`#![forbid(unsafe_code)]`) | `scanner`, `coverage`, `gaps`, `option_chain`, `feed_quality`, `readiness`, `storage_health`, `export` |
+| `tf-kernel` | Layer 3 | Single-threaded deterministic 10-stage kernel (`#![forbid(unsafe_code)]`) | `step`, `rng` (`ChaCha8`), `wal` (`TFWL` CRC32C), `replay`, `state_hash` (`blake3`) |
+| `tf-chaos` | Test-Only | Loopback chaos harness (`D01..D20`, banned from prod binaries) | `mock_broker`, `loopback_guard`, `fault_script`, `drills`, `wal_bundle` |
+| `tf-sys-apple` | FFI Leaf | **Quarantined `unsafe` #1:** Apple Silicon Metal/AMX/QoS/16 KiB pages | `PageAlignedBuffer`, `MetalDevice`, `MetalPipeline`, `AmxBlas`, `QosPin`, `MemoryPressureWatcher` |
+| `tf-shm` | FFI Leaf | **Quarantined `unsafe` #2:** POSIX SHM `/tf_kill_watchdog_v1` (`384 B`) | `ShmKillLatch` (`read_bitmap`, `trip_bit`, `write_heartbeat`, `read_heartbeat`) |
+
+## Inherited Scaffold & Tooling Crates (21 `app-*` + `arch-tests` + `xtask`)
 
 | Crate | Responsibility | Key Exports / Ports |
 |-------|---------------|---------------------|
 | `app-core` | Zero-I/O domain primitives | `AppError`, `AppResult`, `SecretString`, `RequestContext`, `PageRequest`, `HealthCheck` |
-| `app-config` | Validated layered config | `AppConfig` (defaults -> TOML -> `.env` -> OpenBao; prod rejects all 5 default dev secrets) |
-| `app-telemetry` | Async logs + OTel tracing + metrics | `init`, `LogPoolGuard`, opt-in OTLP exporter to Tempo |
-| `app-pools` | **Sole pool constructor** | `DbPool` (startup retry), `RedisPool`, `HttpClientPool` (`no_proxy`), `QueuePool` (startup retry), `AsyncTaskPool`, `WritePool<T>` |
-| `app-secrets` | OpenBao KVv2 secrets | `SecretProvider`, `OpenBaoClient`, `InMemorySecretProvider` |
-| `app-db` | SeaORM entities & transactional export helpers | `ItemRepository`, `TelemetryRow`, `insert_telemetry_batch` (tx), `format_vector_literal`, `ExportTable` |
-| `app-migrations` | Governed schema migrations | `m0001_items` .. `m0006_create_audit_logs` |
-| `app-cache` | Pooled Valkey/Redis cache | `CacheStore`, `PooledRedisCache`, `InMemoryCache` (TTL), `get_or_load_json`, `jittered_ttl`, `cache_ops_total` |
-| `app-events` | NATS JetStream event bus | `EventPublisher`, `JetStreamPublisher`, `EventEnvelope`, `subjects::dead_letter`, `RecordingPublisher` |
-| `app-http` | Shared HTTP + auto observability + shutdown | `ApiError`, `ErrorBody`, `observe_router` (body limit + security headers), `shutdown_signal` (`SIGINT`+`SIGTERM`), `render_metrics` |
-| `app-ml` | Pure-Rust ML flows | `Embedder`, `ModelRegistry`, `cosine_similarity`, optional `tensor` (`ndarray 0.17`; `burn` alias) |
-| `app-jobs` | Background & cron job engine | `JobStore` (`recover_stale_running`), `JobHandler`, `JobEngine`, `SeaOrmJobStore`, `InMemoryJobStore` |
-| `app-auth` | Single-owner auth (0 containers) | `AuthProvider`, `SingleOwnerAuth`, `AuthPrincipal`, `require_auth` (enforced on all `/api/*`) |
-| `app-storage` | Local-volume blob storage | `BlobStore`, `LocalFsBlobStore` (`blobs_data`), `InMemoryBlobStore` (S3 swap-ready) |
-| `app-notify` | Personal notifications | `Notifier`, `NtfyNotifier`, `WebhookNotifier` (HMAC), `RecordingNotifier`, `build_notifier` |
-| `app-llm` | Hexagonal LLM port | `LlmClient`, `OllamaLlmClient`, `OpenAiCompatibleLlmClient`, `AnthropicLlmClient`, `ResilientLlmClient`, `InMemoryLlmClient`, `build_llm_client` |
-| `app-io` | Portable tabular import/export | `TabularFormat`, `encode_csv`, `decode_csv`, `export_records`, `import_records`, `infer_tabular_schema` |
-| `app-audit` | Immutable audit & trash bin | `AuditStore`, `SeaOrmAuditStore`, `InMemoryAuditStore`, `AuditEntry`, `TrashRecord` |
-| `app-webhooks` | Signed webhook connectors | `sign_webhook_payload`, `verify_webhook_signature`, `WebhookDispatcher`, `PooledWebhookDispatcher`, `RecordingWebhookDispatcher` |
-| `app-resilience` | Rate limit, breaker, idempotency | `RateLimiter` (login 10/min), `CircuitBreaker`, `check_or_store_idempotency` |
-| `xtask` (`factory`) | Deterministic Software Factory CLI & lib | `anchors`, `compiler` (v3 + `uncompile`), `spec` lib exports + `verify` (v4, 12 checks), `context` (AST v4), `graph`, `patch`, `tx` (`begin --from-origin`, `pr`, `sync`, `gc`), `mcp` (**22 tools** + resources + prompts), `check-migrations` (`syn` AST), `env-sync`, `snapshot`, `undo`, `doctor`, `openapi-export`, `codegen-ts`, `validate-spec`, `generate`, `uncompile`, `scaffold-*` |
-| `arch-tests` | Executable fitness tests | **32 `syn` AST fitness tests**: hexagonal DAG, SQL-taint/`env::var`/`utoipa::path`, `env_example_covers_all_app_config_fields`, OpenBao Raft+TLS, toolchain pin sync, rulesets (`code_scanning` CodeQL + Trivy `exit-code: "1"`), `justfile`/`Makefile` parity, 22-tool MCP, 9-image GHCR `DEMO` markers, v1.2.0 pinned-tag/guardrail/healthcheck invariants & 22 behavioral evals |
-| `app-testkit` | Shared test fixtures/fakes | `test_config`, `test_ml_registry`, re-exported fakes |
+| `app-config` | Validated layered config | `AppConfig` + `infra/.env.host-auto` (`TF_HOST_PROFILE`) |
+| `app-telemetry` | Async logs + OTel tracing + metrics | `init`, `LogPoolGuard`, `build_prometheus_builder`, OTLP -> Tempo |
+| `app-pools` | **Sole pool constructor (`ARCH-05`)** | `DbPool`, `RedisPool`, `HttpClientPool` (`no_proxy` + `SsrfSafeResolver`), `QueuePool`, `AsyncTaskPool`, `WritePool<T>` |
+| `app-secrets` | OpenBao KVv2 & Transit Ed25519 secrets | `SecretProvider`, `OpenBaoClient`, `InMemorySecretProvider` |
+| `app-db` | SeaORM entities & transactional helpers | `TelemetryRow`, `insert_telemetry_batch`, `format_vector_literal`, `ExportTable` |
+| `app-migrations` | Governed SeaORM 2.0 migrations | Scaffold `m0001..m0006` + TrueFill `m0007..m0024` (`18` migrations, `120` unique tables) |
+| `app-cache` | Pooled Valkey 8.1 cache | `CacheStore`, `PooledRedisCache`, `InMemoryCache`, `get_or_load_json`, `jittered_ttl` |
+| `app-events` | NATS JetStream 2.15 event bus | `EventPublisher`, `JetStreamPublisher`, `EventEnvelope`, `subjects::dead_letter` |
+| `app-http` | Shared HTTP + auto observability + shutdown | `ApiError`, `observe_router`, `shutdown_signal`, `bootstrap_service_config`, `render_metrics` |
+| `app-ml` | Pure-Rust scaffold ML adapter | `Embedder`, `ModelRegistry`, `cosine_similarity` (`ndarray 0.17`) |
+| `app-jobs` | Extended C11 durable job/DAG/cron engine | `CheckpointCursor` (8 variants), `fenced_lease`, `cron_dsl`, `dag`, `lanes`, `touch_lease` |
+| `app-auth` | Single-owner auth + RFC 6238 TOTP | `AuthProvider`, `SingleOwnerAuth`, `require_auth_with_revocation` |
+| `app-storage` | Local-volume blob storage (`path.ancestors()` guarded) | `BlobStore`, `LocalFsBlobStore`, `InMemoryBlobStore` |
+| `app-notify` | Extended C12 alerting & redaction engine | `RedactedText`, `SecretScrubber` (8 classes), `p0_direct`, `failover`, `telegram_2way` |
+| `app-llm` | Hexagonal local/optional LLM port | `LlmClient`, `OllamaLlmClient`, `ResilientLlmClient` |
+| `app-io` | Portable tabular import/export | `TabularFormat`, `encode_csv`, `decode_csv`, `export_records`, `import_records` |
+| `app-audit` | Immutable append-only audit & trash bin | `AuditStore`, `SeaOrmAuditStore`, `InMemoryAuditStore`, `AuditEntry` |
+| `app-webhooks` | HMAC-SHA256 webhook connectors | `sign_webhook_payload`, `verify_webhook_signature`, `PooledWebhookDispatcher` |
+| `app-resilience` | Rate limit, breaker & idempotency | `RateLimiter`, `CircuitBreaker` (`CircuitProbeGuard`), `check_or_store_idempotency` |
+| `app-testkit` | Shared test fixtures & fakes | `test_config`, `test_ml_registry`, re-exported fakes |
+| `arch-tests` | Executable `syn` AST fitness suite | **32 scaffold tests + 14 TrueFill `ARCH-01..ARCH-14` invariants** |
+| `xtask` (`factory`) | Deterministic Software Factory CLI & MCP | `anchors`, `compiler`, `spec`, `verify`, `context`, `graph`, `patch`, `tx`, `mcp`, `check-migrations` |
 
-## Microservices (`services/*`)
+## Services (`services/*` — 7 Services) & Standalone Binaries (`bins/*` — 3 Binaries)
 
-- `api-gateway` (`:3000`) — Auth login/logout/me (rate-limited, `X-API-Key` + `Authorization: ApiKey`), Items CRUD (audited + soft-delete trash bin), paginated `/api/v1/items/export` (CSV/JSON/NDJSON, max 10,000 rows), `/api/v1/audit`, `/api/v1/trash`, `/api/v1/webhooks/verify` (dedicated `WEBHOOK_SIGNING_SECRET`), Jobs, Blobs, `/api/v1/alerts/webhook` (Alertmanager -> `app-notify`), `/api/v1/meta`, `/healthz`, `/readyz`, `/metrics`, `/openapi.json`
-- `event-worker` (`:9092`) — NATS JetStream consumer + DLQ routing (`event_worker_dlq_total`) + `WritePool::submit_or_return` backpressure NAK + `telemetry_events` partition pruning (`TELEMETRY_RETENTION_DAYS`) + daily `sys.purge_expired_trash` + OpenBao hydration + graceful metrics shutdown
-- `ml-service` (`:3001`) — Authenticated `/api/v1/models`, `/api/v1/embed`, `/api/v1/similarity`, `/openapi.json`, OpenBao hydration
-- `migrator` — One-shot SeaORM migration runner (`m0001..m0006`)
-- `scaffold-demo` (`:3002`, **throwaway**) — 7-step E2E runner (incl. `local-blob-storage`), background/cron job demo (graceful scheduler shutdown), demo alert toggle; remove via `./scripts/remove-demo.sh --apply`
-- `factory-control` (`:3099`, opt-in `--profile studio`) — Localhost-only interactive Factory Studio control plane (`read_only` + `tmpfs`, disabled in production, OpenBao hydration): Plain-English Doctor Checklist (`GET /api/v1/studio/doctor`), Blueprint Gallery, AI Spec Drafter (`POST /api/v1/studio/specs/draft`), structured `file_previews` (`CREATE`/`PATCH`), Time Machine scanner, stuck-job (>10m) incidents, self-heal (`retry_job`, `recover_stale_jobs`, etc.), redacted integrations status
-- `ui` (`:8080`) — React 19 + Vite + Tailwind v4 + `shadcn/ui` + `allshadcn.com` + PWA v2 shell + Owner Sign-In + production `ItemsView`/`JobsView`/`StorageView` + zero-CLI Visual Field Builder + `ErrorBoundary` + Vitest tests (`ui/src/generated/*.d.ts`)
+- `services/api-gateway` (`tf-api-gateway`, Docker `:3000`) — OpenAPI 3.1 REST, `150 ms` conflated WS proxy (`/ws/v1/market-data`), `/oob-kill/trip` proxy, C10/C16/C18/C21/C22/C23/UI APIs, `--dump-openapi`, TOTP overrides.
+- `services/event-worker` (`tf-event-worker`, Docker `:9092`) — C11 Lanes 1–2 (`07:30 IST` + hourly 18-source rules circular watcher, `08:45:00 IST` `sys.premarket_risk_derive`, `15:05/15:00/22:55 IST` hard auto-flat jobs, `16:45 IST` C22 screener, EOD compaction, `02:00 IST` `rclone crypt`, Sunday restore drill), C08, C10, C12, C13, C21.
+- `services/ml-service` (`tf-ml-service`, native `com.truefill.ml-service` / Docker `:3001`) — C05 GBDT/CQL/IQL training & shadow inference, C06 Student-t HMM fitting (`E-core + Metal/AMX` on macOS, `CpuSimdBackend` on Linux).
+- `services/migrator` (`tf-migrator`, Docker one-shot) — Runs reversible SeaORM 2.0 migrations `m0001..m0024` (`120` unique tables + `4` SQL roles).
+- `services/market-ingestor` (`tf-market-ingestor`, native `com.truefill.market-ingestor`) — C01 3-broker (`Dhan=1`, `Zerodha=2`, `Fyers=3`) 4-lane WS aggregator, Black-76 backfill, C13 Core NATS fan-out (`< 1 ms`) + Bronze `.bin.zst` writer.
+- `services/trading-engine` (`tf-trading-engine`, native `com.truefill.trading-engine`) — C09 single-threaded deterministic kernel (Live & Paper shards), `TFWL` WAL, `4×` `128 B` SPSC rings, in-process `tf-ml` GBDT, C19 SHM heartbeat writer.
+- `services/research-worker` (`tf-research-worker`, native `com.truefill.research-worker`) — C11 Lane 3 compute (`QOS_CLASS_UTILITY = 0x11`): C04 discovery, C02 sweeps, C14 dedup, C17 AutoFactory (triple-wall `ARCH-04` live-broker/cert isolated).
+- `bins/tf-watchdog` (native `com.truefill.watchdog`) — Standalone C19 OS dead-man binary (`3 s` timeout on `/tf_kill_watchdog_v1`), `127.0.0.1:9199/oob-kill/trip`, direct emergency `CANCEL_ALL`.
+- `bins/tf-cli` (alias `truefill`) — `host detect`, `portable export/import`, `archive migrate-off-gdrive`, `kill --scope global --mode flatten`, `replay bisect`, cert/CA verification.
+- `bins/tf-chaos-runner` (CI/test only, excluded from prod) — Executes all `20` C20 Chaos Drills (`D01..D20`) against loopback mocks.
+- `ui` (`truefill-ui`, Docker `:8080` unprivileged `alpine:3.23` nginx behind `truefill-ingress`) — React 19 + Vite + Tailwind v4 + `shadcn/ui` + PWA v2 (`102` approved Paper screens, zero browser trading math, zero manual custom trade bypass).
+- `services/factory-control` (`:3099`, opt-in `--profile studio`, disabled in production) — Inherited scaffold Factory Studio control plane (Doctor checklist, Blueprint Gallery, AI Spec Drafter, Time Machine).
 <!-- FACTORY_ANCHOR:context_services -->
 
-## Infrastructure Containers
+## Infrastructure Containers & Host Storage / Allocation Envelope
 
-- **Lean default:** `ingress` (Caddy 2) · `egress` (Envoy 1.40) · `db` (PostgreSQL 17 + `pgvector`) · `redis` (Valkey 8) · `nats` (JetStream 2.15) · `openbao` (MPL-2.0)
-- **Opt-in `--profile obs` (`make up-obs`):** `prometheus` · `alertmanager` · `tempo` · `grafana`
-- **Opt-in `--profile llm` (`make up-llm`):** `ollama` (`compose.llm.yaml`)
-- **Opt-in `--profile studio` (`make up-studio`):** `factory-control` (`compose.studio.yaml`, `127.0.0.1:3099`, disabled in production)
-- **Opt-in `--profile backup` (`compose.backup.yaml`):** `backup-restic` (`restic/restic:0.19.0`) & `backup-rclone` (`rclone/rclone:1.76.1`)
-- **Opt-in `--profile demo` (enabled automatically in dev `make up*`):** `scaffold-demo` (excluded in production)
-- **Zero-compile pull overlay (`compose.ghcr.yaml`):** pulls signed multi-arch `ghcr.io` images (`make up-ghcr`, `scripts/deploy-solo.sh --pull --version <tag>`)
-- **Production overlay (`compose.prod.yaml`):** OpenBao persistent Raft+TLS (`prod-config.hcl`, `init-openbao-prod.sh`), resource limits (incl. `obs`), `shm_size: 256mb` on `db`, `read_only`, `cap_drop: [ALL]`, `APP_ENV=production`, opt-in `--profile tailnet` (`tailscale`) & `--profile public` (`ingress-public` + `Caddyfile.prod`)
-- **Tooling `--profile tools`:** `tools` (`compose.tools.yaml`)
-
-All long-running services include explicit `HEALTHCHECK`, log rotation (`json-file 10m × 3`), and Rust services enforce `cap_drop: [ALL]`, `no-new-privileges:true`, `stop_grace_period: 30s`, and `blobs_data` mount where needed.
+- **Lean default (`15` core+obs containers):** `truefill-ingress` (Caddy `2.11.9-alpine`) · `truefill-egress` (Envoy `v1.40.0` static IP `:3128`) · `truefill-db` (PostgreSQL 17 + `pgvector` + `pg_duckdb` + `btree_gist`) · `truefill-redis` (Valkey `8.1-alpine`) · `truefill-nats` (JetStream `2.15-alpine`) · `truefill-openbao` (`2.7.4` KVv2 + Transit Ed25519) · `truefill-api-gateway` · `truefill-event-worker` · `truefill-migrator` · `truefill-ui` · `truefill-ml-service` (Linux CI/VPS) · `truefill-prometheus` · `truefill-grafana` · `truefill-tempo` · `truefill-alertmanager` (+ optional `--profile llm` `truefill-ollama`).
+- **Storage Envelope (`256 GB` SSD baseline):** `~15.0 GB/yr` live capture (`20` Zerodha EQ MIS `~3.2 GB/yr` + `4` Dhan Index Chains `~7.0 GB/yr` + `16` Dhan Stock F&O `~2.4 GB/yr` + `12` Fyers MCX `~2.4 GB/yr`, `~42–60 MB/trading day`, zero CAS/overnight ticks stored) + `~14.0 GB` 2021–2024 cold 1m OHLCV/Bhavcopy/EOD OI (`~3.5 GB/yr × 4`, on-the-fly Black-76 L5 = `0 GB`) = **`~29 GB` 5-yr bootstrap** (`<= 45 GB` local active cap; `< 25 MB` 5-yr rules corpus; `< 120 MB/yr` permanent PG metadata; virtualized Gold features = `0 GB` permanent).
+- **Broker Allocation Model:** Top-20 conviction intraday MIS per broker (`Dhan=1` NFO/BFO F&O, `Zerodha=2` NSE/BSE EQ, `Fyers=3` MCX COM; `<= 52` active live symbols total; zero AngelOne/Upstox active). Pre-market risk derivation runs at `08:45:00 IST`; hard auto-flat triggers at `15:05/15:00/22:55 IST` (mandatory flat `15:10/15:05/23:00 IST`).
+- **Related Indexes:** [ARCHITECTURE.md](../ARCHITECTURE.md) · [ADR_RFC_INDEX.md](../ADR_RFC_INDEX.md) · [BEAD_DEPENDENCY_LEDGER.md](../implementation_plan/BEAD_DEPENDENCY_LEDGER.md) · [DATABASE_AND_SCHEMA_DESIGN.md](../pillars/DATABASE_AND_SCHEMA_DESIGN.md) · [NAMING_AND_TOPOLOGY_REGISTRY.md](../pillars/NAMING_AND_TOPOLOGY_REGISTRY.md)
