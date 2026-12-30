@@ -141,6 +141,9 @@ undo:
 
 contracts:
 	$(FACTORY) openapi-export && $(FACTORY) codegen-ts
+	mkdir -p docs/openapi ui/src/api
+	cp -f contracts/openapi/api-gateway.json docs/openapi/truefill.v1.json
+	printf '%s\n' 'export type * from "../generated/api-gateway";' > ui/src/api/schema.d.ts
 
 validate-spec:
 	$(FACTORY) validate-spec --all

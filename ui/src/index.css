@@ -29,7 +29,103 @@
 }
 
 :root {
-  --radius: 0.625rem;
+  /* Paper Design Book — 93 canonical tokens (docs/design/paper/tokens.json) */
+  --color-bg-canvas: #0a0b0d;
+  --color-bg-chrome: #0e1014;
+  --color-bg-surface: #121418;
+  --color-bg-surface-raised: #15181e;
+  --color-bg-elevated: #181b22;
+  --color-bg-hover: #1f242e;
+  --color-bg-active: #262c38;
+  --color-bg-backdrop: rgba(5, 6, 9, 0.76);
+  --color-border-row: #1c2029;
+  --color-border-subtle: #232730;
+  --color-border-strong: #323846;
+  --color-border-focus: #3b82f6;
+  --color-text-primary: #f3f5f8;
+  --color-text-body: #d5dce6;
+  --color-text-secondary: #a0a8b8;
+  --color-text-muted: #6e7788;
+  --color-text-disabled: #4b5363;
+  --color-live: #be123c;
+  --color-live-bright: #e11d48;
+  --color-live-text: #fda4af;
+  --color-live-tint: rgba(190, 18, 60, 0.16);
+  --color-live-border: rgba(225, 29, 72, 0.45);
+  --color-paper: #1d4ed8;
+  --color-paper-bright: #3b82f6;
+  --color-info-text: #93c5fd;
+  --color-info-tint: rgba(29, 78, 216, 0.16);
+  --color-info-border: rgba(59, 130, 246, 0.45);
+  --color-profit: #10b981;
+  --color-profit-text: #6ee7b7;
+  --color-profit-tint: rgba(16, 185, 129, 0.12);
+  --color-profit-border: rgba(16, 185, 129, 0.4);
+  --color-loss: #f43f5e;
+  --color-loss-text: #fda4af;
+  --color-loss-tint: rgba(244, 63, 94, 0.14);
+  --color-loss-border: rgba(244, 63, 94, 0.42);
+  --color-warn: #f59e0b;
+  --color-warn-text: #fcd34d;
+  --color-warn-tint: rgba(245, 158, 11, 0.14);
+  --color-warn-border: rgba(245, 158, 11, 0.42);
+  --color-cb-pos: #2563eb;
+  --color-cb-pos-tint: rgba(37, 99, 235, 0.16);
+  --color-cb-neg: #ea580c;
+  --color-cb-neg-tint: rgba(234, 88, 12, 0.16);
+  --color-chart-grid: #1c2029;
+  --color-chart-series-blue: #3b82f6;
+  --color-chart-series-emerald: #10b981;
+  --color-chart-series-amber: #f59e0b;
+  --color-chart-series-violet: #8b5cf6;
+  --color-scrollbar-track: #0e1014;
+  --color-scrollbar-thumb: #323846;
+  --color-scrollbar-thumb-hover: #475569;
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --text-xs: 11px;
+  --text-sm: 12px;
+  --text-base: 13px;
+  --text-md: 15px;
+  --text-lg: 18px;
+  --text-xl: 24px;
+  --text-2xl: 32px;
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+  --tracking-tight: -0.02em;
+  --tracking-normal: 0em;
+  --tracking-wide: 0.06em;
+  --leading-tight: 16px;
+  --leading-normal: 20px;
+  --leading-relaxed: 24px;
+  --leading-display: 38px;
+  --opacity-stale: 45%;
+  --opacity-muted: 65%;
+  --breakpoint-mobile: 390px;
+  --breakpoint-tablet: 768px;
+  --breakpoint-desktop: 1440px;
+  --container-header: 56px;
+  --container-rail: 64px;
+  --container-sidebar: 220px;
+  --spacing-1: 4px;
+  --spacing-2: 8px;
+  --spacing-3: 12px;
+  --spacing-4: 16px;
+  --spacing-5: 20px;
+  --spacing-6: 24px;
+  --spacing-7: 28px;
+  --spacing-8: 32px;
+  --spacing-9: 36px;
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-full: 9999px;
+
+  /* Light theme semantic mappings */
+  --radius: 0.5rem;
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
@@ -54,27 +150,27 @@
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.195 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.195 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --destructive-foreground: oklch(0.985 0 0);
-  --success: oklch(0.69 0.16 145);
-  --warning: oklch(0.78 0.15 75);
-  --border: oklch(1 0 0 / 12%);
-  --input: oklch(1 0 0 / 16%);
-  --ring: oklch(0.556 0 0);
+  --background: var(--color-bg-canvas);
+  --foreground: var(--color-text-primary);
+  --card: var(--color-bg-surface);
+  --card-foreground: var(--color-text-primary);
+  --popover: var(--color-bg-surface-raised);
+  --popover-foreground: var(--color-text-primary);
+  --primary: var(--color-paper-bright);
+  --primary-foreground: var(--color-text-primary);
+  --secondary: var(--color-bg-elevated);
+  --secondary-foreground: var(--color-text-body);
+  --muted: var(--color-bg-elevated);
+  --muted-foreground: var(--color-text-secondary);
+  --accent: var(--color-bg-hover);
+  --accent-foreground: var(--color-text-primary);
+  --destructive: var(--color-live);
+  --destructive-foreground: var(--color-text-primary);
+  --success: var(--color-profit);
+  --warning: var(--color-warn);
+  --border: var(--color-border-subtle);
+  --input: var(--color-border-strong);
+  --ring: var(--color-border-focus);
 }
 
 @layer base {
@@ -83,13 +179,11 @@
   }
   body {
     @apply bg-background text-foreground antialiased;
-    font-family:
-      ui-sans-serif,
-      system-ui,
-      -apple-system,
-      BlinkMacSystemFont,
-      "Segoe UI",
-      Roboto,
-      sans-serif;
+    font-family: var(--font-sans);
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11", "tnum";
+  }
+  .tabular-nums {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
   }
 }

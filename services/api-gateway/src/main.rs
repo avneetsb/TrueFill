@@ -41,7 +41,7 @@ use axum::{
     Extension, Json, Router,
     extract::{ConnectInfo, Path, Query, State},
     http::{HeaderMap, HeaderValue, StatusCode, header::SET_COOKIE},
-    middleware,
+    middleware as axum_middleware,
     response::IntoResponse,
     routing::get,
 };
@@ -56,6 +56,7 @@ use utoipa::{IntoParams, OpenApi, ToSchema};
 use utoipa_axum::{router::OpenApiRouter, routes};
 use uuid::Uuid;
 
+mod middleware;
 mod routes;
 mod ws;
 // FACTORY_ANCHOR:gateway_mods
@@ -80,6 +81,11 @@ pub(crate) struct AppState {
     pub(crate) c12_dispatcher: Arc<C12Dispatcher>,
     pub(crate) telegram_handler: Arc<TelegramCommandHandler>,
     pub(crate) market_data_subs: ws::market_data::MarketDataSubRegistry,
+    pub(crate) ui_stream_hub: ws::stream::UiStreamHub,
+    pub(crate) screener: routes::screener::ScreenerGatewayState,
+    pub(crate) analytics: routes::analytics::AnalyticsGatewayState,
+    pub(crate) ws_lane_router: Arc<tf_brokers::ws_lanes::WsLaneRouter>,
+    pub(crate) brokers_phase1: routes::brokers_phase1::BrokersPhase1State,
     metrics: PrometheusHandle,
 }
 
@@ -446,6 +452,44 @@ struct AuthStatusDto {
         routes::webhooks_telegram::TelegramMessageDto,
         routes::webhooks_telegram::TelegramUpdateDto,
         routes::webhooks_telegram::TelegramWebhookReplyDto,
+        routes::screener::ScreenerFactorsDto,
+        routes::screener::ScreenerMemberDto,
+        routes::screener::ScreenerUniverseDto,
+        routes::screener::ScreenerScoreRowDto,
+        routes::screener::ScreenerScoresDto,
+        routes::screener::ScreenerRunAckDto,
+        routes::screener::PinSymbolRequest,
+        routes::screener::ScreenerPinAckDto,
+        routes::analytics::CoverageDayCellDto,
+        routes::analytics::CoverageSummaryDto,
+        routes::analytics::SymbolCoverageDto,
+        routes::analytics::AnalyticsGapDto,
+        routes::analytics::GapBackfillAckDto,
+        routes::analytics::OptionChainHealthDto,
+        routes::analytics::ReadinessStageDto,
+        routes::analytics::ReadinessGatesResponseDto,
+        routes::analytics::FeedQualityDto,
+        routes::analytics::StorageHealthDto,
+        routes::analytics::ExportReportRequest,
+        routes::analytics::AnalyticsExportReportDto,
+        routes::analytics::WsLaneHealthRowDto,
+        routes::ws_lanes::WsLaneShardSummaryDto,
+        routes::ws_lanes::WsLanesStatusDto,
+        routes::ws_lanes::RebalanceWsLanesRequest,
+        routes::ws_lanes::RebalanceWsLanesAckDto,
+        routes::storage_tiering::StorageTierBucketDto,
+        routes::storage_tiering::StorageTieringBreakdownDto,
+        routes::brokers_phase1::BrokerHealthDto,
+        routes::brokers_phase1::ReconciliationDiffDto,
+        routes::brokers_phase1::ManualAuthRequest,
+        routes::brokers_phase1::ManualAuthAckDto,
+        routes::brokers_phase1::ChainDepthLevelDto,
+        routes::brokers_phase1::OptionLegDto,
+        routes::brokers_phase1::OptionChainRowDto,
+        routes::brokers_phase1::OptionChainResponseDto,
+        routes::brokers_phase1::JobDlqItemDto,
+        routes::brokers_phase1::JobDlqReplayAckDto,
+        routes::brokers_phase1::HostStorageStatusDto,
         // FACTORY_ANCHOR:gateway_openapi_schemas
     ))
 )]
@@ -473,6 +517,11 @@ fn api_router() -> OpenApiRouter<AppState> {
         .merge(routes::rules::router())
         .merge(routes::alerts_internal::router())
         .merge(routes::webhooks_telegram::router())
+        .merge(routes::screener::router())
+        .merge(routes::analytics::router())
+        .merge(routes::ws_lanes::router())
+        .merge(routes::storage_tiering::router())
+        .merge(routes::brokers_phase1::router())
     // FACTORY_ANCHOR:gateway_routes
 }
 
@@ -492,6 +541,7 @@ fn build_app(state: AppState, auth_mw_state: AuthMiddlewareState) -> Router {
             "/ws/v1/market-data",
             get(ws::market_data::market_data_ws_handler),
         )
+        .route("/ws/v1/stream", get(ws::stream::ui_stream_ws_handler))
         .route(
             "/openapi.json",
             get({
@@ -502,7 +552,15 @@ fn build_app(state: AppState, auth_mw_state: AuthMiddlewareState) -> Router {
                 }
             }),
         )
-        .layer(middleware::from_fn_with_state(
+        .layer(axum_middleware::from_fn_with_state(
+            state.clone(),
+            crate::middleware::idempotency::enforce_idempotency_key,
+        ))
+        .layer(axum_middleware::from_fn_with_state(
+            state.clone(),
+            crate::middleware::auth::enforce_csrf_token,
+        ))
+        .layer(axum_middleware::from_fn_with_state(
             auth_mw_state,
             require_auth_with_revocation,
         ))
@@ -593,6 +651,11 @@ async fn main() -> anyhow::Result<()> {
         c12_dispatcher,
         telegram_handler,
         market_data_subs: ws::market_data::MarketDataSubRegistry::default(),
+        ui_stream_hub: ws::stream::UiStreamHub::default(),
+        screener: routes::screener::ScreenerGatewayState::default(),
+        analytics: routes::analytics::AnalyticsGatewayState::default(),
+        ws_lane_router: routes::ws_lanes::build_default_ws_lane_router(),
+        brokers_phase1: routes::brokers_phase1::BrokersPhase1State::default(),
         metrics: _log_guard.metrics.clone(),
     };
 
@@ -720,12 +783,25 @@ async fn login(
         ""
     };
     let cookie = format!(
-        "{SESSION_COOKIE_NAME}={token}; Path=/; HttpOnly; SameSite=Lax; Max-Age={}{secure}",
+        "{SESSION_COOKIE_NAME}={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age={}{secure}",
+        state.config.auth_session_ttl_secs
+    );
+    let csrf_token =
+        crate::middleware::auth::derive_csrf_token(state.config.auth_signing_key.expose(), &token);
+    let csrf_cookie = format!(
+        "{}={csrf_token}; Path=/; SameSite=Strict; Max-Age={}{secure}",
+        crate::middleware::auth::CSRF_COOKIE_NAME,
         state.config.auth_session_ttl_secs
     );
     let mut headers = HeaderMap::new();
     if let Ok(val) = HeaderValue::from_str(&cookie) {
-        headers.insert(SET_COOKIE, val);
+        headers.append(SET_COOKIE, val);
+    }
+    if let Ok(val) = HeaderValue::from_str(&csrf_cookie) {
+        headers.append(SET_COOKIE, val);
+    }
+    if let Ok(val) = HeaderValue::from_str(&csrf_token) {
+        headers.insert(crate::middleware::auth::CSRF_HEADER, val);
     }
     Ok((
         headers,
@@ -769,12 +845,29 @@ async fn logout(State(state): State<AppState>, req_headers: HeaderMap) -> impl I
     path = "/api/v1/auth/me",
     responses((status = 200, description = "Current authenticated owner", body = AuthStatusDto))
 )]
-async fn me(Extension(principal): Extension<AuthPrincipal>) -> Json<AuthStatusDto> {
-    Json(AuthStatusDto {
-        authenticated: true,
-        subject: principal.subject,
-        method: principal.method,
-    })
+async fn me(
+    State(state): State<AppState>,
+    req_headers: HeaderMap,
+    Extension(principal): Extension<AuthPrincipal>,
+) -> impl IntoResponse {
+    let mut headers = HeaderMap::new();
+    if let Some(session_token) = extract_session_token(&req_headers) {
+        let csrf = crate::middleware::auth::derive_csrf_token(
+            state.config.auth_signing_key.expose(),
+            &session_token,
+        );
+        if let Ok(val) = HeaderValue::from_str(&csrf) {
+            headers.insert(crate::middleware::auth::CSRF_HEADER, val);
+        }
+    }
+    (
+        headers,
+        Json(AuthStatusDto {
+            authenticated: true,
+            subject: principal.subject,
+            method: principal.method,
+        }),
+    )
 }
 
 #[utoipa::path(
@@ -1624,6 +1717,11 @@ mod tests {
             c12_dispatcher,
             telegram_handler,
             market_data_subs: ws::market_data::MarketDataSubRegistry::default(),
+            ui_stream_hub: ws::stream::UiStreamHub::default(),
+            screener: routes::screener::ScreenerGatewayState::default(),
+            analytics: routes::analytics::AnalyticsGatewayState::default(),
+            ws_lane_router: routes::ws_lanes::build_default_ws_lane_router(),
+            brokers_phase1: routes::brokers_phase1::BrokersPhase1State::default(),
             metrics: recorder.handle(),
         };
         TestCtx {

@@ -21,6 +21,182 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/analytics/coverage/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_coverage_summary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analytics/coverage/symbol/{instrument_key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_coverage_symbol"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analytics/export-report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["export_analytics_report"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analytics/feed-quality": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_feed_quality"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analytics/gaps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_analytics_gaps"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analytics/gaps/{gap_id}/backfill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["trigger_gap_backfill"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analytics/option-chain-health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_option_chain_health"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analytics/readiness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_readiness_gates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analytics/readiness/recompute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["recompute_readiness_gates"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analytics/storage-health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_storage_health"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analytics/ws-lane-health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_ws_lane_health"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/audit": {
         parameters: {
             query?: never;
@@ -117,6 +293,102 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/brokers/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_brokers_health"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/brokers/reconciliation/diffs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_reconciliation_diffs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/brokers/ws-lanes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_broker_ws_lanes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/brokers/ws-lanes/rebalance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["rebalance_broker_ws_lanes"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/brokers/{id}/manual-auth": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["complete_broker_manual_auth"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/instruments/chain": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_instruments_chain"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/items": {
         parameters: {
             query?: never;
@@ -175,6 +447,38 @@ export interface paths {
         get: operations["list_jobs"];
         put?: never;
         post: operations["create_job"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/dlq": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_jobs_dlq"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/dlq/{dlq_id}/replay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["replay_job_dlq"];
         delete?: never;
         options?: never;
         head?: never;
@@ -285,6 +589,118 @@ export interface paths {
             cookie?: never;
         };
         get: operations["get_rules_upcoming"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/screener/pins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["pin_screener_symbol"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/screener/pins/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["unpin_screener_symbol"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/screener/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["trigger_screener_run"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/screener/scores": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_screener_scores"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/screener/universe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_screener_universe"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/storage/tiering-breakdown": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_storage_tiering_breakdown"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/system/host-storage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_host_storage"];
         put?: never;
         post?: never;
         delete?: never;
@@ -456,6 +872,30 @@ export interface components {
             /** Format: int64 */
             window_opens_ns: number;
         };
+        /** @description Readiness & coverage audit export payload. */
+        AnalyticsExportReportDto: {
+            content: string;
+            filename: string;
+            format: string;
+            generated_at: string;
+        };
+        /** @description Classified coverage gap item (`GET /api/v1/analytics/gaps`). */
+        AnalyticsGapDto: {
+            backfill_idempotency_key: string;
+            canonical_id: string;
+            gap_class: string;
+            /** Format: int64 */
+            gap_end_ts_ns: number;
+            /** Format: uuid */
+            gap_id: string;
+            /** Format: int64 */
+            gap_start_ts_ns: number;
+            holiday_exempt: boolean;
+            /** Format: int64 */
+            instrument_key: number;
+            status: string;
+            trade_date: string;
+        };
         AuditEntryDto: {
             action: string;
             actor: string;
@@ -479,6 +919,37 @@ export interface components {
             content_base64?: string | null;
             key: string;
             size_bytes: number;
+        };
+        /** @description Live broker connectivity and cash/collateral snapshot (`i64` exact paise, zero secrets). */
+        BrokerHealthDto: {
+            /** Format: int32 */
+            active_sockets: number;
+            /** Format: int64 */
+            available_cash_paise: number;
+            /** Format: int32 */
+            broker_id: number;
+            broker_name: string;
+            /** Format: int64 */
+            collateral_paise: number;
+            /** Format: int64 */
+            heartbeat_age_ms: number;
+            manual_auth_url?: string | null;
+            /** Format: int32 */
+            p95_latency_us: number;
+            segment: string;
+            status: string;
+            updated_at: string;
+            /** Format: int64 */
+            utilized_margin_paise: number;
+        };
+        /** @description Single L5 orderbook level (`Price(i64)` in `1e-4` INR). */
+        ChainDepthLevelDto: {
+            /** Format: int32 */
+            orders: number;
+            /** Format: int64 */
+            price_1e4: number;
+            /** Format: int32 */
+            qty: number;
         };
         /** @description Upcoming circular impact report (`T-7d`, `T-3d`, `T-1d` radar). */
         CircularImpactReportDto: {
@@ -516,6 +987,32 @@ export interface components {
             trading_date_yyyymmdd: number;
             us_dst_active: boolean;
         };
+        /** @description Daily calendar heatmap cell (`0..=10_000` integer bps). */
+        CoverageDayCellDto: {
+            /** Format: int64 */
+            backfill_synth_rows: number;
+            /** Format: int64 */
+            bytes_compressed: number;
+            /** Format: int32 */
+            coverage_bps: number;
+            /** Format: int64 */
+            hist_real_rows: number;
+            /** Format: int64 */
+            live_real_rows: number;
+            trade_date: string;
+        };
+        /** @description Overall coverage summary (`GET /api/v1/analytics/coverage/summary`). */
+        CoverageSummaryDto: {
+            calendar_days: components["schemas"]["CoverageDayCellDto"][];
+            /** Format: int32 */
+            footer_scan_bytes_pct_bps: number;
+            open_actionable_gaps: number;
+            /** Format: int32 */
+            overall_coverage_bps: number;
+            total_symbols_tracked: number;
+            /** Format: int32 */
+            window_days: number;
+        };
         CreateItemRequest: {
             description?: string;
             metadata?: unknown;
@@ -541,17 +1038,43 @@ export interface components {
             /** @description True when dependency passed readiness check. */
             ok: boolean;
         };
-        /** @description Standard API error payload returned across all HTTP microservices. */
+        /** @description Unified RFC 7807 + legacy superset API error envelope returned across all HTTP microservices. */
         ErrorBody: {
-            /** @description Stable machine-readable error code. */
+            /** @description Stable machine-readable error code (e.g. `ERR_VALIDATION_FAILED`). */
             code: string;
             /**
              * Format: uuid
-             * @description Optional correlation ID for tracing logs.
+             * @description Optional UUID correlation ID for log correlation.
              */
             correlation_id?: string | null;
-            /** @description Redacted human-readable message. */
+            /** @description Detailed explanation unconditionally passed through [`SecretScrubber`] (RFC 7807 `detail`). */
+            detail: string;
+            /** @description Optional per-field validation failure map (field name -> scrubbed reason). */
+            fields?: {
+                [key: string]: string;
+            };
+            /** @description Request path or resource URI identifying the error occurrence (RFC 7807 `instance`). */
+            instance?: string | null;
+            /** @description Scrubbed human-readable summary message (backward-compatible legacy field). */
             message: string;
+            /** @description String request identifier echoed from `x-request-id`. */
+            request_id?: string | null;
+            /** @description Whether retrying the exact request later may succeed. */
+            retryable: boolean;
+            /**
+             * Format: int32
+             * @description HTTP status code matching the response status line (RFC 7807 `status`).
+             */
+            status: number;
+            /** @description Short, human-readable problem title (RFC 7807 `title`). */
+            title: string;
+            /** @description Stable problem-type URI (RFC 7807 `type`). */
+            type: string;
+        };
+        /** @description Request body for `POST /api/v1/analytics/export-report`. */
+        ExportReportRequest: {
+            /** @description Export format (`json` or `csv`). */
+            format?: string;
         };
         /** @description Statutory fee schedule row serialized with exact integer `rate_1e8`. */
         FeeEntryDto: {
@@ -564,6 +1087,33 @@ export interface components {
             source_ref: string;
             stt_exercise_base?: string | null;
         };
+        /** @description Per-broker feed quality & `Float16` saturation row (`GET /api/v1/analytics/feed-quality`). */
+        FeedQualityDto: {
+            broker_name: string;
+            /** Format: int32 */
+            decode_p50_us: number;
+            /** Format: int32 */
+            decode_p99_us: number;
+            /** Format: int32 */
+            float16_sat_count: number;
+            /** Format: int32 */
+            outlier_clamp_count: number;
+            /** Format: int32 */
+            reconnect_count: number;
+            segment: string;
+            /** Format: int32 */
+            seq_gap_count: number;
+            trade_date: string;
+        };
+        /** @description Backfill enqueue response (`POST /api/v1/analytics/gaps/{gap_id}/backfill`). */
+        GapBackfillAckDto: {
+            backfill_idempotency_key: string;
+            /** Format: uuid */
+            gap_id: string;
+            /** Format: uuid */
+            job_id: string;
+            status: string;
+        };
         /** @description Health endpoint payload. */
         HealthStatus: {
             /** @description Individual dependency readiness details. */
@@ -571,6 +1121,21 @@ export interface components {
             /** @description Service name. */
             service: string;
             /** @description Liveness/readiness status (`ok` or `degraded`). */
+            status: string;
+        };
+        /** @description Single-host NVMe free-space gauge (`GET /api/v1/system/host-storage`). */
+        HostStorageStatusDto: {
+            /** Format: int32 */
+            amber_threshold_pct_bps: number;
+            /** Format: int32 */
+            crimson_threshold_pct_bps: number;
+            host_profile: string;
+            /** Format: int64 */
+            nvme_free_bytes: number;
+            /** Format: int32 */
+            nvme_free_pct_bps: number;
+            /** Format: int64 */
+            nvme_total_bytes: number;
             status: string;
         };
         ItemDto: {
@@ -597,6 +1162,28 @@ export interface components {
             cancelled: boolean;
             /** Format: uuid */
             id: string;
+        };
+        /** @description Dead-letter queue entry for operator inspection and replay (`GET /api/v1/jobs/dlq`). */
+        JobDlqItemDto: {
+            /** Format: uuid */
+            dlq_id: string;
+            edge_policy: string;
+            error_summary: string;
+            failed_at: string;
+            job_name: string;
+            /** Format: int32 */
+            lane: number;
+            /** Format: int32 */
+            progress_pct: number;
+            replayed: boolean;
+        };
+        /** @description DLQ replay response (`POST /api/v1/jobs/dlq/{dlq_id}/replay`). */
+        JobDlqReplayAckDto: {
+            /** Format: uuid */
+            dlq_id: string;
+            /** Format: uuid */
+            new_run_id: string;
+            status: string;
         };
         JobDto: {
             /** Format: int32 */
@@ -638,6 +1225,93 @@ export interface components {
             password: string;
             username: string;
         };
+        /** @description Manual OAuth completion response. */
+        ManualAuthAckDto: {
+            /** Format: int32 */
+            broker_id: number;
+            broker_name: string;
+            status: string;
+            verified_at: string;
+        };
+        /** @description Request payload for completing manual browser OAuth (`POST /api/v1/brokers/{id}/manual-auth`). */
+        ManualAuthRequest: {
+            /** @description One-time OAuth request token copied from the broker redirect URL (never logged). */
+            request_token: string;
+        };
+        /** @description Option chain `ATM ± 10` completeness row (`GET /api/v1/analytics/option-chain-health`). */
+        OptionChainHealthDto: {
+            /** Format: int32 */
+            atm_pm10_expected: number;
+            /** Format: int32 */
+            atm_pm10_present: number;
+            /** Format: int32 */
+            crossed_book_count: number;
+            expiry_date: string;
+            /** Format: int32 */
+            iv_solver_fail_count: number;
+            /** Format: int32 */
+            missing_oi_count: number;
+            /** Format: int32 */
+            strike_coverage_bps: number;
+            trade_date: string;
+            underlying: string;
+        };
+        /** @description Full option chain snapshot (`GET /api/v1/instruments/chain`). */
+        OptionChainResponseDto: {
+            /** Format: int64 */
+            atm_strike_1e4: number;
+            exchange: string;
+            expiry: string;
+            rows: components["schemas"]["OptionChainRowDto"][];
+            /** Format: int64 */
+            spot_1e4: number;
+            underlying: string;
+            updated_at: string;
+        };
+        /** @description One strike row containing both CE and PE option legs. */
+        OptionChainRowDto: {
+            call: components["schemas"]["OptionLegDto"];
+            is_atm: boolean;
+            put: components["schemas"]["OptionLegDto"];
+            /** Format: int64 */
+            strike_1e4: number;
+        };
+        /** @description Single option side (Call or Put) with backend-computed Black-76 Greeks and L5 depth. */
+        OptionLegDto: {
+            /** Format: int64 */
+            ask_1e4: number;
+            asks: components["schemas"]["ChainDepthLevelDto"][];
+            /** Format: int64 */
+            bid_1e4: number;
+            bids: components["schemas"]["ChainDepthLevelDto"][];
+            crossed_book: boolean;
+            /** Format: int32 */
+            delta_1e4: number;
+            /** Format: int32 */
+            gamma_1e6: number;
+            /** Format: int64 */
+            gex_paise: number;
+            /** Format: int32 */
+            iv_bps: number;
+            /** Format: int64 */
+            ltp_1e4: number;
+            /** Format: int64 */
+            oi: number;
+            provenance: string;
+            /** Format: int32 */
+            theta_1e4: number;
+            /** Format: int32 */
+            vega_1e4: number;
+            /** Format: int64 */
+            volume: number;
+        };
+        /** @description Request body to add an explicit operator pin (`POST /api/v1/screener/pins`). */
+        PinSymbolRequest: {
+            /** @description Canonical instrument ID (e.g. `NSE:RELIANCE:EQ:PERP:0:EQ`). */
+            canonical_id: string;
+            /** @description Plain-English note explaining why the symbol is pinned. */
+            note?: string;
+        };
         PlatformMetaDto: {
             environment: string;
             project_name: string;
@@ -647,6 +1321,51 @@ export interface components {
         PutBlobRequest: {
             content_base64: string;
             key: string;
+        };
+        /** @description 4-stage pipeline readiness snapshot (`GET /api/v1/analytics/readiness`). */
+        ReadinessGatesResponseDto: {
+            snapshot_hash: string;
+            stages: components["schemas"]["ReadinessStageDto"][];
+        };
+        /** @description Single fail-closed readiness gate verdict. */
+        ReadinessStageDto: {
+            blocking_reasons: string[];
+            /** Format: int32 */
+            coverage_bps: number;
+            evaluated_at: string;
+            expires_at: string;
+            label: string;
+            stage: string;
+            verdict: string;
+        };
+        /** @description Atomic rebalance acknowledgment (`0` dropped `EXEC_HOT` frames). */
+        RebalanceWsLanesAckDto: {
+            /** Format: int64 */
+            dropped_exec_hot_frames: number;
+            fyers_plan_tier: string;
+            /** Format: int64 */
+            new_version: number;
+            total_assigned_symbols: number;
+        };
+        /** @description Request payload for `POST /api/v1/brokers/ws-lanes/rebalance`. */
+        RebalanceWsLanesRequest: {
+            /** @description Target Fyers subscription tier (`STANDARD` or `PRIME`). */
+            fyers_plan_tier?: string;
+        };
+        /** @description Nine-kind broker reconciliation discrepancy row. */
+        ReconciliationDiffDto: {
+            broker_name: string;
+            detected_at: string;
+            /** Format: uuid */
+            diff_id: string;
+            /** Format: int64 */
+            expected_value_paise: number;
+            kind: string;
+            /** Format: int64 */
+            observed_value_paise: number;
+            severity: string;
+            status: string;
+            symbol: string;
         };
         RestoreTrashResponse: {
             restored: boolean;
@@ -716,6 +1435,88 @@ export interface components {
             tick_size_1e4?: number | null;
             underlying: string;
         };
+        /** @description Seven-factor integer bps breakdown serialized without floating-point math. */
+        ScreenerFactorsDto: {
+            /** Format: int32 */
+            edge_probe_bps: number;
+            /** Format: int32 */
+            liquidity_turnover_bps: number;
+            /** Format: int32 */
+            margin_efficiency_bps: number;
+            /** Format: int32 */
+            option_oi_density_bps: number;
+            /** Format: int32 */
+            realized_vol_range_bps: number;
+            /** Format: int32 */
+            spread_tightness_bps: number;
+            /** Format: int32 */
+            top5_depth_resilience_bps: number;
+        };
+        /** @description Active universe member with exact integer composite score and pin status. */
+        ScreenerMemberDto: {
+            broker_segment: string;
+            canonical_id: string;
+            /** Format: int32 */
+            composite_score_bps: number;
+            /** Format: int32 */
+            dwell_days: number;
+            /** Format: int64 */
+            instrument_key: number;
+            pin_reason: string;
+            system_protected: boolean;
+            tier: string;
+        };
+        /** @description Pin/unpin response payload. */
+        ScreenerPinAckDto: {
+            canonical_id: string;
+            /** Format: int64 */
+            instrument_key: number;
+            pin_reason: string;
+            universe_hash: string;
+        };
+        /** @description Manual rerun acknowledgment (`POST /api/v1/screener/runs`). */
+        ScreenerRunAckDto: {
+            evaluated_symbols: number;
+            /** Format: uuid */
+            run_id: string;
+            tier_a_used: number;
+            tier_b_used: number;
+            tier_c_used: number;
+            universe_hash: string;
+        };
+        /** @description Scored candidate breakdown row (`GET /api/v1/screener/scores`). */
+        ScreenerScoreRowDto: {
+            canonical_id: string;
+            /** Format: int32 */
+            composite_score_bps: number;
+            disqualifier_reason?: string | null;
+            factors: components["schemas"]["ScreenerFactorsDto"];
+            /** Format: int64 */
+            instrument_key: number;
+            /** Format: int64 */
+            tie_break_hash: number;
+        };
+        /** @description Complete 7-factor score breakdown response. */
+        ScreenerScoresDto: {
+            /** Format: uuid */
+            run_id: string;
+            scores: components["schemas"]["ScreenerScoreRowDto"][];
+        };
+        /** @description Active dynamic universe snapshot (`GET /api/v1/screener/universe`). */
+        ScreenerUniverseDto: {
+            members: components["schemas"]["ScreenerMemberDto"][];
+            pinned_saturation_warn: boolean;
+            /** Format: uuid */
+            run_id: string;
+            tier_a_cap: number;
+            tier_a_used: number;
+            tier_b_cap: number;
+            tier_b_used: number;
+            tier_c_cap: number;
+            tier_c_used: number;
+            universe_hash: string;
+            updated_at: string;
+        };
         ServiceNamesDto: {
             api_gateway: string;
             event_worker: string;
@@ -742,6 +1543,76 @@ export interface components {
             snapshot_blake3_hex: string;
             /** Format: int64 */
             ts_ns: number;
+        };
+        /** @description Lakehouse & metadata storage budget breakdown (`GET /api/v1/analytics/storage-health`). */
+        StorageHealthDto: {
+            /** Format: int64 */
+            bronze_bytes: number;
+            /** Format: int64 */
+            gold_bytes: number;
+            /** Format: int64 */
+            host_cap_bytes: number;
+            /** Format: int32 */
+            nvme_free_pct_bps: number;
+            /** Format: int64 */
+            pg_metadata_bytes: number;
+            /** Format: int64 */
+            pg_metadata_target_bytes: number;
+            /** Format: int64 */
+            silver_bytes: number;
+            /** Format: int64 */
+            target_annual_bytes: number;
+            /** Format: int64 */
+            total_live_annual_bytes: number;
+        };
+        /** @description Single Storage v2 tier allocation bucket. */
+        StorageTierBucketDto: {
+            /** Format: int64 */
+            bytes_used: number;
+            c21_tax_protected: boolean;
+            compression: string;
+            retention_policy: string;
+            tier_name: string;
+        };
+        /** @description Complete Storage v2 tiering breakdown (`GET /api/v1/storage/tiering-breakdown`). */
+        StorageTieringBreakdownDto: {
+            buckets: components["schemas"]["StorageTierBucketDto"][];
+            /** Format: int32 */
+            deep_cold_zstd19_days: number;
+            /** Format: int32 */
+            outer_wing_aging_days: number;
+            /** Format: int64 */
+            pg_metadata_bytes: number;
+            /** Format: int64 */
+            pg_metadata_target_bytes: number;
+            /** Format: int32 */
+            retained_l5_atm_offset: number;
+            /** Format: int64 */
+            target_annual_bytes: number;
+            /** Format: int64 */
+            total_annual_projected_bytes: number;
+        };
+        /** @description Per-symbol coverage drilldown (`GET /api/v1/analytics/coverage/symbol/{instrument_key}`). */
+        SymbolCoverageDto: {
+            /** Format: int64 */
+            backfill_synth_rows: number;
+            /** Format: int64 */
+            bytes_compressed: number;
+            canonical_id: string;
+            /** Format: int32 */
+            captured_buckets: number;
+            /** Format: int32 */
+            coverage_bps: number;
+            /** Format: int32 */
+            expected_buckets: number;
+            /** Format: int64 */
+            hist_real_rows: number;
+            /** Format: int64 */
+            instrument_key: number;
+            layer: string;
+            /** Format: int64 */
+            live_real_rows: number;
+            tier: string;
         };
         /** @description Active Indian Income Tax rule set serialized with exact integer bps & paise. */
         TaxRulesDto: {
@@ -830,6 +1701,40 @@ export interface components {
             /** Format: int64 */
             timestamp_secs: number;
         };
+        /** @description Rolling WS lane health daily metrics (`GET /api/v1/analytics/ws-lane-health`). */
+        WsLaneHealthRowDto: {
+            broker_name: string;
+            /** Format: int64 */
+            drop_count: number;
+            /** Format: int32 */
+            failover_count: number;
+            lane: string;
+            /** Format: int32 */
+            max_failover_ms: number;
+            /** Format: int64 */
+            seq_gap_count: number;
+            /** Format: int64 */
+            shed_count: number;
+            trade_date: string;
+        };
+        /** @description Active lane shard layout summary row (`GET /api/v1/brokers/ws-lanes`). */
+        WsLaneShardSummaryDto: {
+            active_shards: number;
+            assigned_symbols: number;
+            broker_name: string;
+            headroom_symbols: number;
+            lane: string;
+            max_symbols_per_socket: number;
+            plan_tier: string;
+        };
+        /** @description Complete 4-lane WebSocket assignment snapshot. */
+        WsLanesStatusDto: {
+            fyers_plan_tier: string;
+            shards: components["schemas"]["WsLaneShardSummaryDto"][];
+            total_assigned_symbols: number;
+            /** Format: int64 */
+            version: number;
+        };
     };
     responses: never;
     parameters: never;
@@ -868,6 +1773,257 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_coverage_summary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Historical & live data coverage summary */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoverageSummaryDto"];
+                };
+            };
+        };
+    };
+    get_coverage_symbol: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Numeric InstrumentKey or canonical symbol ID */
+                instrument_key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Per-symbol Parquet coverage metrics */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SymbolCoverageDto"];
+                };
+            };
+        };
+    };
+    export_analytics_report: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExportReportRequest"];
+            };
+        };
+        responses: {
+            /** @description Exported coverage and readiness audit report */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticsExportReportDto"];
+                };
+            };
+            /** @description Unsupported export format */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_feed_quality: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Per-broker feed decode latency and numeric health */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedQualityDto"][];
+                };
+            };
+        };
+    };
+    list_analytics_gaps: {
+        parameters: {
+            query?: {
+                /** @description Optional status filter (`OPEN`, `BACKFILL_QUEUED`, `RESOLVED`, `EXEMPT`). */
+                status?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Detected historical & live data gaps */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticsGapDto"][];
+                };
+            };
+        };
+    };
+    trigger_gap_backfill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Gap UUID to backfill */
+                gap_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Idempotent historical backfill queued */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GapBackfillAckDto"];
+                };
+            };
+            /** @description Gap not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_option_chain_health: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Option chain ATM +- 10 strike completeness strip */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OptionChainHealthDto"][];
+                };
+            };
+        };
+    };
+    get_readiness_gates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Four-stage fail-closed data readiness verdicts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadinessGatesResponseDto"];
+                };
+            };
+        };
+    };
+    recompute_readiness_gates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Synchronous readiness recomputation completed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadinessGatesResponseDto"];
+                };
+            };
+        };
+    };
+    get_storage_health: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Lakehouse and Postgres metadata storage vs annual targets */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorageHealthDto"];
+                };
+            };
+        };
+    };
+    get_ws_lane_health: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Rolling daily WebSocket lane drop, shed, and failover metrics */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WsLaneHealthRowDto"][];
                 };
             };
         };
@@ -1085,6 +2241,182 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    get_brokers_health: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Live health, cash/collateral, and socket status for all 3 brokers */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrokerHealthDto"][];
+                };
+            };
+        };
+    };
+    get_reconciliation_diffs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Broker reconciliation diff table */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReconciliationDiffDto"][];
+                };
+            };
+        };
+    };
+    get_broker_ws_lanes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Active 4-lane WS routing snapshot and shard headroom */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WsLanesStatusDto"];
+                };
+            };
+        };
+    };
+    rebalance_broker_ws_lanes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RebalanceWsLanesRequest"];
+            };
+        };
+        responses: {
+            /** @description Atomic WS lane snapshot swap completed with 0 EXEC_HOT drops */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RebalanceWsLanesAckDto"];
+                };
+            };
+        };
+    };
+    complete_broker_manual_auth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Broker ID (1=Dhan, 2=Zerodha, 3=Fyers) */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManualAuthRequest"];
+            };
+        };
+        responses: {
+            /** @description Manual OAuth session accepted */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManualAuthAckDto"];
+                };
+            };
+            /** @description Empty request token */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Missing 6-digit phone code */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Invalid or replayed 6-digit phone code */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unknown broker ID */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_instruments_chain: {
+        parameters: {
+            query?: {
+                /** @description Exchange (`NSE`, `BSE`, `MCX`; defaults to `NSE`). */
+                exchange?: string | null;
+                /** @description Underlying symbol (defaults to `NIFTY`). */
+                underlying?: string | null;
+                /** @description Expiry date `YYYY-MM-DD` (defaults to `2026-12-31`). */
+                expiry?: string | null;
+                /** @description Strikes above and below ATM (`1..=120`, defaults to `10`). */
+                strikes_around_atm?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description L5 option chain with backend-computed Black-76 Greeks and provenance */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OptionChainResponseDto"];
+                };
             };
         };
     };
@@ -1324,6 +2656,58 @@ export interface operations {
             };
         };
     };
+    list_jobs_dlq: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Dead-letter queue items eligible for operator replay */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobDlqItemDto"][];
+                };
+            };
+        };
+    };
+    replay_job_dlq: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description DLQ item UUID to replay */
+                dlq_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description DLQ task re-enqueued */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobDlqReplayAckDto"];
+                };
+            };
+            /** @description DLQ item not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     cancel_job: {
         parameters: {
             query?: never;
@@ -1553,6 +2937,192 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CircularImpactReportDto"][];
+                };
+            };
+        };
+    };
+    pin_screener_symbol: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PinSymbolRequest"];
+            };
+        };
+        responses: {
+            /** @description Symbol pinned via OPERATOR_PIN */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreenerPinAckDto"];
+                };
+            };
+            /** @description Invalid symbol */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unknown symbol */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    unpin_screener_symbol: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Numeric InstrumentKey or canonical symbol ID */
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OPERATOR_PIN removed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreenerPinAckDto"];
+                };
+            };
+            /** @description Symbol not pinned */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description System-protected pin cannot be removed via UI */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    trigger_screener_run: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Manual universe scoring rerun completed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreenerRunAckDto"];
+                };
+            };
+        };
+    };
+    get_screener_scores: {
+        parameters: {
+            query?: {
+                /** @description Optional historical screener run UUID (defaults to latest active run). */
+                run_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Seven-factor integer bps score breakdown */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreenerScoresDto"];
+                };
+            };
+        };
+    };
+    get_screener_universe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Active screened universe tiers and pinned symbols */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreenerUniverseDto"];
+                };
+            };
+        };
+    };
+    get_storage_tiering_breakdown: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Storage v2 tiering breakdown vs ~14 GB/yr and <100 MB/yr targets */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorageTieringBreakdownDto"];
+                };
+            };
+        };
+    };
+    get_host_storage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Single-host disk free-space telemetry and guard thresholds */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostStorageStatusDto"];
                 };
             };
         };

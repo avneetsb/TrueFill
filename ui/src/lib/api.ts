@@ -1,8 +1,11 @@
-import type { components as ApiComponents } from "@/generated/api-gateway";
+import type { components as ApiComponents, paths as ApiPaths } from "@/api/schema";
 import type { components as MlComponents } from "@/generated/ml-service";
 import type { components as StudioComponents } from "@/generated/factory-control";
 import { encodeBlobKeyPath } from "@/lib/encoding";
 
+export type { ApiPaths };
+
+export type ErrorBody = ApiComponents["schemas"]["ErrorBody"];
 export type DependencyStatus = ApiComponents["schemas"]["DependencyStatus"];
 export type HealthStatus = ApiComponents["schemas"]["HealthStatus"];
 export type ServiceNames = ApiComponents["schemas"]["ServiceNamesDto"];
@@ -21,6 +24,43 @@ export type JobCancelResponse = ApiComponents["schemas"]["JobCancelResponse"];
 export type BlobListDto = ApiComponents["schemas"]["BlobListDto"];
 export type BlobObjectDto = ApiComponents["schemas"]["BlobObjectDto"];
 export type PutBlobRequest = ApiComponents["schemas"]["PutBlobRequest"];
+
+// Phase 1 TrueFill domain schemas
+export type CircularImpactReportDto = ApiComponents["schemas"]["CircularImpactReportDto"];
+export type ScreenerFactorsDto = ApiComponents["schemas"]["ScreenerFactorsDto"];
+export type ScreenerMemberDto = ApiComponents["schemas"]["ScreenerMemberDto"];
+export type ScreenerUniverseDto = ApiComponents["schemas"]["ScreenerUniverseDto"];
+export type ScreenerScoreRowDto = ApiComponents["schemas"]["ScreenerScoreRowDto"];
+export type ScreenerScoresDto = ApiComponents["schemas"]["ScreenerScoresDto"];
+export type ScreenerRunAckDto = ApiComponents["schemas"]["ScreenerRunAckDto"];
+export type ScreenerPinAckDto = ApiComponents["schemas"]["ScreenerPinAckDto"];
+export type CoverageDayCellDto = ApiComponents["schemas"]["CoverageDayCellDto"];
+export type CoverageSummaryDto = ApiComponents["schemas"]["CoverageSummaryDto"];
+export type SymbolCoverageDto = ApiComponents["schemas"]["SymbolCoverageDto"];
+export type AnalyticsGapDto = ApiComponents["schemas"]["AnalyticsGapDto"];
+export type GapBackfillAckDto = ApiComponents["schemas"]["GapBackfillAckDto"];
+export type OptionChainHealthDto = ApiComponents["schemas"]["OptionChainHealthDto"];
+export type ReadinessStageDto = ApiComponents["schemas"]["ReadinessStageDto"];
+export type ReadinessGatesResponseDto = ApiComponents["schemas"]["ReadinessGatesResponseDto"];
+export type FeedQualityDto = ApiComponents["schemas"]["FeedQualityDto"];
+export type StorageHealthDto = ApiComponents["schemas"]["StorageHealthDto"];
+export type AnalyticsExportReportDto = ApiComponents["schemas"]["AnalyticsExportReportDto"];
+export type WsLaneHealthRowDto = ApiComponents["schemas"]["WsLaneHealthRowDto"];
+export type WsLaneShardSummaryDto = ApiComponents["schemas"]["WsLaneShardSummaryDto"];
+export type WsLanesStatusDto = ApiComponents["schemas"]["WsLanesStatusDto"];
+export type RebalanceWsLanesAckDto = ApiComponents["schemas"]["RebalanceWsLanesAckDto"];
+export type StorageTierBucketDto = ApiComponents["schemas"]["StorageTierBucketDto"];
+export type StorageTieringBreakdownDto = ApiComponents["schemas"]["StorageTieringBreakdownDto"];
+export type BrokerHealthDto = ApiComponents["schemas"]["BrokerHealthDto"];
+export type ReconciliationDiffDto = ApiComponents["schemas"]["ReconciliationDiffDto"];
+export type ManualAuthAckDto = ApiComponents["schemas"]["ManualAuthAckDto"];
+export type ChainDepthLevelDto = ApiComponents["schemas"]["ChainDepthLevelDto"];
+export type OptionLegDto = ApiComponents["schemas"]["OptionLegDto"];
+export type OptionChainRowDto = ApiComponents["schemas"]["OptionChainRowDto"];
+export type OptionChainResponseDto = ApiComponents["schemas"]["OptionChainResponseDto"];
+export type JobDlqItemDto = ApiComponents["schemas"]["JobDlqItemDto"];
+export type JobDlqReplayAckDto = ApiComponents["schemas"]["JobDlqReplayAckDto"];
+export type HostStorageStatusDto = ApiComponents["schemas"]["HostStorageStatusDto"];
 
 export type EmbedResponse = MlComponents["schemas"]["EmbedResponse"];
 export type SimilarityResponse = MlComponents["schemas"]["SimilarityResponse"];
@@ -41,14 +81,212 @@ export type IntegrationsDto = StudioComponents["schemas"]["IntegrationsDto"];
 
 // FACTORY_ANCHOR:api_types
 
+const API_VERSION_HEADER = "x-truefill-api-version";
+const CSRF_HEADER = "x-csrf-token";
+const CSRF_COOKIE_NAME = "tf_csrf";
+const IDEMPOTENCY_KEY_HEADER = "x-idempotency-key";
+
+export type ApiVersionMismatchListener = (previousVersion: string, currentVersion: string) => void;
+
+let cachedCsrfToken: string | null = null;
+let observedApiVersion: string | null = null;
+const versionMismatchListeners = new Set<ApiVersionMismatchListener>();
+
+/** Subscribe to mid-session `X-TrueFill-Api-Version` drift alerts (`EC-UI-15`). */
+export function onApiVersionMismatch(listener: ApiVersionMismatchListener): () => void {
+  versionMismatchListeners.add(listener);
+  return () => {
+    versionMismatchListeners.delete(listener);
+  };
+}
+
+/** Explicitly update the in-memory CSRF token (never stored in localStorage/sessionStorage). */
+export function setCsrfToken(token: string | null): void {
+  cachedCsrfToken = token;
+}
+
+/** Reset module-level client state between unit tests. */
+export function resetApiClientStateForTests(): void {
+  cachedCsrfToken = null;
+  observedApiVersion = null;
+  versionMismatchListeners.clear();
+}
+
+function readCsrfFromCookie(): string | null {
+  if (typeof document === "undefined" || !document.cookie) return null;
+  for (const part of document.cookie.split(";")) {
+    const trimmed = part.trim();
+    if (trimmed.startsWith(`${CSRF_COOKIE_NAME}=`)) {
+      return decodeURIComponent(trimmed.slice(CSRF_COOKIE_NAME.length + 1));
+    }
+  }
+  return null;
+}
+
+function resolveCsrfToken(): string | null {
+  return cachedCsrfToken ?? readCsrfFromCookie();
+}
+
+function generateIdempotencyKey(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  const nowHex = BigInt(Date.now()).toString(16).padStart(12, "0");
+  return `00000000-0000-4000-8000-${nowHex}`;
+}
+
+function isMutatingMethod(method: string | undefined): boolean {
+  const m = (method ?? "GET").toUpperCase();
+  return m === "POST" || m === "PUT" || m === "PATCH" || m === "DELETE";
+}
+
+function isIdempotentEligible(method: string | undefined): boolean {
+  const m = (method ?? "GET").toUpperCase();
+  return m === "POST" || m === "PUT" || m === "PATCH";
+}
+
+/** Typed RFC 7807 `application/problem+json` error surfaced by `api.ts`. */
+export class ApiProblemError extends Error {
+  readonly status: number;
+  readonly code: string;
+  readonly title: string;
+  readonly detail: string;
+  readonly type: string;
+  readonly instance?: string | null;
+  readonly requestId?: string | null;
+  readonly retryable: boolean;
+  readonly fields: Record<string, string>;
+
+  constructor(problem: Partial<ErrorBody>, fallbackStatus: number) {
+    const detail = problem.detail ?? problem.message ?? `Request failed (${fallbackStatus})`;
+    super(detail);
+    this.name = "ApiProblemError";
+    this.status = problem.status ?? fallbackStatus;
+    this.code = problem.code ?? "ERR_UNKNOWN";
+    this.title = problem.title ?? "Request Error";
+    this.detail = detail;
+    this.type = problem.type ?? "about:blank";
+    this.instance = problem.instance;
+    this.requestId = problem.request_id ?? problem.correlation_id;
+    this.retryable = Boolean(problem.retryable);
+    this.fields = problem.fields ?? {};
+  }
+}
+
+/** Group non-negative integer digits using the Indian numbering system (`12,34,567`). */
+function groupIndianDigits(rawDigits: string): string {
+  if (rawDigits.length <= 3) return rawDigits;
+  const lastThree = rawDigits.slice(-3);
+  let rest = rawDigits.slice(0, -3);
+  const parts: string[] = [];
+  while (rest.length > 2) {
+    parts.unshift(rest.slice(-2));
+    rest = rest.slice(0, -2);
+  }
+  if (rest.length > 0) parts.unshift(rest);
+  parts.push(lastThree);
+  return parts.join(",");
+}
+
+/**
+ * Pure integer fixed-point formatter for exact paise (`i64`) -> INR (`₹1,23,456.78`).
+ * Uses `BigInt` strictly — zero floating-point division or rounding.
+ */
+export function formatPaiseInr(paise: number | bigint | string): string {
+  const val = typeof paise === "bigint" ? paise : BigInt(Math.trunc(Number(paise)));
+  const neg = val < 0n;
+  const abs = neg ? -val : val;
+  const rupees = abs / 100n;
+  const rem = (abs % 100n).toString().padStart(2, "0");
+  const grouped = groupIndianDigits(rupees.toString());
+  return `${neg ? "−" : ""}₹${grouped}.${rem}`;
+}
+
+/**
+ * Pure integer fixed-point formatter for `Price(i64)` (`1e-4` INR) -> display string.
+ * Uses `BigInt` strictly — zero floating-point math.
+ */
+export function formatPrice1e4(price1e4: number | bigint | string): string {
+  const val = typeof price1e4 === "bigint" ? price1e4 : BigInt(Math.trunc(Number(price1e4)));
+  const neg = val < 0n;
+  const abs = neg ? -val : val;
+  const whole = abs / 10_000n;
+  const frac4 = (abs % 10_000n).toString().padStart(4, "0");
+  const frac = frac4.endsWith("00") ? frac4.slice(0, 2) : frac4;
+  return `${neg ? "−" : ""}${groupIndianDigits(whole.toString())}.${frac}`;
+}
+
+/** Pure integer basis-point formatter (`9960` -> `"99.60%"`, zero float math). */
+export function formatBpsPct(bps: number | bigint): string {
+  const val = typeof bps === "bigint" ? bps : BigInt(Math.trunc(bps));
+  const neg = val < 0n;
+  const abs = neg ? -val : val;
+  const whole = abs / 100n;
+  const frac = (abs % 100n).toString().padStart(2, "0");
+  return `${neg ? "−" : ""}${whole.toString()}.${frac}%`;
+}
+
+/** Pure integer byte-size formatter (`BigInt` scaled to GB/MB/KB with zero float math). */
+export function formatStorageBytes(bytes: number | bigint): string {
+  const val = typeof bytes === "bigint" ? bytes : BigInt(Math.max(0, Math.trunc(bytes)));
+  const gbScaled = (val * 100n) / 1_000_000_000n;
+  if (gbScaled >= 100n) {
+    const whole = gbScaled / 100n;
+    const frac = (gbScaled % 100n).toString().padStart(2, "0");
+    return `${whole.toString()}.${frac} GB`;
+  }
+  const mbScaled = (val * 10n) / 1_000_000n;
+  if (mbScaled >= 10n) {
+    const whole = mbScaled / 10n;
+    const frac = (mbScaled % 10n).toString();
+    return `${whole.toString()}.${frac} MB`;
+  }
+  const kbScaled = val / 1_000n;
+  if (kbScaled >= 1n) return `${kbScaled.toString()} KB`;
+  return `${val.toString()} B`;
+}
+
+function trackResponseHeaders(res: Response): void {
+  const nextCsrf = res.headers.get(CSRF_HEADER);
+  if (nextCsrf) {
+    cachedCsrfToken = nextCsrf;
+  }
+  const apiVer = res.headers.get(API_VERSION_HEADER);
+  if (apiVer) {
+    if (observedApiVersion !== null && observedApiVersion !== apiVer) {
+      const prev = observedApiVersion;
+      observedApiVersion = apiVer;
+      versionMismatchListeners.forEach((cb) => cb(prev, apiVer));
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(
+          new CustomEvent("app:version-mismatch", {
+            detail: { previous: prev, current: apiVer },
+          }),
+        );
+      }
+    } else if (observedApiVersion === null) {
+      observedApiVersion = apiVer;
+    }
+  }
+}
+
 export async function requestJson<T>(
   url: string,
   init?: RequestInit & { timeoutMs?: number },
 ): Promise<T> {
-  const { timeoutMs = 30_000, headers: customHeaders, body, signal, ...rest } = init ?? {};
+  const { timeoutMs = 30_000, headers: customHeaders, body, signal, method, ...rest } = init ?? {};
   const headers: Record<string, string> = {};
   if (body !== undefined && body !== null) {
     headers["Content-Type"] = "application/json";
+  }
+  if (isMutatingMethod(method)) {
+    const csrf = resolveCsrfToken();
+    if (csrf) {
+      headers[CSRF_HEADER] = csrf;
+    }
+  }
+  if (isIdempotentEligible(method)) {
+    headers[IDEMPOTENCY_KEY_HEADER] = generateIdempotencyKey();
   }
   if (customHeaders) {
     new Headers(customHeaders).forEach((value, key) => {
@@ -56,15 +294,21 @@ export async function requestJson<T>(
     });
   }
   const effectiveSignal =
-    signal ?? (typeof AbortSignal !== "undefined" && "timeout" in AbortSignal ? AbortSignal.timeout(timeoutMs) : undefined);
+    signal ??
+    (typeof AbortSignal !== "undefined" && "timeout" in AbortSignal
+      ? AbortSignal.timeout(timeoutMs)
+      : undefined);
 
   const res = await fetch(url, {
     credentials: "include",
+    method,
     headers,
     body,
     signal: effectiveSignal,
     ...rest,
   });
+  trackResponseHeaders(res);
+
   if (!res.ok) {
     if (
       res.status === 401 &&
@@ -74,18 +318,45 @@ export async function requestJson<T>(
     ) {
       window.dispatchEvent(new CustomEvent("app:unauthorized"));
     }
-    let message = `Request failed (${res.status})`;
     try {
-      const errBody = (await res.json()) as { message?: string };
-      if (errBody.message) message = errBody.message;
-    } catch {
-      // keep default status message
+      const errBody = (await res.json()) as Partial<ErrorBody>;
+      throw new ApiProblemError(errBody, res.status);
+    } catch (parseErr) {
+      if (parseErr instanceof ApiProblemError) throw parseErr;
+      throw new ApiProblemError({ message: `Request failed (${res.status})` }, res.status);
     }
-    throw new Error(message);
   }
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
 }
+
+/** OpenAPI-typed client helper over `ApiPaths` generated from `services/api-gateway`. */
+export function createApiClient(baseUrl = "") {
+  return {
+    get: <P extends keyof ApiPaths & string, T = unknown>(path: P, query?: string): Promise<T> =>
+      requestJson<T>(`${baseUrl}${path}${query ? `?${query}` : ""}`),
+    post: <P extends keyof ApiPaths & string, T = unknown>(
+      path: P,
+      body?: unknown,
+      extraHeaders?: Record<string, string>,
+    ): Promise<T> =>
+      requestJson<T>(`${baseUrl}${path}`, {
+        method: "POST",
+        body: body !== undefined ? JSON.stringify(body) : undefined,
+        headers: extraHeaders,
+      }),
+    del: <P extends keyof ApiPaths & string, T = unknown>(
+      path: P,
+      extraHeaders?: Record<string, string>,
+    ): Promise<T> =>
+      requestJson<T>(`${baseUrl}${path}`, {
+        method: "DELETE",
+        headers: extraHeaders,
+      }),
+  };
+}
+
+export const apiClient = createApiClient();
 
 export const api = {
   login: (username: string, password: string) =>
@@ -98,6 +369,7 @@ export const api = {
   meta: () => requestJson<PlatformMeta>("/api/v1/meta"),
   readyz: async (): Promise<HealthStatus> => {
     const res = await fetch("/readyz", { credentials: "include" });
+    trackResponseHeaders(res);
     try {
       const body = (await res.json()) as HealthStatus;
       if (body && typeof body.status === "string" && Array.isArray(body.checks)) {
@@ -111,6 +383,104 @@ export const api = {
     }
     throw new Error("Invalid readiness response payload");
   },
+
+  // Phase 1 Broker Feed Health, Option Chain, Circular Radar, Jobs DLQ & Host Storage
+  brokersHealth: () => requestJson<BrokerHealthDto[]>("/api/v1/brokers/health"),
+  brokerReconciliationDiffs: () =>
+    requestJson<ReconciliationDiffDto[]>("/api/v1/brokers/reconciliation/diffs"),
+  completeBrokerManualAuth: (brokerId: number, requestToken: string, phoneCode: string) =>
+    requestJson<ManualAuthAckDto>(`/api/v1/brokers/${brokerId}/manual-auth`, {
+      method: "POST",
+      headers: { "x-totp-code": phoneCode },
+      body: JSON.stringify({ request_token: requestToken }),
+    }),
+  optionChain: (params: {
+    exchange?: string;
+    underlying?: string;
+    expiry?: string;
+    strikesAroundAtm?: number;
+  }) => {
+    const q = new URLSearchParams();
+    if (params.exchange) q.set("exchange", params.exchange);
+    if (params.underlying) q.set("underlying", params.underlying);
+    if (params.expiry) q.set("expiry", params.expiry);
+    if (params.strikesAroundAtm !== undefined) {
+      q.set("strikes_around_atm", String(params.strikesAroundAtm));
+    }
+    return requestJson<OptionChainResponseDto>(`/api/v1/instruments/chain?${q.toString()}`);
+  },
+  rulesUpcoming: (horizonDays = 30) =>
+    requestJson<CircularImpactReportDto[]>(
+      `/api/v1/rules/upcoming?horizon_days=${encodeURIComponent(String(horizonDays))}`,
+    ),
+  listJobsDlq: () => requestJson<JobDlqItemDto[]>("/api/v1/jobs/dlq"),
+  replayJobDlq: (dlqId: string) =>
+    requestJson<JobDlqReplayAckDto>(`/api/v1/jobs/dlq/${encodeURIComponent(dlqId)}/replay`, {
+      method: "POST",
+    }),
+  hostStorage: () => requestJson<HostStorageStatusDto>("/api/v1/system/host-storage"),
+
+  // Phase 1 Symbol Picker (Screener)
+  screenerUniverse: () => requestJson<ScreenerUniverseDto>("/api/v1/screener/universe"),
+  screenerScores: (runId?: string) =>
+    requestJson<ScreenerScoresDto>(
+      runId ? `/api/v1/screener/scores?run_id=${encodeURIComponent(runId)}` : "/api/v1/screener/scores",
+    ),
+  triggerScreenerRun: () =>
+    requestJson<ScreenerRunAckDto>("/api/v1/screener/runs", { method: "POST" }),
+  pinScreenerSymbol: (canonicalId: string, note = "") =>
+    requestJson<ScreenerPinAckDto>("/api/v1/screener/pins", {
+      method: "POST",
+      body: JSON.stringify({ canonical_id: canonicalId, note }),
+    }),
+  unpinScreenerSymbol: (instrumentKey: number | string) =>
+    requestJson<ScreenerPinAckDto>(
+      `/api/v1/screener/pins/${encodeURIComponent(String(instrumentKey))}`,
+      { method: "DELETE" },
+    ),
+
+  // Phase 1 Data Analytics (View 13), WS Lanes & Storage Tiering
+  analyticsCoverageSummary: () =>
+    requestJson<CoverageSummaryDto>("/api/v1/analytics/coverage/summary"),
+  analyticsCoverageSymbol: (instrumentKey: string | number) =>
+    requestJson<SymbolCoverageDto>(
+      `/api/v1/analytics/coverage/symbol/${encodeURIComponent(String(instrumentKey))}`,
+    ),
+  analyticsGaps: (status?: string) =>
+    requestJson<AnalyticsGapDto[]>(
+      status ? `/api/v1/analytics/gaps?status=${encodeURIComponent(status)}` : "/api/v1/analytics/gaps",
+    ),
+  triggerGapBackfill: (gapId: string) =>
+    requestJson<GapBackfillAckDto>(
+      `/api/v1/analytics/gaps/${encodeURIComponent(gapId)}/backfill`,
+      { method: "POST" },
+    ),
+  analyticsOptionChainHealth: () =>
+    requestJson<OptionChainHealthDto[]>("/api/v1/analytics/option-chain-health"),
+  analyticsReadiness: () => requestJson<ReadinessGatesResponseDto>("/api/v1/analytics/readiness"),
+  recomputeAnalyticsReadiness: () =>
+    requestJson<ReadinessGatesResponseDto>("/api/v1/analytics/readiness/recompute", {
+      method: "POST",
+    }),
+  analyticsFeedQuality: () => requestJson<FeedQualityDto[]>("/api/v1/analytics/feed-quality"),
+  analyticsStorageHealth: () => requestJson<StorageHealthDto>("/api/v1/analytics/storage-health"),
+  exportAnalyticsReport: (format: "json" | "csv") =>
+    requestJson<AnalyticsExportReportDto>("/api/v1/analytics/export-report", {
+      method: "POST",
+      body: JSON.stringify({ format }),
+    }),
+  analyticsWsLaneHealth: () =>
+    requestJson<WsLaneHealthRowDto[]>("/api/v1/analytics/ws-lane-health"),
+  brokerWsLanes: () => requestJson<WsLanesStatusDto>("/api/v1/brokers/ws-lanes"),
+  rebalanceBrokerWsLanes: (fyersPlanTier: "STANDARD" | "PRIME") =>
+    requestJson<RebalanceWsLanesAckDto>("/api/v1/brokers/ws-lanes/rebalance", {
+      method: "POST",
+      body: JSON.stringify({ fyers_plan_tier: fyersPlanTier }),
+    }),
+  storageTieringBreakdown: () =>
+    requestJson<StorageTieringBreakdownDto>("/api/v1/storage/tiering-breakdown"),
+
+  // Core platform endpoints
   listItems: (page = 1, perPage = 20) =>
     requestJson<ItemPageDto>(`/api/v1/items?page=${page}&per_page=${perPage}`),
   createItem: (payload: CreateItemRequest) =>
@@ -124,6 +494,7 @@ export const api = {
     requestJson<void>(`/api/v1/items/${encodeURIComponent(id)}`, { method: "DELETE" }),
   exportItems: async (format: "csv" | "json" | "ndjson") => {
     const res = await fetch(`/api/v1/items/export?format=${format}`, { credentials: "include" });
+    trackResponseHeaders(res);
     if (!res.ok) {
       throw new Error(`Export failed (${res.status})`);
     }

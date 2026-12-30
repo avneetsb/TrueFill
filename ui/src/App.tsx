@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   Activity,
+  BarChart3,
   Box,
   Brain,
   Clock,
+  Compass,
   Database,
   FileCode2,
   HardDrive,
+  Layers,
   Lock,
   LogOut,
   Moon,
@@ -14,6 +17,7 @@ import {
   RefreshCw,
   Sun,
   Wand2,
+  Wifi,
   X,
 } from "lucide-react";
 import { DesignSystemView } from "@/components/DesignSystemView";
@@ -21,6 +25,11 @@ import { FactoryStudioView } from "@/components/FactoryStudioView";
 import { ItemsView } from "@/components/ItemsView";
 import { JobsView } from "@/components/JobsView";
 import { StorageView } from "@/components/StorageView";
+import { BrokerFeedHealth } from "@/views/BrokerFeedHealth";
+import { DataAnalytics } from "@/views/DataAnalytics";
+import { JobsPipeline } from "@/views/JobsPipeline";
+import { L5OptionChain } from "@/views/L5OptionChain";
+import { ScreenerUniverse } from "@/views/ScreenerUniverse";
 // FACTORY_ANCHOR:ui_imports
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -386,6 +395,21 @@ export function App() {
             <TabsTrigger value="overview">
               <Activity className="h-4 w-4" /> Overview
             </TabsTrigger>
+            <TabsTrigger value="brokers">
+              <Wifi className="h-4 w-4" /> Broker Health
+            </TabsTrigger>
+            <TabsTrigger value="chain">
+              <Layers className="h-4 w-4" /> Option Chain
+            </TabsTrigger>
+            <TabsTrigger value="pipeline">
+              <Clock className="h-4 w-4" /> Daily Tasks &amp; Storage
+            </TabsTrigger>
+            <TabsTrigger value="screener">
+              <Compass className="h-4 w-4" /> Symbol Picker
+            </TabsTrigger>
+            <TabsTrigger value="analytics">
+              <BarChart3 className="h-4 w-4" /> Data Analytics
+            </TabsTrigger>
             <TabsTrigger value="items">
               <Database className="h-4 w-4" /> Items ({totalItems})
             </TabsTrigger>
@@ -489,6 +513,26 @@ export function App() {
                 </CardContent>
               </Card>
             </div>
+          </TabsContent>
+
+          <TabsContent value="brokers">
+            <BrokerFeedHealth onError={setError} onNotify={notify} />
+          </TabsContent>
+
+          <TabsContent value="chain">
+            <L5OptionChain onError={setError} />
+          </TabsContent>
+
+          <TabsContent value="pipeline">
+            <JobsPipeline onError={setError} onNotify={notify} />
+          </TabsContent>
+
+          <TabsContent value="screener">
+            <ScreenerUniverse onError={setError} onNotify={notify} />
+          </TabsContent>
+
+          <TabsContent value="analytics">
+            <DataAnalytics onError={setError} onNotify={notify} />
           </TabsContent>
 
           <TabsContent value="items">
