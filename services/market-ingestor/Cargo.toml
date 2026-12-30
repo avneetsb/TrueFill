@@ -1,0 +1,34 @@
+[package]
+name = "tf-market-ingestor"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[[bin]]
+name = "tf-market-ingestor"
+path = "src/main.rs"
+
+[dependencies]
+app-core.workspace = true
+app-events.workspace = true
+app-http.workspace = true
+app-pools.workspace = true
+app-telemetry.workspace = true
+axum.workspace = true
+chrono.workspace = true
+metrics.workspace = true
+rtrb.workspace = true
+sea-orm.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tf-brokers = { path = "../../crates/tf-brokers" }
+tf-core = { path = "../../crates/tf-core" }
+tf-rules = { path = "../../crates/tf-rules" }
+tokio.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+
+[lints]
+workspace = true

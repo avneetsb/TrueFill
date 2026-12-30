@@ -3244,6 +3244,8 @@ dependencies = [
  "metrics",
  "sea-orm",
  "serde_json",
+ "tf-brokers",
+ "tf-core",
  "tf-rules",
  "tokio",
  "tracing",
@@ -7561,16 +7563,32 @@ dependencies = [
 name = "tf-brokers"
 version = "0.1.0"
 dependencies = [
+ "app-core",
+ "app-notify",
+ "app-pools",
+ "arc-swap",
+ "async-trait",
+ "blake3",
+ "chrono",
  "dhat",
  "flate2",
  "futures",
+ "metrics",
  "prost",
  "quick-xml",
+ "rand_chacha 0.10.1",
+ "rtrb",
+ "serde",
+ "serde_json",
+ "tf-black76",
  "tf-core",
  "thiserror 2.0.27",
  "tokio",
  "tokio-tungstenite 0.30.0",
  "totp-rs",
+ "tracing",
+ "uuid",
+ "wiremock",
  "zip",
 ]
 
@@ -7645,6 +7663,30 @@ dependencies = [
 [[package]]
 name = "tf-ledger"
 version = "0.1.0"
+
+[[package]]
+name = "tf-market-ingestor"
+version = "0.1.0"
+dependencies = [
+ "app-core",
+ "app-events",
+ "app-http",
+ "app-pools",
+ "app-telemetry",
+ "axum",
+ "chrono",
+ "metrics",
+ "rtrb",
+ "sea-orm",
+ "serde",
+ "serde_json",
+ "tf-brokers",
+ "tf-core",
+ "tf-rules",
+ "tokio",
+ "tracing",
+ "uuid",
+]
 
 [[package]]
 name = "tf-ml"

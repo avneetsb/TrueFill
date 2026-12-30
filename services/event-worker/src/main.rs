@@ -21,6 +21,7 @@ use std::time::Duration;
 use tokio::net::TcpListener;
 
 mod dags;
+mod jobs;
 
 struct PendingEvent {
     row: TelemetryRow,
@@ -592,6 +593,9 @@ async fn main() -> anyhow::Result<()> {
     }));
     job_registry.register(Arc::new(
         dags::pre_market::PreMarketReadinessDagHandler::default(),
+    ));
+    job_registry.register(Arc::new(
+        jobs::hist_backfill::HistBackfillJobHandler::default(),
     ));
     // FACTORY_ANCHOR:worker_job_registrations
     let job_store = Arc::new(SeaOrmJobStore::new(db.clone()));
