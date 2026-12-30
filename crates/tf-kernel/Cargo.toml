@@ -6,5 +6,10 @@ rust-version.workspace = true
 license.workspace = true
 publish = false
 
+[dependencies]
+blake3.workspace = true
+rand_chacha.workspace = true
+smallvec.workspace = true
+
 [lints]
 workspace = true

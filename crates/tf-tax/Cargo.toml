@@ -6,5 +6,10 @@ rust-version.workspace = true
 license.workspace = true
 publish = false
 
+[dependencies]
+csv.workspace = true
+rust_xlsxwriter.workspace = true
+zip.workspace = true
+
 [lints]
 workspace = true

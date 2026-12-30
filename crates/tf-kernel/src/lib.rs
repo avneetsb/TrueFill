@@ -1,6 +1,10 @@
 #![forbid(unsafe_code)]
 //! TrueFill unified deterministic execution kernel, WAL, and BLAKE3 state hash.
 
+use blake3 as _;
+use rand_chacha as _;
+use smallvec as _;
+
 /// Returns the canonical crate identifier.
 #[must_use]
 pub const fn crate_name() -> &'static str {

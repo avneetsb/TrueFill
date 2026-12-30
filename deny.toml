@@ -41,7 +41,7 @@ highlight = "all"
 deny = [
     { name = "burn-tch", reason = "C++ libtorch FFI + zip 0.6.6 dependency conflict; use pure-Rust candle-core/candle-nn + forust-ml" },
     { name = "burn-flex", reason = "Transitive gemm-f16 ARM64 inline-asm breakage on Apple Silicon; use faer + objc2-metal" },
-    { name = "gemm-f16", reason = "Broken ARM64 fp16 inline assembly under Edition 2024 toolchain; use faer 0.21.6" },
+    { name = "gemm-f16", version = "<0.19.0", reason = "Broken ARM64 fp16 inline assembly in <0.19 (burn-flex); stable non-nightly >=0.19.0 verified via candle-core 0.11.1 -> gemm 0.19.0" },
     { name = "ort", reason = "ONNX Runtime C++ binary download prohibited; zero non-Rust ML runtimes allowed" },
     { name = "openssl-sys", reason = "C OpenSSL banned; all TLS uses pure-Rust rustls" },
     { name = "pyo3", reason = "Zero Python runtime/bridge permitted in TrueFill workspace" },

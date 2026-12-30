@@ -1,6 +1,8 @@
 #![forbid(unsafe_code)]
 //! TrueFill test-only loopback chaos drills and mock broker harness.
 
+use wiremock as _;
+
 /// Returns the canonical crate identifier.
 #[must_use]
 pub const fn crate_name() -> &'static str {
