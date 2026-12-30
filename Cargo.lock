@@ -194,8 +194,10 @@ dependencies = [
  "tf-analytics",
  "tf-black76",
  "tf-brokers",
+ "tf-constraints",
  "tf-core",
  "tf-lakehouse",
+ "tf-oms",
  "tf-rules",
  "tf-screener",
  "tokio",
@@ -3257,6 +3259,7 @@ dependencies = [
  "tf-brokers",
  "tf-core",
  "tf-lakehouse",
+ "tf-rms",
  "tf-rules",
  "tf-screener",
  "tokio",
@@ -7658,6 +7661,15 @@ dependencies = [
 [[package]]
 name = "tf-constraints"
 version = "0.1.0"
+dependencies = [
+ "blake3",
+ "criterion",
+ "proptest",
+ "serde",
+ "serde_json",
+ "tf-core",
+ "thiserror 2.0.27",
+]
 
 [[package]]
 name = "tf-core"
@@ -7776,6 +7788,20 @@ dependencies = [
 [[package]]
 name = "tf-oms"
 version = "0.1.0"
+dependencies = [
+ "blake3",
+ "criterion",
+ "hmac",
+ "proptest",
+ "rand_chacha 0.10.1",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "subtle",
+ "tf-core",
+ "tf-rules",
+ "thiserror 2.0.27",
+]
 
 [[package]]
 name = "tf-position"
@@ -7788,6 +7814,19 @@ version = "0.1.0"
 [[package]]
 name = "tf-rms"
 version = "0.1.0"
+dependencies = [
+ "blake3",
+ "proptest",
+ "quick-xml",
+ "rand_chacha 0.10.1",
+ "serde",
+ "sha2 0.11.3",
+ "tf-black76",
+ "tf-core",
+ "tf-rules",
+ "thiserror 2.0.27",
+ "zip",
+]
 
 [[package]]
 name = "tf-rules"

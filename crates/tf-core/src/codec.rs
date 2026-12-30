@@ -174,6 +174,19 @@ impl FromStr for BrokerTag18 {
     }
 }
 
+impl Serialize for BrokerTag18 {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.as_str())
+    }
+}
+
+impl<'de> Deserialize<'de> for BrokerTag18 {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let s = String::deserialize(deserializer)?;
+        s.parse().map_err(serde::de::Error::custom)
+    }
+}
+
 /// Encode a canonical 22-char `ClientOrderId` into an 18-char `BrokerTag18`.
 #[must_use]
 pub fn encode_broker_tag(id: &ClientOrderId) -> BrokerTag18 {

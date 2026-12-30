@@ -31,6 +31,7 @@ tf-analytics = { path = "../../crates/tf-analytics" }
 tf-brokers = { path = "../../crates/tf-brokers" }
 tf-core = { path = "../../crates/tf-core" }
 tf-lakehouse = { path = "../../crates/tf-lakehouse" }
+tf-rms = { path = "../../crates/tf-rms" }
 tf-rules = { path = "../../crates/tf-rules" }
 tf-screener = { path = "../../crates/tf-screener" }
 tokio.workspace = true

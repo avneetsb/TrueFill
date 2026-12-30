@@ -376,6 +376,7 @@ pub async fn require_auth_with_revocation(
     if !path.starts_with("/api/")
         || path == "/api/v1/auth/login"
         || path == "/api/v1/webhooks/telegram"
+        || path.starts_with("/api/v1/webhooks/oms/")
     {
         return Ok(next.run(req).await);
     }
@@ -442,6 +443,7 @@ pub async fn require_auth(
     if !path.starts_with("/api/")
         || path == "/api/v1/auth/login"
         || path == "/api/v1/webhooks/telegram"
+        || path.starts_with("/api/v1/webhooks/oms/")
     {
         return Ok(next.run(req).await);
     }

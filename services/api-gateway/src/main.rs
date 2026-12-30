@@ -86,7 +86,21 @@ pub(crate) struct AppState {
     pub(crate) analytics: routes::analytics::AnalyticsGatewayState,
     pub(crate) ws_lane_router: Arc<tf_brokers::ws_lanes::WsLaneRouter>,
     pub(crate) brokers_phase1: routes::brokers_phase1::BrokersPhase1State,
+    pub(crate) oms: api_gateway::oms::OmsGatewayState,
+    pub(crate) policies: api_gateway::policies::PoliciesGatewayState,
     metrics: PrometheusHandle,
+}
+
+impl axum::extract::FromRef<AppState> for api_gateway::oms::OmsGatewayState {
+    fn from_ref(input: &AppState) -> Self {
+        input.oms.clone()
+    }
+}
+
+impl axum::extract::FromRef<AppState> for api_gateway::policies::PoliciesGatewayState {
+    fn from_ref(input: &AppState) -> Self {
+        input.policies.clone()
+    }
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
@@ -490,6 +504,21 @@ struct AuthStatusDto {
         routes::brokers_phase1::JobDlqItemDto,
         routes::brokers_phase1::JobDlqReplayAckDto,
         routes::brokers_phase1::HostStorageStatusDto,
+        api_gateway::oms::OmsWebhookPayloadDto,
+        api_gateway::oms::OmsWebhookAckDto,
+        api_gateway::oms::PendingApprovalOrderDto,
+        api_gateway::oms::ApprovalDecisionRequestDto,
+        api_gateway::oms::ApprovalDecisionAckDto,
+        api_gateway::policies::ActivePolicyResponseDto,
+        api_gateway::policies::PolicyRuntimeStateDto,
+        api_gateway::policies::PolicyDryRunRequestDto,
+        api_gateway::policies::LooseningViolationDto,
+        api_gateway::policies::LooseningReportDto,
+        api_gateway::policies::ShadowedRuleWarningDto,
+        api_gateway::policies::ImpactedDecisionDto,
+        api_gateway::policies::PolicyDryRunReportDto,
+        api_gateway::policies::ActivatePolicyRequestDto,
+        api_gateway::policies::ActivatePolicyAckDto,
         // FACTORY_ANCHOR:gateway_openapi_schemas
     ))
 )]
@@ -522,6 +551,8 @@ fn api_router() -> OpenApiRouter<AppState> {
         .merge(routes::ws_lanes::router())
         .merge(routes::storage_tiering::router())
         .merge(routes::brokers_phase1::router())
+        .merge(api_gateway::oms::router())
+        .merge(api_gateway::policies::router())
     // FACTORY_ANCHOR:gateway_routes
 }
 
@@ -632,13 +663,27 @@ async fn main() -> anyhow::Result<()> {
         Arc::clone(&audit),
         Some(Arc::clone(&c12_dispatcher)),
     ));
+    let events: Arc<dyn EventPublisher> = Arc::new(publisher);
+    let oms_state = api_gateway::oms::OmsGatewayState::new(
+        Arc::clone(&config),
+        Arc::clone(&cache),
+        Arc::clone(&audit),
+    );
+    let policies_state = api_gateway::policies::PoliciesGatewayState::new(
+        Arc::clone(&config),
+        Arc::clone(&cache),
+        Arc::clone(&events),
+        Arc::clone(&audit),
+        Arc::clone(&rules),
+        Arc::clone(&c12_dispatcher),
+    );
     let state = AppState {
         config: Arc::clone(&config),
         auth: concrete_auth,
         items: ItemRepository::new(db.clone()),
         db,
         cache,
-        events: Arc::new(publisher),
+        events,
         http,
         notifier,
         audit,
@@ -656,6 +701,8 @@ async fn main() -> anyhow::Result<()> {
         analytics: routes::analytics::AnalyticsGatewayState::default(),
         ws_lane_router: routes::ws_lanes::build_default_ws_lane_router(),
         brokers_phase1: routes::brokers_phase1::BrokersPhase1State::default(),
+        oms: oms_state,
+        policies: policies_state,
         metrics: _log_guard.metrics.clone(),
     };
 
@@ -1698,22 +1745,38 @@ mod tests {
             audit.clone(),
             Some(Arc::clone(&c12_dispatcher)),
         ));
+        let events: Arc<dyn EventPublisher> = Arc::new(RecordingPublisher::default());
+        let audit_dyn: Arc<dyn AuditStore> = audit.clone();
+        let rules = Arc::new(tf_rules::RulesSnapshotHandle::new(rules_snapshot));
+        let oms_state = api_gateway::oms::OmsGatewayState::new(
+            Arc::clone(&cfg),
+            Arc::clone(&cache),
+            Arc::clone(&audit_dyn),
+        );
+        let policies_state = api_gateway::policies::PoliciesGatewayState::new(
+            Arc::clone(&cfg),
+            Arc::clone(&cache),
+            Arc::clone(&events),
+            Arc::clone(&audit_dyn),
+            Arc::clone(&rules),
+            Arc::clone(&c12_dispatcher),
+        );
         let state = AppState {
             config: Arc::clone(&cfg),
             auth: concrete_auth,
             items: ItemRepository::new(db.clone()),
             db,
             cache,
-            events: Arc::new(RecordingPublisher::default()),
+            events,
             http,
             notifier: notifier.clone(),
-            audit: audit.clone(),
+            audit: audit_dyn,
             jobs,
             job_store,
             storage: Arc::new(InMemoryBlobStore::default()),
             login_limiter: RateLimiter::new(10, std::time::Duration::from_secs(60)),
             async_pool,
-            rules: Arc::new(tf_rules::RulesSnapshotHandle::new(rules_snapshot)),
+            rules,
             c12_dispatcher,
             telegram_handler,
             market_data_subs: ws::market_data::MarketDataSubRegistry::default(),
@@ -1722,6 +1785,8 @@ mod tests {
             analytics: routes::analytics::AnalyticsGatewayState::default(),
             ws_lane_router: routes::ws_lanes::build_default_ws_lane_router(),
             brokers_phase1: routes::brokers_phase1::BrokersPhase1State::default(),
+            oms: oms_state,
+            policies: policies_state,
             metrics: recorder.handle(),
         };
         TestCtx {
