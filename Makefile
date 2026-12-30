@@ -7,7 +7,8 @@ FACTORY := $(shell if command -v cargo >/dev/null 2>&1; then echo "cargo factory
         fmt clippy test test-integration load-smoke deny check arch docs bench benchmark-models export-db backup restore restore-drill deploy-solo doctor-prod \
         env-sync verify graph doctor snapshot undo contracts refresh-context visual-qa \
         validate-spec generate mcp tx-status tx-pr tx-sync tx-gc check-migrations new-app-instance \
-        codegraph-init codegraph-status beads-ready beads-prime shell ui-check remove-demo
+        codegraph-init codegraph-status beads-ready beads-prime shell ui-check remove-demo \
+        host-detect native-build native-up native-down chaos parity release-gate
 
 help:
 	@echo "Container-first targets (only Docker required on host):"
@@ -242,3 +243,40 @@ beads-prime:
 
 shell:
 	$(TOOLS) bash
+
+host-detect:
+	cargo run --release -p tf-cli -- host detect --out infra/.env.host-auto
+
+native-build:
+	RUSTFLAGS="-C target-cpu=native" cargo build --release \
+	  -p tf-market-ingestor -p tf-trading-engine -p tf-watchdog \
+	  -p tf-research-worker -p tf-ml-service -p tf-cli
+
+native-up: host-detect
+	docker compose --env-file infra/.env.host-auto -f compose.yaml -f compose.native.yaml up -d
+	launchctl bootstrap gui/$$(id -u) ~/Library/LaunchAgents/com.truefill.watchdog.plist
+	launchctl bootstrap gui/$$(id -u) ~/Library/LaunchAgents/com.truefill.market-ingestor.plist
+	launchctl bootstrap gui/$$(id -u) ~/Library/LaunchAgents/com.truefill.trading-engine.plist
+	launchctl bootstrap gui/$$(id -u) ~/Library/LaunchAgents/com.truefill.research-worker.plist
+	launchctl bootstrap gui/$$(id -u) ~/Library/LaunchAgents/com.truefill.ml-service.plist
+
+native-down:
+	-launchctl bootout gui/$$(id -u) ~/Library/LaunchAgents/com.truefill.research-worker.plist
+	-launchctl bootout gui/$$(id -u) ~/Library/LaunchAgents/com.truefill.ml-service.plist
+	-launchctl bootout gui/$$(id -u) ~/Library/LaunchAgents/com.truefill.trading-engine.plist
+	-launchctl bootout gui/$$(id -u) ~/Library/LaunchAgents/com.truefill.market-ingestor.plist
+	-launchctl bootout gui/$$(id -u) ~/Library/LaunchAgents/com.truefill.watchdog.plist
+	docker compose --env-file infra/.env.host-auto -f compose.yaml -f compose.native.yaml down
+
+chaos:
+	docker compose -f compose.test.yaml up -d --wait
+	cargo run --release -p tf-chaos-runner -- --all-drills --max-runtime-secs 180
+	docker compose -f compose.test.yaml down -v
+
+parity:
+	cargo test --release -p tf-compute --test metal_cpu_parity
+	cargo test --release -p tf-kernel --test golden_wal_determinism
+	cargo test --release -p tf-tax --test fifo_112a_golden
+
+release-gate: check check-migrations contracts parity chaos
+	cargo deny check

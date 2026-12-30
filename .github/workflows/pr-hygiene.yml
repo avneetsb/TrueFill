@@ -64,7 +64,12 @@ jobs:
                 exit 1
                 ;;
               .env.*)
-                if [[ "${base_name}" != ".env.example" ]]; then
+                if [[ "${f}" == "infra/.env.host-auto" ]]; then
+                  if [[ -f "${f}" ]] && grep -qiE '(PASSWORD|SECRET|TOKEN|API_KEY|PRIVATE_KEY|MPIN|TOTP)=' "${f}"; then
+                    echo "[PR-HYGIENE ERROR] Secret key detected inside ${f}" >&2
+                    exit 1
+                  fi
+                elif [[ "${base_name}" != ".env.example" ]]; then
                   echo "[PR-HYGIENE ERROR] Refusing secret/env file in PR: ${f}" >&2
                   exit 1
                 fi

@@ -4,6 +4,13 @@ All notable changes to **TrueFill** are documented in this file following [Keep 
 
 ## [Unreleased]
 
+### Added (Phase 0 — `tf-p0-f3` Hybrid Infra & `tf-p0-f2-t9` `tf-screener`)
+- **`compose.native.yaml` (`tf-p0-f3-t5`):** Added hybrid Apple Silicon overlay binding stateful infra strictly to `127.0.0.1`, setting PostgreSQL `max_connections=150`, gating `ml-service` behind `profiles: ["linux-ml-only"]`, and enabling `axum` `ws` + `multipart` features in `services/api-gateway`.
+- **`infra/egress/envoy.yaml` (`tf-p0-f3-t6`):** Configured exact 15-FQDN SEBI static-IP allowlist (Dhan, Zerodha, Fyers, NSE/BSE/MCX, Telegram/ntfy) with HTTP `CONNECT` support and default-deny `403` catch-all.
+- **`infra/ingress/Caddyfile` & `compose.yaml` (`tf-p0-f3-t7`):** Added priority `/oob-kill/trip` (no-store, zero rate limit), `/ws/v1/stream`, `/api/v1/*`, `/webhooks/v1/*` routes pointing to `truefill-api-gateway:3000` and fallback `truefill-ui:8080` backed by explicit Compose network aliases.
+- **`infra/openbao/policies/*.hcl` & `Makefile` (`tf-p0-f3-t8`):** Authored 5 least-privilege OpenBao HCL policies (`live`, `paper`, `watchdog`, `autofactory`, `backup`) and appended `host-detect`, `native-build`, `native-up`, `native-down`, `chaos`, `parity`, and `release-gate` targets.
+- **`crates/tf-screener`, `crates/tf-compute::host_probe` & `infra/.env.host-auto` (`tf-p0-f2-t9`):** Scaffolded the 21st `crates/tf-*` crate (pure-integer C22 baseline), implemented cross-platform `sysinfo 0.33` host sizing profile generator, committed sanitized non-secret `infra/.env.host-auto`, and allowlisted it in `policy-proxy.sh` / `pr-hygiene.yml` with explicit secret-key rejection.
+
 ### Added (Phase 0 — `tf-p0-f2` Core Domain Crates & `tf-core`)
 - **20 Base `crates/tf-*` Workspace Skeletons (`tf-p0-f2-t1`):** Registered 18 safe `#![forbid(unsafe_code)]` domain crates and 2 quarantined FFI leaf crates (`tf-sys-apple`, `tf-shm`) with `publish = false` at `# FACTORY_ANCHOR:workspace_members`.
 - **`crates/tf-core` Primitives (`tf-p0-f2-t2`..`t8`):** Implemented exact fixed-point `Price`/`Paise` + `i128`/`u128` rounding (`fixed_point.rs`), 6-part `InstrumentId` + BLAKE3 `InstrumentKey(u64)` (`instrument.rs`), `256 B` `align(128)` `TickL5` + `16 B` `DepthLevel` (`market_data.rs`), `BrokerId`/`OrderIntent`/`ClientOrderId` <-> `BrokerTag18` codecs (`broker.rs`, `order.rs`, `codec.rs`), `SecretString` re-export + `SecretStringExt` (`secret.rs`), deterministic `jiff 1.1.1` IST/MCX US-DST `Clock` facade (`time.rs`), and 7-group `proptest` suite (`tests/core_invariants.rs`).

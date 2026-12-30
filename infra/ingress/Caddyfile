@@ -1,4 +1,4 @@
-# Dedicated Ingress Proxy (Caddy 2, Apache-2.0)
+# Dedicated Ingress Proxy (Caddy 2.11.9-alpine, Apache-2.0)
 :80 {
 	encode gzip zstd
 
@@ -9,11 +9,59 @@
 		-Server
 	}
 
+	# Priority 1: Zero-rate-limit Out-of-Band Kill Switch route
+	handle /oob-kill/trip {
+		header Cache-Control "no-store"
+		reverse_proxy truefill-api-gateway:3000 {
+			flush_interval -1
+			transport http {
+				dial_timeout 1s
+				response_header_timeout 3s
+			}
+		}
+	}
+
+	handle /oob-kill/* {
+		header Cache-Control "no-store"
+		reverse_proxy truefill-api-gateway:3000 {
+			flush_interval -1
+			transport http {
+				dial_timeout 1s
+				response_header_timeout 3s
+			}
+		}
+	}
+
+	# Priority 2: Server-conflated 150ms WebSocket stream (ADR-UI-01)
+	handle /ws/v1/stream {
+		header Cache-Control "no-store"
+		reverse_proxy truefill-api-gateway:3000 {
+			flush_interval -1
+		}
+	}
+
+	handle /ws/v1/* {
+		header Cache-Control "no-store"
+		reverse_proxy truefill-api-gateway:3000 {
+			flush_interval -1
+		}
+	}
+
+	# Priority 3: Core OpenAPI REST, Inbound Webhooks & ML Service
+	handle /api/v1/* {
+		header Cache-Control "no-store"
+		reverse_proxy truefill-api-gateway:3000
+	}
+
+	handle /webhooks/v1/* {
+		header Cache-Control "no-store"
+		reverse_proxy truefill-api-gateway:3000
+	}
+
 	handle /ml/* {
 		uri strip_prefix /ml
 		reverse_proxy ml-service:3001
 	}
-
 
 	handle /studio-api/* {
 		uri strip_prefix /studio-api
@@ -32,7 +80,7 @@
 	}
 
 	handle /prometheus/* {
-		forward_auth api-gateway:3000 {
+		forward_auth truefill-api-gateway:3000 {
 			uri /api/v1/auth/me
 		}
 		uri strip_prefix /prometheus
@@ -40,7 +88,7 @@
 	}
 
 	handle /alerts/* {
-		forward_auth api-gateway:3000 {
+		forward_auth truefill-api-gateway:3000 {
 			uri /api/v1/auth/me
 		}
 		uri strip_prefix /alerts
@@ -53,29 +101,31 @@
 	}
 
 	handle /api/* {
-		reverse_proxy api-gateway:3000
+		header Cache-Control "no-store"
+		reverse_proxy truefill-api-gateway:3000
 	}
 
 	handle /openapi.json {
-		reverse_proxy api-gateway:3000
+		reverse_proxy truefill-api-gateway:3000
 	}
 
 	handle /healthz {
-		reverse_proxy api-gateway:3000
+		reverse_proxy truefill-api-gateway:3000
 	}
 
 	handle /readyz {
-		reverse_proxy api-gateway:3000
+		reverse_proxy truefill-api-gateway:3000
 	}
 
 	handle /metrics {
-		forward_auth api-gateway:3000 {
+		forward_auth truefill-api-gateway:3000 {
 			uri /api/v1/auth/me
 		}
-		reverse_proxy api-gateway:3000
+		reverse_proxy truefill-api-gateway:3000
 	}
 
+	# Priority 4: React 19 PWA static shell (unprivileged nginx:8080)
 	handle {
-		reverse_proxy ui:8080
+		reverse_proxy truefill-ui:8080
 	}
 }

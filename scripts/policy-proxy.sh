@@ -72,7 +72,12 @@ while IFS= read -r f; do
       FAIL=1
       ;;
     .env.*)
-      if [[ "${base_name}" != ".env.example" ]]; then
+      if [[ "${f}" == "infra/.env.host-auto" ]]; then
+        if [[ -f "${f}" ]] && grep -qiE '(PASSWORD|SECRET|TOKEN|API_KEY|PRIVATE_KEY|MPIN|TOTP)=' "${f}"; then
+          echo "[POLICY ERROR] Refusing secret key inside ${f}" >&2
+          FAIL=1
+        fi
+      elif [[ "${base_name}" != ".env.example" ]]; then
         echo "[POLICY ERROR] Refusing secret env file change: ${f}" >&2
         FAIL=1
       fi

@@ -1,5 +1,10 @@
 #![forbid(unsafe_code)]
-//! TrueFill hardware-agnostic compute facade, host_probe, and lock-free SPSC rings.
+//! TrueFill hardware-agnostic compute facade, `host_probe`, and lock-free SPSC rings.
+
+/// Unknown-hardware single-host auto-detection generating `infra/.env.host-auto`.
+pub mod host_probe;
+
+pub use host_probe::{ComputeBackendKind, HostProbeInputs, HostRuntimeProfile};
 
 /// Returns the canonical crate identifier.
 #[must_use]
