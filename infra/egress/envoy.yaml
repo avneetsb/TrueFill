@@ -105,7 +105,7 @@ static_resources:
         name: envoy.clusters.dynamic_forward_proxy
         typed_config:
           "@type": >-
-            type.googleapis.com/envoy.clusters.dynamic_forward_proxy.v3.ClusterConfig
+            type.googleapis.com/envoy.extensions.clusters.dynamic_forward_proxy.v3.ClusterConfig
           dns_cache_config:
             name: egress_dns_cache
             dns_lookup_family: V4_ONLY
