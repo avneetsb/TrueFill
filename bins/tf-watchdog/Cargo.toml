@@ -1,0 +1,28 @@
+[package]
+name = "tf-watchdog"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+anyhow.workspace = true
+app-config.workspace = true
+app-core.workspace = true
+axum.workspace = true
+chrono.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+subtle.workspace = true
+tf-core = { path = "../../crates/tf-core" }
+tf-governance = { path = "../../crates/tf-governance" }
+tf-shm = { path = "../../crates/tf-shm" }
+tokio.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+tower = { version = "0.5", features = ["util"] }
+
+[lints]
+workspace = true

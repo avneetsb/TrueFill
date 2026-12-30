@@ -1,0 +1,33 @@
+syntax = "proto3";
+
+package truefill.fyers.tbt.v1;
+
+// Single price level in a Fyers v3 50-level TBT order book message.
+message FyersTbtDepthEntry {
+  int64 price_paise = 1;
+  uint32 qty = 2;
+  uint32 orders = 3;
+  uint32 level = 4;
+}
+
+// Per-symbol snapshot or delta update on Fyers v3 TBT Protobuf stream.
+message FyersTbtFeed {
+  string ticker = 1;
+  bool is_snapshot = 2;
+  int64 exchange_ts_ms = 3;
+  int64 ltp_paise = 4;
+  uint32 ltq = 5;
+  int64 atp_paise = 6;
+  uint64 volume = 7;
+  uint64 oi = 8;
+  uint32 total_buy_qty = 9;
+  uint32 total_sell_qty = 10;
+  repeated FyersTbtDepthEntry bids = 11;
+  repeated FyersTbtDepthEntry asks = 12;
+}
+
+// Envelope message decoded with zero steady-state heap allocations via clear() + merge().
+message FyersTbtMessage {
+  uint64 seq_no = 1;
+  repeated FyersTbtFeed feeds = 2;
+}

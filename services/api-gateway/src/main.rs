@@ -88,6 +88,8 @@ pub(crate) struct AppState {
     pub(crate) brokers_phase1: routes::brokers_phase1::BrokersPhase1State,
     pub(crate) oms: api_gateway::oms::OmsGatewayState,
     pub(crate) policies: api_gateway::policies::PoliciesGatewayState,
+    pub(crate) oob_kill: api_gateway::oob_kill::OobKillGatewayState,
+    pub(crate) governance: api_gateway::governance::GovernanceGatewayState,
     metrics: PrometheusHandle,
 }
 
@@ -100,6 +102,18 @@ impl axum::extract::FromRef<AppState> for api_gateway::oms::OmsGatewayState {
 impl axum::extract::FromRef<AppState> for api_gateway::policies::PoliciesGatewayState {
     fn from_ref(input: &AppState) -> Self {
         input.policies.clone()
+    }
+}
+
+impl axum::extract::FromRef<AppState> for api_gateway::oob_kill::OobKillGatewayState {
+    fn from_ref(input: &AppState) -> Self {
+        input.oob_kill.clone()
+    }
+}
+
+impl axum::extract::FromRef<AppState> for api_gateway::governance::GovernanceGatewayState {
+    fn from_ref(input: &AppState) -> Self {
+        input.governance.clone()
     }
 }
 
@@ -519,6 +533,23 @@ struct AuthStatusDto {
         api_gateway::policies::PolicyDryRunReportDto,
         api_gateway::policies::ActivatePolicyRequestDto,
         api_gateway::policies::ActivatePolicyAckDto,
+        api_gateway::oob_kill::OobKillTripRequestDto,
+        api_gateway::oob_kill::KillLatchStatusDto,
+        api_gateway::oob_kill::RearmPreflightRequestDto,
+        api_gateway::oob_kill::RearmPreflightResponseDto,
+        api_gateway::oob_kill::RearmConfirmRequestDto,
+        api_gateway::oob_kill::RearmConfirmResponseDto,
+        api_gateway::governance::MatrixCellDto,
+        api_gateway::governance::GovernanceMatrixDto,
+        api_gateway::governance::CreateDossierRequestDto,
+        api_gateway::governance::DossierCheckDto,
+        api_gateway::governance::PromotionDossierDto,
+        api_gateway::governance::ApproveDossierRequestDto,
+        api_gateway::governance::ApproveDossierAckDto,
+        api_gateway::governance::RejectDossierRequestDto,
+        api_gateway::governance::RejectDossierAckDto,
+        api_gateway::governance::DeploymentTransitionRequestDto,
+        api_gateway::governance::DeploymentTransitionAckDto,
         // FACTORY_ANCHOR:gateway_openapi_schemas
     ))
 )]
@@ -553,6 +584,8 @@ fn api_router() -> OpenApiRouter<AppState> {
         .merge(routes::brokers_phase1::router())
         .merge(api_gateway::oms::router())
         .merge(api_gateway::policies::router())
+        .merge(api_gateway::oob_kill::router())
+        .merge(api_gateway::governance::router())
     // FACTORY_ANCHOR:gateway_routes
 }
 
@@ -677,6 +710,25 @@ async fn main() -> anyhow::Result<()> {
         Arc::clone(&rules),
         Arc::clone(&c12_dispatcher),
     );
+    let shm_latch = tf_shm::ShmKillLatch::open_existing("/tf_kill_watchdog_v1")
+        .ok()
+        .map(Arc::new);
+    let oob_kill_state = api_gateway::oob_kill::OobKillGatewayState::new(
+        Arc::clone(&config),
+        Arc::clone(&cache),
+        Arc::clone(&events),
+        Arc::clone(&audit),
+        shm_latch,
+    );
+    let cert_signer =
+        api_gateway::governance::GovernanceGatewayState::default_local_signer(&config);
+    let governance_state = api_gateway::governance::GovernanceGatewayState::new(
+        Arc::clone(&config),
+        Arc::clone(&cache),
+        Arc::clone(&events),
+        Arc::clone(&audit),
+        cert_signer,
+    );
     let state = AppState {
         config: Arc::clone(&config),
         auth: concrete_auth,
@@ -703,6 +755,8 @@ async fn main() -> anyhow::Result<()> {
         brokers_phase1: routes::brokers_phase1::BrokersPhase1State::default(),
         oms: oms_state,
         policies: policies_state,
+        oob_kill: oob_kill_state,
+        governance: governance_state,
         metrics: _log_guard.metrics.clone(),
     };
 
@@ -1761,6 +1815,22 @@ mod tests {
             Arc::clone(&rules),
             Arc::clone(&c12_dispatcher),
         );
+        let oob_kill_state = api_gateway::oob_kill::OobKillGatewayState::new(
+            Arc::clone(&cfg),
+            Arc::clone(&cache),
+            Arc::clone(&events),
+            Arc::clone(&audit_dyn),
+            None,
+        );
+        let cert_signer =
+            api_gateway::governance::GovernanceGatewayState::default_local_signer(&cfg);
+        let governance_state = api_gateway::governance::GovernanceGatewayState::new(
+            Arc::clone(&cfg),
+            Arc::clone(&cache),
+            Arc::clone(&events),
+            Arc::clone(&audit_dyn),
+            cert_signer,
+        );
         let state = AppState {
             config: Arc::clone(&cfg),
             auth: concrete_auth,
@@ -1787,6 +1857,8 @@ mod tests {
             brokers_phase1: routes::brokers_phase1::BrokersPhase1State::default(),
             oms: oms_state,
             policies: policies_state,
+            oob_kill: oob_kill_state,
+            governance: governance_state,
             metrics: recorder.handle(),
         };
         TestCtx {

@@ -7,12 +7,14 @@
 //! 4-lane WS routing + `RACE-23` `< 50 ms` failover, rate-budgeted `HIST_BACKFILL`, and
 //! streaming `.spn.zip` SPAN XML parsing.
 
+pub mod account_state;
 pub mod adapters;
 pub mod aggregator;
 pub mod auth;
 pub mod backfill_budget;
 pub mod dhan_depth20;
 pub mod fyers_general_ws;
+pub mod proto_gen;
 pub mod quorum_failover;
 pub mod recon;
 pub mod ws_lanes;

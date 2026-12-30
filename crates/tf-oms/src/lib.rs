@@ -3,6 +3,8 @@
 //! codec, smart basket execution primitives, `RFC-C02-02` STP Cancel-Before-Net virtual netting,
 //! HMAC webhook verification schemas, and `>= 1.5M ticks/s` self-calibrating L5 simulator.
 
+/// Per-broker underlying lock & Top-20 ranked candidate idea cap (`tf-p2-f7-t3`).
+pub mod broker_lock;
 /// Forward-only 11-state OMS FSM (`tf-p2-f1-t2`).
 pub mod fsm;
 /// Bijective 22-char `client_order_id` <-> 18-char `broker_tag` codec (`tf-p2-f1-t2`).

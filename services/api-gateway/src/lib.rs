@@ -1,8 +1,12 @@
 #![forbid(unsafe_code)]
-//! Shared library surface for `api-gateway` Phase 2 OMS and C16 policy route modules and
-//! deterministic HTTP integration-test harnesses (`tf-p2-f1-t5`, `tf-p2-f3-t5`).
+//! Shared library surface for `api-gateway` Phase 2 OMS, C16 policy, C19 OOB kill, and C18
+//! governance route modules plus deterministic HTTP integration-test harnesses
+//! (`tf-p2-f1-t5`, `tf-p2-f3-t5`, `tf-p2-f5-t6`, `tf-p2-f6-t4`).
 
-use std::sync::Arc;
+use std::sync::{
+    Arc,
+    atomic::{AtomicU64, Ordering},
+};
 
 use app_audit::{AuditStore, InMemoryAuditStore};
 use app_auth::{AuthMiddlewareState, AuthProvider, SingleOwnerAuth, require_auth_with_revocation};
@@ -14,7 +18,11 @@ use app_notify::channels::LoopbackEmailAdapter;
 use app_notify::dispatcher::{C12Dispatcher, DispatcherConfig, InMemoryNotificationStore};
 use axum::{Router, extract::FromRef, middleware as axum_middleware};
 use tf_rules::RulesSnapshotHandle;
+use tf_shm::ShmKillLatch;
 use utoipa_axum::router::OpenApiRouter;
+
+/// External control-plane client adapters (OpenBao Transit Ed25519 signer).
+pub mod clients;
 
 /// C02 OMS HMAC webhook ingress and Semi-Auto Action Center approval routes.
 #[path = "routes/oms.rs"]
@@ -24,13 +32,27 @@ pub mod oms;
 #[path = "routes/policies.rs"]
 pub mod policies;
 
-/// Lightweight state composing `oms` and `policies` sub-routers for integration tests.
+/// C19 unthrottled OOB emergency kill proxy and 2-step authenticated TOTP re-arm routes.
+#[path = "routes/oob_kill.rs"]
+pub mod oob_kill;
+
+/// C18 Lifecycle & Broker Approval Gates dossier, approval, revocation, and matrix routes.
+#[path = "routes/governance.rs"]
+pub mod governance;
+
+static TEST_SHM_SEQ: AtomicU64 = AtomicU64::new(1);
+
+/// Lightweight state composing Phase 2 sub-routers for integration tests.
 #[derive(Clone)]
 pub struct Phase2GatewayState {
     /// C02 OMS webhook & approval state.
     pub oms: oms::OmsGatewayState,
     /// C16 policy & Anti-Tilt state.
     pub policies: policies::PoliciesGatewayState,
+    /// C19 OOB kill & 2-step TOTP re-arm state.
+    pub oob_kill: oob_kill::OobKillGatewayState,
+    /// C18 governance dossier, Ed25519 cert & matrix state.
+    pub governance: governance::GovernanceGatewayState,
 }
 
 impl FromRef<Phase2GatewayState> for oms::OmsGatewayState {
@@ -45,6 +67,18 @@ impl FromRef<Phase2GatewayState> for policies::PoliciesGatewayState {
     }
 }
 
+impl FromRef<Phase2GatewayState> for oob_kill::OobKillGatewayState {
+    fn from_ref(input: &Phase2GatewayState) -> Self {
+        input.oob_kill.clone()
+    }
+}
+
+impl FromRef<Phase2GatewayState> for governance::GovernanceGatewayState {
+    fn from_ref(input: &Phase2GatewayState) -> Self {
+        input.governance.clone()
+    }
+}
+
 /// Complete deterministic integration-test fixture returned by [`build_phase2_test_gateway`].
 pub struct Phase2TestGateway {
     /// Axum router wrapped with `require_auth_with_revocation` and `observe_router`.
@@ -55,7 +89,15 @@ pub struct Phase2TestGateway {
     pub oms: oms::OmsGatewayState,
     /// Shared Policies state (active policy, dry-run source, DB outage switch, C10 probe mode).
     pub policies: policies::PoliciesGatewayState,
-    /// Recording NATS event publisher (`tf.policy.updated` verification).
+    /// Shared C19 OOB kill & re-arm state.
+    pub oob_kill: oob_kill::OobKillGatewayState,
+    /// Isolated POSIX SHM kill latch mapped for this test gateway (unlinked on drop).
+    pub shm_latch: Arc<ShmKillLatch>,
+    /// Shared C18 governance state (dossiers, `CertCache`, `margin_feed`, `rev_epoch`).
+    pub governance: governance::GovernanceGatewayState,
+    /// Deterministic local Ed25519 signer handle with OpenBao outage drill toggle (`set_available`).
+    pub local_signer: Arc<clients::openbao_signer::LocalEd25519CertSigner>,
+    /// Recording NATS event publisher (`tf.policy.updated`, `tf.kill.latch`, `tf.certs.updated`).
     pub events: Arc<RecordingPublisher>,
     /// In-memory compliance audit store.
     pub audit: Arc<InMemoryAuditStore>,
@@ -63,10 +105,11 @@ pub struct Phase2TestGateway {
     pub c12_store: Arc<InMemoryNotificationStore>,
 }
 
-/// Build an isolated, zero-network Axum router serving all C02 OMS and C16 Policies endpoints.
+/// Build an isolated, zero-network Axum router serving all Phase 2 OMS, Policies, OOB Kill,
+/// and C18 Governance endpoints.
 ///
 /// # Panics
-/// Does not panic; returns an error only if the seeded C10 rules snapshot fails to initialize.
+/// Does not panic; returns an error only if the seeded C10 rules snapshot or test SHM fails to initialize.
 pub fn build_phase2_test_gateway() -> Result<Phase2TestGateway, String> {
     let mut cfg = AppConfig::for_tests();
     cfg.service_name = "api-gateway".to_string();
@@ -90,6 +133,16 @@ pub fn build_phase2_test_gateway() -> Result<Phase2TestGateway, String> {
         DispatcherConfig::default(),
     ));
 
+    let seq = TEST_SHM_SEQ.fetch_add(1, Ordering::Relaxed);
+    let shm_name = format!("/tfgw_{:x}_{seq}", std::process::id());
+    let shm_latch = Arc::new(
+        ShmKillLatch::create_new(&shm_name, true)
+            .map_err(|e| format!("test shm create failed ({shm_name}): {e}"))?,
+    );
+    shm_latch.reset_all();
+
+    let local_signer = governance::GovernanceGatewayState::default_local_signer(&config);
+
     let oms_state = oms::OmsGatewayState::new(
         Arc::clone(&config),
         Arc::clone(&cache),
@@ -98,15 +151,31 @@ pub fn build_phase2_test_gateway() -> Result<Phase2TestGateway, String> {
     let policies_state = policies::PoliciesGatewayState::new(
         Arc::clone(&config),
         Arc::clone(&cache),
-        event_pub,
-        audit_dyn,
+        Arc::clone(&event_pub),
+        Arc::clone(&audit_dyn),
         rules,
         c12_dispatcher,
+    );
+    let oob_kill_state = oob_kill::OobKillGatewayState::new(
+        Arc::clone(&config),
+        Arc::clone(&cache),
+        Arc::clone(&event_pub),
+        Arc::clone(&audit_dyn),
+        Some(Arc::clone(&shm_latch)),
+    );
+    let governance_state = governance::GovernanceGatewayState::new(
+        Arc::clone(&config),
+        Arc::clone(&cache),
+        event_pub,
+        audit_dyn,
+        local_signer.clone(),
     );
 
     let state = Phase2GatewayState {
         oms: oms_state.clone(),
         policies: policies_state.clone(),
+        oob_kill: oob_kill_state.clone(),
+        governance: governance_state.clone(),
     };
 
     let auth_provider = Arc::new(SingleOwnerAuth::from_config(&config));
@@ -118,6 +187,8 @@ pub fn build_phase2_test_gateway() -> Result<Phase2TestGateway, String> {
     let (router, _) = OpenApiRouter::new()
         .merge(oms::router::<Phase2GatewayState>())
         .merge(policies::router::<Phase2GatewayState>())
+        .merge(oob_kill::router::<Phase2GatewayState>())
+        .merge(governance::router::<Phase2GatewayState>())
         .split_for_parts();
 
     let app = app_http::observe_router(
@@ -135,6 +206,10 @@ pub fn build_phase2_test_gateway() -> Result<Phase2TestGateway, String> {
         config,
         oms: oms_state,
         policies: policies_state,
+        oob_kill: oob_kill_state,
+        shm_latch,
+        governance: governance_state,
+        local_signer,
         events,
         audit,
         c12_store,

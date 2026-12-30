@@ -5,6 +5,8 @@
 
 /// Segment-locked broker identifiers.
 pub mod broker;
+/// Integer-exact (`i128`) live-capital lot sizing against `LiveBrokerAccountState` (`tf-p2-f7-t3`).
+pub mod capital_spec;
 /// Lossless 22-char `ClientOrderId` to 18-char `BrokerTag18` codecs.
 pub mod codec;
 /// Exact fixed-point INR arithmetic (`Price`, `Paise`, statutory/banker rounding).
@@ -21,6 +23,7 @@ pub mod secret;
 pub mod time;
 
 pub use broker::{BrokerId, InvalidBrokerId};
+pub use capital_spec::{PEAK_MARGIN_HEADROOM_CAP_BPS, StrategyCapitalSpec};
 pub use codec::{BrokerTag18, ClientOrderId, CodecError, decode_broker_tag, encode_broker_tag};
 pub use fixed_point::{
     MoneyError, Paise, Price, cashflow_paise, round_half_even_i128, round_half_up_u128,

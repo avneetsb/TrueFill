@@ -114,6 +114,53 @@ pub const fn check_fat_finger_collar(
     (diff as i128) * 10_000 <= (reference_ltp.0 as i128) * max_dev_bps
 }
 
+/// SEBI hedge-first short release guard (`tf-p2-f7-t4`): blocks naked short option leg release
+/// whenever `requested_short_lots` exceeds integer-floor proportional coverage from confirmed
+/// Tier-1 protective long hedge fills (`(tier1_hedge_filled_lots * max_short_num) / max_short_den`).
+#[must_use]
+pub const fn check_hedge_first_short_release(
+    tier1_hedge_filled_lots: u32,
+    requested_short_lots: u32,
+    max_short_per_hedge_num: u32,
+    max_short_per_hedge_den: u32,
+) -> bool {
+    if requested_short_lots == 0 {
+        return true;
+    }
+    if tier1_hedge_filled_lots == 0 || max_short_per_hedge_den == 0 {
+        return false;
+    }
+    let allowed = (tier1_hedge_filled_lots as u64 * max_short_per_hedge_num as u64)
+        / max_short_per_hedge_den as u64;
+    (requested_short_lots as u64) <= allowed
+}
+
+/// SEBI exchange freeze-quantity guard (`tf-p2-f7-t4`): blocks any unsplit single child order
+/// whose quantity exceeds `freeze_qty` (must be sliced via `tf-oms::primitives::split`).
+#[must_use]
+pub const fn check_freeze_qty_limit(order_qty: u32, freeze_qty: u32) -> bool {
+    order_qty > 0 && freeze_qty > 0 && order_qty <= freeze_qty
+}
+
+/// SEBI Zerodha EQ CNC short-delivery guard (`tf-p2-f7-t4`): blocks any CNC equity sell exceeding
+/// verified `LiveBrokerAccountState.live_holdings` quantity so short-delivery auction penalties
+/// can never occur (`EmergencyFlatten` remains allowed only up to verified demat qty; non-CNC
+/// orders return `true`).
+#[must_use]
+pub const fn check_cnc_short_delivery(
+    is_cnc_equity_sell: bool,
+    sell_qty: u32,
+    verified_cnc_holding_qty: i32,
+) -> bool {
+    if !is_cnc_equity_sell || sell_qty == 0 {
+        return true;
+    }
+    if verified_cnc_holding_qty <= 0 {
+        return false;
+    }
+    (sell_qty as i64) <= (verified_cnc_holding_qty as i64)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

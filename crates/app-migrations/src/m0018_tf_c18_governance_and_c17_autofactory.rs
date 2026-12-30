@@ -180,3 +180,32 @@ DROP TABLE IF EXISTS strategy_broker_deployments;
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    const MIGRATION_SRC: &str = include_str!("m0018_tf_c18_governance_and_c17_autofactory.rs");
+
+    #[test]
+    fn m0018_c18_cert_length_checks() {
+        for table in [
+            "strategy_broker_deployments",
+            "promotion_dossiers",
+            "promotion_certificates",
+            "cert_revocations",
+            "retirement_postmortems",
+        ] {
+            assert!(
+                MIGRATION_SRC.contains(&format!("CREATE TABLE IF NOT EXISTS {table}")),
+                "m0018 missing C18 table {table}"
+            );
+            assert!(
+                MIGRATION_SRC.contains(&format!("DROP TABLE IF EXISTS {table}")),
+                "m0018 down() missing drop for {table}"
+            );
+        }
+        assert!(MIGRATION_SRC.contains("CHECK (octet_length(canonical_payload) = 283)"));
+        assert!(MIGRATION_SRC.contains("CHECK (octet_length(ed25519_sig) = 64)"));
+        assert!(MIGRATION_SRC.contains("CHECK (octet_length(canonical_ast_hash) = 32)"));
+        assert!(MIGRATION_SRC.contains("PRIMARY KEY (strategy_id, broker_account_id)"));
+    }
+}

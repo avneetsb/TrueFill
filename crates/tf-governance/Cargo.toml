@@ -7,12 +7,27 @@ license.workspace = true
 publish = false
 
 [dependencies]
+blake3.workspace = true
 chrono.workspace = true
 ciborium.workspace = true
 ed25519-dalek.workspace = true
 serde.workspace = true
+tf-core = { path = "../tf-core" }
+tf-shm = { path = "../tf-shm" }
 thiserror.workspace = true
 uuid.workspace = true
+
+[dev-dependencies]
+criterion.workspace = true
+proptest.workspace = true
+
+[[bench]]
+name = "c19_latch_clear"
+harness = false
+
+[[bench]]
+name = "c18_cert_cache_hit"
+harness = false
 
 [lints]
 workspace = true
