@@ -46,8 +46,10 @@ tf-core = { path = "../../crates/tf-core" }
 tf-governance = { path = "../../crates/tf-governance" }
 tf-lakehouse = { path = "../../crates/tf-lakehouse" }
 tf-ledger = { path = "../../crates/tf-ledger" }
+tf-ml = { path = "../../crates/tf-ml" }
 tf-oms = { path = "../../crates/tf-oms" }
 tf-position = { path = "../../crates/tf-position" }
+tf-regime = { path = "../../crates/tf-regime" }
 tf-rules = { path = "../../crates/tf-rules" }
 tf-screener = { path = "../../crates/tf-screener" }
 tf-shm = { path = "../../crates/tf-shm" }

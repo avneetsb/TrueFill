@@ -433,6 +433,141 @@
         }
       }
     },
+    "/api/v1/autofactory/campaigns/{campaign_id}/funnel": {
+      "get": {
+        "summary": "Handle `GET /api/v1/autofactory/campaigns/{campaign_id}/funnel`.",
+        "operationId": "get_autofactory_campaign_funnel",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "description": "Campaign UUID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "7-stage discovery funnel counts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutoFactoryFunnelRespDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/autofactory/config": {
+      "patch": {
+        "summary": "Handle bounded `PATCH /api/v1/autofactory/config` (`422 ERR_BOUNDS_VIOLATION`).",
+        "operationId": "patch_autofactory_config",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AutoFactoryConfigDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Updated bounded AutoFactory config",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutoFactoryConfigDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Config bounds violation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/autofactory/shadow-slots": {
+      "get": {
+        "summary": "Handle `GET /api/v1/autofactory/shadow-slots` returning active `<= 10` practice slots.",
+        "operationId": "get_autofactory_shadow_slots",
+        "responses": {
+          "200": {
+            "description": "Active paper shadow tournament slots (<= 10)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ShadowSlotDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/autofactory/status": {
+      "get": {
+        "summary": "Handle `GET /api/v1/autofactory/status` returning active AutoFactory campaign & budgets.",
+        "operationId": "get_autofactory_status",
+        "responses": {
+          "200": {
+            "description": "AutoFactory campaign status and nightly budgets",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutoFactoryStatusDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/autofactory/toggle": {
+      "post": {
+        "summary": "Handle `POST /api/v1/autofactory/toggle` flipping Valkey autonomy flag without affecting Kill Switch.",
+        "operationId": "toggle_autofactory",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AutoFactoryToggleReqDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Autonomy toggled independently of Emergency Stop",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutoFactoryToggleRespDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/blobs": {
       "get": {
         "operationId": "list_blobs",
@@ -1031,6 +1166,54 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/GovernanceMatrixDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/governance/migrations": {
+      "post": {
+        "summary": "Handle TOTP-gated `POST /api/v1/governance/migrations` initiating Zero-Overlap Broker Migration\n(`used(Old) + cap(New) <= C_global`, initializing `Broker New` strictly at `0` paise — `tf-p4-f5-t3`).",
+        "operationId": "start_broker_migration",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartBrokerMigrationReqDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Zero-Overlap Broker Migration initiated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StartBrokerMigrationAckDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid broker ID, artifact hashes, or global cap",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid X-TOTP-Code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -2228,6 +2411,134 @@
         }
       }
     },
+    "/api/v1/ml/drift/{ml_model_hash}": {
+      "get": {
+        "summary": "Handle `GET /api/v1/ml/drift/{ml_model_hash}` returning 10-bin PSI and rolling Brier metrics.",
+        "operationId": "get_ml_drift",
+        "parameters": [
+          {
+            "name": "ml_model_hash",
+            "in": "path",
+            "description": "64-char hex BLAKE3 model hash",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "10-bin PSI and rolling Brier drift telemetry",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MlDriftRespDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Model hash not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ml/models/{ml_model_hash}/clear-fallback": {
+      "post": {
+        "summary": "Handle TOTP-gated `POST /api/v1/ml/models/{ml_model_hash}/clear-fallback`.",
+        "operationId": "clear_ml_fallback",
+        "parameters": [
+          {
+            "name": "ml_model_hash",
+            "in": "path",
+            "description": "64-char hex BLAKE3 model hash",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClearFallbackReqDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Fallback latch cleared and audited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClearFallbackAckDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid X-TOTP-Code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Model hash not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ml/models/{strategy_id}": {
+      "get": {
+        "summary": "Handle `GET /api/v1/ml/models/{strategy_id}` returning Champion/Challenger model scorecards.",
+        "operationId": "get_strategy_ml_models",
+        "parameters": [
+          {
+            "name": "strategy_id",
+            "in": "path",
+            "description": "Strategy UUID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Strategy ML model scorecards",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrategyMlModelsRespDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/oms/execution-protection": {
       "get": {
         "tags": [
@@ -2667,6 +2978,24 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/regime/state": {
+      "get": {
+        "summary": "Handle `GET /api/v1/regime/state` returning dual-horizon probabilities & affinity heatmap.",
+        "operationId": "get_regime_state",
+        "responses": {
+          "200": {
+            "description": "Current dual-horizon market mood & affinity matrix",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegimeStateRespDto"
                 }
               }
             }
@@ -4564,6 +4893,178 @@
           }
         }
       },
+      "AutoFactoryConfigDto": {
+        "type": "object",
+        "description": "Bounded AutoFactory configuration DTO (`PATCH /api/v1/autofactory/config`).",
+        "required": [
+          "autonomy_enabled",
+          "max_trials_per_night",
+          "max_gpu_hours",
+          "max_llm_usd_per_day",
+          "preempt_before_open_ist",
+          "max_shadow_slots",
+          "min_shadow_days",
+          "min_shadow_trades",
+          "ablation_min_sharpe_lift"
+        ],
+        "properties": {
+          "ablation_min_sharpe_lift": {
+            "type": "number",
+            "format": "float",
+            "description": "Minimum OOS Sharpe lift (`0.05..=0.50`)."
+          },
+          "autonomy_enabled": {
+            "type": "boolean",
+            "description": "Master autonomy toggle (strictly independent of Emergency Kill Switch)."
+          },
+          "max_gpu_hours": {
+            "type": "number",
+            "format": "float",
+            "description": "Max GPU hours per night (`0.5..=18.0`)."
+          },
+          "max_llm_usd_per_day": {
+            "type": "number",
+            "format": "double",
+            "description": "Max remote paid LLM USD per day (`0.0..=50.0`; `0.0` = $0 local AI only)."
+          },
+          "max_shadow_slots": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Max active paper shadow slots (`2..=50`).",
+            "minimum": 0
+          },
+          "max_trials_per_night": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Max trials per night (`100..=100_000`).",
+            "minimum": 0
+          },
+          "min_shadow_days": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Minimum trading days in paper shadow (`5..=90`).",
+            "minimum": 0
+          },
+          "min_shadow_trades": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Minimum trades in paper shadow (`10..=500`).",
+            "minimum": 0
+          },
+          "preempt_before_open_ist": {
+            "type": "string",
+            "description": "Cooperative pre-open preemption time in IST (`\"08:40\"`)."
+          }
+        }
+      },
+      "AutoFactoryFunnelRespDto": {
+        "type": "object",
+        "description": "Response payload for `GET /api/v1/autofactory/campaigns/{campaign_id}/funnel`.",
+        "required": [
+          "campaign_id",
+          "stages"
+        ],
+        "properties": {
+          "campaign_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Campaign UUID."
+          },
+          "stages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FunnelStageCountDto"
+            },
+            "description": "7-stage funnel breakdown."
+          }
+        }
+      },
+      "AutoFactoryStatusDto": {
+        "type": "object",
+        "description": "Status summary returned by `GET /api/v1/autofactory/status`.",
+        "required": [
+          "active_campaign_id",
+          "state",
+          "current_stage",
+          "trials_used",
+          "gpu_hours_used",
+          "llm_usd_used",
+          "config"
+        ],
+        "properties": {
+          "active_campaign_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Active campaign UUID."
+          },
+          "config": {
+            "$ref": "#/components/schemas/AutoFactoryConfigDto",
+            "description": "Active singleton config."
+          },
+          "current_stage": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Current pipeline stage (`1..=7`).",
+            "minimum": 0
+          },
+          "gpu_hours_used": {
+            "type": "number",
+            "format": "double",
+            "description": "GPU hours consumed tonight."
+          },
+          "llm_usd_used": {
+            "type": "number",
+            "format": "double",
+            "description": "Paid LLM USD consumed tonight (`0.00`)."
+          },
+          "state": {
+            "type": "string",
+            "description": "Current state (`IDLE`, `RUNNING_CAMPAIGN`, `PAUSED_OPERATOR`, `PAUSED_MARKET_HOURS`, etc.)."
+          },
+          "trials_used": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Trials consumed tonight.",
+            "minimum": 0
+          }
+        }
+      },
+      "AutoFactoryToggleReqDto": {
+        "type": "object",
+        "description": "Request payload for `POST /api/v1/autofactory/toggle`.",
+        "required": [
+          "autonomy_enabled"
+        ],
+        "properties": {
+          "autonomy_enabled": {
+            "type": "boolean",
+            "description": "Target autonomy enabled flag."
+          }
+        }
+      },
+      "AutoFactoryToggleRespDto": {
+        "type": "object",
+        "description": "Response payload for `POST /api/v1/autofactory/toggle`.",
+        "required": [
+          "autonomy_enabled",
+          "state",
+          "kill_switch_affected"
+        ],
+        "properties": {
+          "autonomy_enabled": {
+            "type": "boolean",
+            "description": "Updated autonomy enabled flag."
+          },
+          "kill_switch_affected": {
+            "type": "boolean",
+            "description": "Always `false` — toggling autonomy NEVER trips the Emergency Kill Switch."
+          },
+          "state": {
+            "type": "string",
+            "description": "Updated campaign state (`RUNNING_CAMPAIGN` or `PAUSED_OPERATOR`)."
+          }
+        }
+      },
       "BlobListDto": {
         "type": "object",
         "required": [
@@ -4837,6 +5338,42 @@
           },
           "underlying": {
             "type": "string"
+          }
+        }
+      },
+      "ClearFallbackAckDto": {
+        "type": "object",
+        "description": "Response payload for `POST /api/v1/ml/models/{ml_model_hash}/clear-fallback`.",
+        "required": [
+          "ml_model_hash",
+          "health_state",
+          "latch_cleared"
+        ],
+        "properties": {
+          "health_state": {
+            "type": "string",
+            "description": "New health state (`HEALTHY`)."
+          },
+          "latch_cleared": {
+            "type": "boolean",
+            "description": "True once fallback latch was cleared and audited."
+          },
+          "ml_model_hash": {
+            "type": "string",
+            "description": "Cleared model hash."
+          }
+        }
+      },
+      "ClearFallbackReqDto": {
+        "type": "object",
+        "description": "Request payload for `POST /api/v1/ml/models/{ml_model_hash}/clear-fallback`.",
+        "required": [
+          "reason"
+        ],
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "Operator audit justification (`>= 8` chars)."
           }
         }
       },
@@ -5995,6 +6532,33 @@
           },
           "trade_date": {
             "type": "string"
+          }
+        }
+      },
+      "FunnelStageCountDto": {
+        "type": "object",
+        "description": "Stage funnel count returned by `GET /api/v1/autofactory/campaigns/{campaign_id}/funnel`.",
+        "required": [
+          "stage",
+          "label",
+          "count"
+        ],
+        "properties": {
+          "count": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Count of candidates surviving this stage.",
+            "minimum": 0
+          },
+          "label": {
+            "type": "string",
+            "description": "Plain-English stage title."
+          },
+          "stage": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Stage index `1..=7`.",
+            "minimum": 0
           }
         }
       },
@@ -7233,6 +7797,130 @@
             "type": "string",
             "format": "uuid",
             "description": "Strategy UUID."
+          }
+        }
+      },
+      "MlDriftRespDto": {
+        "type": "object",
+        "description": "Response payload for `GET /api/v1/ml/drift/{ml_model_hash}`.",
+        "required": [
+          "ml_model_hash",
+          "window_signals",
+          "psi",
+          "brier_live",
+          "brier_baseline",
+          "brier_delta",
+          "health_state",
+          "baseline_bins",
+          "live_bins"
+        ],
+        "properties": {
+          "baseline_bins": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            },
+            "description": "10-bin baseline probability proportions."
+          },
+          "brier_baseline": {
+            "type": "number",
+            "format": "double",
+            "description": "Validation baseline Brier score."
+          },
+          "brier_delta": {
+            "type": "number",
+            "format": "double",
+            "description": "`brier_live - brier_baseline`."
+          },
+          "brier_live": {
+            "type": "number",
+            "format": "double",
+            "description": "Live 50-trade rolling Brier score."
+          },
+          "health_state": {
+            "type": "string",
+            "description": "Classified health state (`HEALTHY`, `WARN_PSI`, `FALLBACK_DEGRADED`)."
+          },
+          "live_bins": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            },
+            "description": "10-bin live probability proportions."
+          },
+          "ml_model_hash": {
+            "type": "string",
+            "description": "64-char hex BLAKE3 `ml_model_hash`."
+          },
+          "psi": {
+            "type": "number",
+            "format": "double",
+            "description": "Computed 10-bin Laplace PSI."
+          },
+          "window_signals": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Rolling window signal count (`<= 200`).",
+            "minimum": 0
+          }
+        }
+      },
+      "MlModelScorecardDto": {
+        "type": "object",
+        "description": "Champion/Challenger model scorecard returned by `GET /api/v1/ml/models/{strategy_id}`.",
+        "required": [
+          "ml_model_hash",
+          "strategy_id",
+          "model_family",
+          "role",
+          "calibration_kind",
+          "val_brier_baseline",
+          "val_pr_auc",
+          "oos_sharpe_lift",
+          "health_state"
+        ],
+        "properties": {
+          "calibration_kind": {
+            "type": "string",
+            "description": "Calibration method (`ISOTONIC` or `PLATT`)."
+          },
+          "health_state": {
+            "type": "string",
+            "description": "Current health state (`HEALTHY`, `WARN_PSI`, `FALLBACK_DEGRADED`)."
+          },
+          "ml_model_hash": {
+            "type": "string",
+            "description": "64-char hex BLAKE3 `ml_model_hash`."
+          },
+          "model_family": {
+            "type": "string",
+            "description": "Model family (`META_GBDT`, `QUANTILE_MAE_MFE`, `EXEC_TIMING`, `SURVIVAL_CQL`)."
+          },
+          "oos_sharpe_lift": {
+            "type": "number",
+            "format": "double",
+            "description": "Net OOS Sharpe lift over raw base rules."
+          },
+          "role": {
+            "type": "string",
+            "description": "Lifecycle role (`CHAMPION`, `CHALLENGER`, `FALLBACK_DEGRADED`, `RETIRED`)."
+          },
+          "strategy_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Owning strategy UUID."
+          },
+          "val_brier_baseline": {
+            "type": "number",
+            "format": "double",
+            "description": "Out-of-fold validation Brier baseline."
+          },
+          "val_pr_auc": {
+            "type": "number",
+            "format": "double",
+            "description": "Validation PR-AUC."
           }
         }
       },
@@ -8654,6 +9342,103 @@
           }
         }
       },
+      "RegimeAffinityCellDto": {
+        "type": "object",
+        "description": "Regime affinity heatmap cell exposed on `GET /api/v1/regime/state`.",
+        "required": [
+          "strategy_label",
+          "regime_key",
+          "mu_n",
+          "affinity_lcb",
+          "n_live"
+        ],
+        "properties": {
+          "affinity_lcb": {
+            "type": "number",
+            "format": "double",
+            "description": "Conservative LCB (`affinity_lcb`)."
+          },
+          "mu_n": {
+            "type": "number",
+            "format": "double",
+            "description": "Posterior NIG mean (`mu_n`)."
+          },
+          "n_live": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Live trade sample count.",
+            "minimum": 0
+          },
+          "regime_key": {
+            "type": "string",
+            "description": "Regime label."
+          },
+          "strategy_label": {
+            "type": "string",
+            "description": "Strategy identifier."
+          }
+        }
+      },
+      "RegimeStateRespDto": {
+        "type": "object",
+        "description": "Response payload for `GET /api/v1/regime/state`.",
+        "required": [
+          "active_macro",
+          "active_intraday",
+          "macro_probs",
+          "intraday_probs",
+          "changepoint_prob",
+          "shock_bypass_active",
+          "unknown_tail_flag",
+          "affinity_cells"
+        ],
+        "properties": {
+          "active_intraday": {
+            "type": "string",
+            "description": "Active confirmed Intraday regime label."
+          },
+          "active_macro": {
+            "type": "string",
+            "description": "Active confirmed Macro regime label."
+          },
+          "affinity_cells": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RegimeAffinityCellDto"
+            },
+            "description": "Bayesian `(Strategy x Regime)` affinity heatmap cells."
+          },
+          "changepoint_prob": {
+            "type": "number",
+            "format": "double",
+            "description": "Adams-MacKay BOCPD changepoint probability (`P(r_t <= 2)`)."
+          },
+          "intraday_probs": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            },
+            "description": "4 Intraday regime probabilities (`CalmBalanced..FlashShock`)."
+          },
+          "macro_probs": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            },
+            "description": "6 Macro regime probabilities (`TrendingLowVol..EventExpiry`)."
+          },
+          "shock_bypass_active": {
+            "type": "boolean",
+            "description": "True when asymmetric de-risk shock bypass is active."
+          },
+          "unknown_tail_flag": {
+            "type": "boolean",
+            "description": "True when `> 4.5σ` unknown-tail guard capped portfolio weight to `<= 0.25x`."
+          }
+        }
+      },
       "RegistryCountersListDto": {
         "type": "object",
         "description": "Response for `GET /api/v1/registry/counters`.",
@@ -9813,6 +10598,62 @@
           }
         }
       },
+      "ShadowSlotDto": {
+        "type": "object",
+        "description": "Single shadow slot row returned by `GET /api/v1/autofactory/shadow-slots`.",
+        "required": [
+          "slot_id",
+          "strategy_id",
+          "status",
+          "age_trading_days",
+          "shadow_trades",
+          "shadow_priority_score",
+          "shadow_max_dd_bps",
+          "backtest_max_dd_bps"
+        ],
+        "properties": {
+          "age_trading_days": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Trading days completed in paper shadow.",
+            "minimum": 0
+          },
+          "backtest_max_dd_bps": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Reference backtest max DD (`bps`)."
+          },
+          "shadow_max_dd_bps": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Observed shadow max DD (`bps`)."
+          },
+          "shadow_priority_score": {
+            "type": "number",
+            "format": "double",
+            "description": "Composite priority score `[0.0, 1.0]`."
+          },
+          "shadow_trades": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Completed shadow trades.",
+            "minimum": 0
+          },
+          "slot_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Slot UUID."
+          },
+          "status": {
+            "type": "string",
+            "description": "Status (`ACTIVE`, `GRADUATED`, `EVICTED_LOW_RANK`, `SHADOW_FAILED`)."
+          },
+          "strategy_id": {
+            "type": "string",
+            "description": "Strategy identifier."
+          }
+        }
+      },
       "ShadowedRuleWarningDto": {
         "type": "object",
         "description": "Shadowed child-override warning DTO.",
@@ -10036,6 +10877,121 @@
             "format": "int32",
             "description": "Rolling median realized slippage in bps.",
             "minimum": 0
+          }
+        }
+      },
+      "StartBrokerMigrationAckDto": {
+        "type": "object",
+        "description": "Response returned after starting a Zero-Overlap Broker Migration (`used(Old) + cap(New) <= C_global`).",
+        "required": [
+          "migration_id",
+          "old_stage",
+          "new_cap_paise",
+          "c_global_paise",
+          "rev_epoch"
+        ],
+        "properties": {
+          "c_global_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Global C16 capital ceiling (`C_global`, paise)."
+          },
+          "migration_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Newly created migration UUID."
+          },
+          "new_cap_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Destination broker initialized strictly at `0` paise headroom until verified exits release."
+          },
+          "old_stage": {
+            "type": "string",
+            "description": "Source broker transitioned to `DRAIN_ONLY`."
+          },
+          "rev_epoch": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Monotonic `tf:c18:rev_epoch` after broadcasting `MIGRATION_HEADROOM`.",
+            "minimum": 0
+          }
+        }
+      },
+      "StartBrokerMigrationReqDto": {
+        "type": "object",
+        "description": "Request body for TOTP-gated `POST /api/v1/governance/migrations` (`tf-p4-f5-t3`).",
+        "required": [
+          "strategy_id",
+          "old_broker_id",
+          "old_broker_account_id",
+          "new_broker_id",
+          "new_broker_account_id",
+          "strategy_ir_hash_hex",
+          "ml_model_hash_hex",
+          "position_mgmt_hash_hex",
+          "policy_hash_hex",
+          "c_global_paise",
+          "initial_old_used_paise"
+        ],
+        "properties": {
+          "c_global_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Global C16 capital cap (`C_global`, paise)."
+          },
+          "initial_old_used_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Current verified exposure on `Broker Old` (`used(Old)`, paise)."
+          },
+          "ml_model_hash_hex": {
+            "type": "string",
+            "description": "64-char hex ML model hash."
+          },
+          "new_broker_account_id": {
+            "type": "string",
+            "description": "Destination broker account ID initialized at `cap(New) = 0`."
+          },
+          "new_broker_id": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Destination broker ID (`1..=3`).",
+            "minimum": 0
+          },
+          "old_broker_account_id": {
+            "type": "string",
+            "description": "Source broker account ID transitioned to `DRAIN_ONLY`."
+          },
+          "old_broker_id": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Source broker ID (`1..=3`).",
+            "minimum": 0
+          },
+          "policy_hash_hex": {
+            "type": "string",
+            "description": "64-char hex policy hash."
+          },
+          "position_mgmt_hash_hex": {
+            "type": "string",
+            "description": "64-char hex position management hash."
+          },
+          "strategy_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Strategy UUID being migrated across brokers."
+          },
+          "strategy_ir_hash_hex": {
+            "type": "string",
+            "description": "64-char hex canonical Strategy IR hash (must match both certs)."
+          },
+          "totp_code": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Optional 6-digit TOTP code (header `X-TOTP-Code` preferred)."
           }
         }
       },
@@ -10416,6 +11372,28 @@
           "payoff_template": {
             "type": "string",
             "description": "Payoff template (`FUT_DIRECTIONAL`, `IRON_CONDOR`, etc.)."
+          },
+          "strategy_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Strategy UUID."
+          }
+        }
+      },
+      "StrategyMlModelsRespDto": {
+        "type": "object",
+        "description": "Response payload for `GET /api/v1/ml/models/{strategy_id}`.",
+        "required": [
+          "strategy_id",
+          "models"
+        ],
+        "properties": {
+          "models": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MlModelScorecardDto"
+            },
+            "description": "Registered Champion/Challenger models for this strategy."
           },
           "strategy_id": {
             "type": "string",

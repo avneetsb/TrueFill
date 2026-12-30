@@ -11,6 +11,8 @@ pub mod cert;
 pub mod cert_cache;
 /// C19 external cloud dead-man opaque signed heartbeat (`tf-p2-f12-t7`).
 pub mod cloud_deadman;
+/// C18 automated live CUSUM decay, EWMA slippage, hedge-safe drain & 180d retirement (`tf-p4-f5-t1..t2`).
+pub mod decay;
 /// C18 promotion dossier prerequisite evaluation and artifact hash binding (`tf-p2-f6-t4`).
 pub mod dossier;
 /// C19 deterministic 7-phase short-first hedge-safe `FLATTEN_ALL` coordinator (`tf-p2-f5-t4`).
@@ -21,6 +23,8 @@ pub mod host_lock;
 pub mod kill_switch;
 /// C18 9-stage `DeploymentStage` lifecycle FSM (`tf-p2-f6-t4`, `tf-p2-f6-t5`).
 pub mod lifecycle;
+/// C18 Zero-Overlap Broker Migration headroom protocol (`tf-p4-f5-t3`).
+pub mod migration;
 /// C19 exhaustive 9-cell Valkey × PostgreSQL fail-closed boot quorum evaluator (`tf-p2-f5-t3`).
 pub mod quorum;
 /// C19 2-step live-reconciliation + TOTP re-arm challenge state machine (`tf-p2-f5-t6`).

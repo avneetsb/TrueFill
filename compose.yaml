@@ -315,6 +315,7 @@ services:
     environment:
       PROJECT_NAME: ${PROJECT_NAME:-truefill}
       SERVICE_NAME: ${ML_SERVICE_NAME:-ml-service}
+      DB_POOL_MAX_CONNECTIONS: ${ML_DB_POOL_MAX_CONNECTIONS:-6}
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
     stop_grace_period: 30s
     security_opt:
