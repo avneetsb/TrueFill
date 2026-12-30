@@ -373,6 +373,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/chaos/scorecards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_chaos_scorecards"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/governance/deployments/transition": {
         parameters: {
             query?: never;
@@ -1405,6 +1421,56 @@ export interface components {
             price_1e4: number;
             /** Format: int32 */
             qty: number;
+        };
+        /** @description Read-only CI chaos scorecard summary matching `m0020` `chaos_scorecards`. */
+        ChaosScorecardRowDto: {
+            /**
+             * Format: int32
+             * @description Exact CI exit code (`0..=5`).
+             */
+            ci_exit_code: number;
+            /** @description ISO-8601 creation timestamp. */
+            created_at: string;
+            /**
+             * Format: int32
+             * @description Number of drills passed.
+             */
+            drills_passed: number;
+            /**
+             * Format: int32
+             * @description Total drills executed (20 for full D01..D20 exam).
+             */
+            drills_total: number;
+            /**
+             * Format: int64
+             * @description Wall-clock duration in milliseconds.
+             */
+            duration_ms: number;
+            /** @description Git SHA tested. */
+            git_sha: string;
+            /** @description Kernel crate version. */
+            kernel_version: string;
+            /**
+             * Format: int64
+             * @description Deterministic master PRNG seed.
+             */
+            master_seed: number;
+            /** @description Overall status (`PASS` or `FAIL`). */
+            overall_status: string;
+            /**
+             * Format: uuid
+             * @description Chaos run UUID.
+             */
+            run_id: string;
+            /** @description Structured scorecard JSON payload. */
+            scorecard_json: unknown;
+        };
+        /** @description Paginated response for `GET /api/v1/chaos/scorecards`. */
+        ChaosScorecardsListDto: {
+            /** @description Latest chaos scorecards (newest first). */
+            scorecards: components["schemas"]["ChaosScorecardRowDto"][];
+            /** @description Total persisted scorecards. */
+            total: number;
         };
         /** @description Upcoming circular impact report (`T-7d`, `T-3d`, `T-1d` radar). */
         CircularImpactReportDto: {
@@ -3591,6 +3657,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_chaos_scorecards: {
+        parameters: {
+            query?: {
+                /** @description Maximum rows to return (`1..=50`, default `10`). */
+                limit?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read-only list of C20 CI chaos verification scorecards */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChaosScorecardsListDto"];
                 };
             };
         };

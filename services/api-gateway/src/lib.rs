@@ -44,6 +44,10 @@ pub mod governance;
 #[path = "routes/execution_protection.rs"]
 pub mod execution_protection;
 
+/// C20 Strictly read-only chaos scorecards route (`tf-p2-f8-t1`, zero fault-injection endpoints).
+#[path = "routes/chaos.rs"]
+pub mod chaos;
+
 static TEST_SHM_SEQ: AtomicU64 = AtomicU64::new(1);
 
 /// Lightweight state composing Phase 2 sub-routers for integration tests.
@@ -59,6 +63,14 @@ pub struct Phase2GatewayState {
     pub governance: governance::GovernanceGatewayState,
     /// C02/C12 execution-protection read-only state.
     pub execution_protection: execution_protection::ExecutionProtectionGatewayState,
+    /// C20 read-only chaos scorecards state.
+    pub chaos: chaos::ChaosScorecardsGatewayState,
+}
+
+impl FromRef<Phase2GatewayState> for chaos::ChaosScorecardsGatewayState {
+    fn from_ref(input: &Phase2GatewayState) -> Self {
+        input.chaos.clone()
+    }
 }
 
 impl FromRef<Phase2GatewayState> for oms::OmsGatewayState {
@@ -172,6 +184,7 @@ pub fn build_phase2_test_gateway() -> Result<Phase2TestGateway, String> {
     );
     let execution_protection_state =
         execution_protection::ExecutionProtectionGatewayState::new(c12_dispatcher);
+    let chaos_state = chaos::ChaosScorecardsGatewayState::default();
     let oob_kill_state = oob_kill::OobKillGatewayState::new(
         Arc::clone(&config),
         Arc::clone(&cache),
@@ -193,6 +206,7 @@ pub fn build_phase2_test_gateway() -> Result<Phase2TestGateway, String> {
         oob_kill: oob_kill_state.clone(),
         governance: governance_state.clone(),
         execution_protection: execution_protection_state.clone(),
+        chaos: chaos_state,
     };
 
     let auth_provider = Arc::new(SingleOwnerAuth::from_config(&config));
@@ -207,6 +221,7 @@ pub fn build_phase2_test_gateway() -> Result<Phase2TestGateway, String> {
         .merge(oob_kill::router::<Phase2GatewayState>())
         .merge(governance::router::<Phase2GatewayState>())
         .merge(execution_protection::router::<Phase2GatewayState>())
+        .merge(chaos::router::<Phase2GatewayState>())
         .split_for_parts();
 
     let app = app_http::observe_router(

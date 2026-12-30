@@ -7630,7 +7630,41 @@ dependencies = [
 name = "tf-chaos"
 version = "0.1.0"
 dependencies = [
+ "app-notify",
+ "axum",
+ "blake3",
+ "chrono",
+ "ed25519-dalek 3.0.0",
+ "futures",
+ "rand_chacha 0.10.1",
+ "serde",
+ "serde_json",
+ "tf-brokers",
+ "tf-constraints",
+ "tf-core",
+ "tf-governance",
+ "tf-kernel",
+ "tf-lakehouse",
+ "tf-oms",
+ "tf-rms",
+ "tf-rules",
+ "tf-screener",
+ "tf-shm",
+ "thiserror 2.0.27",
+ "tokio",
+ "uuid",
  "wiremock",
+]
+
+[[package]]
+name = "tf-chaos-runner"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "serde_json",
+ "tf-chaos",
+ "tokio",
+ "uuid",
 ]
 
 [[package]]
@@ -7639,6 +7673,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "app-core",
+ "app-notify",
  "blake3",
  "chrono",
  "clap",

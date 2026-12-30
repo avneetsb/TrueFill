@@ -1,0 +1,33 @@
+# TrueFill safety-critical mutation testing configuration (`tf-p2-f12-t11`, `RFC-C20-02`).
+# Target >= 85% mutation score with zero unreviewed survivors across safety-critical invariant modules.
+
+examine_globs = [
+    "crates/tf-oms/src/mpp_collar.rs",
+    "crates/tf-oms/src/disaster_sl.rs",
+    "crates/tf-oms/src/disaster_sl_resize.rs",
+    "crates/tf-oms/src/otr_brake.rs",
+    "crates/tf-oms/src/slippage_breaker.rs",
+    "crates/tf-oms/src/fsm.rs",
+    "crates/tf-oms/src/mis_typestate.rs",
+    "crates/tf-rms/src/gate.rs",
+    "crates/tf-rms/src/premarket_risk.rs",
+    "crates/tf-rms/src/short_margin.rs",
+    "crates/tf-constraints/src/evaluator.rs",
+    "crates/tf-constraints/src/anti_tilt.rs",
+    "crates/tf-constraints/src/cas_gate.rs",
+    "crates/tf-constraints/src/top20_allocator.rs",
+    "crates/tf-governance/src/kill_switch.rs",
+    "crates/tf-governance/src/cert.rs",
+    "crates/tf-governance/src/cert_cache.rs",
+    "crates/tf-kernel/src/pipeline.rs",
+    "crates/tf-kernel/src/reconnect_barrier.rs",
+    "crates/tf-kernel/src/auto_flat.rs",
+]
+
+exclude_globs = [
+    "**/tests/**",
+    "**/benches/**",
+]
+
+timeout_multiplier = 3.0
+minimum_test_timeout = 30

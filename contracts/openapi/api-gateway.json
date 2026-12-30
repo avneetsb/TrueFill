@@ -709,6 +709,41 @@
         }
       }
     },
+    "/api/v1/chaos/scorecards": {
+      "get": {
+        "tags": [
+          "governance"
+        ],
+        "operationId": "list_chaos_scorecards",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Maximum rows to return (`1..=50`, default `10`).",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read-only list of C20 CI chaos verification scorecards",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChaosScorecardsListDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/governance/deployments/transition": {
       "post": {
         "summary": "Handle zero-TOTP downward brake `POST /api/v1/governance/deployments/transition`\n(e.g. `DRAIN_ONLY`, `DEMOTED_TO_SHADOW`, `RETIRED`), revoking any active cert and incrementing\n`tf:c18:rev_epoch`.",
@@ -3460,6 +3495,96 @@
           "qty": {
             "type": "integer",
             "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "ChaosScorecardRowDto": {
+        "type": "object",
+        "description": "Read-only CI chaos scorecard summary matching `m0020` `chaos_scorecards`.",
+        "required": [
+          "run_id",
+          "kernel_version",
+          "git_sha",
+          "master_seed",
+          "overall_status",
+          "ci_exit_code",
+          "drills_passed",
+          "drills_total",
+          "duration_ms",
+          "scorecard_json",
+          "created_at"
+        ],
+        "properties": {
+          "ci_exit_code": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Exact CI exit code (`0..=5`)."
+          },
+          "created_at": {
+            "type": "string",
+            "description": "ISO-8601 creation timestamp."
+          },
+          "drills_passed": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Number of drills passed."
+          },
+          "drills_total": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Total drills executed (20 for full D01..D20 exam)."
+          },
+          "duration_ms": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Wall-clock duration in milliseconds."
+          },
+          "git_sha": {
+            "type": "string",
+            "description": "Git SHA tested."
+          },
+          "kernel_version": {
+            "type": "string",
+            "description": "Kernel crate version."
+          },
+          "master_seed": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Deterministic master PRNG seed."
+          },
+          "overall_status": {
+            "type": "string",
+            "description": "Overall status (`PASS` or `FAIL`)."
+          },
+          "run_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Chaos run UUID."
+          },
+          "scorecard_json": {
+            "description": "Structured scorecard JSON payload."
+          }
+        }
+      },
+      "ChaosScorecardsListDto": {
+        "type": "object",
+        "description": "Paginated response for `GET /api/v1/chaos/scorecards`.",
+        "required": [
+          "scorecards",
+          "total"
+        ],
+        "properties": {
+          "scorecards": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChaosScorecardRowDto"
+            },
+            "description": "Latest chaos scorecards (newest first)."
+          },
+          "total": {
+            "type": "integer",
+            "description": "Total persisted scorecards.",
             "minimum": 0
           }
         }
