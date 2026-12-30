@@ -30,6 +30,26 @@ members = [
     "services/ml-service",
     "services/migrator",
     "services/factory-control",
+    "crates/tf-core",
+    "crates/tf-black76",
+    "crates/tf-sys-apple",
+    "crates/tf-shm",
+    "crates/tf-rules",
+    "crates/tf-lakehouse",
+    "crates/tf-compute",
+    "crates/tf-brokers",
+    "crates/tf-rms",
+    "crates/tf-oms",
+    "crates/tf-constraints",
+    "crates/tf-governance",
+    "crates/tf-strategy",
+    "crates/tf-ml",
+    "crates/tf-position",
+    "crates/tf-regime",
+    "crates/tf-ledger",
+    "crates/tf-kernel",
+    "crates/tf-tax",
+    "crates/tf-chaos",
     # FACTORY_ANCHOR:workspace_members
 ]
 
@@ -116,6 +136,10 @@ tracing-opentelemetry = "0.34"
 
 # Secret zeroization
 zeroize = "1.9"
+
+# TrueFill core pure-Rust dependencies (Pillar 4 verified)
+blake3 = "1.8.9"
+jiff = "1.1.1"
 
 # Optional pure-Rust n-dimensional tensor / linear-algebra backend (`--features tensor` or `--features burn`;
 # avoids `burn-tensor` -> `burn-tch` -> `zip 0.6.6` and `burn-flex` -> `gemm-f16` ARM64 inline-asm issues).
