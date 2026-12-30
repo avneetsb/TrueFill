@@ -174,3 +174,27 @@ DROP TABLE IF EXISTS oms_baskets;
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn m0011_up_down_up_partitions() {
+        let sql = include_str!("m0011_tf_c02_oms_and_l5_sim.rs");
+        for required in [
+            "oms_baskets",
+            "oms_orders",
+            "oms_fills",
+            "oms_virtual_positions",
+            "oms_paper_capital_ledger",
+            "oms_sim_calibration",
+            "PARTITION BY RANGE (created_month)",
+            "PARTITION BY RANGE (fill_month)",
+            "is_virtual_netting",
+            "FOR i IN -1..3 LOOP",
+            "idx_oms_orders_active",
+            "idx_oms_orders_broker_uid",
+        ] {
+            assert!(sql.contains(required), "m0011 missing {required}");
+        }
+    }
+}

@@ -6,5 +6,25 @@ rust-version.workspace = true
 license.workspace = true
 publish = false
 
+[dependencies]
+blake3.workspace = true
+hmac.workspace = true
+rand_chacha.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+subtle.workspace = true
+tf-core = { path = "../tf-core" }
+tf-rules = { path = "../tf-rules" }
+thiserror.workspace = true
+
+[dev-dependencies]
+criterion.workspace = true
+proptest.workspace = true
+
+[[bench]]
+name = "l5_sim_throughput_5m"
+harness = false
+
 [lints]
 workspace = true

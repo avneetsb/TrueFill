@@ -146,3 +146,37 @@ DROP TABLE IF EXISTS rms_span_files;
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn m0012_c03_rms_tables() {
+        let sql = include_str!("m0012_tf_c03_rms_and_c16_constraints.rs");
+        for required in [
+            "rms_span_files",
+            "rms_limit_profiles",
+            "rms_broker_margin_snapshots",
+            "rms_risk_events",
+            "idx_rms_margin_acct_ts",
+            "idx_rms_risk_events_ts",
+            "anomaly_discarded",
+        ] {
+            assert!(sql.contains(required), "m0012 missing C03 {required}");
+        }
+    }
+
+    #[test]
+    fn m0012_c16_single_active_unique() {
+        let sql = include_str!("m0012_tf_c03_rms_and_c16_constraints.rs");
+        for required in [
+            "user_policies",
+            "policy_change_log",
+            "policy_runtime_state",
+            "uq_user_policies_single_active",
+            "octet_length(policy_hash) = 32",
+            "length(trim(reason)) >= 8",
+        ] {
+            assert!(sql.contains(required), "m0012 missing C16 {required}");
+        }
+    }
+}

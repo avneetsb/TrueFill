@@ -533,6 +533,114 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/oms/{mode}/approvals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Handle `GET /api/v1/oms/{mode}/approvals` listing pending and recent Action Center orders. */
+        get: operations["list_oms_approvals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/oms/{mode}/approvals/{order_id}/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Handle `POST /api/v1/oms/{mode}/approvals/{order_id}/decide` re-verifying C03/C16/C18/C19
+         *     freshness on approval and enforcing strict Paper/Live OpenBao path isolation.
+         */
+        post: operations["decide_oms_approval"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/policies/activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Handle `PUT /api/v1/policies/activate` enforcing TOTP, `250 ms` fail-closed C10 session check,
+         *     Anti-Tilt `409`/`202`, Postgres `503` fail-closed, and immediate NATS `tf.policy.updated` emit.
+         */
+        put: operations["activate_policy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/policies/active": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Handle `GET /api/v1/policies/active` returning the active `PolicySet` and scheduled version. */
+        get: operations["get_active_policy"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/policies/dry-run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Handle `POST /api/v1/policies/dry-run` simulating a candidate `PolicySet` over `[1..=365]` days. */
+        post: operations["dry_run_policy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/policies/runtime-state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Handle `GET /api/v1/policies/runtime-state` returning live intraday/weekly/monthly counters. */
+        get: operations["get_policy_runtime_state"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/rules/as-of": {
         parameters: {
             query?: never;
@@ -741,6 +849,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/webhooks/oms/{source_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Handle `POST /api/v1/webhooks/oms/{source_id}` with constant-time HMAC-SHA256 verification,
+         *     `±30 s` replay window, and `600 s` Valkey deduplication.
+         */
+        post: operations["receive_oms_webhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/webhooks/telegram": {
         parameters: {
             query?: never;
@@ -809,6 +937,56 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description Response body returned on `200 OK` (applied) or `202 Accepted` (scheduled next session). */
+        ActivatePolicyAckDto: {
+            /** @description Loosening comparison report. */
+            loosening_report: components["schemas"]["LooseningReportDto"];
+            /** @description True when `tf.policy.updated` was broadcast immediately over NATS. */
+            nats_broadcast: boolean;
+            /** @description Outcome (`APPLIED_IMMEDIATE` or `SCHEDULED`). */
+            outcome: string;
+            /** @description Canonical 64-hex BLAKE3 `policy_hash`. */
+            policy_hash_hex: string;
+            /** @description Shadowed override warnings. */
+            shadowed_warnings: components["schemas"]["ShadowedRuleWarningDto"][];
+            /**
+             * Format: int64
+             * @description Candidate policy version.
+             */
+            version: number;
+        };
+        /** @description Request body for `PUT /api/v1/policies/activate`. */
+        ActivatePolicyRequestDto: {
+            /** @description Candidate `PolicySet` v1 JSON object. */
+            candidate: unknown;
+            /** @description Mandatory operator reason (`>= 8` non-whitespace characters). */
+            reason: string;
+            /** @description When `true` and Anti-Tilt blocks mid-session loosening, schedule for next session (`202 Accepted`). */
+            schedule_if_anti_tilt?: boolean;
+            /** @description Optional 6-digit authenticator code (fallback if `X-TOTP-Code` header is omitted). */
+            totp_code?: string | null;
+        };
+        /** @description OpenAPI schema for `GET /api/v1/policies/active`. */
+        ActivePolicyResponseDto: {
+            /** @description Anti-Tilt lock status. */
+            anti_tilt_enabled: boolean;
+            /** @description Full serialized `PolicySet` JSON document. */
+            policy: unknown;
+            /** @description Canonical 64-hex BLAKE3 `policy_hash`. */
+            policy_hash_hex: string;
+            /** @description Optional scheduled next-session `PolicySet` JSON document. */
+            scheduled_next_session?: unknown;
+            /**
+             * Format: int32
+             * @description Schema version (`1`).
+             */
+            schema_version: number;
+            /**
+             * Format: int64
+             * @description Active monotonic policy version.
+             */
+            version: number;
+        };
         AlertWebhookAckDto: {
             failed: number;
             forwarded: number;
@@ -895,6 +1073,26 @@ export interface components {
             instrument_key: number;
             status: string;
             trade_date: string;
+        };
+        /** @description Response returned after deciding an Action Center approval item. */
+        ApprovalDecisionAckDto: {
+            /** @description True when all C03/C16/C18/C19 freshness checks passed. */
+            freshness_verified: boolean;
+            /** @description Normalized trading mode (`LIVE` or `PAPER`). */
+            mode: string;
+            /** @description Order identifier. */
+            order_id: string;
+            /** @description Resulting status (`APPROVED` or `REJECTED`). */
+            status: string;
+        };
+        /** @description Request body for `POST /api/v1/oms/{mode}/approvals/{order_id}/decide`. */
+        ApprovalDecisionRequestDto: {
+            /** @description `true` to approve dispatch (re-verifying C03/C16/C18/C19 freshness); `false` to reject. */
+            approve: boolean;
+            /** @description Optional operator reason logged to `app-audit`. */
+            reason?: string | null;
+            /** @description Optional OpenBao secret path requested by caller (Paper mode strictly forbids `secret/truefill/c01/*`). */
+            secret_path_hint?: string | null;
         };
         AuditEntryDto: {
             action: string;
@@ -1138,6 +1336,22 @@ export interface components {
             nvme_total_bytes: number;
             status: string;
         };
+        /** @description Impacted historical decision summary DTO. */
+        ImpactedDecisionDto: {
+            /** @description Decision identifier. */
+            decision_id: string;
+            /** @description Instrument label. */
+            instrument: string;
+            /** @description Candidate outcome. */
+            new_outcome: string;
+            /** @description Baseline outcome. */
+            old_outcome: string;
+            /**
+             * Format: int64
+             * @description Realized PnL in paise.
+             */
+            realized_pnl_paise: number;
+        };
         ItemDto: {
             /** Format: date-time */
             created_at: string;
@@ -1225,6 +1439,24 @@ export interface components {
             password: string;
             username: string;
         };
+        /** @description Anti-Tilt loosening report DTO. */
+        LooseningReportDto: {
+            /** @description True if candidate relaxes any field relative to active policy. */
+            is_loosening: boolean;
+            /** @description Exhaustive list of loosening violations. */
+            violations: components["schemas"]["LooseningViolationDto"][];
+        };
+        /** @description Single Anti-Tilt loosening violation DTO. */
+        LooseningViolationDto: {
+            /** @description Field path. */
+            field_path: string;
+            /** @description Candidate looser value. */
+            new_value: string;
+            /** @description Prior stricter value. */
+            old_value: string;
+            /** @description Scope label. */
+            scope: string;
+        };
         /** @description Manual OAuth completion response. */
         ManualAuthAckDto: {
             /** Format: int32 */
@@ -1237,6 +1469,54 @@ export interface components {
         ManualAuthRequest: {
             /** @description One-time OAuth request token copied from the broker redirect URL (never logged). */
             request_token: string;
+        };
+        /** @description Acknowledgement returned on verified inbound OMS webhook delivery. */
+        OmsWebhookAckDto: {
+            /** @description True once accepted and deduplicated. */
+            accepted: boolean;
+            /** @description Valkey noeviction deduplication key written with `EX 600`. */
+            dedup_key: string;
+            /** @description Echoed `X-TrueFill-Delivery-Id`. */
+            delivery_id: string;
+            /** @description Generated Action Center `order_id` queued for review/dispatch. */
+            order_id: string;
+            /** @description Webhook source identifier. */
+            source_id: string;
+        };
+        /** @description Inbound OMS webhook JSON body DTO (`POST /api/v1/webhooks/oms/{source_id}`). */
+        OmsWebhookPayloadDto: {
+            /**
+             * Format: int64
+             * @description Deterministic 64-bit instrument key.
+             */
+            instrument_key: number;
+            /** @description Intent (`OPENING`, `SCALE_IN`, `RISK_REDUCING`, `EMERGENCY_FLATTEN`). */
+            intent?: string;
+            /**
+             * Format: int64
+             * @description Reference/limit price in `1e-4` INR integer units.
+             */
+            limit_price_1e4: number;
+            /** @description Trading mode (`PAPER` or `LIVE`, defaults to `PAPER`). */
+            mode?: string;
+            /** @description Order type (`LIMIT`, `MARKET`, `SL_LIMIT`). */
+            order_type?: string;
+            /** @description Product code (`MIS` default). */
+            product?: string;
+            /**
+             * Format: int32
+             * @description Requested quantity in units/shares.
+             */
+            qty: number;
+            /** @description Side (`BUY` or `SELL`). */
+            side: string;
+            /**
+             * Format: int32
+             * @description Target strategy identifier.
+             */
+            strategy_id: number;
+            /** @description Canonical symbol display label. */
+            symbol: string;
         };
         /** @description Option chain `ATM ± 10` completeness row (`GET /api/v1/analytics/option-chain-health`). */
         OptionChainHealthDto: {
@@ -1305,6 +1585,41 @@ export interface components {
             /** Format: int64 */
             volume: number;
         };
+        /** @description Action Center pending approval item DTO (`GET /api/v1/oms/{mode}/approvals`). */
+        PendingApprovalOrderDto: {
+            /**
+             * Format: int64
+             * @description Creation UTC timestamp in nanoseconds.
+             */
+            created_ts_ns: number;
+            /** @description Order intent string. */
+            intent: string;
+            /**
+             * Format: int64
+             * @description Limit price in `1e-4` INR integer units.
+             */
+            limit_price_1e4: number;
+            /** @description Trading mode (`LIVE` or `PAPER`). */
+            mode: string;
+            /** @description Order identifier. */
+            order_id: string;
+            /**
+             * Format: int32
+             * @description Requested quantity.
+             */
+            qty: number;
+            /** @description Order side (`BUY` or `SELL`). */
+            side: string;
+            /** @description Current approval status (`PENDING_APPROVAL`, `APPROVED`, `REJECTED`, `EXPIRED`). */
+            status: string;
+            /**
+             * Format: int32
+             * @description Strategy identifier.
+             */
+            strategy_id: number;
+            /** @description Canonical symbol label. */
+            symbol: string;
+        };
         /** @description Request body to add an explicit operator pin (`POST /api/v1/screener/pins`). */
         PinSymbolRequest: {
             /** @description Canonical instrument ID (e.g. `NSE:RELIANCE:EQ:PERP:0:EQ`). */
@@ -1317,6 +1632,149 @@ export interface components {
             project_name: string;
             service_name: string;
             services: components["schemas"]["ServiceNamesDto"];
+        };
+        /** @description OpenAPI schema for `POST /api/v1/policies/dry-run` response. */
+        PolicyDryRunReportDto: {
+            /**
+             * Format: int64
+             * @description Active baseline policy version.
+             */
+            baseline_version: number;
+            /**
+             * Format: int64
+             * @description Candidate policy version.
+             */
+            candidate_version: number;
+            /** @description Unique dry-run report UUIDv7. */
+            dry_run_id: string;
+            /**
+             * Format: int32
+             * @description Executed historical trades analyzed.
+             */
+            executed_trades_analyzed: number;
+            /**
+             * Format: int32
+             * @description Lookback horizon in trading days.
+             */
+            lookback_days: number;
+            /** @description Anti-Tilt loosening comparison report. */
+            loosening_report: components["schemas"]["LooseningReportDto"];
+            /**
+             * Format: int64
+             * @description Exact projected net PnL delta in paise.
+             */
+            projected_net_pnl_delta_paise: number;
+            /** @description Shadowed override diagnostics. */
+            shadowed_warnings: components["schemas"]["ShadowedRuleWarningDto"][];
+            /**
+             * Format: int32
+             * @description Skipped historical signals analyzed.
+             */
+            skipped_signals_analyzed: number;
+            /**
+             * Format: int32
+             * @description Skipped signals newly allowed under candidate.
+             */
+            skipped_signals_newly_allowed: number;
+            /** @description Up to 25 top impacted historical decisions. */
+            top_impacted_decisions: components["schemas"]["ImpactedDecisionDto"][];
+            /**
+             * Format: int32
+             * @description Executed trades newly blocked under candidate.
+             */
+            trades_newly_blocked: number;
+            /**
+             * Format: int32
+             * @description Executed trades newly clamped under candidate.
+             */
+            trades_newly_clamped: number;
+            /**
+             * Format: int32
+             * @description Executed trades newly routed to Action Center.
+             */
+            trades_newly_queued_approval: number;
+        };
+        /** @description OpenAPI schema for `POST /api/v1/policies/dry-run`. */
+        PolicyDryRunRequestDto: {
+            /** @description Candidate `PolicySet` v1 JSON object. */
+            candidate: unknown;
+            /**
+             * Format: int32
+             * @description Historical lookback horizon in trading days (`[1..=365]`, defaults to `30`).
+             */
+            lookback_days?: number;
+        };
+        /** @description OpenAPI schema for `GET /api/v1/policies/runtime-state`. */
+        PolicyRuntimeStateDto: {
+            /**
+             * Format: int32
+             * @description Current consecutive closed losing trades.
+             */
+            consec_losses: number;
+            /**
+             * Format: int32
+             * @description Daily cool-off triggers hit.
+             */
+            cooloff_triggers: number;
+            /**
+             * Format: int64
+             * @description Cool-off expiry UTC timestamp in nanoseconds (`0` = inactive).
+             */
+            cooloff_until_ns: number;
+            /**
+             * Format: int64
+             * @description Current live equity in paise.
+             */
+            current_equity_paise: number;
+            /**
+             * Format: int32
+             * @description Opening entries recorded today.
+             */
+            entries_today: number;
+            /** @description Derived lock state label (`Active`, `CoolOffPaused`, `DailyLocked`, `WeeklyLocked`, `MonthlyLocked`). */
+            lock_state: string;
+            /** @description True when locked until end of trading day. */
+            locked_until_eod: boolean;
+            /**
+             * Format: int64
+             * @description Calendar monthly loss in paise.
+             */
+            monthly_loss_paise: number;
+            /**
+             * Format: int64
+             * @description Intraday MTM loss in paise.
+             */
+            mtm_loss_paise: number;
+            /**
+             * Format: int32
+             * @description Currently open distinct positions.
+             */
+            open_positions: number;
+            /**
+             * Format: int64
+             * @description Peak equity high-watermark in paise.
+             */
+            peak_equity_paise: number;
+            /**
+             * Format: int64
+             * @description Intraday realized loss in paise.
+             */
+            realized_loss_paise: number;
+            /**
+             * Format: int32
+             * @description Total non-exit orders recorded today.
+             */
+            total_orders_today: number;
+            /**
+             * Format: int32
+             * @description Current trailing drawdown in bps.
+             */
+            trailing_drawdown_bps: number;
+            /**
+             * Format: int64
+             * @description Rolling weekly loss in paise.
+             */
+            weekly_loss_paise: number;
         };
         PutBlobRequest: {
             content_base64: string;
@@ -1543,6 +2001,19 @@ export interface components {
             snapshot_blake3_hex: string;
             /** Format: int64 */
             ts_ns: number;
+        };
+        /** @description Shadowed child-override warning DTO. */
+        ShadowedRuleWarningDto: {
+            /** @description Declared value in child scope. */
+            declared_value: string;
+            /** @description Effective value imposed by `global`. */
+            effective_value: string;
+            /** @description Field path. */
+            field_path: string;
+            /** @description Child scope label. */
+            scope: string;
+            /** @description Shadowing parent layer. */
+            shadowed_by: string;
         };
         /** @description Lakehouse & metadata storage budget breakdown (`GET /api/v1/analytics/storage-health`). */
         StorageHealthDto: {
@@ -2774,6 +3245,245 @@ export interface operations {
             };
         };
     };
+    list_oms_approvals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Trading mode (LIVE or PAPER) */
+                mode: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Action Center pending and recent approvals for mode */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PendingApprovalOrderDto"][];
+                };
+            };
+            /** @description Invalid trading mode */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    decide_oms_approval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Trading mode (LIVE or PAPER) */
+                mode: string;
+                /** @description Pending approval order UUID */
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApprovalDecisionRequestDto"];
+            };
+        };
+        responses: {
+            /** @description Approval decision recorded */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalDecisionAckDto"];
+                };
+            };
+            /** @description Paper mode forbidden from accessing Live secret/truefill/c01/* paths */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Pending approval order not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Approval expired or C03/C16/C18/C19 freshness check failed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    activate_policy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActivatePolicyRequestDto"];
+            };
+        };
+        responses: {
+            /** @description Policy activated immediately and broadcast on tf.policy.updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivatePolicyAckDto"];
+                };
+            };
+            /** @description Loosening scheduled for next trading session under Anti-Tilt */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivatePolicyAckDto"];
+                };
+            };
+            /** @description Invalid candidate policy or reason shorter than 8 chars */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Missing 6-digit phone code */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Invalid or replayed 6-digit phone code */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Anti-Tilt rejected mid-session policy loosening (ERR_C16_ANTI_TILT_ACTIVE) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description PostgreSQL unavailable — fail-closed without emitting tf.policy.updated */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_active_policy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Active C16 PolicySet and optional scheduled next-session version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivePolicyResponseDto"];
+                };
+            };
+        };
+    };
+    dry_run_policy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PolicyDryRunRequestDto"];
+            };
+        };
+        responses: {
+            /** @description Historical dry-run simulation diff report */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PolicyDryRunReportDto"];
+                };
+            };
+            /** @description Invalid candidate policy or lookback_days outside [1..=365] */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_policy_runtime_state: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Live intraday/weekly/monthly C16 policy counters and lock state */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PolicyRuntimeStateDto"];
+                };
+            };
+        };
+    };
     get_rules_as_of: {
         parameters: {
             query: {
@@ -3173,6 +3883,60 @@ export interface operations {
             };
             /** @description Trash entry not found or already restored */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    receive_oms_webhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Registered webhook source identifier */
+                source_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OmsWebhookPayloadDto"];
+            };
+        };
+        responses: {
+            /** @description Webhook authenticated, deduplicated, and queued */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OmsWebhookAckDto"];
+                };
+            };
+            /** @description Malformed payload or missing delivery ID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Invalid HMAC-SHA256 signature or timestamp outside ±30 s window */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Duplicate X-TrueFill-Delivery-Id within 600 s window */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

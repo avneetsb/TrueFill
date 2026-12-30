@@ -1195,6 +1195,288 @@
         }
       }
     },
+    "/api/v1/oms/{mode}/approvals": {
+      "get": {
+        "summary": "Handle `GET /api/v1/oms/{mode}/approvals` listing pending and recent Action Center orders.",
+        "operationId": "list_oms_approvals",
+        "parameters": [
+          {
+            "name": "mode",
+            "in": "path",
+            "description": "Trading mode (LIVE or PAPER)",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Action Center pending and recent approvals for mode",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PendingApprovalOrderDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid trading mode",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/oms/{mode}/approvals/{order_id}/decide": {
+      "post": {
+        "summary": "Handle `POST /api/v1/oms/{mode}/approvals/{order_id}/decide` re-verifying C03/C16/C18/C19\nfreshness on approval and enforcing strict Paper/Live OpenBao path isolation.",
+        "operationId": "decide_oms_approval",
+        "parameters": [
+          {
+            "name": "mode",
+            "in": "path",
+            "description": "Trading mode (LIVE or PAPER)",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "order_id",
+            "in": "path",
+            "description": "Pending approval order UUID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApprovalDecisionRequestDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Approval decision recorded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalDecisionAckDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Paper mode forbidden from accessing Live secret/truefill/c01/* paths",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Pending approval order not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Approval expired or C03/C16/C18/C19 freshness check failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/policies/activate": {
+      "put": {
+        "summary": "Handle `PUT /api/v1/policies/activate` enforcing TOTP, `250 ms` fail-closed C10 session check,\nAnti-Tilt `409`/`202`, Postgres `503` fail-closed, and immediate NATS `tf.policy.updated` emit.",
+        "operationId": "activate_policy",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActivatePolicyRequestDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Policy activated immediately and broadcast on tf.policy.updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivatePolicyAckDto"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Loosening scheduled for next trading session under Anti-Tilt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivatePolicyAckDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid candidate policy or reason shorter than 8 chars",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing 6-digit phone code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Invalid or replayed 6-digit phone code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Anti-Tilt rejected mid-session policy loosening (ERR_C16_ANTI_TILT_ACTIVE)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "PostgreSQL unavailable — fail-closed without emitting tf.policy.updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/policies/active": {
+      "get": {
+        "summary": "Handle `GET /api/v1/policies/active` returning the active `PolicySet` and scheduled version.",
+        "operationId": "get_active_policy",
+        "responses": {
+          "200": {
+            "description": "Active C16 PolicySet and optional scheduled next-session version",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivePolicyResponseDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/policies/dry-run": {
+      "post": {
+        "summary": "Handle `POST /api/v1/policies/dry-run` simulating a candidate `PolicySet` over `[1..=365]` days.",
+        "operationId": "dry_run_policy",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PolicyDryRunRequestDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Historical dry-run simulation diff report",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PolicyDryRunReportDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid candidate policy or lookback_days outside [1..=365]",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/policies/runtime-state": {
+      "get": {
+        "summary": "Handle `GET /api/v1/policies/runtime-state` returning live intraday/weekly/monthly counters.",
+        "operationId": "get_policy_runtime_state",
+        "responses": {
+          "200": {
+            "description": "Live intraday/weekly/monthly C16 policy counters and lock state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PolicyRuntimeStateDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/rules/as-of": {
       "get": {
         "operationId": "get_rules_as_of",
@@ -1779,6 +2061,75 @@
         }
       }
     },
+    "/api/v1/webhooks/oms/{source_id}": {
+      "post": {
+        "summary": "Handle `POST /api/v1/webhooks/oms/{source_id}` with constant-time HMAC-SHA256 verification,\n`±30 s` replay window, and `600 s` Valkey deduplication.",
+        "operationId": "receive_oms_webhook",
+        "parameters": [
+          {
+            "name": "source_id",
+            "in": "path",
+            "description": "Registered webhook source identifier",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OmsWebhookPayloadDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Webhook authenticated, deduplicated, and queued",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OmsWebhookAckDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed payload or missing delivery ID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid HMAC-SHA256 signature or timestamp outside ±30 s window",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Duplicate X-TrueFill-Delivery-Id within 600 s window",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/webhooks/telegram": {
       "post": {
         "operationId": "receive_telegram_webhook_alias",
@@ -1900,6 +2251,116 @@
   },
   "components": {
     "schemas": {
+      "ActivatePolicyAckDto": {
+        "type": "object",
+        "description": "Response body returned on `200 OK` (applied) or `202 Accepted` (scheduled next session).",
+        "required": [
+          "outcome",
+          "version",
+          "policy_hash_hex",
+          "nats_broadcast",
+          "loosening_report",
+          "shadowed_warnings"
+        ],
+        "properties": {
+          "loosening_report": {
+            "$ref": "#/components/schemas/LooseningReportDto",
+            "description": "Loosening comparison report."
+          },
+          "nats_broadcast": {
+            "type": "boolean",
+            "description": "True when `tf.policy.updated` was broadcast immediately over NATS."
+          },
+          "outcome": {
+            "type": "string",
+            "description": "Outcome (`APPLIED_IMMEDIATE` or `SCHEDULED`)."
+          },
+          "policy_hash_hex": {
+            "type": "string",
+            "description": "Canonical 64-hex BLAKE3 `policy_hash`."
+          },
+          "shadowed_warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShadowedRuleWarningDto"
+            },
+            "description": "Shadowed override warnings."
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Candidate policy version.",
+            "minimum": 0
+          }
+        }
+      },
+      "ActivatePolicyRequestDto": {
+        "type": "object",
+        "description": "Request body for `PUT /api/v1/policies/activate`.",
+        "required": [
+          "candidate",
+          "reason"
+        ],
+        "properties": {
+          "candidate": {
+            "description": "Candidate `PolicySet` v1 JSON object."
+          },
+          "reason": {
+            "type": "string",
+            "description": "Mandatory operator reason (`>= 8` non-whitespace characters)."
+          },
+          "schedule_if_anti_tilt": {
+            "type": "boolean",
+            "description": "When `true` and Anti-Tilt blocks mid-session loosening, schedule for next session (`202 Accepted`)."
+          },
+          "totp_code": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Optional 6-digit authenticator code (fallback if `X-TOTP-Code` header is omitted)."
+          }
+        }
+      },
+      "ActivePolicyResponseDto": {
+        "type": "object",
+        "description": "OpenAPI schema for `GET /api/v1/policies/active`.",
+        "required": [
+          "version",
+          "schema_version",
+          "anti_tilt_enabled",
+          "policy_hash_hex",
+          "policy"
+        ],
+        "properties": {
+          "anti_tilt_enabled": {
+            "type": "boolean",
+            "description": "Anti-Tilt lock status."
+          },
+          "policy": {
+            "description": "Full serialized `PolicySet` JSON document."
+          },
+          "policy_hash_hex": {
+            "type": "string",
+            "description": "Canonical 64-hex BLAKE3 `policy_hash`."
+          },
+          "scheduled_next_session": {
+            "description": "Optional scheduled next-session `PolicySet` JSON document."
+          },
+          "schema_version": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Schema version (`1`).",
+            "minimum": 0
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Active monotonic policy version.",
+            "minimum": 0
+          }
+        }
+      },
       "AlertWebhookAckDto": {
         "type": "object",
         "required": [
@@ -2171,6 +2632,61 @@
           },
           "trade_date": {
             "type": "string"
+          }
+        }
+      },
+      "ApprovalDecisionAckDto": {
+        "type": "object",
+        "description": "Response returned after deciding an Action Center approval item.",
+        "required": [
+          "order_id",
+          "mode",
+          "status",
+          "freshness_verified"
+        ],
+        "properties": {
+          "freshness_verified": {
+            "type": "boolean",
+            "description": "True when all C03/C16/C18/C19 freshness checks passed."
+          },
+          "mode": {
+            "type": "string",
+            "description": "Normalized trading mode (`LIVE` or `PAPER`)."
+          },
+          "order_id": {
+            "type": "string",
+            "description": "Order identifier."
+          },
+          "status": {
+            "type": "string",
+            "description": "Resulting status (`APPROVED` or `REJECTED`)."
+          }
+        }
+      },
+      "ApprovalDecisionRequestDto": {
+        "type": "object",
+        "description": "Request body for `POST /api/v1/oms/{mode}/approvals/{order_id}/decide`.",
+        "required": [
+          "approve"
+        ],
+        "properties": {
+          "approve": {
+            "type": "boolean",
+            "description": "`true` to approve dispatch (re-verifying C03/C16/C18/C19 freshness); `false` to reject."
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Optional operator reason logged to `app-audit`."
+          },
+          "secret_path_hint": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Optional OpenBao secret path requested by caller (Paper mode strictly forbids `secret/truefill/c01/*`)."
           }
         }
       },
@@ -2918,6 +3434,40 @@
           }
         }
       },
+      "ImpactedDecisionDto": {
+        "type": "object",
+        "description": "Impacted historical decision summary DTO.",
+        "required": [
+          "decision_id",
+          "instrument",
+          "old_outcome",
+          "new_outcome",
+          "realized_pnl_paise"
+        ],
+        "properties": {
+          "decision_id": {
+            "type": "string",
+            "description": "Decision identifier."
+          },
+          "instrument": {
+            "type": "string",
+            "description": "Instrument label."
+          },
+          "new_outcome": {
+            "type": "string",
+            "description": "Candidate outcome."
+          },
+          "old_outcome": {
+            "type": "string",
+            "description": "Baseline outcome."
+          },
+          "realized_pnl_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Realized PnL in paise."
+          }
+        }
+      },
       "ItemDto": {
         "type": "object",
         "required": [
@@ -3197,6 +3747,55 @@
           }
         }
       },
+      "LooseningReportDto": {
+        "type": "object",
+        "description": "Anti-Tilt loosening report DTO.",
+        "required": [
+          "is_loosening",
+          "violations"
+        ],
+        "properties": {
+          "is_loosening": {
+            "type": "boolean",
+            "description": "True if candidate relaxes any field relative to active policy."
+          },
+          "violations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LooseningViolationDto"
+            },
+            "description": "Exhaustive list of loosening violations."
+          }
+        }
+      },
+      "LooseningViolationDto": {
+        "type": "object",
+        "description": "Single Anti-Tilt loosening violation DTO.",
+        "required": [
+          "scope",
+          "field_path",
+          "old_value",
+          "new_value"
+        ],
+        "properties": {
+          "field_path": {
+            "type": "string",
+            "description": "Field path."
+          },
+          "new_value": {
+            "type": "string",
+            "description": "Candidate looser value."
+          },
+          "old_value": {
+            "type": "string",
+            "description": "Prior stricter value."
+          },
+          "scope": {
+            "type": "string",
+            "description": "Scope label."
+          }
+        }
+      },
       "ManualAuthAckDto": {
         "type": "object",
         "description": "Manual OAuth completion response.",
@@ -3233,6 +3832,100 @@
           "request_token": {
             "type": "string",
             "description": "One-time OAuth request token copied from the broker redirect URL (never logged)."
+          }
+        }
+      },
+      "OmsWebhookAckDto": {
+        "type": "object",
+        "description": "Acknowledgement returned on verified inbound OMS webhook delivery.",
+        "required": [
+          "accepted",
+          "source_id",
+          "delivery_id",
+          "dedup_key",
+          "order_id"
+        ],
+        "properties": {
+          "accepted": {
+            "type": "boolean",
+            "description": "True once accepted and deduplicated."
+          },
+          "dedup_key": {
+            "type": "string",
+            "description": "Valkey noeviction deduplication key written with `EX 600`."
+          },
+          "delivery_id": {
+            "type": "string",
+            "description": "Echoed `X-TrueFill-Delivery-Id`."
+          },
+          "order_id": {
+            "type": "string",
+            "description": "Generated Action Center `order_id` queued for review/dispatch."
+          },
+          "source_id": {
+            "type": "string",
+            "description": "Webhook source identifier."
+          }
+        }
+      },
+      "OmsWebhookPayloadDto": {
+        "type": "object",
+        "description": "Inbound OMS webhook JSON body DTO (`POST /api/v1/webhooks/oms/{source_id}`).",
+        "required": [
+          "strategy_id",
+          "symbol",
+          "instrument_key",
+          "side",
+          "qty",
+          "limit_price_1e4"
+        ],
+        "properties": {
+          "instrument_key": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Deterministic 64-bit instrument key.",
+            "minimum": 0
+          },
+          "intent": {
+            "type": "string",
+            "description": "Intent (`OPENING`, `SCALE_IN`, `RISK_REDUCING`, `EMERGENCY_FLATTEN`)."
+          },
+          "limit_price_1e4": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Reference/limit price in `1e-4` INR integer units."
+          },
+          "mode": {
+            "type": "string",
+            "description": "Trading mode (`PAPER` or `LIVE`, defaults to `PAPER`)."
+          },
+          "order_type": {
+            "type": "string",
+            "description": "Order type (`LIMIT`, `MARKET`, `SL_LIMIT`)."
+          },
+          "product": {
+            "type": "string",
+            "description": "Product code (`MIS` default)."
+          },
+          "qty": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Requested quantity in units/shares.",
+            "minimum": 0
+          },
+          "side": {
+            "type": "string",
+            "description": "Side (`BUY` or `SELL`)."
+          },
+          "strategy_id": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Target strategy identifier.",
+            "minimum": 0
+          },
+          "symbol": {
+            "type": "string",
+            "description": "Canonical symbol display label."
           }
         }
       },
@@ -3445,6 +4138,70 @@
           }
         }
       },
+      "PendingApprovalOrderDto": {
+        "type": "object",
+        "description": "Action Center pending approval item DTO (`GET /api/v1/oms/{mode}/approvals`).",
+        "required": [
+          "order_id",
+          "mode",
+          "strategy_id",
+          "symbol",
+          "side",
+          "qty",
+          "limit_price_1e4",
+          "intent",
+          "created_ts_ns",
+          "status"
+        ],
+        "properties": {
+          "created_ts_ns": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Creation UTC timestamp in nanoseconds."
+          },
+          "intent": {
+            "type": "string",
+            "description": "Order intent string."
+          },
+          "limit_price_1e4": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Limit price in `1e-4` INR integer units."
+          },
+          "mode": {
+            "type": "string",
+            "description": "Trading mode (`LIVE` or `PAPER`)."
+          },
+          "order_id": {
+            "type": "string",
+            "description": "Order identifier."
+          },
+          "qty": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Requested quantity.",
+            "minimum": 0
+          },
+          "side": {
+            "type": "string",
+            "description": "Order side (`BUY` or `SELL`)."
+          },
+          "status": {
+            "type": "string",
+            "description": "Current approval status (`PENDING_APPROVAL`, `APPROVED`, `REJECTED`, `EXPIRED`)."
+          },
+          "strategy_id": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Strategy identifier.",
+            "minimum": 0
+          },
+          "symbol": {
+            "type": "string",
+            "description": "Canonical symbol label."
+          }
+        }
+      },
       "PinSymbolRequest": {
         "type": "object",
         "description": "Request body to add an explicit operator pin (`POST /api/v1/screener/pins`).",
@@ -3482,6 +4239,229 @@
           },
           "services": {
             "$ref": "#/components/schemas/ServiceNamesDto"
+          }
+        }
+      },
+      "PolicyDryRunReportDto": {
+        "type": "object",
+        "description": "OpenAPI schema for `POST /api/v1/policies/dry-run` response.",
+        "required": [
+          "dry_run_id",
+          "baseline_version",
+          "candidate_version",
+          "lookback_days",
+          "executed_trades_analyzed",
+          "skipped_signals_analyzed",
+          "trades_newly_blocked",
+          "trades_newly_clamped",
+          "trades_newly_queued_approval",
+          "skipped_signals_newly_allowed",
+          "projected_net_pnl_delta_paise",
+          "loosening_report",
+          "shadowed_warnings",
+          "top_impacted_decisions"
+        ],
+        "properties": {
+          "baseline_version": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Active baseline policy version.",
+            "minimum": 0
+          },
+          "candidate_version": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Candidate policy version.",
+            "minimum": 0
+          },
+          "dry_run_id": {
+            "type": "string",
+            "description": "Unique dry-run report UUIDv7."
+          },
+          "executed_trades_analyzed": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Executed historical trades analyzed.",
+            "minimum": 0
+          },
+          "lookback_days": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Lookback horizon in trading days.",
+            "minimum": 0
+          },
+          "loosening_report": {
+            "$ref": "#/components/schemas/LooseningReportDto",
+            "description": "Anti-Tilt loosening comparison report."
+          },
+          "projected_net_pnl_delta_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Exact projected net PnL delta in paise."
+          },
+          "shadowed_warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShadowedRuleWarningDto"
+            },
+            "description": "Shadowed override diagnostics."
+          },
+          "skipped_signals_analyzed": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Skipped historical signals analyzed.",
+            "minimum": 0
+          },
+          "skipped_signals_newly_allowed": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Skipped signals newly allowed under candidate.",
+            "minimum": 0
+          },
+          "top_impacted_decisions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImpactedDecisionDto"
+            },
+            "description": "Up to 25 top impacted historical decisions."
+          },
+          "trades_newly_blocked": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Executed trades newly blocked under candidate.",
+            "minimum": 0
+          },
+          "trades_newly_clamped": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Executed trades newly clamped under candidate.",
+            "minimum": 0
+          },
+          "trades_newly_queued_approval": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Executed trades newly routed to Action Center.",
+            "minimum": 0
+          }
+        }
+      },
+      "PolicyDryRunRequestDto": {
+        "type": "object",
+        "description": "OpenAPI schema for `POST /api/v1/policies/dry-run`.",
+        "required": [
+          "candidate"
+        ],
+        "properties": {
+          "candidate": {
+            "description": "Candidate `PolicySet` v1 JSON object."
+          },
+          "lookback_days": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Historical lookback horizon in trading days (`[1..=365]`, defaults to `30`).",
+            "minimum": 0
+          }
+        }
+      },
+      "PolicyRuntimeStateDto": {
+        "type": "object",
+        "description": "OpenAPI schema for `GET /api/v1/policies/runtime-state`.",
+        "required": [
+          "realized_loss_paise",
+          "mtm_loss_paise",
+          "weekly_loss_paise",
+          "monthly_loss_paise",
+          "peak_equity_paise",
+          "current_equity_paise",
+          "trailing_drawdown_bps",
+          "entries_today",
+          "total_orders_today",
+          "open_positions",
+          "consec_losses",
+          "cooloff_triggers",
+          "cooloff_until_ns",
+          "locked_until_eod",
+          "lock_state"
+        ],
+        "properties": {
+          "consec_losses": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Current consecutive closed losing trades.",
+            "minimum": 0
+          },
+          "cooloff_triggers": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Daily cool-off triggers hit.",
+            "minimum": 0
+          },
+          "cooloff_until_ns": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Cool-off expiry UTC timestamp in nanoseconds (`0` = inactive)."
+          },
+          "current_equity_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Current live equity in paise."
+          },
+          "entries_today": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Opening entries recorded today.",
+            "minimum": 0
+          },
+          "lock_state": {
+            "type": "string",
+            "description": "Derived lock state label (`Active`, `CoolOffPaused`, `DailyLocked`, `WeeklyLocked`, `MonthlyLocked`)."
+          },
+          "locked_until_eod": {
+            "type": "boolean",
+            "description": "True when locked until end of trading day."
+          },
+          "monthly_loss_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Calendar monthly loss in paise."
+          },
+          "mtm_loss_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Intraday MTM loss in paise."
+          },
+          "open_positions": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Currently open distinct positions.",
+            "minimum": 0
+          },
+          "peak_equity_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Peak equity high-watermark in paise."
+          },
+          "realized_loss_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Intraday realized loss in paise."
+          },
+          "total_orders_today": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Total non-exit orders recorded today.",
+            "minimum": 0
+          },
+          "trailing_drawdown_bps": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Current trailing drawdown in bps.",
+            "minimum": 0
+          },
+          "weekly_loss_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Rolling weekly loss in paise."
           }
         }
       },
@@ -4244,6 +5224,39 @@
           "ts_ns": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "ShadowedRuleWarningDto": {
+        "type": "object",
+        "description": "Shadowed child-override warning DTO.",
+        "required": [
+          "scope",
+          "field_path",
+          "declared_value",
+          "effective_value",
+          "shadowed_by"
+        ],
+        "properties": {
+          "declared_value": {
+            "type": "string",
+            "description": "Declared value in child scope."
+          },
+          "effective_value": {
+            "type": "string",
+            "description": "Effective value imposed by `global`."
+          },
+          "field_path": {
+            "type": "string",
+            "description": "Field path."
+          },
+          "scope": {
+            "type": "string",
+            "description": "Child scope label."
+          },
+          "shadowed_by": {
+            "type": "string",
+            "description": "Shadowing parent layer."
           }
         }
       },
