@@ -9,6 +9,7 @@ publish = false
 [dependencies]
 anyhow.workspace = true
 app-audit.workspace = true
+app-cache.workspace = true
 app-config.workspace = true
 app-core.workspace = true
 app-db.workspace = true
@@ -26,10 +27,12 @@ futures.workspace = true
 metrics.workspace = true
 sea-orm.workspace = true
 serde_json.workspace = true
+tf-analytics = { path = "../../crates/tf-analytics" }
 tf-brokers = { path = "../../crates/tf-brokers" }
 tf-core = { path = "../../crates/tf-core" }
 tf-lakehouse = { path = "../../crates/tf-lakehouse" }
 tf-rules = { path = "../../crates/tf-rules" }
+tf-screener = { path = "../../crates/tf-screener" }
 tokio.workspace = true
 tracing.workspace = true
 uuid.workspace = true

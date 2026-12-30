@@ -1,0 +1,25 @@
+[package]
+name = "tf-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+anyhow.workspace = true
+app-core = { path = "../../crates/app-core" }
+blake3.workspace = true
+chrono.workspace = true
+clap.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tf-analytics = { path = "../../crates/tf-analytics" }
+tf-core = { path = "../../crates/tf-core" }
+tf-governance = { path = "../../crates/tf-governance" }
+tf-lakehouse = { path = "../../crates/tf-lakehouse" }
+tf-screener = { path = "../../crates/tf-screener" }
+uuid.workspace = true
+
+[lints]
+workspace = true
