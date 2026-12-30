@@ -7,13 +7,14 @@ license.workspace = true
 publish = false
 
 [dependencies]
+faer.workspace = true
+libc.workspace = true
 tf-black76 = { path = "../tf-black76" }
 thiserror.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
 accelerate-src = "0.3.2"
 block2 = "0.6"
-libc.workspace = true
 objc2 = "0.6"
 objc2-foundation = { version = "0.3", features = ["NSString", "NSError"] }
 objc2-metal = "0.3.2"

@@ -196,10 +196,12 @@ dependencies = [
  "tf-analytics",
  "tf-black76",
  "tf-brokers",
+ "tf-compute",
  "tf-constraints",
  "tf-core",
  "tf-governance",
  "tf-lakehouse",
+ "tf-ledger",
  "tf-oms",
  "tf-rules",
  "tf-screener",
@@ -7695,12 +7697,25 @@ dependencies = [
 name = "tf-compute"
 version = "0.1.0"
 dependencies = [
+ "app-cache",
+ "app-core",
  "arc-swap",
+ "candle-core",
+ "chrono",
  "faer",
  "rayon",
  "rtrb",
+ "serde",
+ "serde_json",
  "smallvec",
+ "statrs",
  "sysinfo",
+ "tf-black76",
+ "tf-sys-apple",
+ "thiserror 2.0.27",
+ "tokio",
+ "tracing",
+ "uuid",
 ]
 
 [[package]]
@@ -7811,6 +7826,24 @@ dependencies = [
 [[package]]
 name = "tf-ledger"
 version = "0.1.0"
+dependencies = [
+ "app-cache",
+ "app-core",
+ "arrow 60.3.0",
+ "async-trait",
+ "blake3",
+ "chrono",
+ "ciborium",
+ "parquet",
+ "proptest",
+ "sea-orm",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.27",
+ "tokio",
+ "tracing",
+ "uuid",
+]
 
 [[package]]
 name = "tf-market-ingestor"
@@ -7955,6 +7988,7 @@ version = "0.1.0"
 dependencies = [
  "accelerate-src",
  "block2",
+ "faer",
  "libc",
  "objc2",
  "objc2-foundation",

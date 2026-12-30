@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.truefill.ml-service</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/usr/local/bin/tf-ml-service</string>
+    </array>
+    <key>ProcessType</key>
+    <string>Background</string>
+    <key>KeepAlive</key>
+    <true/>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>ThrottleInterval</key>
+    <integer>10</integer>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>TF_ML_BIND_ADDR</key>
+        <string>127.0.0.1:3001</string>
+        <key>TF_COMPUTE_BACKEND</key>
+        <string>metal</string>
+        <key>TF_UNIFIED_MEM_CAP_PCT</key>
+        <string>50</string>
+        <key>TF_OPENBAO_ADDR</key>
+        <string>http://127.0.0.1:8200</string>
+    </dict>
+    <key>StandardOutPath</key>
+    <string>/Users/Shared/truefill/logs/ml-service.stdout.log</string>
+    <key>StandardErrorPath</key>
+    <string>/Users/Shared/truefill/logs/ml-service.stderr.log</string>
+</dict>
+</plist>

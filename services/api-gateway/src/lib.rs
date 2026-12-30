@@ -48,6 +48,14 @@ pub mod execution_protection;
 #[path = "routes/chaos.rs"]
 pub mod chaos;
 
+/// C15 Compute backend status and 5-kernel parity self-test routes (`tf-p3-f2-t4`).
+#[path = "routes/compute.rs"]
+pub mod compute;
+
+/// C14 Permutation search registry coverage, counters, trials, invalidation & memo stats (`tf-p3-f3-t5`).
+#[path = "routes/registry.rs"]
+pub mod registry;
+
 static TEST_SHM_SEQ: AtomicU64 = AtomicU64::new(1);
 
 /// Lightweight state composing Phase 2 sub-routers for integration tests.
@@ -65,6 +73,22 @@ pub struct Phase2GatewayState {
     pub execution_protection: execution_protection::ExecutionProtectionGatewayState,
     /// C20 read-only chaos scorecards state.
     pub chaos: chaos::ChaosScorecardsGatewayState,
+    /// C15 compute status & parity self-test state.
+    pub compute: compute::ComputeGatewayState,
+    /// C14 permutation search registry state.
+    pub registry: registry::RegistryGatewayState,
+}
+
+impl FromRef<Phase2GatewayState> for compute::ComputeGatewayState {
+    fn from_ref(input: &Phase2GatewayState) -> Self {
+        input.compute.clone()
+    }
+}
+
+impl FromRef<Phase2GatewayState> for registry::RegistryGatewayState {
+    fn from_ref(input: &Phase2GatewayState) -> Self {
+        input.registry.clone()
+    }
 }
 
 impl FromRef<Phase2GatewayState> for chaos::ChaosScorecardsGatewayState {
@@ -185,6 +209,12 @@ pub fn build_phase2_test_gateway() -> Result<Phase2TestGateway, String> {
     let execution_protection_state =
         execution_protection::ExecutionProtectionGatewayState::new(c12_dispatcher);
     let chaos_state = chaos::ChaosScorecardsGatewayState::default();
+    let compute_state = compute::ComputeGatewayState::new();
+    let registry_state = registry::RegistryGatewayState::new(
+        Arc::clone(&config),
+        Arc::clone(&cache),
+        Arc::clone(&audit_dyn),
+    );
     let oob_kill_state = oob_kill::OobKillGatewayState::new(
         Arc::clone(&config),
         Arc::clone(&cache),
@@ -207,6 +237,8 @@ pub fn build_phase2_test_gateway() -> Result<Phase2TestGateway, String> {
         governance: governance_state.clone(),
         execution_protection: execution_protection_state.clone(),
         chaos: chaos_state,
+        compute: compute_state,
+        registry: registry_state,
     };
 
     let auth_provider = Arc::new(SingleOwnerAuth::from_config(&config));
@@ -222,6 +254,8 @@ pub fn build_phase2_test_gateway() -> Result<Phase2TestGateway, String> {
         .merge(governance::router::<Phase2GatewayState>())
         .merge(execution_protection::router::<Phase2GatewayState>())
         .merge(chaos::router::<Phase2GatewayState>())
+        .merge(compute::router::<Phase2GatewayState>())
+        .merge(registry::router::<Phase2GatewayState>())
         .split_for_parts();
 
     let app = app_http::observe_router(

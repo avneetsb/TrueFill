@@ -7,12 +7,25 @@ license.workspace = true
 publish = false
 
 [dependencies]
+app-cache = { path = "../app-cache" }
+app-core = { path = "../app-core" }
 arc-swap.workspace = true
+candle-core.workspace = true
+chrono.workspace = true
 faer.workspace = true
 rayon.workspace = true
 rtrb.workspace = true
+serde.workspace = true
+serde_json.workspace = true
 smallvec.workspace = true
+statrs.workspace = true
 sysinfo.workspace = true
+tf-black76 = { path = "../tf-black76" }
+tf-sys-apple = { path = "../tf-sys-apple" }
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+uuid.workspace = true
 
 [lints]
 workspace = true
