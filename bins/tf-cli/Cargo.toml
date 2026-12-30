@@ -9,6 +9,7 @@ publish = false
 [dependencies]
 anyhow.workspace = true
 app-core = { path = "../../crates/app-core" }
+app-notify = { path = "../../crates/app-notify" }
 blake3.workspace = true
 chrono.workspace = true
 clap.workspace = true

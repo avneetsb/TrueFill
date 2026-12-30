@@ -92,7 +92,14 @@ pub(crate) struct AppState {
     pub(crate) governance: api_gateway::governance::GovernanceGatewayState,
     pub(crate) execution_protection:
         api_gateway::execution_protection::ExecutionProtectionGatewayState,
+    pub(crate) chaos: api_gateway::chaos::ChaosScorecardsGatewayState,
     metrics: PrometheusHandle,
+}
+
+impl axum::extract::FromRef<AppState> for api_gateway::chaos::ChaosScorecardsGatewayState {
+    fn from_ref(input: &AppState) -> Self {
+        input.chaos.clone()
+    }
 }
 
 impl axum::extract::FromRef<AppState>
@@ -569,6 +576,8 @@ struct AuthStatusDto {
         api_gateway::execution_protection::ExecutionProtectionSnapshotDto,
         api_gateway::execution_protection::ExecutionIncidentDto,
         api_gateway::execution_protection::ExecutionIncidentsPageDto,
+        api_gateway::chaos::ChaosScorecardRowDto,
+        api_gateway::chaos::ChaosScorecardsListDto,
         // FACTORY_ANCHOR:gateway_openapi_schemas
     ))
 )]
@@ -606,6 +615,7 @@ fn api_router() -> OpenApiRouter<AppState> {
         .merge(api_gateway::oob_kill::router())
         .merge(api_gateway::governance::router())
         .merge(api_gateway::execution_protection::router())
+        .merge(api_gateway::chaos::router())
     // FACTORY_ANCHOR:gateway_routes
 }
 
@@ -782,6 +792,7 @@ async fn main() -> anyhow::Result<()> {
         oob_kill: oob_kill_state,
         governance: governance_state,
         execution_protection: execution_protection_state,
+        chaos: api_gateway::chaos::ChaosScorecardsGatewayState::default(),
         metrics: _log_guard.metrics.clone(),
     };
 
@@ -1889,6 +1900,7 @@ mod tests {
             oob_kill: oob_kill_state,
             governance: governance_state,
             execution_protection: execution_protection_state,
+            chaos: api_gateway::chaos::ChaosScorecardsGatewayState::default(),
             metrics: recorder.handle(),
         };
         TestCtx {

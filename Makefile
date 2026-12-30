@@ -276,6 +276,9 @@ chaos:
 	cargo run --release -p tf-chaos-runner -- --all-drills --max-runtime-secs 180
 	docker compose -f compose.test.yaml down -v
 
+mutants-safety:
+	cargo mutants --config .config/mutants.toml --workspace
+
 parity:
 	cargo test --release -p tf-compute --test metal_cpu_parity
 	cargo test --release -p tf-kernel --test golden_wal_determinism

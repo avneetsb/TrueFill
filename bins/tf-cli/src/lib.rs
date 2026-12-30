@@ -11,6 +11,8 @@
 pub mod analytics;
 /// Offsite storage remote migration & offboarding drill CLI (`tf-p1-f11-t6`).
 pub mod archive;
+/// Incident WAL sanitizer CLI (`tf-p2-f12-t11`, zero `tf-chaos` dep per `ARCH-03`).
+pub mod chaos_sanitize;
 /// C19 triple-path emergency kill latch CLI (`trip`, `status`, `rearm`, `tf-p2-f5-t7`).
 pub mod kill;
 /// Deterministic 6-step resumable portable host export/import (`tf-p1-f11-t5`).
@@ -81,6 +83,12 @@ pub enum TfCommand {
         /// Replay subcommand.
         #[command(subcommand)]
         sub: replay::ReplaySubcommand,
+    },
+    /// C20 incident-to-regression WAL sanitization (`tf-p2-f12-t11`).
+    Chaos {
+        /// Chaos subcommand.
+        #[command(subcommand)]
+        sub: chaos_sanitize::ChaosSubcommand,
     },
 }
 

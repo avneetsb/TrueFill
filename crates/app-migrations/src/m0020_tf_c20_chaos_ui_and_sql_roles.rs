@@ -236,3 +236,28 @@ DROP TABLE IF EXISTS chaos_scorecards;
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn m0020_chaos_scorecards() {
+        let src = include_str!("m0020_tf_c20_chaos_ui_and_sql_roles.rs");
+        assert!(src.contains("CREATE TABLE IF NOT EXISTS chaos_scorecards"));
+        assert!(
+            src.contains("overall_status TEXT NOT NULL CHECK (overall_status IN ('PASS','FAIL'))")
+        );
+        assert!(
+            src.contains("ci_exit_code   SMALLINT NOT NULL CHECK (ci_exit_code BETWEEN 0 AND 5)")
+        );
+        assert!(src.contains("scorecard_json JSONB NOT NULL"));
+        for role in [
+            "tf_live_role",
+            "tf_paper_role",
+            "tf_autofactory_role",
+            "tf_tax_role",
+        ] {
+            assert!(src.contains(role), "missing role {role}");
+        }
+        assert!(src.contains("DROP TABLE IF EXISTS chaos_scorecards;"));
+    }
+}

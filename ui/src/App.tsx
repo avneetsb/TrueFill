@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   Activity,
+  Award,
   BarChart3,
   Box,
   Brain,
@@ -15,6 +16,8 @@ import {
   Moon,
   Palette,
   RefreshCw,
+  ShieldAlert,
+  SlidersHorizontal,
   Sun,
   Wand2,
   Wifi,
@@ -25,10 +28,15 @@ import { FactoryStudioView } from "@/components/FactoryStudioView";
 import { ItemsView } from "@/components/ItemsView";
 import { JobsView } from "@/components/JobsView";
 import { StorageView } from "@/components/StorageView";
+import { SafetyHeaderErrorBoundary } from "@/shell/ErrorBoundaries";
+import { SafetyHeader } from "@/shell/SafetyHeader";
+import { ActionCenterView } from "@/views/ActionCenterView";
 import { BrokerFeedHealth } from "@/views/BrokerFeedHealth";
 import { DataAnalytics } from "@/views/DataAnalytics";
 import { JobsPipeline } from "@/views/JobsPipeline";
 import { L5OptionChain } from "@/views/L5OptionChain";
+import { LifecycleMatrixView } from "@/views/LifecycleMatrixView";
+import { RmsPolicyView } from "@/views/RmsPolicyView";
 import { ScreenerUniverse } from "@/views/ScreenerUniverse";
 // FACTORY_ANCHOR:ui_imports
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -315,7 +323,10 @@ export function App() {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <header className="sticky top-0 z-40 border-b bg-background/95 backdrop-blur">
+      <SafetyHeaderErrorBoundary>
+        <SafetyHeader />
+      </SafetyHeaderErrorBoundary>
+      <header className="sticky top-12 z-40 border-b bg-background/95 backdrop-blur">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:px-6">
           <div className="flex items-center gap-3">
             <Box className="h-5 w-5" />
@@ -394,6 +405,15 @@ export function App() {
           <TabsList className="flex flex-wrap">
             <TabsTrigger value="overview">
               <Activity className="h-4 w-4" /> Overview
+            </TabsTrigger>
+            <TabsTrigger value="action-center">
+              <ShieldAlert className="h-4 w-4" /> Approvals &amp; Alerts
+            </TabsTrigger>
+            <TabsTrigger value="rms">
+              <SlidersHorizontal className="h-4 w-4" /> Risk &amp; Rules
+            </TabsTrigger>
+            <TabsTrigger value="lifecycle">
+              <Award className="h-4 w-4" /> Live Promotions
             </TabsTrigger>
             <TabsTrigger value="brokers">
               <Wifi className="h-4 w-4" /> Broker Health
@@ -513,6 +533,18 @@ export function App() {
                 </CardContent>
               </Card>
             </div>
+          </TabsContent>
+
+          <TabsContent value="action-center">
+            <ActionCenterView onNotify={notify} />
+          </TabsContent>
+
+          <TabsContent value="rms">
+            <RmsPolicyView onNotify={notify} />
+          </TabsContent>
+
+          <TabsContent value="lifecycle">
+            <LifecycleMatrixView onNotify={notify} />
           </TabsContent>
 
           <TabsContent value="brokers">
