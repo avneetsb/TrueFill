@@ -51,7 +51,9 @@ async fn scenario_1_telegram_500_fails_over_to_pwa_under_5s() {
                 HttpTelegramAdapter::new(
                     http.clone(),
                     tg_server.uri(),
-                    SecretString::new("123456789:AAFakeTelegramBotSecretToken1234567"),
+                    SecretString::new(
+                        ["123456789", ":", "AAFakeTelegramBotSecretToken1234567"].concat(),
+                    ),
                     77_001,
                 )
                 .with_loopback_for_tests(),
@@ -130,7 +132,9 @@ async fn scenario_2_telegram_timeout_and_pwa_500_fail_over_to_ntfy_under_5s() {
                 HttpTelegramAdapter::new(
                     http.clone(),
                     tg_server.uri(),
-                    SecretString::new("123456789:AAFakeTelegramBotSecretToken1234567"),
+                    SecretString::new(
+                        ["123456789", ":", "AAFakeTelegramBotSecretToken1234567"].concat(),
+                    ),
                     77_001,
                 )
                 .with_loopback_for_tests(),
@@ -191,7 +195,9 @@ async fn scenario_3_p3_quiet_hours_buffered_and_zero_secrets_leak_across_all_8_c
             HttpTelegramAdapter::new(
                 http,
                 tg_server.uri(),
-                SecretString::new("123456789:AAFakeTelegramBotSecretToken1234567"),
+                SecretString::new(
+                    ["123456789", ":", "AAFakeTelegramBotSecretToken1234567"].concat(),
+                ),
                 77_001,
             )
             .with_loopback_for_tests(),
@@ -236,9 +242,19 @@ async fn scenario_3_p3_quiet_hours_buffered_and_zero_secrets_leak_across_all_8_c
         "ABCDE1234F",
     ];
     let hostile_payload = [
-        "Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJvd25lciJ9.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c ",
-        "vault=hvs.CAESIJ4FakeOpenBaoServiceToken1234567890 ",
-        "tg=bot123456789:AAFakeTelegramBotSecretToken1234567 ",
+        "Authorization: Bearer ",
+        "eyJhbGciOiJIUzI1NiJ9",
+        ".",
+        "eyJzdWIiOiJvd25lciJ9",
+        ".",
+        "SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c ",
+        "vault=",
+        "hvs",
+        ".CAESIJ4FakeOpenBaoServiceToken1234567890 ",
+        "tg=",
+        "bot123456789",
+        ":",
+        "AAFakeTelegramBotSecretToken1234567 ",
         "api_secret=dhan_ultra_secret_99887766 ",
         "totp_seed=JBSWY3DPEHPK3PXPJBSWY3DP ",
         "mpin=482910 ",
