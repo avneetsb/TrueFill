@@ -28,6 +28,8 @@ pub mod delta_dedup;
 pub mod dq;
 /// IST-anchored Gold bar materializer & lazy `Float16` Greek virtualization (`tf-p1-f6-t4`).
 pub mod gold;
+/// Continuous single-host `host_probe` auto-scaling & cold offload C21 tax immunity (`tf-p1-f11-t3`).
+pub mod host_probe;
 /// Seam `S8` dial-time SSRF DNS guard, `zip-slip` extractor & `CircuitProbeGuard` (`tf-p1-f7-t1`).
 pub mod http_guard;
 /// Domain-separated BLAKE3 Merkle `dataset_snapshot_hash` sealer (`tf-p1-f6-t6`).
@@ -36,6 +38,8 @@ pub mod merkle;
 pub mod pit;
 /// Embedded DataFusion read-only `SELECT` AST query engine (`tf-p1-f6-t5`).
 pub mod query;
+/// Pluggable `StorageRemoteProfile` (`usb_vault_crypt` + optional `gdrive_ultra_crypt`, `tf-p1-f11-t6`).
+pub mod remote_profile;
 /// Silver `ZSTD(9)` `128 MiB` Parquet compactor & provenance precedence (`tf-p1-f6-t3`).
 pub mod silver;
 /// Zero-disk on-the-fly `FULL_SYNTH` / `BACKFILL_SYNTH` & cold `1m` B76 L5 synthesizer (`tf-p1-f11-t2`).

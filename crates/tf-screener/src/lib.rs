@@ -2,10 +2,24 @@
 //! TrueFill C22 autonomous dynamic universe screener (`#![forbid(unsafe_code)]`).
 //!
 //! Uses strictly pure-integer scoring fields (no binary floating-point types)
-//! and consumes lakehouse/rules inputs independently of C14 `tf_ledger::registry`.
+//! and consumes lakehouse/rules inputs independently of the C14 research trial registry (`ARCH-13`).
+
+use serde::{Deserialize, Serialize};
+
+/// Three-tier storage-budget allocator with `min_dwell_days = 10` hysteresis & `RACE-20` pinning.
+pub mod allocator;
+/// C11 Lane 2 daily (`16:45 IST`) & weekly (`18:00 IST` Sunday) screener DAGs + atomic publish.
+pub mod dag;
+/// Hard disqualifier engine (C10 surveillance bans, margin feasibility, liquidity/spread floors).
+pub mod disqualify;
+/// Zero-tuning parameterless diagnostic signal probe isolated from C14 trial counters.
+pub mod edge_probe;
+/// Deterministic 7-factor integer bps composite scorer + BLAKE3 symbol-hash tie-breaker.
+pub mod scorer;
 
 /// Subscription priority tier assigned by C22 dynamic screening.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 #[repr(u8)]
 pub enum UniverseTier {
     /// Elite full L5 depth stream (capped at 12 underlyings: 4 Dhan, 5 Zerodha, 3 Fyers).
@@ -23,7 +37,7 @@ pub const MAX_TIER_A_UNDERLYINGS: usize = 12;
 pub const MAX_TIER_B_UNDERLYINGS: usize = 30;
 
 /// Pure-integer score entry for a single screened underlying (`score_bps` in `0..=10_000`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct ScreenerScoreEntry {
     /// Deterministic integer composite score in basis points (`0..=10_000`).
     pub score_bps: u32,

@@ -3227,6 +3227,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "app-audit",
+ "app-cache",
  "app-config",
  "app-core",
  "app-db",
@@ -3244,10 +3245,12 @@ dependencies = [
  "metrics",
  "sea-orm",
  "serde_json",
+ "tf-analytics",
  "tf-brokers",
  "tf-core",
  "tf-lakehouse",
  "tf-rules",
+ "tf-screener",
  "tokio",
  "tracing",
  "uuid",
@@ -7543,8 +7546,21 @@ dependencies = [
 name = "tf-analytics"
 version = "0.1.0"
 dependencies = [
+ "app-cache",
+ "app-core",
+ "app-jobs",
+ "async-trait",
+ "blake3",
+ "chrono",
+ "parquet",
  "serde",
+ "serde_json",
+ "tf-core",
+ "tf-lakehouse",
+ "tf-rules",
  "thiserror 2.0.27",
+ "tokio",
+ "uuid",
 ]
 
 [[package]]
@@ -7601,6 +7617,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "tf-cli"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "app-core",
+ "blake3",
+ "chrono",
+ "clap",
+ "serde",
+ "serde_json",
+ "tf-analytics",
+ "tf-core",
+ "tf-governance",
+ "tf-lakehouse",
+ "tf-screener",
+ "uuid",
+]
+
+[[package]]
 name = "tf-compute"
 version = "0.1.0"
 dependencies = [
@@ -7635,8 +7670,12 @@ dependencies = [
 name = "tf-governance"
 version = "0.1.0"
 dependencies = [
+ "chrono",
  "ciborium",
  "ed25519-dalek 3.0.0",
+ "serde",
+ "thiserror 2.0.27",
+ "uuid",
 ]
 
 [[package]]
@@ -7672,6 +7711,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.11.3",
+ "sysinfo",
  "tf-black76",
  "tf-core",
  "tf-rules",
@@ -7765,6 +7805,22 @@ dependencies = [
 [[package]]
 name = "tf-screener"
 version = "0.1.0"
+dependencies = [
+ "app-cache",
+ "app-core",
+ "app-events",
+ "app-jobs",
+ "async-trait",
+ "blake3",
+ "chrono",
+ "serde",
+ "serde_json",
+ "tf-core",
+ "tf-rules",
+ "thiserror 2.0.27",
+ "tokio",
+ "uuid",
+]
 
 [[package]]
 name = "tf-shm"

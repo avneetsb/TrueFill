@@ -2,6 +2,7 @@
 //! DLQ routing with owner alerts, and the production [`JobEngine`] background/cron scheduler.
 
 use app_audit::{AuditStore, SeaOrmAuditStore};
+use app_cache::{CacheStore, PooledRedisCache};
 use app_core::{AppError, AppResult};
 use app_db::{TelemetryRow, insert_telemetry_batch};
 use app_events::{EventEnvelope, EventPublisher, JetStreamPublisher, subjects};
@@ -10,7 +11,7 @@ use app_jobs::{
     JobContext, JobEngine, JobHandler, JobRegistry, JobSchedule, JobSpec, SeaOrmJobStore,
 };
 use app_notify::{Notification, Notifier, NotifySeverity, build_notifier};
-use app_pools::{AsyncTaskPool, DbPool, HttpClientPool, QueuePool, WritePool};
+use app_pools::{AsyncTaskPool, DbPool, HttpClientPool, QueuePool, RedisPool, WritePool};
 use async_trait::async_trait;
 use axum::{Router, http::StatusCode, routing::get};
 use chrono::{Datelike, Duration as ChronoDuration, NaiveDate, Utc};
@@ -565,11 +566,14 @@ async fn main() -> anyhow::Result<()> {
     let config = Arc::new(config);
 
     let db = DbPool::connect(&config).await?;
+    let redis = RedisPool::connect(&config)?;
+    let cache: Arc<dyn CacheStore> = Arc::new(PooledRedisCache::new(redis, "truefill"));
     let http = HttpClientPool::build(&config)?;
     let notifier = build_notifier(&config, http);
     let queue = QueuePool::connect(&config).await?;
     let publisher = JetStreamPublisher::new(queue);
     let dlq_publisher = publisher.clone();
+    let event_pub: Arc<dyn EventPublisher> = Arc::new(publisher.clone());
     let consumer = publisher
         .ensure_pull_consumer(
             &config.nats_stream_name,
@@ -600,6 +604,20 @@ async fn main() -> anyhow::Result<()> {
     job_registry.register(Arc::new(jobs::circular_extract::CircularExtractJobHandler));
     job_registry.register(Arc::new(
         jobs::rule_updater_watch::RuleUpdaterWatchJobHandler,
+    ));
+    job_registry.register(Arc::new(tf_screener::dag::ScreenerDagJobHandler::daily(
+        Arc::clone(&cache),
+        Arc::clone(&event_pub),
+    )));
+    job_registry.register(Arc::new(tf_screener::dag::ScreenerDagJobHandler::weekly(
+        Arc::clone(&cache),
+        Arc::clone(&event_pub),
+    )));
+    job_registry.register(Arc::new(
+        tf_analytics::dag::AnalyticsDagJobHandler::nightly(Arc::clone(&cache)),
+    ));
+    job_registry.register(Arc::new(
+        tf_analytics::dag::AnalyticsDagJobHandler::premarket(Arc::clone(&cache)),
     ));
     // FACTORY_ANCHOR:worker_job_registrations
     let job_store = Arc::new(SeaOrmJobStore::new(db.clone()));

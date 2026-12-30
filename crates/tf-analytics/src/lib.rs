@@ -1,11 +1,30 @@
 #![forbid(unsafe_code)]
-//! TrueFill C23 historical & live data analytics, coverage, gap classification,
-//! and 4-stage fail-closed pipeline readiness gates (`#![forbid(unsafe_code)]`).
-//!
-//! Specification: `docs/components/C23_historical_live_data_analytics.md` (`m0022`).
+//! TrueFill C23 historical & live data analytics, zero-copy Parquet footer coverage scanning,
+//! C10 holiday-aware gap classification, `ATM ± 10` option-chain & `Float16` saturation monitoring,
+//! 4-stage fail-closed pipeline readiness gates, and C11 `02:45`/`08:40 IST` DAGs (`m0022`).
 
 use serde::{Deserialize, Serialize};
-use thiserror::Error;
+
+/// Bounded integer configuration validator (`tf-p1-f12-t2`).
+pub mod config;
+/// C11 Lane 2 `02:45 IST` & `08:40 IST` analytics DAG handlers (`tf-p1-f12-t7`).
+pub mod dag;
+/// Core integer-exact DTOs (`CoverageDailyRow`, `GapRecord`, `ReadinessSnapshot`, `tf-p1-f12-t2`).
+pub mod dto;
+/// Typed C23 analytics errors (`tf-p1-f12-t2`).
+pub mod error;
+/// Per-broker feed-quality & `Float16` saturation monitor (`tf-p1-f12-t5`).
+pub mod feed_quality;
+/// C10 holiday/US-DST-aware gap classifier & deduplicated C11 backfill trigger (`tf-p1-f12-t4`).
+pub mod gaps;
+/// `ATM ± 10` option-chain completeness & crossed-book analyzer (`tf-p1-f12-t5`).
+pub mod option_health;
+/// 4-stage fail-closed readiness evaluator & TTL-bounded Valkey cache (`tf-p1-f12-t6`).
+pub mod readiness;
+/// Zero-copy Parquet `FileMetaData` footer & manifest coverage scanner (`tf-p1-f12-t3`).
+pub mod scanner;
+
+pub use error::AnalyticsError;
 
 /// Fail-closed 4-stage pipeline readiness stage defined by C23.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -31,14 +50,6 @@ pub enum GateVerdict {
     Warn,
     /// Fail-closed block; live execution and promotion are halted.
     Block,
-}
-
-/// Error returned by C23 data analytics evaluations.
-#[derive(Debug, Clone, PartialEq, Eq, Error)]
-pub enum AnalyticsError {
-    /// Coverage percentage basis points fell outside `0..=10_000`.
-    #[error("coverage_bps out of range (expected 0..=10000, got {0})")]
-    InvalidCoverageBps(u32),
 }
 
 /// Minimal readiness gate evaluation record for a single pipeline stage.
