@@ -7,13 +7,36 @@ license.workspace = true
 publish = false
 
 [dependencies]
+app-core = { path = "../app-core" }
+app-jobs = { path = "../app-jobs" }
+app-notify = { path = "../app-notify" }
+app-pools = { path = "../app-pools" }
+app-resilience = { path = "../app-resilience" }
+app-storage = { path = "../app-storage" }
 arrow.workspace = true
+blake3.workspace = true
+chrono.workspace = true
+csv.workspace = true
 datafusion.workspace = true
 half.workspace = true
 parquet.workspace = true
+quick-xml.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tf-black76 = { path = "../tf-black76" }
+tf-core = { path = "../tf-core" }
+tf-rules = { path = "../tf-rules" }
 thiserror.workspace = true
 tokio.workspace = true
+uuid.workspace = true
+zip.workspace = true
 zstd.workspace = true
+
+[dev-dependencies]
+app-config = { path = "../app-config" }
+proptest.workspace = true
 
 [lints]
 workspace = true

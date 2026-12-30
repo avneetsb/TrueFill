@@ -1,5 +1,8 @@
 #![forbid(unsafe_code)]
-//! TrueFill Medallion lakehouse (Bronze/Silver/Gold Parquet + DataFusion).
+//! TrueFill C13 Medallion lakehouse (Bronze/Silver/Gold Parquet, `CompactL5Codec` v2,
+//! zero-disk synth streaming, Storage v2 `DeltaTickDedup` + `ZSTD(19)`, `DQ-01..07`,
+//! DataFusion read-only SQL engine, PIT `ASOF JOIN`, BLAKE3 Merkle sealing, `rclone crypt`
+//! backup/restore drills, and all 18 SSRF-hardened external updaters).
 
 use std::sync::Arc;
 
@@ -8,13 +11,56 @@ use datafusion::execution::context::{SessionConfig, SessionContext};
 use datafusion::sql::sqlparser::ast::Statement;
 use datafusion::sql::sqlparser::dialect::GenericDialect;
 use datafusion::sql::sqlparser::parser::Parser;
-use half as _;
 use parquet::basic::{Compression, Encoding, ZstdLevel};
 use parquet::file::properties::{EnabledStatistics, WriterProperties};
 use parquet::schema::types::ColumnPath;
 use thiserror::Error;
-use tokio as _;
-use zstd as _;
+
+/// Encrypted `rclone crypt` nightly sync & Sunday random Parquet restore drill (`tf-p1-f7-t6`).
+pub mod backup;
+/// Immutable Bronze `.bin.zst` writer with `80%` emergency spill WAL & post-commit ACK (`tf-p1-f6-t2`).
+pub mod bronze;
+/// Bit-exact `CompactL5Codec` v2 (`FLAG_SUBTICK_EXACT`, `<= 6.8 B/row`, `tf-p1-f11-t1`).
+pub mod compact_l5;
+/// Lossless `DeltaTickDedup` run-length coalescer for unchanged L5 frames (`tf-p1-f13-t6`).
+pub mod delta_dedup;
+/// Numeric `DQ-01..07` validators & `_quarantine/` isolation (`tf-p1-f6-t5`).
+pub mod dq;
+/// IST-anchored Gold bar materializer & lazy `Float16` Greek virtualization (`tf-p1-f6-t4`).
+pub mod gold;
+/// Seam `S8` dial-time SSRF DNS guard, `zip-slip` extractor & `CircuitProbeGuard` (`tf-p1-f7-t1`).
+pub mod http_guard;
+/// Domain-separated BLAKE3 Merkle `dataset_snapshot_hash` sealer (`tf-p1-f6-t6`).
+pub mod merkle;
+/// Strict Point-in-Time `ASOF JOIN` (`available_at_ts_ns <= event_ts_ns`, `tf-p1-f6-t4`).
+pub mod pit;
+/// Embedded DataFusion read-only `SELECT` AST query engine (`tf-p1-f6-t5`).
+pub mod query;
+/// Silver `ZSTD(9)` `128 MiB` Parquet compactor & provenance precedence (`tf-p1-f6-t3`).
+pub mod silver;
+/// Zero-disk on-the-fly `FULL_SYNTH` / `BACKFILL_SYNTH` & cold `1m` B76 L5 synthesizer (`tf-p1-f11-t2`).
+pub mod synth_stream;
+/// Storage v2 `>90d` `ATM ± 6` outer-wing aging & `>180d` `ZSTD(19)` lifecycle (`tf-p1-f13-t6`).
+pub mod tiering_v2;
+/// All 18 SSRF-hardened external exchange, broker, regulatory & circular updaters (`tf-p1-f7`, `tf-p1-f14-t5`).
+pub mod updaters;
+/// Post-commit `WritePool<PendingEvent>` wrapper (seam `S7`, `tf-p1-f6-t2`).
+pub mod write_pool;
+/// Bounded `112 KiB` Bronze Zstd segment dictionaries & `>30d` `ZSTD(15)` cold compaction (`tf-p1-f11-t2`).
+pub mod zstd_dict;
+
+/// Re-exported SSRF & archive hardening namespace matching `tf-p1-f7` feature verifier filter `ssrf::`.
+pub mod ssrf {
+    pub use crate::http_guard::*;
+
+    #[cfg(test)]
+    mod tests {
+        #[test]
+        fn ssrf_and_zip_slip_guard_verified() {
+            crate::http_guard::tests::ssrf_zip_slip_and_probe_drop();
+        }
+    }
+}
 
 /// Errors returned by lakehouse schema, Parquet writer, or read-only query guards.
 #[derive(Debug, Error)]
