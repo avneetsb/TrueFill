@@ -3,12 +3,14 @@ import {
   Activity,
   Award,
   BarChart3,
+  BookOpen,
   Box,
   Brain,
   Clock,
   Compass,
   Database,
   FileCode2,
+  FlaskConical,
   HardDrive,
   Layers,
   Lock,
@@ -33,11 +35,13 @@ import { SafetyHeader } from "@/shell/SafetyHeader";
 import { ActionCenterView } from "@/views/ActionCenterView";
 import { BrokerFeedHealth } from "@/views/BrokerFeedHealth";
 import { DataAnalytics } from "@/views/DataAnalytics";
+import { DecisionReplay } from "@/views/DecisionReplay";
 import { JobsPipeline } from "@/views/JobsPipeline";
 import { L5OptionChain } from "@/views/L5OptionChain";
 import { LifecycleMatrixView } from "@/views/LifecycleMatrixView";
 import { RmsPolicyView } from "@/views/RmsPolicyView";
 import { ScreenerUniverse } from "@/views/ScreenerUniverse";
+import { StrategyLab } from "@/views/StrategyLab";
 // FACTORY_ANCHOR:ui_imports
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -72,6 +76,7 @@ export function App() {
   const [loginPass, setLoginPass] = useState("");
   const [meta, setMeta] = useState<PlatformMeta | null>(null);
   const [health, setHealth] = useState<HealthStatus | null>(null);
+  const [activeTab, setActiveTab] = useState<string>("overview");
   const [totalItems, setTotalItems] = useState(0);
   const [reloadToken, setReloadToken] = useState(0);
   const [models, setModels] = useState<string[]>([]);
@@ -207,6 +212,41 @@ export function App() {
     return () => {
       window.removeEventListener("online", onOnline);
       window.removeEventListener("offline", onOffline);
+    };
+  }, []);
+
+  useEffect(() => {
+    let awaitingTarget = false;
+    let resetTimer: number | undefined;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (e.key === "g" && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        awaitingTarget = true;
+        window.clearTimeout(resetTimer);
+        resetTimer = window.setTimeout(() => {
+          awaitingTarget = false;
+        }, 1000);
+        return;
+      }
+      if (awaitingTarget) {
+        awaitingTarget = false;
+        if (e.key === "6") setActiveTab("strategy-lab");
+        if (e.key === "7") setActiveTab("journal");
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.clearTimeout(resetTimer);
+      window.removeEventListener("keydown", onKeyDown);
     };
   }, []);
 
@@ -401,7 +441,7 @@ export function App() {
           </Alert>
         )}
 
-        <Tabs defaultValue="overview">
+        <Tabs value={activeTab} onValueChange={setActiveTab}>
           <TabsList className="flex flex-wrap">
             <TabsTrigger value="overview">
               <Activity className="h-4 w-4" /> Overview
@@ -414,6 +454,12 @@ export function App() {
             </TabsTrigger>
             <TabsTrigger value="lifecycle">
               <Award className="h-4 w-4" /> Live Promotions
+            </TabsTrigger>
+            <TabsTrigger value="strategy-lab">
+              <FlaskConical className="h-4 w-4" /> Strategy Lab
+            </TabsTrigger>
+            <TabsTrigger value="journal">
+              <BookOpen className="h-4 w-4" /> Trade Journal
             </TabsTrigger>
             <TabsTrigger value="brokers">
               <Wifi className="h-4 w-4" /> Broker Health
@@ -545,6 +591,14 @@ export function App() {
 
           <TabsContent value="lifecycle">
             <LifecycleMatrixView onNotify={notify} />
+          </TabsContent>
+
+          <TabsContent value="strategy-lab">
+            <StrategyLab onNotify={notify} />
+          </TabsContent>
+
+          <TabsContent value="journal">
+            <DecisionReplay onNotify={notify} />
           </TabsContent>
 
           <TabsContent value="brokers">

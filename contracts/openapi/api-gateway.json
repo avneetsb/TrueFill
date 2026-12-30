@@ -1507,6 +1507,259 @@
         }
       }
     },
+    "/api/v1/journal/calendar": {
+      "get": {
+        "tags": [
+          "journal"
+        ],
+        "summary": "`GET /api/v1/journal/calendar`",
+        "operationId": "get_journal_calendar",
+        "responses": {
+          "200": {
+            "description": "Daily integer P&L calendar heatmap",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JournalCalendarRespDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/journal/comparisons/models": {
+      "get": {
+        "tags": [
+          "journal"
+        ],
+        "summary": "`GET /api/v1/journal/comparisons/models`",
+        "operationId": "get_model_comparisons",
+        "responses": {
+          "200": {
+            "description": "Model vs Model vs Rule-Only integer comparison matrix",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelComparisonRespDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/journal/comparisons/strategies": {
+      "get": {
+        "tags": [
+          "journal"
+        ],
+        "summary": "`GET /api/v1/journal/comparisons/strategies`",
+        "operationId": "get_strategy_comparisons",
+        "responses": {
+          "200": {
+            "description": "Strategy vs Strategy integer comparison matrix",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrategyComparisonRespDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/journal/rl-evolution": {
+      "get": {
+        "tags": [
+          "journal"
+        ],
+        "summary": "`GET /api/v1/journal/rl-evolution`",
+        "operationId": "get_rl_evolution",
+        "responses": {
+          "200": {
+            "description": "RL learning evolution snapshots timeline",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RlEvolutionRespDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/journal/rollups": {
+      "get": {
+        "tags": [
+          "journal"
+        ],
+        "summary": "`GET /api/v1/journal/rollups`",
+        "operationId": "get_journal_rollups",
+        "parameters": [
+          {
+            "name": "period",
+            "in": "query",
+            "description": "Period granularity (`daily`, `weekly`, `monthly`, `yearly`).",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "calendar",
+            "in": "query",
+            "description": "Calendar basis (`fy` Indian Apr–Mar vs `cal` Jan–Dec).",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "group_by",
+            "in": "query",
+            "description": "Grouping dimension (`all`, `broker`, `strategy`, `symbol`, `regime`, `dow`, `hour`, `side`, `tag`).",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "description": "Optional start civil date (`YYYY-MM-DD`).",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "Optional end civil date (`YYYY-MM-DD`).",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Exact integer period & dimension rollups",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JournalRollupsRespDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/journal/trades/{decision_id}/tags": {
+      "patch": {
+        "tags": [
+          "journal"
+        ],
+        "summary": "`PATCH /api/v1/journal/trades/{decision_id}/tags`",
+        "operationId": "patch_journal_trade_tags",
+        "parameters": [
+          {
+            "name": "decision_id",
+            "in": "path",
+            "description": "Trade decision UUIDv7",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchJournalTradeTagsReqDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Playbook/mistake tags updated and rollup refresh emitted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PatchJournalTradeTagsRespDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Financial columns are immutable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/journal/trades/{decision_id}/timing-counterfactual": {
+      "get": {
+        "tags": [
+          "journal"
+        ],
+        "summary": "`GET /api/v1/journal/trades/{decision_id}/timing-counterfactual`",
+        "operationId": "get_trade_timing_counterfactual",
+        "parameters": [
+          {
+            "name": "decision_id",
+            "in": "path",
+            "description": "Trade decision UUIDv7",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Bidirectional entry and risk-bounded exit timing counterfactuals",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimingCounterfactualRespDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/kill/rearm/confirm": {
       "post": {
         "summary": "Handle Step 2 `POST /api/v1/kill/rearm/confirm` enforcing single-use RFC 6238 TOTP,\n`>= 12`-char audit reason, single-use challenge consumption, and atomic SHM + Valkey + NATS clear.",
@@ -1634,6 +1887,323 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/KillLatchStatusDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ledger/decisions": {
+      "get": {
+        "tags": [
+          "ledger"
+        ],
+        "summary": "`GET /api/v1/ledger/decisions`",
+        "operationId": "list_decisions",
+        "parameters": [
+          {
+            "name": "mode",
+            "in": "query",
+            "description": "Optional mode filter (`ALL`, `LIVE`, `PAPER`, `SHADOW`).",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "taken",
+            "in": "query",
+            "description": "Optional taken filter (`true` = taken trades, `false` = skipped signals).",
+            "required": false,
+            "schema": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Page size (`1..=200`, default `50`).",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "Optional opaque cursor (UUID of last returned row).",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Cursor-paginated C08 decision ledger rows",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LedgerDecisionPageDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ledger/decisions/{decision_id}/replay": {
+      "get": {
+        "tags": [
+          "ledger"
+        ],
+        "summary": "`GET /api/v1/ledger/decisions/{decision_id}/replay`",
+        "operationId": "get_decision_replay",
+        "parameters": [
+          {
+            "name": "decision_id",
+            "in": "path",
+            "description": "Decision UUIDv7",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "include_ghost_ticks",
+            "in": "query",
+            "description": "Include L5 post-exit ghost price curve (`default = true`).",
+            "required": false,
+            "schema": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Full decision replay with waterfall and post-exit outcomes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecisionReplayDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Decision not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ledger/decisions/{decision_id}/similar": {
+      "post": {
+        "tags": [
+          "ledger"
+        ],
+        "summary": "`POST /api/v1/ledger/decisions/{decision_id}/similar`",
+        "operationId": "post_similar_decisions",
+        "parameters": [
+          {
+            "name": "decision_id",
+            "in": "path",
+            "description": "Anchor decision UUIDv7",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SimilarDecisionsReqDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Top-K HNSW cosine similar setups",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SimilarDecisionsRespDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid k > 100 or coverage filter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Anchor decision not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ledger/decisions/{decision_id}/tags": {
+      "patch": {
+        "tags": [
+          "ledger"
+        ],
+        "summary": "`PATCH /api/v1/ledger/decisions/{decision_id}/tags`",
+        "operationId": "patch_decision_tags",
+        "parameters": [
+          {
+            "name": "decision_id",
+            "in": "path",
+            "description": "Decision UUIDv7",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateDecisionTagsReqDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Operator tags and notes updated (financial columns immutable)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LedgerDecisionRowDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Attempted mutation of immutable financial columns",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Decision not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ledger/exports": {
+      "post": {
+        "tags": [
+          "ledger"
+        ],
+        "summary": "`POST /api/v1/ledger/exports`",
+        "operationId": "post_ledger_export",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateLedgerExportReqDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Async ledger export handle with SHA-256 checksum",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LedgerExportHandleDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Unsupported export format",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ledger/postmortems/latest": {
+      "get": {
+        "tags": [
+          "ledger"
+        ],
+        "summary": "`GET /api/v1/ledger/postmortems/latest`",
+        "operationId": "get_latest_postmortem",
+        "responses": {
+          "200": {
+            "description": "Latest grounded C08 post-mortem report",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LatestPostMortemDto"
                 }
               }
             }
@@ -3515,6 +4085,42 @@
           }
         }
       },
+      "AltActionScoreDto": {
+        "type": "object",
+        "description": "Alternative-action counterfactual card DTO.",
+        "required": [
+          "action",
+          "net_pnl_paise",
+          "delta_vs_actual_paise",
+          "statutory_fee_paise",
+          "partial_depth_capped"
+        ],
+        "properties": {
+          "action": {
+            "type": "string",
+            "description": "Action identifier (`WiderSL_Plus05ATR`, `TighterTrail`, `HoldToNextHorizon`, `TakeSkippedSignal`)."
+          },
+          "delta_vs_actual_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Delta vs actual realized net PnL (`paise`)."
+          },
+          "net_pnl_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Counterfactual net PnL (`paise`)."
+          },
+          "partial_depth_capped": {
+            "type": "boolean",
+            "description": "True if 5-level L5 depth was exhausted (`PARTIAL_DEPTH_CAPPED`)."
+          },
+          "statutory_fee_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Statutory fee (`paise >= 0`)."
+          }
+        }
+      },
       "AmoEligibilityDto": {
         "type": "object",
         "description": "Per-broker AMO eligibility status (`FR-C10-02`).",
@@ -3744,6 +4350,62 @@
             "format": "int32",
             "description": "Certificate validity duration in days (`1..=90`, default `30`).",
             "minimum": 0
+          }
+        }
+      },
+      "AttributionWaterfallDto": {
+        "type": "object",
+        "description": "Six-term telescoping zero-paise waterfall DTO.",
+        "required": [
+          "base_signal_paise",
+          "regime_routing_paise",
+          "ml_entry_exit_paise",
+          "position_mgmt_paise",
+          "l5_slippage_paise",
+          "statutory_charges_paise",
+          "net_pnl_paise",
+          "discrepancy_paise"
+        ],
+        "properties": {
+          "base_signal_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Term 1: Base signal PnL (`paise`)."
+          },
+          "discrepancy_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Reconciliation delta (`0` guaranteed)."
+          },
+          "l5_slippage_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Term 5: L5 execution slippage (`paise`)."
+          },
+          "ml_entry_exit_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Term 3: ML entry/exit delta (`paise`)."
+          },
+          "net_pnl_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Exact realized net PnL (`paise`)."
+          },
+          "position_mgmt_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Term 4: Position management delta (`paise`)."
+          },
+          "regime_routing_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Term 2: Regime routing delta (`paise`)."
+          },
+          "statutory_charges_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Term 6: Non-negative Indian statutory charges (`paise >= 0`)."
           }
         }
       },
@@ -4574,6 +5236,69 @@
           }
         }
       },
+      "CreateLedgerExportReqDto": {
+        "type": "object",
+        "description": "Request payload for `POST /api/v1/ledger/exports`.",
+        "required": [
+          "format"
+        ],
+        "properties": {
+          "format": {
+            "type": "string",
+            "description": "Target export format (`CSV`, `NDJSON`, `PARQUET`)."
+          },
+          "mode_filter": {
+            "type": "string",
+            "description": "Optional mode filter (`ALL`, `LIVE`, `PAPER`, `SHADOW`)."
+          }
+        }
+      },
+      "DecisionReplayDto": {
+        "type": "object",
+        "description": "Response payload for `GET /api/v1/ledger/decisions/{decision_id}/replay`.",
+        "required": [
+          "decision",
+          "pre_snapshot",
+          "trade_actions",
+          "waterfall",
+          "post_exit_outcomes",
+          "ghost_ticks"
+        ],
+        "properties": {
+          "decision": {
+            "$ref": "#/components/schemas/LedgerDecisionRowDto",
+            "description": "Decision metadata row."
+          },
+          "ghost_ticks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GhostTickPointDto"
+            },
+            "description": "Optional L5 post-exit ghost curve."
+          },
+          "post_exit_outcomes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PostExitOutcomeDto"
+            },
+            "description": "Post-exit outcomes across horizons (`+5m..EXPIRY`)."
+          },
+          "pre_snapshot": {
+            "description": "Pre-trade decision snapshot (regime, features, margin, rules hash)."
+          },
+          "trade_actions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TradeActionReplayDto"
+            },
+            "description": "Ordered execution actions (`trade_actions`)."
+          },
+          "waterfall": {
+            "$ref": "#/components/schemas/AttributionWaterfallDto",
+            "description": "Six-term exact zero-paise waterfall."
+          }
+        }
+      },
       "DependencyStatus": {
         "type": "object",
         "description": "Per-dependency readiness result.",
@@ -5198,6 +5923,37 @@
           }
         }
       },
+      "GhostTickPointDto": {
+        "type": "object",
+        "description": "Single L5 ghost curve sample point for replay canvas rendering.",
+        "required": [
+          "ts_ns",
+          "label",
+          "price_1e4",
+          "ghost_pnl_paise"
+        ],
+        "properties": {
+          "ghost_pnl_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Hypothetical mark-to-market net PnL (`paise`)."
+          },
+          "label": {
+            "type": "string",
+            "description": "Offset label (`ENTRY`, `EXIT`, `+5m`, `+15m`, `+1h`, `EOD`)."
+          },
+          "price_1e4": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Price (`1e-4` INR)."
+          },
+          "ts_ns": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Timestamp (UTC ns)."
+          }
+        }
+      },
       "GovernanceMatrixDto": {
         "type": "object",
         "description": "Matrix response DTO returned by `GET /api/v1/governance/matrix`.",
@@ -5388,6 +6144,44 @@
             "type": "integer",
             "format": "int64",
             "minimum": 0
+          }
+        }
+      },
+      "ItemizedCostBreakdownDto": {
+        "type": "object",
+        "description": "Itemized statutory cost & slippage waterfall DTO for a trade.",
+        "required": [
+          "brokerage_paise",
+          "stt_ctt_paise",
+          "exchange_other_taxes_paise",
+          "l5_slippage_paise",
+          "total_friction_paise"
+        ],
+        "properties": {
+          "brokerage_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Brokerage (`paise`)."
+          },
+          "exchange_other_taxes_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Exchange + SEBI + IPFT + Stamp + GST (`paise`)."
+          },
+          "l5_slippage_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "L5 execution slippage (`paise`)."
+          },
+          "stt_ctt_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "STT / CTT (`paise`)."
+          },
+          "total_friction_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Total fees + slippage (`paise`)."
           }
         }
       },
@@ -5591,6 +6385,201 @@
           }
         }
       },
+      "JournalCalendarDayDto": {
+        "type": "object",
+        "description": "Single day cell for `GET /api/v1/journal/calendar`.",
+        "required": [
+          "date",
+          "trade_count",
+          "win_count",
+          "net_pnl_paise",
+          "total_fees_paise"
+        ],
+        "properties": {
+          "date": {
+            "type": "string",
+            "description": "Trading date (`YYYY-MM-DD`)."
+          },
+          "net_pnl_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Exact daily net PnL (`paise`)."
+          },
+          "total_fees_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Daily total fees (`paise`)."
+          },
+          "trade_count": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Closed trade count."
+          },
+          "win_count": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Winning trade count."
+          }
+        }
+      },
+      "JournalCalendarRespDto": {
+        "type": "object",
+        "description": "Response for `GET /api/v1/journal/calendar`.",
+        "required": [
+          "days"
+        ],
+        "properties": {
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JournalCalendarDayDto"
+            },
+            "description": "Daily heatmap cells ordered ascending by date."
+          }
+        }
+      },
+      "JournalRollupRowDto": {
+        "type": "object",
+        "description": "Exact integer rollup row DTO matching `m0022` `journal_period_rollups`.",
+        "required": [
+          "calendar_mode",
+          "period_type",
+          "period_key",
+          "group_by_dim",
+          "group_by_val",
+          "trade_count",
+          "win_count",
+          "loss_count",
+          "win_rate_bps",
+          "gross_pnl_paise",
+          "total_fees_paise",
+          "total_slippage_paise",
+          "net_pnl_paise",
+          "profit_factor_bps",
+          "expectancy_paise",
+          "max_drawdown_paise",
+          "avg_entry_efficiency_bps",
+          "avg_exit_efficiency_bps"
+        ],
+        "properties": {
+          "avg_entry_efficiency_bps": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Mean entry efficiency (`0..=10_000` bps)."
+          },
+          "avg_exit_efficiency_bps": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Mean exit efficiency (`0..=10_000` bps)."
+          },
+          "calendar_mode": {
+            "type": "string",
+            "description": "Calendar mode (`CALENDAR` or `INDIAN_FY`)."
+          },
+          "expectancy_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Expectancy per trade (`paise`)."
+          },
+          "gross_pnl_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Gross PnL (`paise`)."
+          },
+          "group_by_dim": {
+            "type": "string",
+            "description": "Grouping dimension."
+          },
+          "group_by_val": {
+            "type": "string",
+            "description": "Grouping value."
+          },
+          "loss_count": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Losing trades."
+          },
+          "max_drawdown_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Peak-to-trough max drawdown (`paise >= 0`)."
+          },
+          "net_pnl_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Exact net PnL (`paise`)."
+          },
+          "period_key": {
+            "type": "string",
+            "description": "Period key (`2026-12-30`, `FY2026-27`, etc.)."
+          },
+          "period_type": {
+            "type": "string",
+            "description": "Period granularity (`DAILY`, `WEEKLY`, `MONTHLY`, `YEARLY`)."
+          },
+          "profit_factor_bps": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Profit factor (`bps`)."
+          },
+          "total_fees_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Total statutory fees (`paise >= 0`)."
+          },
+          "total_slippage_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Total L5 slippage (`paise`)."
+          },
+          "trade_count": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Total closed trades."
+          },
+          "win_count": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Winning trades."
+          },
+          "win_rate_bps": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Win rate (`0..=10_000` bps)."
+          }
+        }
+      },
+      "JournalRollupsRespDto": {
+        "type": "object",
+        "description": "Response for `GET /api/v1/journal/rollups`.",
+        "required": [
+          "period",
+          "calendar",
+          "group_by",
+          "rows"
+        ],
+        "properties": {
+          "calendar": {
+            "type": "string",
+            "description": "Applied calendar basis."
+          },
+          "group_by": {
+            "type": "string",
+            "description": "Applied grouping dimension."
+          },
+          "period": {
+            "type": "string",
+            "description": "Applied period granularity."
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JournalRollupRowDto"
+            },
+            "description": "Exact integer rollup rows."
+          }
+        }
+      },
       "KillLatchStatusDto": {
         "type": "object",
         "description": "Response returned by `POST /oob-kill/trip` and `GET /api/v1/kill/status`.",
@@ -5623,6 +6612,215 @@
           "watchdog_tripped": {
             "type": "boolean",
             "description": "True if `tf-watchdog` tripped `BIT_WATCHDOG_TRIPPED`."
+          }
+        }
+      },
+      "LatestPostMortemDto": {
+        "type": "object",
+        "description": "Response payload for `GET /api/v1/ledger/postmortems/latest`.",
+        "required": [
+          "cadence",
+          "window_label",
+          "markdown",
+          "hallucination_guard_passed",
+          "used_deterministic_fallback",
+          "taken_trades",
+          "total_net_pnl_paise",
+          "generated_at"
+        ],
+        "properties": {
+          "cadence": {
+            "type": "string",
+            "description": "Cadence (`DAILY_NSE_BSE`, `DAILY_MCX`, `WEEKLY`)."
+          },
+          "generated_at": {
+            "type": "string",
+            "description": "Generated timestamp (UTC RFC 3339)."
+          },
+          "hallucination_guard_passed": {
+            "type": "boolean",
+            "description": "True iff LLM narrative passed every UUID and numeric tolerance check."
+          },
+          "markdown": {
+            "type": "string",
+            "description": "Verified Markdown narrative."
+          },
+          "taken_trades": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Total taken trades in digest.",
+            "minimum": 0
+          },
+          "total_net_pnl_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Total net PnL (`paise`)."
+          },
+          "used_deterministic_fallback": {
+            "type": "boolean",
+            "description": "True iff pure-Rust deterministic fallback rendered the narrative."
+          },
+          "window_label": {
+            "type": "string",
+            "description": "Window label (`YYYY-MM-DD`)."
+          }
+        }
+      },
+      "LedgerDecisionPageDto": {
+        "type": "object",
+        "description": "Paginated response for `GET /api/v1/ledger/decisions`.",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LedgerDecisionRowDto"
+            },
+            "description": "Matching decisions ordered newest-first."
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Optional next cursor when more rows exist."
+          }
+        }
+      },
+      "LedgerDecisionRowDto": {
+        "type": "object",
+        "description": "Summary row returned inside `GET /api/v1/ledger/decisions`.",
+        "required": [
+          "decision_id",
+          "signal_ts_ns",
+          "mode",
+          "lifecycle_state",
+          "taken",
+          "block_reason",
+          "skip_count",
+          "strategy_id",
+          "instrument_id",
+          "provenance_code",
+          "net_pnl_paise",
+          "mae_bps",
+          "mfe_bps",
+          "operator_tags",
+          "operator_notes"
+        ],
+        "properties": {
+          "block_reason": {
+            "type": "string",
+            "description": "Block reason (`NONE` if taken)."
+          },
+          "decision_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Decision UUIDv7."
+          },
+          "instrument_id": {
+            "type": "string",
+            "description": "Instrument symbol."
+          },
+          "lifecycle_state": {
+            "type": "string",
+            "description": "Lifecycle state (`HORIZON_COMPLETE`, `SKIPPED_TRACKING`, etc.)."
+          },
+          "mae_bps": {
+            "type": "integer",
+            "format": "int32",
+            "description": "MAE (`bps`)."
+          },
+          "mfe_bps": {
+            "type": "integer",
+            "format": "int32",
+            "description": "MFE (`bps`)."
+          },
+          "mode": {
+            "type": "string",
+            "description": "Mode (`LIVE`, `PAPER`, `SHADOW`)."
+          },
+          "net_pnl_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Realized net PnL (`paise`, `0` if skipped)."
+          },
+          "operator_notes": {
+            "type": "string",
+            "description": "Operator notes."
+          },
+          "operator_tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Operator tags."
+          },
+          "provenance_code": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Provenance code (`1..=4`)."
+          },
+          "signal_ts_ns": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Execution timestamp (UTC ns)."
+          },
+          "skip_count": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Coalesced skip count (`>= 1`).",
+            "minimum": 0
+          },
+          "strategy_id": {
+            "type": "string",
+            "description": "Strategy identifier."
+          },
+          "taken": {
+            "type": "boolean",
+            "description": "True if signal became an executed trade."
+          }
+        }
+      },
+      "LedgerExportHandleDto": {
+        "type": "object",
+        "description": "Response payload for `POST /api/v1/ledger/exports`.",
+        "required": [
+          "export_id",
+          "format",
+          "row_count",
+          "sha256_hex",
+          "status",
+          "created_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "description": "Created timestamp (UTC RFC 3339)."
+          },
+          "export_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Export job/handle UUID."
+          },
+          "format": {
+            "type": "string",
+            "description": "Export format (`CSV`, `NDJSON`, `PARQUET`)."
+          },
+          "row_count": {
+            "type": "integer",
+            "description": "Number of rows included.",
+            "minimum": 0
+          },
+          "sha256_hex": {
+            "type": "string",
+            "description": "SHA-256 hex digest of exported bytes."
+          },
+          "status": {
+            "type": "string",
+            "description": "Export completion status (`READY`)."
           }
         }
       },
@@ -5852,6 +7050,70 @@
             "type": "string",
             "format": "uuid",
             "description": "Strategy UUID."
+          }
+        }
+      },
+      "ModelComparisonRespDto": {
+        "type": "object",
+        "description": "Response for `GET /api/v1/journal/comparisons/models`.",
+        "required": [
+          "rows"
+        ],
+        "properties": {
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ModelComparisonRowDto"
+            },
+            "description": "Ranked model & Rule-Only rows."
+          }
+        }
+      },
+      "ModelComparisonRowDto": {
+        "type": "object",
+        "description": "Model-vs-Model-vs-Rule-Only matrix row DTO.",
+        "required": [
+          "model_id",
+          "is_rule_only_baseline",
+          "trade_count",
+          "win_rate_bps",
+          "net_pnl_paise",
+          "ml_alpha_over_rule_only_paise",
+          "profit_factor_bps"
+        ],
+        "properties": {
+          "is_rule_only_baseline": {
+            "type": "boolean",
+            "description": "True for synthetic pure-rules baseline."
+          },
+          "ml_alpha_over_rule_only_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Incremental ML alpha over Rule-Only (`paise`)."
+          },
+          "model_id": {
+            "type": "string",
+            "description": "Model ID (`RULE_ONLY_BASELINE` for baseline)."
+          },
+          "net_pnl_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Cumulative net PnL (`paise`)."
+          },
+          "profit_factor_bps": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Profit factor (`bps`)."
+          },
+          "trade_count": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Evaluated trades."
+          },
+          "win_rate_bps": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Win rate (`0..=10_000` bps)."
           }
         }
       },
@@ -6247,6 +7509,78 @@
           "status": {
             "type": "string",
             "description": "Guard state (`NORMAL`, `WARN_P2`, `HALTED`)."
+          }
+        }
+      },
+      "PatchJournalTradeTagsReqDto": {
+        "type": "object",
+        "description": "Request payload for `PATCH /api/v1/journal/trades/{decision_id}/tags`.",
+        "properties": {
+          "mistake_tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Mistake tags (`[\"CHAGED_ENTRY\"]`)."
+          },
+          "net_pnl_paise": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Prohibited financial mutation guard (rejects with `403` if set)."
+          },
+          "notes": {
+            "type": "string",
+            "description": "Freeform review notes."
+          },
+          "playbook_tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Playbook tags (`[\"ORB\", \"VWAP_RECLAIM\"]`)."
+          }
+        }
+      },
+      "PatchJournalTradeTagsRespDto": {
+        "type": "object",
+        "description": "Response payload for `PATCH /api/v1/journal/trades/{decision_id}/tags`.",
+        "required": [
+          "decision_id",
+          "playbook_tags",
+          "mistake_tags",
+          "notes",
+          "rollup_refresh_emitted"
+        ],
+        "properties": {
+          "decision_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Updated trade decision UUIDv7."
+          },
+          "mistake_tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Persisted mistake tags."
+          },
+          "notes": {
+            "type": "string",
+            "description": "Persisted operator notes."
+          },
+          "playbook_tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Persisted playbook tags."
+          },
+          "rollup_refresh_emitted": {
+            "type": "boolean",
+            "description": "True once `tf.journal.rollups.updated` event was published."
           }
         }
       },
@@ -6649,6 +7983,56 @@
             "format": "int32",
             "description": "Tranche sequence number (`1..=5`).",
             "minimum": 0
+          }
+        }
+      },
+      "PostExitOutcomeDto": {
+        "type": "object",
+        "description": "Post-exit outcome horizon DTO (`+5m..EXPIRY`).",
+        "required": [
+          "horizon",
+          "horizon_end_ts_ns",
+          "truncation_flag",
+          "coverage_pct",
+          "exit_regret_paise",
+          "saved_dd_paise",
+          "alt_action_scores"
+        ],
+        "properties": {
+          "alt_action_scores": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AltActionScoreDto"
+            },
+            "description": "Four alternative-action scores."
+          },
+          "coverage_pct": {
+            "type": "number",
+            "format": "float",
+            "description": "Bar coverage percentage (`0..100`)."
+          },
+          "exit_regret_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Missed additional profit (`paise >= 0`)."
+          },
+          "horizon": {
+            "type": "string",
+            "description": "Horizon (`+5m`, `+15m`, `+1h`, `EOD`, `+1d`, `EXPIRY`)."
+          },
+          "horizon_end_ts_ns": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Horizon end timestamp (UTC ns)."
+          },
+          "saved_dd_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Avoided drawdown (`paise >= 0`)."
+          },
+          "truncation_flag": {
+            "type": "string",
+            "description": "Truncation flag (`NONE`, `TRUNCATED_AT_EXPIRY`, `PERP_5D_CAP`, `SESSION_CLOSE_CAP`)."
           }
         }
       },
@@ -7471,6 +8855,112 @@
           }
         }
       },
+      "RlEvolutionRespDto": {
+        "type": "object",
+        "description": "Response for `GET /api/v1/journal/rl-evolution`.",
+        "required": [
+          "snapshots"
+        ],
+        "properties": {
+          "snapshots": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RlEvolutionSnapshotDto"
+            },
+            "description": "Chronological RL learning progression snapshots."
+          }
+        }
+      },
+      "RlEvolutionSnapshotDto": {
+        "type": "object",
+        "description": "RL Evolution snapshot DTO matching `m0022` `rl_learning_snapshots`.",
+        "required": [
+          "snapshot_id",
+          "entity_kind",
+          "entity_id",
+          "generation_num",
+          "version_label",
+          "eval_window_end",
+          "win_rate_bps",
+          "profit_factor_bps",
+          "sharpe_100x",
+          "max_dd_bps",
+          "rl_episodes_trained",
+          "skipped_fraction_bps",
+          "net_pnl_paise",
+          "top_learned_adjustments"
+        ],
+        "properties": {
+          "entity_id": {
+            "type": "string",
+            "description": "Entity ID."
+          },
+          "entity_kind": {
+            "type": "string",
+            "description": "`MODEL` or `STRATEGY`."
+          },
+          "eval_window_end": {
+            "type": "string",
+            "description": "Evaluation window end (`YYYY-MM-DD`)."
+          },
+          "generation_num": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Generation index (`1, 2, ...`)."
+          },
+          "max_dd_bps": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Max drawdown (`bps`)."
+          },
+          "net_pnl_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Cumulative net PnL (`paise`)."
+          },
+          "profit_factor_bps": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Profit factor (`bps`)."
+          },
+          "rl_episodes_trained": {
+            "type": "integer",
+            "format": "int64",
+            "description": "RL episodes trained."
+          },
+          "sharpe_100x": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Sharpe × 100."
+          },
+          "skipped_fraction_bps": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Skipped signal fraction (`0..=10_000` bps)."
+          },
+          "snapshot_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Snapshot UUIDv7."
+          },
+          "top_learned_adjustments": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Plain-English learned adjustments."
+          },
+          "version_label": {
+            "type": "string",
+            "description": "Version label."
+          },
+          "win_rate_bps": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Win rate (`0..=10_000` bps)."
+          }
+        }
+      },
       "RuleOverrideAckDto": {
         "type": "object",
         "description": "Response returned after atomically applying a C10 rule override and hot-reloading the snapshot.",
@@ -8082,6 +9572,151 @@
           }
         }
       },
+      "SimilarDecisionsReqDto": {
+        "type": "object",
+        "description": "Request payload for `POST /api/v1/ledger/decisions/{decision_id}/similar`.",
+        "properties": {
+          "k": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Number of nearest neighbors (`1..=100`, default `20`).",
+            "minimum": 0
+          },
+          "min_coverage_pct": {
+            "type": "number",
+            "format": "float",
+            "description": "Minimum data coverage percentage (`0..=100`, default `98.0`)."
+          },
+          "mode_filter": {
+            "type": "string",
+            "description": "Mode filter (`ALL`, `LIVE`, `PAPER`, `SHADOW`)."
+          }
+        }
+      },
+      "SimilarDecisionsRespDto": {
+        "type": "object",
+        "description": "Response payload for `POST /api/v1/ledger/decisions/{decision_id}/similar`.",
+        "required": [
+          "query_decision_id",
+          "mode_filter",
+          "min_coverage_pct",
+          "hnsw_ef_search",
+          "win_rate_bps",
+          "median_net_paise",
+          "query_latency_ms",
+          "neighbors"
+        ],
+        "properties": {
+          "hnsw_ef_search": {
+            "type": "integer",
+            "format": "int32",
+            "description": "`SET LOCAL hnsw.ef_search = 64`.",
+            "minimum": 0
+          },
+          "median_net_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Median neighbor net PnL (`paise`)."
+          },
+          "min_coverage_pct": {
+            "type": "number",
+            "format": "float",
+            "description": "Applied coverage floor."
+          },
+          "mode_filter": {
+            "type": "string",
+            "description": "Applied mode filter."
+          },
+          "neighbors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SimilarSetupHitDto"
+            },
+            "description": "Ranked top-K neighbors."
+          },
+          "query_decision_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Query anchor decision UUID."
+          },
+          "query_latency_ms": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Query latency (`ms`).",
+            "minimum": 0
+          },
+          "win_rate_bps": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Aggregate win rate (`0..=10_000` bps)."
+          }
+        }
+      },
+      "SimilarSetupHitDto": {
+        "type": "object",
+        "description": "Single neighbor hit DTO inside [`SimilarDecisionsRespDto`].",
+        "required": [
+          "decision_id",
+          "mode",
+          "strategy_id",
+          "instrument_id",
+          "provenance_code",
+          "distance",
+          "net_pnl_paise",
+          "mae_bps",
+          "mfe_bps",
+          "exit_regret_paise"
+        ],
+        "properties": {
+          "decision_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Neighbor decision UUIDv7."
+          },
+          "distance": {
+            "type": "number",
+            "format": "float",
+            "description": "Cosine distance (`0.0..=2.0`)."
+          },
+          "exit_regret_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Post-exit regret (`paise`)."
+          },
+          "instrument_id": {
+            "type": "string",
+            "description": "Instrument symbol."
+          },
+          "mae_bps": {
+            "type": "integer",
+            "format": "int32",
+            "description": "MAE (`bps`)."
+          },
+          "mfe_bps": {
+            "type": "integer",
+            "format": "int32",
+            "description": "MFE (`bps`)."
+          },
+          "mode": {
+            "type": "string",
+            "description": "Execution mode."
+          },
+          "net_pnl_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Net PnL (`paise`)."
+          },
+          "provenance_code": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Provenance code (`1..=4`)."
+          },
+          "strategy_id": {
+            "type": "string",
+            "description": "Strategy ID."
+          }
+        }
+      },
       "SlippageGuardSnapshotDto": {
         "type": "object",
         "description": "Per-instrument slippage circuit breaker DTO.",
@@ -8276,6 +9911,77 @@
             "type": "integer",
             "format": "int64",
             "minimum": 0
+          }
+        }
+      },
+      "StrategyComparisonRespDto": {
+        "type": "object",
+        "description": "Response for `GET /api/v1/journal/comparisons/strategies`.",
+        "required": [
+          "rows"
+        ],
+        "properties": {
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StrategyComparisonRowDto"
+            },
+            "description": "Ranked strategy rows."
+          }
+        }
+      },
+      "StrategyComparisonRowDto": {
+        "type": "object",
+        "description": "Strategy-vs-Strategy matrix row DTO.",
+        "required": [
+          "strategy_id",
+          "trade_count",
+          "win_rate_bps",
+          "net_pnl_paise",
+          "total_slippage_paise",
+          "total_fees_paise",
+          "profit_factor_bps",
+          "expectancy_paise"
+        ],
+        "properties": {
+          "expectancy_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Expectancy per trade (`paise`)."
+          },
+          "net_pnl_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Cumulative net PnL (`paise`)."
+          },
+          "profit_factor_bps": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Profit factor (`bps`)."
+          },
+          "strategy_id": {
+            "type": "string",
+            "description": "Strategy ID."
+          },
+          "total_fees_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Cumulative fees (`paise`)."
+          },
+          "total_slippage_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Cumulative slippage (`paise`)."
+          },
+          "trade_count": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Evaluated trades."
+          },
+          "win_rate_bps": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Win rate (`0..=10_000` bps)."
           }
         }
       },
@@ -8673,6 +10379,160 @@
           }
         }
       },
+      "TimingCounterfactualRespDto": {
+        "type": "object",
+        "description": "Response for `GET /api/v1/journal/trades/{decision_id}/timing-counterfactual`.",
+        "required": [
+          "decision_id",
+          "compact_row_bytes",
+          "entry_efficiency_bps",
+          "exit_efficiency_bps",
+          "efficiency_quadrant",
+          "stop_out_bitmask",
+          "entry_curve",
+          "exit_curve",
+          "cost_breakdown"
+        ],
+        "properties": {
+          "compact_row_bytes": {
+            "type": "integer",
+            "description": "Compact row byte budget (`104 <= 108 B/trade`).",
+            "minimum": 0
+          },
+          "cost_breakdown": {
+            "$ref": "#/components/schemas/ItemizedCostBreakdownDto",
+            "description": "Itemized fee & slippage breakdown."
+          },
+          "decision_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Decision UUIDv7."
+          },
+          "efficiency_quadrant": {
+            "type": "string",
+            "description": "Efficiency quadrant (`OPTIMAL`, `EARLY_PREMATURE`, `GOOD_ENTRY_LEAKY_EXIT`, `CHASED_ENTRY_GREAT_RESCUE`)."
+          },
+          "entry_curve": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TimingCurvePointDto"
+            },
+            "description": "Bidirectional entry timing curve (`-15m..+15m`)."
+          },
+          "entry_efficiency_bps": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Entry execution efficiency (`0..=10_000` bps).",
+            "minimum": 0
+          },
+          "exit_curve": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TimingCurvePointDto"
+            },
+            "description": "Risk-bounded exit timing curve (`-15m..EOD`)."
+          },
+          "exit_efficiency_bps": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Exit execution efficiency (`0..=10_000` bps).",
+            "minimum": 0
+          },
+          "stop_out_bitmask": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Risk-bounded stop-out bitmask (`u32`).",
+            "minimum": 0
+          }
+        }
+      },
+      "TimingCurvePointDto": {
+        "type": "object",
+        "description": "One point on the bidirectional entry or risk-bounded exit timing curve.",
+        "required": [
+          "label",
+          "offset_secs",
+          "delta_paise",
+          "stopped_out"
+        ],
+        "properties": {
+          "delta_paise": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Net-of-fee delta vs actual trade (`paise`)."
+          },
+          "label": {
+            "type": "string",
+            "description": "Offset label (`-15m`, `-5m`, `+1m`, `EOD`, etc.)."
+          },
+          "offset_secs": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Offset seconds (`i64::MAX` represented as `0` for `EOD`)."
+          },
+          "stopped_out": {
+            "type": "boolean",
+            "description": "True if forward exit simulation halted at original stop-loss or MIS EOD."
+          }
+        }
+      },
+      "TradeActionReplayDto": {
+        "type": "object",
+        "description": "Single trade action inside replay timeline.",
+        "required": [
+          "seq_no",
+          "ts_ns",
+          "action_kind",
+          "side",
+          "qty",
+          "signal_mid_price_1e4",
+          "fill_price_1e4",
+          "statutory_fee_paise"
+        ],
+        "properties": {
+          "action_kind": {
+            "type": "string",
+            "description": "Action kind (`ENTRY_FILL`, `ADD_TRANCHE`, `SCALE_OUT`, `FINAL_EXIT_FILL`, etc.)."
+          },
+          "fill_price_1e4": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Realized fill price (`1e-4` INR)."
+          },
+          "qty": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Executed quantity.",
+            "minimum": 0
+          },
+          "seq_no": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Sequence number (`>= 1`).",
+            "minimum": 0
+          },
+          "side": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Signed direction (`+1` buy, `-1` sell)."
+          },
+          "signal_mid_price_1e4": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Signal mid-price (`1e-4` INR)."
+          },
+          "statutory_fee_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Statutory fee (`paise >= 0`)."
+          },
+          "ts_ns": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Timestamp (UTC ns)."
+          }
+        }
+      },
       "TrashRecordDto": {
         "type": "object",
         "required": [
@@ -8714,6 +10574,39 @@
             "format": "date-time"
           },
           "snapshot": {}
+        }
+      },
+      "UpdateDecisionTagsReqDto": {
+        "type": "object",
+        "description": "Request payload for `PATCH /api/v1/ledger/decisions/{decision_id}/tags`.",
+        "properties": {
+          "net_pnl_paise": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Prohibited financial override fields — if populated, endpoint MUST reject with HTTP `403` (`EC-C08-16`)."
+          },
+          "operator_notes": {
+            "type": "string",
+            "description": "Replacement operator journal notes (`operator_notes`)."
+          },
+          "operator_tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Replacement operator tags (`operator_tags`)."
+          },
+          "statutory_charges_paise": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Prohibited statutory charge override — rejected with HTTP `403` (`EC-C08-16`)."
+          }
         }
       },
       "WebhookVerifyDto": {

@@ -97,7 +97,21 @@ pub(crate) struct AppState {
     pub(crate) registry: api_gateway::registry::RegistryGatewayState,
     pub(crate) strategies: api_gateway::strategies::StrategiesGatewayState,
     pub(crate) positions: api_gateway::positions::PositionsGatewayState,
+    pub(crate) ledger: api_gateway::ledger::LedgerGatewayState,
+    pub(crate) journal: api_gateway::journal::JournalGatewayState,
     metrics: PrometheusHandle,
+}
+
+impl axum::extract::FromRef<AppState> for api_gateway::ledger::LedgerGatewayState {
+    fn from_ref(input: &AppState) -> Self {
+        input.ledger.clone()
+    }
+}
+
+impl axum::extract::FromRef<AppState> for api_gateway::journal::JournalGatewayState {
+    fn from_ref(input: &AppState) -> Self {
+        input.journal.clone()
+    }
 }
 
 impl axum::extract::FromRef<AppState> for api_gateway::strategies::StrategiesGatewayState {
@@ -626,6 +640,36 @@ struct AuthStatusDto {
         api_gateway::positions::ManagedPositionTranchesDto,
         api_gateway::positions::AdjustmentAttributionBucketDto,
         api_gateway::positions::PositionAdjustmentAttributionDto,
+        api_gateway::ledger::LedgerDecisionRowDto,
+        api_gateway::ledger::LedgerDecisionPageDto,
+        api_gateway::ledger::TradeActionReplayDto,
+        api_gateway::ledger::AttributionWaterfallDto,
+        api_gateway::ledger::AltActionScoreDto,
+        api_gateway::ledger::PostExitOutcomeDto,
+        api_gateway::ledger::GhostTickPointDto,
+        api_gateway::ledger::DecisionReplayDto,
+        api_gateway::ledger::SimilarDecisionsReqDto,
+        api_gateway::ledger::SimilarSetupHitDto,
+        api_gateway::ledger::SimilarDecisionsRespDto,
+        api_gateway::ledger::UpdateDecisionTagsReqDto,
+        api_gateway::ledger::LatestPostMortemDto,
+        api_gateway::ledger::CreateLedgerExportReqDto,
+        api_gateway::ledger::LedgerExportHandleDto,
+        api_gateway::journal::JournalRollupRowDto,
+        api_gateway::journal::JournalRollupsRespDto,
+        api_gateway::journal::JournalCalendarDayDto,
+        api_gateway::journal::JournalCalendarRespDto,
+        api_gateway::journal::TimingCurvePointDto,
+        api_gateway::journal::ItemizedCostBreakdownDto,
+        api_gateway::journal::TimingCounterfactualRespDto,
+        api_gateway::journal::ModelComparisonRowDto,
+        api_gateway::journal::ModelComparisonRespDto,
+        api_gateway::journal::StrategyComparisonRowDto,
+        api_gateway::journal::StrategyComparisonRespDto,
+        api_gateway::journal::RlEvolutionSnapshotDto,
+        api_gateway::journal::RlEvolutionRespDto,
+        api_gateway::journal::PatchJournalTradeTagsReqDto,
+        api_gateway::journal::PatchJournalTradeTagsRespDto,
         // FACTORY_ANCHOR:gateway_openapi_schemas
     ))
 )]
@@ -668,6 +712,8 @@ fn api_router() -> OpenApiRouter<AppState> {
         .merge(api_gateway::registry::router())
         .merge(api_gateway::strategies::router())
         .merge(api_gateway::positions::router())
+        .merge(api_gateway::ledger::router())
+        .merge(api_gateway::journal::router())
     // FACTORY_ANCHOR:gateway_routes
 }
 
@@ -822,6 +868,9 @@ async fn main() -> anyhow::Result<()> {
     );
     let strategies_state = api_gateway::strategies::StrategiesGatewayState::new(Arc::clone(&audit));
     let positions_state = api_gateway::positions::PositionsGatewayState::new();
+    let ledger_state = api_gateway::ledger::LedgerGatewayState::new(Arc::clone(&audit));
+    let journal_state =
+        api_gateway::journal::JournalGatewayState::new(Arc::clone(&audit), Arc::clone(&events));
     let state = AppState {
         config: Arc::clone(&config),
         auth: concrete_auth,
@@ -856,6 +905,8 @@ async fn main() -> anyhow::Result<()> {
         registry: registry_state,
         strategies: strategies_state,
         positions: positions_state,
+        ledger: ledger_state,
+        journal: journal_state,
         metrics: _log_guard.metrics.clone(),
     };
 
@@ -1942,6 +1993,11 @@ mod tests {
         let strategies_state =
             api_gateway::strategies::StrategiesGatewayState::new(Arc::clone(&audit_dyn));
         let positions_state = api_gateway::positions::PositionsGatewayState::new();
+        let ledger_state = api_gateway::ledger::LedgerGatewayState::new(Arc::clone(&audit_dyn));
+        let journal_state = api_gateway::journal::JournalGatewayState::new(
+            Arc::clone(&audit_dyn),
+            Arc::clone(&events),
+        );
         let state = AppState {
             config: Arc::clone(&cfg),
             auth: concrete_auth,
@@ -1976,6 +2032,8 @@ mod tests {
             registry: registry_state,
             strategies: strategies_state,
             positions: positions_state,
+            ledger: ledger_state,
+            journal: journal_state,
             metrics: recorder.handle(),
         };
         TestCtx {

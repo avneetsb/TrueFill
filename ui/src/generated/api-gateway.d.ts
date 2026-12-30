@@ -642,6 +642,125 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/journal/calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** `GET /api/v1/journal/calendar` */
+        get: operations["get_journal_calendar"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/journal/comparisons/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** `GET /api/v1/journal/comparisons/models` */
+        get: operations["get_model_comparisons"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/journal/comparisons/strategies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** `GET /api/v1/journal/comparisons/strategies` */
+        get: operations["get_strategy_comparisons"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/journal/rl-evolution": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** `GET /api/v1/journal/rl-evolution` */
+        get: operations["get_rl_evolution"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/journal/rollups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** `GET /api/v1/journal/rollups` */
+        get: operations["get_journal_rollups"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/journal/trades/{decision_id}/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** `PATCH /api/v1/journal/trades/{decision_id}/tags` */
+        patch: operations["patch_journal_trade_tags"];
+        trace?: never;
+    };
+    "/api/v1/journal/trades/{decision_id}/timing-counterfactual": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** `GET /api/v1/journal/trades/{decision_id}/timing-counterfactual` */
+        get: operations["get_trade_timing_counterfactual"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/kill/rearm/confirm": {
         parameters: {
             query?: never;
@@ -691,6 +810,108 @@ export interface paths {
         };
         /** Handle `GET /api/v1/kill/status` reporting active kill latch status and epoch. */
         get: operations["get_kill_status"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ledger/decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** `GET /api/v1/ledger/decisions` */
+        get: operations["list_decisions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ledger/decisions/{decision_id}/replay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** `GET /api/v1/ledger/decisions/{decision_id}/replay` */
+        get: operations["get_decision_replay"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ledger/decisions/{decision_id}/similar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** `POST /api/v1/ledger/decisions/{decision_id}/similar` */
+        post: operations["post_similar_decisions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ledger/decisions/{decision_id}/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** `PATCH /api/v1/ledger/decisions/{decision_id}/tags` */
+        patch: operations["patch_decision_tags"];
+        trace?: never;
+    };
+    "/api/v1/ledger/exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** `POST /api/v1/ledger/exports` */
+        post: operations["post_ledger_export"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ledger/postmortems/latest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** `GET /api/v1/ledger/postmortems/latest` */
+        get: operations["get_latest_postmortem"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1488,6 +1709,28 @@ export interface components {
             receiver?: string | null;
             status: string;
         };
+        /** @description Alternative-action counterfactual card DTO. */
+        AltActionScoreDto: {
+            /** @description Action identifier (`WiderSL_Plus05ATR`, `TighterTrail`, `HoldToNextHorizon`, `TakeSkippedSignal`). */
+            action: string;
+            /**
+             * Format: int64
+             * @description Delta vs actual realized net PnL (`paise`).
+             */
+            delta_vs_actual_paise: number;
+            /**
+             * Format: int64
+             * @description Counterfactual net PnL (`paise`).
+             */
+            net_pnl_paise: number;
+            /** @description True if 5-level L5 depth was exhausted (`PARTIAL_DEPTH_CAPPED`). */
+            partial_depth_capped: boolean;
+            /**
+             * Format: int64
+             * @description Statutory fee (`paise >= 0`).
+             */
+            statutory_fee_paise: number;
+        };
         /** @description Per-broker AMO eligibility status (`FR-C10-02`). */
         AmoEligibilityDto: {
             allowed: boolean;
@@ -1578,6 +1821,49 @@ export interface components {
              * @description Certificate validity duration in days (`1..=90`, default `30`).
              */
             validity_days?: number;
+        };
+        /** @description Six-term telescoping zero-paise waterfall DTO. */
+        AttributionWaterfallDto: {
+            /**
+             * Format: int64
+             * @description Term 1: Base signal PnL (`paise`).
+             */
+            base_signal_paise: number;
+            /**
+             * Format: int64
+             * @description Reconciliation delta (`0` guaranteed).
+             */
+            discrepancy_paise: number;
+            /**
+             * Format: int64
+             * @description Term 5: L5 execution slippage (`paise`).
+             */
+            l5_slippage_paise: number;
+            /**
+             * Format: int64
+             * @description Term 3: ML entry/exit delta (`paise`).
+             */
+            ml_entry_exit_paise: number;
+            /**
+             * Format: int64
+             * @description Exact realized net PnL (`paise`).
+             */
+            net_pnl_paise: number;
+            /**
+             * Format: int64
+             * @description Term 4: Position management delta (`paise`).
+             */
+            position_mgmt_paise: number;
+            /**
+             * Format: int64
+             * @description Term 2: Regime routing delta (`paise`).
+             */
+            regime_routing_paise: number;
+            /**
+             * Format: int64
+             * @description Term 6: Non-negative Indian statutory charges (`paise >= 0`).
+             */
+            statutory_charges_paise: number;
         };
         AuditEntryDto: {
             action: string;
@@ -1927,6 +2213,28 @@ export interface components {
             payload?: unknown;
             schedule_type?: string;
         };
+        /** @description Request payload for `POST /api/v1/ledger/exports`. */
+        CreateLedgerExportReqDto: {
+            /** @description Target export format (`CSV`, `NDJSON`, `PARQUET`). */
+            format: string;
+            /** @description Optional mode filter (`ALL`, `LIVE`, `PAPER`, `SHADOW`). */
+            mode_filter?: string;
+        };
+        /** @description Response payload for `GET /api/v1/ledger/decisions/{decision_id}/replay`. */
+        DecisionReplayDto: {
+            /** @description Decision metadata row. */
+            decision: components["schemas"]["LedgerDecisionRowDto"];
+            /** @description Optional L5 post-exit ghost curve. */
+            ghost_ticks: components["schemas"]["GhostTickPointDto"][];
+            /** @description Post-exit outcomes across horizons (`+5m..EXPIRY`). */
+            post_exit_outcomes: components["schemas"]["PostExitOutcomeDto"][];
+            /** @description Pre-trade decision snapshot (regime, features, margin, rules hash). */
+            pre_snapshot: unknown;
+            /** @description Ordered execution actions (`trade_actions`). */
+            trade_actions: components["schemas"]["TradeActionReplayDto"][];
+            /** @description Six-term exact zero-paise waterfall. */
+            waterfall: components["schemas"]["AttributionWaterfallDto"];
+        };
         /** @description Per-dependency readiness result. */
         DependencyStatus: {
             /** @description Optional redacted error summary. */
@@ -2217,6 +2525,26 @@ export interface components {
             job_id: string;
             status: string;
         };
+        /** @description Single L5 ghost curve sample point for replay canvas rendering. */
+        GhostTickPointDto: {
+            /**
+             * Format: int64
+             * @description Hypothetical mark-to-market net PnL (`paise`).
+             */
+            ghost_pnl_paise: number;
+            /** @description Offset label (`ENTRY`, `EXIT`, `+5m`, `+15m`, `+1h`, `EOD`). */
+            label: string;
+            /**
+             * Format: int64
+             * @description Price (`1e-4` INR).
+             */
+            price_1e4: number;
+            /**
+             * Format: int64
+             * @description Timestamp (UTC ns).
+             */
+            ts_ns: number;
+        };
         /** @description Matrix response DTO returned by `GET /api/v1/governance/matrix`. */
         GovernanceMatrixDto: {
             /** @description Active `(Strategy × 3 Brokers)` deployment cells. */
@@ -2287,6 +2615,34 @@ export interface components {
             /** Format: int64 */
             total: number;
         };
+        /** @description Itemized statutory cost & slippage waterfall DTO for a trade. */
+        ItemizedCostBreakdownDto: {
+            /**
+             * Format: int64
+             * @description Brokerage (`paise`).
+             */
+            brokerage_paise: number;
+            /**
+             * Format: int64
+             * @description Exchange + SEBI + IPFT + Stamp + GST (`paise`).
+             */
+            exchange_other_taxes_paise: number;
+            /**
+             * Format: int64
+             * @description L5 execution slippage (`paise`).
+             */
+            l5_slippage_paise: number;
+            /**
+             * Format: int64
+             * @description STT / CTT (`paise`).
+             */
+            stt_ctt_paise: number;
+            /**
+             * Format: int64
+             * @description Total fees + slippage (`paise`).
+             */
+            total_friction_paise: number;
+        };
         JobCancelResponse: {
             cancelled: boolean;
             /** Format: uuid */
@@ -2350,6 +2706,125 @@ export interface components {
             started_at: string;
             status: string;
         };
+        /** @description Single day cell for `GET /api/v1/journal/calendar`. */
+        JournalCalendarDayDto: {
+            /** @description Trading date (`YYYY-MM-DD`). */
+            date: string;
+            /**
+             * Format: int64
+             * @description Exact daily net PnL (`paise`).
+             */
+            net_pnl_paise: number;
+            /**
+             * Format: int64
+             * @description Daily total fees (`paise`).
+             */
+            total_fees_paise: number;
+            /**
+             * Format: int32
+             * @description Closed trade count.
+             */
+            trade_count: number;
+            /**
+             * Format: int32
+             * @description Winning trade count.
+             */
+            win_count: number;
+        };
+        /** @description Response for `GET /api/v1/journal/calendar`. */
+        JournalCalendarRespDto: {
+            /** @description Daily heatmap cells ordered ascending by date. */
+            days: components["schemas"]["JournalCalendarDayDto"][];
+        };
+        /** @description Exact integer rollup row DTO matching `m0022` `journal_period_rollups`. */
+        JournalRollupRowDto: {
+            /**
+             * Format: int32
+             * @description Mean entry efficiency (`0..=10_000` bps).
+             */
+            avg_entry_efficiency_bps: number;
+            /**
+             * Format: int32
+             * @description Mean exit efficiency (`0..=10_000` bps).
+             */
+            avg_exit_efficiency_bps: number;
+            /** @description Calendar mode (`CALENDAR` or `INDIAN_FY`). */
+            calendar_mode: string;
+            /**
+             * Format: int64
+             * @description Expectancy per trade (`paise`).
+             */
+            expectancy_paise: number;
+            /**
+             * Format: int64
+             * @description Gross PnL (`paise`).
+             */
+            gross_pnl_paise: number;
+            /** @description Grouping dimension. */
+            group_by_dim: string;
+            /** @description Grouping value. */
+            group_by_val: string;
+            /**
+             * Format: int32
+             * @description Losing trades.
+             */
+            loss_count: number;
+            /**
+             * Format: int64
+             * @description Peak-to-trough max drawdown (`paise >= 0`).
+             */
+            max_drawdown_paise: number;
+            /**
+             * Format: int64
+             * @description Exact net PnL (`paise`).
+             */
+            net_pnl_paise: number;
+            /** @description Period key (`2026-12-30`, `FY2026-27`, etc.). */
+            period_key: string;
+            /** @description Period granularity (`DAILY`, `WEEKLY`, `MONTHLY`, `YEARLY`). */
+            period_type: string;
+            /**
+             * Format: int32
+             * @description Profit factor (`bps`).
+             */
+            profit_factor_bps: number;
+            /**
+             * Format: int64
+             * @description Total statutory fees (`paise >= 0`).
+             */
+            total_fees_paise: number;
+            /**
+             * Format: int64
+             * @description Total L5 slippage (`paise`).
+             */
+            total_slippage_paise: number;
+            /**
+             * Format: int32
+             * @description Total closed trades.
+             */
+            trade_count: number;
+            /**
+             * Format: int32
+             * @description Winning trades.
+             */
+            win_count: number;
+            /**
+             * Format: int32
+             * @description Win rate (`0..=10_000` bps).
+             */
+            win_rate_bps: number;
+        };
+        /** @description Response for `GET /api/v1/journal/rollups`. */
+        JournalRollupsRespDto: {
+            /** @description Applied calendar basis. */
+            calendar: string;
+            /** @description Applied grouping dimension. */
+            group_by: string;
+            /** @description Applied period granularity. */
+            period: string;
+            /** @description Exact integer rollup rows. */
+            rows: components["schemas"]["JournalRollupRowDto"][];
+        };
         /** @description Response returned by `POST /oob-kill/trip` and `GET /api/v1/kill/status`. */
         KillLatchStatusDto: {
             /** @description Active global kill mode (`ARMED_CLEAR`, `HALT_NEW_ENTRIES`, `CANCEL_ALL`, `FLATTEN_ALL`). */
@@ -2365,6 +2840,113 @@ export interface components {
             shm_updated: boolean;
             /** @description True if `tf-watchdog` tripped `BIT_WATCHDOG_TRIPPED`. */
             watchdog_tripped: boolean;
+        };
+        /** @description Response payload for `GET /api/v1/ledger/postmortems/latest`. */
+        LatestPostMortemDto: {
+            /** @description Cadence (`DAILY_NSE_BSE`, `DAILY_MCX`, `WEEKLY`). */
+            cadence: string;
+            /** @description Generated timestamp (UTC RFC 3339). */
+            generated_at: string;
+            /** @description True iff LLM narrative passed every UUID and numeric tolerance check. */
+            hallucination_guard_passed: boolean;
+            /** @description Verified Markdown narrative. */
+            markdown: string;
+            /**
+             * Format: int64
+             * @description Total taken trades in digest.
+             */
+            taken_trades: number;
+            /**
+             * Format: int64
+             * @description Total net PnL (`paise`).
+             */
+            total_net_pnl_paise: number;
+            /** @description True iff pure-Rust deterministic fallback rendered the narrative. */
+            used_deterministic_fallback: boolean;
+            /** @description Window label (`YYYY-MM-DD`). */
+            window_label: string;
+        };
+        /** @description Paginated response for `GET /api/v1/ledger/decisions`. */
+        LedgerDecisionPageDto: {
+            /** @description Matching decisions ordered newest-first. */
+            items: components["schemas"]["LedgerDecisionRowDto"][];
+            /**
+             * Format: uuid
+             * @description Optional next cursor when more rows exist.
+             */
+            next_cursor?: string | null;
+        };
+        /** @description Summary row returned inside `GET /api/v1/ledger/decisions`. */
+        LedgerDecisionRowDto: {
+            /** @description Block reason (`NONE` if taken). */
+            block_reason: string;
+            /**
+             * Format: uuid
+             * @description Decision UUIDv7.
+             */
+            decision_id: string;
+            /** @description Instrument symbol. */
+            instrument_id: string;
+            /** @description Lifecycle state (`HORIZON_COMPLETE`, `SKIPPED_TRACKING`, etc.). */
+            lifecycle_state: string;
+            /**
+             * Format: int32
+             * @description MAE (`bps`).
+             */
+            mae_bps: number;
+            /**
+             * Format: int32
+             * @description MFE (`bps`).
+             */
+            mfe_bps: number;
+            /** @description Mode (`LIVE`, `PAPER`, `SHADOW`). */
+            mode: string;
+            /**
+             * Format: int64
+             * @description Realized net PnL (`paise`, `0` if skipped).
+             */
+            net_pnl_paise: number;
+            /** @description Operator notes. */
+            operator_notes: string;
+            /** @description Operator tags. */
+            operator_tags: string[];
+            /**
+             * Format: int32
+             * @description Provenance code (`1..=4`).
+             */
+            provenance_code: number;
+            /**
+             * Format: int64
+             * @description Execution timestamp (UTC ns).
+             */
+            signal_ts_ns: number;
+            /**
+             * Format: int32
+             * @description Coalesced skip count (`>= 1`).
+             */
+            skip_count: number;
+            /** @description Strategy identifier. */
+            strategy_id: string;
+            /** @description True if signal became an executed trade. */
+            taken: boolean;
+        };
+        /** @description Response payload for `POST /api/v1/ledger/exports`. */
+        LedgerExportHandleDto: {
+            /** @description Created timestamp (UTC RFC 3339). */
+            created_at: string;
+            /**
+             * Format: uuid
+             * @description Export job/handle UUID.
+             */
+            export_id: string;
+            /** @description Export format (`CSV`, `NDJSON`, `PARQUET`). */
+            format: string;
+            /** @description Number of rows included. */
+            row_count: number;
+            /** @description SHA-256 hex digest of exported bytes. */
+            sha256_hex: string;
+            /** @description Export completion status (`READY`). */
+            status: string;
         };
         LoginRequest: {
             password: string;
@@ -2478,6 +3060,43 @@ export interface components {
              * @description Strategy UUID.
              */
             strategy_id: string;
+        };
+        /** @description Response for `GET /api/v1/journal/comparisons/models`. */
+        ModelComparisonRespDto: {
+            /** @description Ranked model & Rule-Only rows. */
+            rows: components["schemas"]["ModelComparisonRowDto"][];
+        };
+        /** @description Model-vs-Model-vs-Rule-Only matrix row DTO. */
+        ModelComparisonRowDto: {
+            /** @description True for synthetic pure-rules baseline. */
+            is_rule_only_baseline: boolean;
+            /**
+             * Format: int64
+             * @description Incremental ML alpha over Rule-Only (`paise`).
+             */
+            ml_alpha_over_rule_only_paise: number;
+            /** @description Model ID (`RULE_ONLY_BASELINE` for baseline). */
+            model_id: string;
+            /**
+             * Format: int64
+             * @description Cumulative net PnL (`paise`).
+             */
+            net_pnl_paise: number;
+            /**
+             * Format: int32
+             * @description Profit factor (`bps`).
+             */
+            profit_factor_bps: number;
+            /**
+             * Format: int32
+             * @description Evaluated trades.
+             */
+            trade_count: number;
+            /**
+             * Format: int32
+             * @description Win rate (`0..=10_000` bps).
+             */
+            win_rate_bps: number;
         };
         /** @description MPP collar configuration DTO. */
         MppCollarConfigDto: {
@@ -2647,6 +3266,36 @@ export interface components {
             raw_otr_x100: number;
             /** @description Guard state (`NORMAL`, `WARN_P2`, `HALTED`). */
             status: string;
+        };
+        /** @description Request payload for `PATCH /api/v1/journal/trades/{decision_id}/tags`. */
+        PatchJournalTradeTagsReqDto: {
+            /** @description Mistake tags (`["CHAGED_ENTRY"]`). */
+            mistake_tags?: string[];
+            /**
+             * Format: int64
+             * @description Prohibited financial mutation guard (rejects with `403` if set).
+             */
+            net_pnl_paise?: number | null;
+            /** @description Freeform review notes. */
+            notes?: string;
+            /** @description Playbook tags (`["ORB", "VWAP_RECLAIM"]`). */
+            playbook_tags?: string[];
+        };
+        /** @description Response payload for `PATCH /api/v1/journal/trades/{decision_id}/tags`. */
+        PatchJournalTradeTagsRespDto: {
+            /**
+             * Format: uuid
+             * @description Updated trade decision UUIDv7.
+             */
+            decision_id: string;
+            /** @description Persisted mistake tags. */
+            mistake_tags: string[];
+            /** @description Persisted operator notes. */
+            notes: string;
+            /** @description Persisted playbook tags. */
+            playbook_tags: string[];
+            /** @description True once `tf.journal.rollups.updated` event was published. */
+            rollup_refresh_emitted: boolean;
         };
         /** @description Action Center pending approval item DTO (`GET /api/v1/oms/{mode}/approvals`). */
         PendingApprovalOrderDto: {
@@ -2883,6 +3532,35 @@ export interface components {
              * @description Tranche sequence number (`1..=5`).
              */
             tranche_no: number;
+        };
+        /** @description Post-exit outcome horizon DTO (`+5m..EXPIRY`). */
+        PostExitOutcomeDto: {
+            /** @description Four alternative-action scores. */
+            alt_action_scores: components["schemas"]["AltActionScoreDto"][];
+            /**
+             * Format: float
+             * @description Bar coverage percentage (`0..100`).
+             */
+            coverage_pct: number;
+            /**
+             * Format: int64
+             * @description Missed additional profit (`paise >= 0`).
+             */
+            exit_regret_paise: number;
+            /** @description Horizon (`+5m`, `+15m`, `+1h`, `EOD`, `+1d`, `EXPIRY`). */
+            horizon: string;
+            /**
+             * Format: int64
+             * @description Horizon end timestamp (UTC ns).
+             */
+            horizon_end_ts_ns: number;
+            /**
+             * Format: int64
+             * @description Avoided drawdown (`paise >= 0`).
+             */
+            saved_dd_paise: number;
+            /** @description Truncation flag (`NONE`, `TRUNCATED_AT_EXPIRY`, `PERP_5D_CAP`, `SESSION_CLOSE_CAP`). */
+            truncation_flag: string;
         };
         /** @description Compiled promotion dossier DTO (`POST /api/v1/governance/dossiers`). */
         PromotionDossierDto: {
@@ -3230,6 +3908,69 @@ export interface components {
             /** Format: uuid */
             trash_id: string;
         };
+        /** @description Response for `GET /api/v1/journal/rl-evolution`. */
+        RlEvolutionRespDto: {
+            /** @description Chronological RL learning progression snapshots. */
+            snapshots: components["schemas"]["RlEvolutionSnapshotDto"][];
+        };
+        /** @description RL Evolution snapshot DTO matching `m0022` `rl_learning_snapshots`. */
+        RlEvolutionSnapshotDto: {
+            /** @description Entity ID. */
+            entity_id: string;
+            /** @description `MODEL` or `STRATEGY`. */
+            entity_kind: string;
+            /** @description Evaluation window end (`YYYY-MM-DD`). */
+            eval_window_end: string;
+            /**
+             * Format: int32
+             * @description Generation index (`1, 2, ...`).
+             */
+            generation_num: number;
+            /**
+             * Format: int32
+             * @description Max drawdown (`bps`).
+             */
+            max_dd_bps: number;
+            /**
+             * Format: int64
+             * @description Cumulative net PnL (`paise`).
+             */
+            net_pnl_paise: number;
+            /**
+             * Format: int32
+             * @description Profit factor (`bps`).
+             */
+            profit_factor_bps: number;
+            /**
+             * Format: int64
+             * @description RL episodes trained.
+             */
+            rl_episodes_trained: number;
+            /**
+             * Format: int32
+             * @description Sharpe × 100.
+             */
+            sharpe_100x: number;
+            /**
+             * Format: int32
+             * @description Skipped signal fraction (`0..=10_000` bps).
+             */
+            skipped_fraction_bps: number;
+            /**
+             * Format: uuid
+             * @description Snapshot UUIDv7.
+             */
+            snapshot_id: string;
+            /** @description Plain-English learned adjustments. */
+            top_learned_adjustments: string[];
+            /** @description Version label. */
+            version_label: string;
+            /**
+             * Format: int32
+             * @description Win rate (`0..=10_000` bps).
+             */
+            win_rate_bps: number;
+        };
         /** @description Response returned after atomically applying a C10 rule override and hot-reloading the snapshot. */
         RuleOverrideAckDto: {
             applied: boolean;
@@ -3413,6 +4154,102 @@ export interface components {
             /** @description Shadowing parent layer. */
             shadowed_by: string;
         };
+        /** @description Request payload for `POST /api/v1/ledger/decisions/{decision_id}/similar`. */
+        SimilarDecisionsReqDto: {
+            /**
+             * Format: int32
+             * @description Number of nearest neighbors (`1..=100`, default `20`).
+             */
+            k?: number;
+            /**
+             * Format: float
+             * @description Minimum data coverage percentage (`0..=100`, default `98.0`).
+             */
+            min_coverage_pct?: number;
+            /** @description Mode filter (`ALL`, `LIVE`, `PAPER`, `SHADOW`). */
+            mode_filter?: string;
+        };
+        /** @description Response payload for `POST /api/v1/ledger/decisions/{decision_id}/similar`. */
+        SimilarDecisionsRespDto: {
+            /**
+             * Format: int32
+             * @description `SET LOCAL hnsw.ef_search = 64`.
+             */
+            hnsw_ef_search: number;
+            /**
+             * Format: int64
+             * @description Median neighbor net PnL (`paise`).
+             */
+            median_net_paise: number;
+            /**
+             * Format: float
+             * @description Applied coverage floor.
+             */
+            min_coverage_pct: number;
+            /** @description Applied mode filter. */
+            mode_filter: string;
+            /** @description Ranked top-K neighbors. */
+            neighbors: components["schemas"]["SimilarSetupHitDto"][];
+            /**
+             * Format: uuid
+             * @description Query anchor decision UUID.
+             */
+            query_decision_id: string;
+            /**
+             * Format: int32
+             * @description Query latency (`ms`).
+             */
+            query_latency_ms: number;
+            /**
+             * Format: int32
+             * @description Aggregate win rate (`0..=10_000` bps).
+             */
+            win_rate_bps: number;
+        };
+        /** @description Single neighbor hit DTO inside [`SimilarDecisionsRespDto`]. */
+        SimilarSetupHitDto: {
+            /**
+             * Format: uuid
+             * @description Neighbor decision UUIDv7.
+             */
+            decision_id: string;
+            /**
+             * Format: float
+             * @description Cosine distance (`0.0..=2.0`).
+             */
+            distance: number;
+            /**
+             * Format: int64
+             * @description Post-exit regret (`paise`).
+             */
+            exit_regret_paise: number;
+            /** @description Instrument symbol. */
+            instrument_id: string;
+            /**
+             * Format: int32
+             * @description MAE (`bps`).
+             */
+            mae_bps: number;
+            /**
+             * Format: int32
+             * @description MFE (`bps`).
+             */
+            mfe_bps: number;
+            /** @description Execution mode. */
+            mode: string;
+            /**
+             * Format: int64
+             * @description Net PnL (`paise`).
+             */
+            net_pnl_paise: number;
+            /**
+             * Format: int32
+             * @description Provenance code (`1..=4`).
+             */
+            provenance_code: number;
+            /** @description Strategy ID. */
+            strategy_id: string;
+        };
         /** @description Per-instrument slippage circuit breaker DTO. */
         SlippageGuardSnapshotDto: {
             /**
@@ -3490,6 +4327,51 @@ export interface components {
             target_annual_bytes: number;
             /** Format: int64 */
             total_annual_projected_bytes: number;
+        };
+        /** @description Response for `GET /api/v1/journal/comparisons/strategies`. */
+        StrategyComparisonRespDto: {
+            /** @description Ranked strategy rows. */
+            rows: components["schemas"]["StrategyComparisonRowDto"][];
+        };
+        /** @description Strategy-vs-Strategy matrix row DTO. */
+        StrategyComparisonRowDto: {
+            /**
+             * Format: int64
+             * @description Expectancy per trade (`paise`).
+             */
+            expectancy_paise: number;
+            /**
+             * Format: int64
+             * @description Cumulative net PnL (`paise`).
+             */
+            net_pnl_paise: number;
+            /**
+             * Format: int32
+             * @description Profit factor (`bps`).
+             */
+            profit_factor_bps: number;
+            /** @description Strategy ID. */
+            strategy_id: string;
+            /**
+             * Format: int64
+             * @description Cumulative fees (`paise`).
+             */
+            total_fees_paise: number;
+            /**
+             * Format: int64
+             * @description Cumulative slippage (`paise`).
+             */
+            total_slippage_paise: number;
+            /**
+             * Format: int32
+             * @description Evaluated trades.
+             */
+            trade_count: number;
+            /**
+             * Format: int32
+             * @description Win rate (`0..=10_000` bps).
+             */
+            win_rate_bps: number;
         };
         /** @description Response payload for `GET /api/v1/strategies/{strategy_id}/gauntlet`. */
         StrategyGauntletReportDto: {
@@ -3674,6 +4556,96 @@ export interface components {
             /** @description Scrubbed callback text. */
             reply_text: string;
         };
+        /** @description Response for `GET /api/v1/journal/trades/{decision_id}/timing-counterfactual`. */
+        TimingCounterfactualRespDto: {
+            /** @description Compact row byte budget (`104 <= 108 B/trade`). */
+            compact_row_bytes: number;
+            /** @description Itemized fee & slippage breakdown. */
+            cost_breakdown: components["schemas"]["ItemizedCostBreakdownDto"];
+            /**
+             * Format: uuid
+             * @description Decision UUIDv7.
+             */
+            decision_id: string;
+            /** @description Efficiency quadrant (`OPTIMAL`, `EARLY_PREMATURE`, `GOOD_ENTRY_LEAKY_EXIT`, `CHASED_ENTRY_GREAT_RESCUE`). */
+            efficiency_quadrant: string;
+            /** @description Bidirectional entry timing curve (`-15m..+15m`). */
+            entry_curve: components["schemas"]["TimingCurvePointDto"][];
+            /**
+             * Format: int32
+             * @description Entry execution efficiency (`0..=10_000` bps).
+             */
+            entry_efficiency_bps: number;
+            /** @description Risk-bounded exit timing curve (`-15m..EOD`). */
+            exit_curve: components["schemas"]["TimingCurvePointDto"][];
+            /**
+             * Format: int32
+             * @description Exit execution efficiency (`0..=10_000` bps).
+             */
+            exit_efficiency_bps: number;
+            /**
+             * Format: int32
+             * @description Risk-bounded stop-out bitmask (`u32`).
+             */
+            stop_out_bitmask: number;
+        };
+        /** @description One point on the bidirectional entry or risk-bounded exit timing curve. */
+        TimingCurvePointDto: {
+            /**
+             * Format: int32
+             * @description Net-of-fee delta vs actual trade (`paise`).
+             */
+            delta_paise: number;
+            /** @description Offset label (`-15m`, `-5m`, `+1m`, `EOD`, etc.). */
+            label: string;
+            /**
+             * Format: int64
+             * @description Offset seconds (`i64::MAX` represented as `0` for `EOD`).
+             */
+            offset_secs: number;
+            /** @description True if forward exit simulation halted at original stop-loss or MIS EOD. */
+            stopped_out: boolean;
+        };
+        /** @description Single trade action inside replay timeline. */
+        TradeActionReplayDto: {
+            /** @description Action kind (`ENTRY_FILL`, `ADD_TRANCHE`, `SCALE_OUT`, `FINAL_EXIT_FILL`, etc.). */
+            action_kind: string;
+            /**
+             * Format: int64
+             * @description Realized fill price (`1e-4` INR).
+             */
+            fill_price_1e4: number;
+            /**
+             * Format: int64
+             * @description Executed quantity.
+             */
+            qty: number;
+            /**
+             * Format: int32
+             * @description Sequence number (`>= 1`).
+             */
+            seq_no: number;
+            /**
+             * Format: int32
+             * @description Signed direction (`+1` buy, `-1` sell).
+             */
+            side: number;
+            /**
+             * Format: int64
+             * @description Signal mid-price (`1e-4` INR).
+             */
+            signal_mid_price_1e4: number;
+            /**
+             * Format: int64
+             * @description Statutory fee (`paise >= 0`).
+             */
+            statutory_fee_paise: number;
+            /**
+             * Format: int64
+             * @description Timestamp (UTC ns).
+             */
+            ts_ns: number;
+        };
         TrashRecordDto: {
             actor: string;
             /** Format: date-time */
@@ -3687,6 +4659,23 @@ export interface components {
             /** Format: date-time */
             restored_at?: string | null;
             snapshot: unknown;
+        };
+        /** @description Request payload for `PATCH /api/v1/ledger/decisions/{decision_id}/tags`. */
+        UpdateDecisionTagsReqDto: {
+            /**
+             * Format: int64
+             * @description Prohibited financial override fields — if populated, endpoint MUST reject with HTTP `403` (`EC-C08-16`).
+             */
+            net_pnl_paise?: number | null;
+            /** @description Replacement operator journal notes (`operator_notes`). */
+            operator_notes?: string;
+            /** @description Replacement operator tags (`operator_tags`). */
+            operator_tags?: string[];
+            /**
+             * Format: int64
+             * @description Prohibited statutory charge override — rejected with HTTP `403` (`EC-C08-16`).
+             */
+            statutory_charges_paise?: number | null;
         };
         WebhookVerifyDto: {
             detail: string;
@@ -5019,6 +6008,176 @@ export interface operations {
             };
         };
     };
+    get_journal_calendar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Daily integer P&L calendar heatmap */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalCalendarRespDto"];
+                };
+            };
+        };
+    };
+    get_model_comparisons: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Model vs Model vs Rule-Only integer comparison matrix */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelComparisonRespDto"];
+                };
+            };
+        };
+    };
+    get_strategy_comparisons: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Strategy vs Strategy integer comparison matrix */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrategyComparisonRespDto"];
+                };
+            };
+        };
+    };
+    get_rl_evolution: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description RL learning evolution snapshots timeline */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RlEvolutionRespDto"];
+                };
+            };
+        };
+    };
+    get_journal_rollups: {
+        parameters: {
+            query?: {
+                /** @description Period granularity (`daily`, `weekly`, `monthly`, `yearly`). */
+                period?: string | null;
+                /** @description Calendar basis (`fy` Indian Apr–Mar vs `cal` Jan–Dec). */
+                calendar?: string | null;
+                /** @description Grouping dimension (`all`, `broker`, `strategy`, `symbol`, `regime`, `dow`, `hour`, `side`, `tag`). */
+                group_by?: string | null;
+                /** @description Optional start civil date (`YYYY-MM-DD`). */
+                from?: string | null;
+                /** @description Optional end civil date (`YYYY-MM-DD`). */
+                to?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Exact integer period & dimension rollups */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalRollupsRespDto"];
+                };
+            };
+        };
+    };
+    patch_journal_trade_tags: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Trade decision UUIDv7 */
+                decision_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PatchJournalTradeTagsReqDto"];
+            };
+        };
+        responses: {
+            /** @description Playbook/mistake tags updated and rollup refresh emitted */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PatchJournalTradeTagsRespDto"];
+                };
+            };
+            /** @description Financial columns are immutable */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_trade_timing_counterfactual: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Trade decision UUIDv7 */
+                decision_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bidirectional entry and risk-bounded exit timing counterfactuals */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimingCounterfactualRespDto"];
+                };
+            };
+        };
+    };
     rearm_confirm: {
         parameters: {
             query?: never;
@@ -5137,6 +6296,213 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["KillLatchStatusDto"];
+                };
+            };
+        };
+    };
+    list_decisions: {
+        parameters: {
+            query?: {
+                /** @description Optional mode filter (`ALL`, `LIVE`, `PAPER`, `SHADOW`). */
+                mode?: string | null;
+                /** @description Optional taken filter (`true` = taken trades, `false` = skipped signals). */
+                taken?: boolean | null;
+                /** @description Page size (`1..=200`, default `50`). */
+                limit?: number | null;
+                /** @description Optional opaque cursor (UUID of last returned row). */
+                cursor?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cursor-paginated C08 decision ledger rows */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerDecisionPageDto"];
+                };
+            };
+        };
+    };
+    get_decision_replay: {
+        parameters: {
+            query?: {
+                /** @description Include L5 post-exit ghost price curve (`default = true`). */
+                include_ghost_ticks?: boolean | null;
+            };
+            header?: never;
+            path: {
+                /** @description Decision UUIDv7 */
+                decision_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Full decision replay with waterfall and post-exit outcomes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DecisionReplayDto"];
+                };
+            };
+            /** @description Decision not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    post_similar_decisions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Anchor decision UUIDv7 */
+                decision_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SimilarDecisionsReqDto"];
+            };
+        };
+        responses: {
+            /** @description Top-K HNSW cosine similar setups */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SimilarDecisionsRespDto"];
+                };
+            };
+            /** @description Invalid k > 100 or coverage filter */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Anchor decision not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    patch_decision_tags: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Decision UUIDv7 */
+                decision_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateDecisionTagsReqDto"];
+            };
+        };
+        responses: {
+            /** @description Operator tags and notes updated (financial columns immutable) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerDecisionRowDto"];
+                };
+            };
+            /** @description Attempted mutation of immutable financial columns */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Decision not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    post_ledger_export: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateLedgerExportReqDto"];
+            };
+        };
+        responses: {
+            /** @description Async ledger export handle with SHA-256 checksum */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerExportHandleDto"];
+                };
+            };
+            /** @description Unsupported export format */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_latest_postmortem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Latest grounded C08 post-mortem report */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LatestPostMortemDto"];
                 };
             };
         };
