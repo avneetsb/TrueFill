@@ -326,6 +326,7 @@ impl ShmKillLatch {
 
     /// Return POSIX `fstat` permission mode bits (`0o777`) for an existing shm object name, if inspectable.
     #[must_use]
+    #[allow(clippy::unnecessary_cast, clippy::useless_conversion)]
     pub fn inspect_mode_bits(name: &str) -> Option<u32> {
         let cname = validate_name(name).ok()?;
         // SAFETY: cname is a validated NUL-terminated POSIX shm name.
@@ -343,7 +344,7 @@ impl ShmKillLatch {
             libc::close(fd);
         }
         if rc == 0 {
-            Some(u32::from(st.st_mode) & 0o777)
+            Some((st.st_mode as u32) & 0o777)
         } else {
             None
         }

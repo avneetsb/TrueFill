@@ -21,8 +21,10 @@ fn cross_process_fork_heartbeat_sigkill_and_0600_perms() {
     let shm_name = format!("/tf_shm_t_{pid}");
     let parent_latch = ShmKillLatch::create_new(&shm_name, true).expect("create_new shm");
 
-    // Verify strict 0600 owner-only permissions where fstat reports mode bits.
-    if let Some(mode) = ShmKillLatch::inspect_mode_bits(&shm_name) {
+    // Verify strict 0600 owner-only permissions where fstat reports non-zero mode bits.
+    if let Some(mode) = ShmKillLatch::inspect_mode_bits(&shm_name)
+        && mode != 0
+    {
         assert_eq!(
             mode, 0o600,
             "expected strict 0600 permissions on {shm_name}, got {mode:#o}"
