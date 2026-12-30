@@ -1,3 +1,4 @@
+# TrueFill (truefill) pure-Rust workspace (Edition 2024, resolver 3, rust-version 1.95)
 [workspace]
 resolver = "3"
 members = [

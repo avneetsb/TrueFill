@@ -4,6 +4,10 @@ All notable changes to **TrueFill** are documented in this file following [Keep 
 
 ## [Unreleased]
 
+### Added (Phase 0 — `tf-p0-f1` Bootstrap Guards)
+- **`deny.toml` (`tf-p0-f1-t5`):** Added explicit `[bans.deny]` guards prohibiting `burn-tch`, `burn-flex`, `gemm-f16`, `ort`, `openssl-sys`, and `pyo3` per Pillar 4 §1.3.
+- **`Cargo.toml` & `compose.yaml` (`tf-p0-f1-t1`):** Recorded explicit TrueFill workspace header and canonical `container_name: truefill-api-gateway` matching Pillar 2 naming registry.
+
 ## [0.1.0] - 2026-12-29
 
 ### Added (TrueFill Foundation, Governance & Complete Specification Baseline)
