@@ -20,6 +20,15 @@ use app_io::{TabularFormat, export_records};
 use app_jobs::{
     JobEngine, JobRecord, JobRegistry, JobRunRecord, JobSchedule, JobSpec, SeaOrmJobStore,
 };
+use app_notify::channels::LoopbackEmailAdapter;
+use app_notify::dispatcher::{
+    C12Dispatcher, DispatcherConfig, NotificationStore, SeaOrmNotificationStore,
+};
+use app_notify::scrubber::SecretScrubber;
+use app_notify::two_way::{
+    DEFAULT_OOB_KILL_URL, HttpOobKillForwarder, InMemoryNonceStore, TelegramCommandHandler,
+    TelegramWebhookConfig,
+};
 use app_notify::{Notification, Notifier, NotifySeverity, build_notifier};
 use app_pools::{
     AsyncTaskPool, DbPool, HttpClientPool, QueuePool, RedisPool, sea_orm::TransactionTrait,
@@ -67,6 +76,8 @@ pub(crate) struct AppState {
     login_limiter: RateLimiter,
     pub(crate) async_pool: AsyncTaskPool,
     pub(crate) rules: Arc<tf_rules::RulesSnapshotHandle>,
+    pub(crate) c12_dispatcher: Arc<C12Dispatcher>,
+    pub(crate) telegram_handler: Arc<TelegramCommandHandler>,
     metrics: PrometheusHandle,
 }
 
@@ -425,6 +436,14 @@ struct AuthStatusDto {
         routes::rules::CircularImpactReportDto,
         routes::rules::RuleOverrideReq,
         routes::rules::RuleOverrideAckDto,
+        routes::alerts_internal::AlertmanagerV4Alert,
+        routes::alerts_internal::AlertmanagerV4Payload,
+        routes::alerts_internal::AlertmanagerInternalAckDto,
+        routes::webhooks_telegram::TelegramChatDto,
+        routes::webhooks_telegram::TelegramUserDto,
+        routes::webhooks_telegram::TelegramMessageDto,
+        routes::webhooks_telegram::TelegramUpdateDto,
+        routes::webhooks_telegram::TelegramWebhookReplyDto,
         // FACTORY_ANCHOR:gateway_openapi_schemas
     ))
 )]
@@ -450,6 +469,8 @@ fn api_router() -> OpenApiRouter<AppState> {
         .routes(routes!(restore_trash_entry))
         .routes(routes!(verify_inbound_webhook))
         .merge(routes::rules::router())
+        .merge(routes::alerts_internal::router())
+        .merge(routes::webhooks_telegram::router())
     // FACTORY_ANCHOR:gateway_routes
 }
 
@@ -492,6 +513,7 @@ async fn main() -> anyhow::Result<()> {
         return Ok(());
     }
     let config = hydrate_and_validate_config("api-gateway").await?;
+    SecretScrubber::self_test_canaries()?;
     let service_name = resolve_service_name(&config);
     let _log_guard = app_telemetry::init(&service_name, &config)?;
     let config = Arc::new(config);
@@ -522,6 +544,30 @@ async fn main() -> anyhow::Result<()> {
     };
     let rules_snapshot = tf_rules::seeds::build_seeded_2021_2026_snapshot()?;
     let rules = Arc::new(tf_rules::RulesSnapshotHandle::new(rules_snapshot));
+    let c12_store: Arc<dyn NotificationStore> = Arc::new(SeaOrmNotificationStore::new(db.clone()));
+    let c12_dispatcher = Arc::new(C12Dispatcher::new(
+        c12_store,
+        vec![Arc::new(LoopbackEmailAdapter::new("owner@truefill.local"))],
+        DispatcherConfig::default(),
+    ));
+    let tg_allowed_id: i64 = 10_001;
+    let telegram_handler = Arc::new(TelegramCommandHandler::new(
+        TelegramWebhookConfig {
+            webhook_secret: config.owner_api_key.clone(),
+            allowed_chat_ids: vec![tg_allowed_id],
+            allowed_user_ids: vec![tg_allowed_id],
+            nonce_hmac_key: config.auth_signing_key.clone(),
+            totp_seed: Some(config.auth_signing_key.clone()),
+            oob_kill_url: DEFAULT_OOB_KILL_URL.to_string(),
+        },
+        Arc::new(InMemoryNonceStore::default()),
+        Arc::new(HttpOobKillForwarder::new(
+            http.clone(),
+            DEFAULT_OOB_KILL_URL,
+        )),
+        Arc::clone(&audit),
+        Some(Arc::clone(&c12_dispatcher)),
+    ));
     let state = AppState {
         config: Arc::clone(&config),
         auth: concrete_auth,
@@ -538,6 +584,8 @@ async fn main() -> anyhow::Result<()> {
         login_limiter: RateLimiter::new(10, std::time::Duration::from_secs(60)),
         async_pool,
         rules,
+        c12_dispatcher,
+        telegram_handler,
         metrics: _log_guard.metrics.clone(),
     };
 
@@ -1484,6 +1532,7 @@ mod tests {
     use app_events::RecordingPublisher;
     use app_jobs::InMemoryJobStore;
     use app_notify::RecordingNotifier;
+    use app_notify::dispatcher::InMemoryNotificationStore;
     use app_storage::InMemoryBlobStore;
     use app_webhooks::sign_webhook_payload;
     use axum::body::{Body, to_bytes};
@@ -1495,6 +1544,7 @@ mod tests {
         pub(crate) app: Router,
         pub(crate) cfg: Arc<AppConfig>,
         pub(crate) state: AppState,
+        pub(crate) c12_store: Arc<InMemoryNotificationStore>,
         notifier: Arc<RecordingNotifier>,
         audit: Arc<InMemoryAuditStore>,
     }
@@ -1525,6 +1575,29 @@ mod tests {
         let recorder = PrometheusBuilder::new().build_recorder();
         let rules_snapshot =
             tf_rules::seeds::build_seeded_2021_2026_snapshot().expect("seeded C10 snapshot");
+        let c12_store = Arc::new(InMemoryNotificationStore::default());
+        let c12_dispatcher = Arc::new(C12Dispatcher::new(
+            c12_store.clone(),
+            vec![Arc::new(LoopbackEmailAdapter::new("owner@truefill.local"))],
+            DispatcherConfig::default(),
+        ));
+        let telegram_handler = Arc::new(TelegramCommandHandler::new(
+            TelegramWebhookConfig {
+                webhook_secret: cfg.owner_api_key.clone(),
+                allowed_chat_ids: vec![10_001],
+                allowed_user_ids: vec![10_001],
+                nonce_hmac_key: cfg.auth_signing_key.clone(),
+                totp_seed: Some(cfg.auth_signing_key.clone()),
+                oob_kill_url: DEFAULT_OOB_KILL_URL.to_string(),
+            },
+            Arc::new(InMemoryNonceStore::default()),
+            Arc::new(HttpOobKillForwarder::new(
+                http.clone(),
+                DEFAULT_OOB_KILL_URL,
+            )),
+            audit.clone(),
+            Some(Arc::clone(&c12_dispatcher)),
+        ));
         let state = AppState {
             config: Arc::clone(&cfg),
             auth: concrete_auth,
@@ -1541,12 +1614,15 @@ mod tests {
             login_limiter: RateLimiter::new(10, std::time::Duration::from_secs(60)),
             async_pool,
             rules: Arc::new(tf_rules::RulesSnapshotHandle::new(rules_snapshot)),
+            c12_dispatcher,
+            telegram_handler,
             metrics: recorder.handle(),
         };
         TestCtx {
             app: build_app(state.clone(), auth_mw_state),
             cfg,
             state,
+            c12_store,
             notifier,
             audit,
         }

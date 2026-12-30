@@ -1,5 +1,11 @@
 //! Personal notification port (`Notifier`) supporting `ntfy` push, HMAC-signed webhooks
-//! (Discord/Telegram/Slack/custom), and structured log/test adapters via `HttpClientPool`.
+//! (Discord/Telegram/Slack/custom), structured log/test adapters via `HttpClientPool`, and
+//! TrueFill C12 secret scrubbing, `< 2 s` `P0` failover dispatch, and two-way Telegram commands.
+
+pub mod channels;
+pub mod dispatcher;
+pub mod scrubber;
+pub mod two_way;
 
 use app_config::AppConfig;
 use app_core::{AppError, AppResult, SecretString};

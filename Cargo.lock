@@ -189,6 +189,7 @@ dependencies = [
  "metrics-exporter-prometheus",
  "serde",
  "serde_json",
+ "subtle",
  "tf-core",
  "tf-rules",
  "tokio",
@@ -347,6 +348,7 @@ dependencies = [
 name = "app-jobs"
 version = "0.1.0"
 dependencies = [
+ "app-audit",
  "app-core",
  "app-pools",
  "async-trait",
@@ -356,6 +358,9 @@ dependencies = [
  "sea-orm",
  "serde",
  "serde_json",
+ "tf-core",
+ "tf-rules",
+ "thiserror 2.0.27",
  "tokio",
  "tracing",
  "utoipa",
@@ -406,6 +411,7 @@ dependencies = [
 name = "app-notify"
 version = "0.1.0"
 dependencies = [
+ "app-audit",
  "app-config",
  "app-core",
  "app-pools",
@@ -413,11 +419,20 @@ dependencies = [
  "base64 0.22.1",
  "chrono",
  "hmac",
+ "metrics",
+ "regex",
+ "reqwest",
+ "sea-orm",
  "serde",
  "serde_json",
  "sha2 0.11.3",
+ "subtle",
+ "thiserror 2.0.27",
  "tokio",
+ "totp-rs",
  "tracing",
+ "uuid",
+ "wiremock",
 ]
 
 [[package]]
@@ -3229,6 +3244,7 @@ dependencies = [
  "metrics",
  "sea-orm",
  "serde_json",
+ "tf-rules",
  "tokio",
  "tracing",
  "uuid",

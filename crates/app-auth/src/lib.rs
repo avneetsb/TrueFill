@@ -373,7 +373,10 @@ pub async fn require_auth_with_revocation(
     next: Next,
 ) -> Result<Response, ApiError> {
     let path = req.uri().path();
-    if !path.starts_with("/api/") || path == "/api/v1/auth/login" {
+    if !path.starts_with("/api/")
+        || path == "/api/v1/auth/login"
+        || path == "/api/v1/webhooks/telegram"
+    {
         return Ok(next.run(req).await);
     }
 
@@ -436,7 +439,10 @@ pub async fn require_auth(
     next: Next,
 ) -> Result<Response, ApiError> {
     let path = req.uri().path();
-    if !path.starts_with("/api/") || path == "/api/v1/auth/login" {
+    if !path.starts_with("/api/")
+        || path == "/api/v1/auth/login"
+        || path == "/api/v1/webhooks/telegram"
+    {
         return Ok(next.run(req).await);
     }
 

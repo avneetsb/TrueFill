@@ -20,6 +20,8 @@ use std::sync::Arc;
 use std::time::Duration;
 use tokio::net::TcpListener;
 
+mod dags;
+
 struct PendingEvent {
     row: TelemetryRow,
     msg: app_pools::async_nats::jetstream::Message,
@@ -556,6 +558,7 @@ async fn ensure_system_jobs(db: &DbPool, jobs: &JobEngine) {
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     let config = hydrate_and_validate_config("event-worker").await?;
+    app_notify::scrubber::SecretScrubber::self_test_canaries()?;
     let service_name = config.service_name.clone();
     let _log_guard = app_telemetry::init(&service_name, &config)?;
     let config = Arc::new(config);
@@ -587,6 +590,9 @@ async fn main() -> anyhow::Result<()> {
         db: db.clone(),
         notifier: Arc::clone(&notifier),
     }));
+    job_registry.register(Arc::new(
+        dags::pre_market::PreMarketReadinessDagHandler::default(),
+    ));
     // FACTORY_ANCHOR:worker_job_registrations
     let job_store = Arc::new(SeaOrmJobStore::new(db.clone()));
     let jobs = JobEngine::new(job_store, Arc::new(job_registry), async_pool);

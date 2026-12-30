@@ -325,6 +325,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/webhooks/telegram": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["receive_telegram_webhook_alias"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/webhooks/verify": {
         parameters: {
             query?: never;
@@ -335,6 +351,38 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["verify_inbound_webhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/alerts/alertmanager": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["receive_internal_alertmanager"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/webhooks/v1/telegram": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["receive_telegram_webhook"];
         delete?: never;
         options?: never;
         head?: never;
@@ -358,6 +406,41 @@ export interface components {
                 [key: string]: string;
             };
             status: string;
+        };
+        /** @description Response returned with `202 Accepted` by `POST /internal/alerts/alertmanager`. */
+        AlertmanagerInternalAckDto: {
+            /** @description Number of newly accepted alerts forwarded into C12. */
+            accepted: number;
+            /** @description Number of duplicate alerts ignored via `am:{fingerprint}:{status}`. */
+            duplicates_ignored: number;
+            /** @description Aggregate acceptance status (`accepted`). */
+            status: string;
+        };
+        /** @description Single Prometheus Alertmanager v4 alert item. */
+        AlertmanagerV4Alert: {
+            /** @description Prometheus alert annotations (`summary`, `description`, ...). */
+            annotations?: {
+                [key: string]: string;
+            };
+            /** @description Stable Alertmanager fingerprint hash used for deduplication. */
+            fingerprint?: string;
+            /** @description Prometheus alert labels (`alertname`, `severity`, `service`, ...). */
+            labels?: {
+                [key: string]: string;
+            };
+            /** @description RFC 3339 alert start timestamp. */
+            startsAt?: string | null;
+            /** @description Alert state (`firing` or `resolved`). */
+            status: string;
+        };
+        /** @description Prometheus Alertmanager v4 webhook payload. */
+        AlertmanagerV4Payload: {
+            /** @description Individual alerts in the group. */
+            alerts?: components["schemas"]["AlertmanagerV4Alert"][];
+            /** @description Aggregate group status (`firing` or `resolved`). */
+            status: string;
+            /** @description Alertmanager webhook schema version (`"4"`). */
+            version?: string | null;
         };
         AlertmanagerWebhookPayload: {
             alerts?: components["schemas"]["AlertmanagerAlert"][];
@@ -680,6 +763,48 @@ export interface components {
             sec_44ad_standard_limit_paise: number;
             /** Format: int32 */
             stcg_111a_rate_bps: number;
+        };
+        /** @description OpenAPI schema for inbound Telegram Bot chat metadata. */
+        TelegramChatDto: {
+            /**
+             * Format: int64
+             * @description Numeric `i64` Telegram chat ID.
+             */
+            id: number;
+        };
+        /** @description OpenAPI schema for inbound Telegram Bot message payload. */
+        TelegramMessageDto: {
+            /** @description Chat descriptor. */
+            chat: components["schemas"]["TelegramChatDto"];
+            from?: components["schemas"]["TelegramUserDto"] | null;
+            /** @description Text message / command string. */
+            text?: string | null;
+        };
+        /** @description OpenAPI schema for inbound Telegram Bot webhook update. */
+        TelegramUpdateDto: {
+            message?: components["schemas"]["TelegramMessageDto"] | null;
+            /**
+             * Format: int64
+             * @description Telegram update ID.
+             */
+            update_id?: number;
+        };
+        /** @description OpenAPI schema for inbound Telegram Bot user metadata. */
+        TelegramUserDto: {
+            /**
+             * Format: int64
+             * @description Numeric `i64` Telegram user ID.
+             */
+            id: number;
+        };
+        /** @description JSON callback payload returned for authenticated Telegram commands. */
+        TelegramWebhookReplyDto: {
+            /** @description Executed command verb. */
+            command: string;
+            /** @description Indicates successful command processing. */
+            ok: boolean;
+            /** @description Scrubbed callback text. */
+            reply_text: string;
         };
         TrashRecordDto: {
             actor: string;
@@ -1487,6 +1612,30 @@ export interface operations {
             };
         };
     };
+    receive_telegram_webhook_alias: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TelegramUpdateDto"];
+            };
+        };
+        responses: {
+            /** @description Backward-compatible Telegram webhook alias */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TelegramWebhookReplyDto"];
+                };
+            };
+        };
+    };
     verify_inbound_webhook: {
         parameters: {
             query?: never;
@@ -1507,6 +1656,63 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WebhookVerifyDto"];
+                };
+            };
+        };
+    };
+    receive_internal_alertmanager: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AlertmanagerV4Payload"];
+            };
+        };
+        responses: {
+            /** @description Alertmanager v4 alerts scrubbed, deduplicated, and queued/dispatched to C12 */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertmanagerInternalAckDto"];
+                };
+            };
+            /** @description Invalid internal bearer token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    receive_telegram_webhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TelegramUpdateDto"];
+            };
+        };
+        responses: {
+            /** @description Telegram update processed (empty body on silent unauthorized drop) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TelegramWebhookReplyDto"];
                 };
             };
         };

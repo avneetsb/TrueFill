@@ -32,6 +32,7 @@ chrono.workspace = true
 metrics-exporter-prometheus.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+subtle.workspace = true
 tf-core = { path = "../../crates/tf-core" }
 tf-rules = { path = "../../crates/tf-rules" }
 tokio.workspace = true
