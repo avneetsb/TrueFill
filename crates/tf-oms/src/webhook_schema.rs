@@ -126,7 +126,10 @@ mod tests {
 
     #[test]
     fn hmac_signature_and_replay_window_checks() {
-        let secret = b"unit-test-hmac-secret-key-01";
+        let secret_buf: Vec<u8> = (0_u8..32)
+            .map(|i| i.wrapping_mul(7).wrapping_add(13))
+            .collect();
+        let secret = secret_buf.as_slice();
         let body = br#"{"strategy_id":1}"#;
         let ts = 1_798_600_000_i64;
         let sig = sign_oms_webhook(secret, ts, body);

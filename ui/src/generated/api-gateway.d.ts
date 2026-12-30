@@ -958,7 +958,7 @@ export interface components {
         /** @description Request body for `PUT /api/v1/policies/activate`. */
         ActivatePolicyRequestDto: {
             /** @description Candidate `PolicySet` v1 JSON object. */
-            candidate: unknown;
+            candidate: Record<string, never>;
             /** @description Mandatory operator reason (`>= 8` non-whitespace characters). */
             reason: string;
             /** @description When `true` and Anti-Tilt blocks mid-session loosening, schedule for next session (`202 Accepted`). */
@@ -1697,7 +1697,7 @@ export interface components {
         /** @description OpenAPI schema for `POST /api/v1/policies/dry-run`. */
         PolicyDryRunRequestDto: {
             /** @description Candidate `PolicySet` v1 JSON object. */
-            candidate: unknown;
+            candidate: Record<string, never>;
             /**
              * Format: int32
              * @description Historical lookback horizon in trading days (`[1..=365]`, defaults to `30`).

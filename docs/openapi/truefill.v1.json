@@ -2303,6 +2303,7 @@
         ],
         "properties": {
           "candidate": {
+            "type": "object",
             "description": "Candidate `PolicySet` v1 JSON object."
           },
           "reason": {
@@ -4353,6 +4354,7 @@
         ],
         "properties": {
           "candidate": {
+            "type": "object",
             "description": "Candidate `PolicySet` v1 JSON object."
           },
           "lookback_days": {

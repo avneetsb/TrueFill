@@ -256,7 +256,8 @@ pub struct PolicyRuntimeStateDto {
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct PolicyDryRunRequestDto {
     /// Candidate `PolicySet` v1 JSON object.
-    pub candidate: serde_json::Value,
+    #[schema(value_type = Object)]
+    pub candidate: PolicySet,
     /// Historical lookback horizon in trading days (`[1..=365]`, defaults to `30`).
     #[serde(default = "default_dry_run_lookback_days")]
     pub lookback_days: u16,
@@ -355,7 +356,8 @@ pub struct PolicyDryRunReportDto {
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct ActivatePolicyRequestDto {
     /// Candidate `PolicySet` v1 JSON object.
-    pub candidate: serde_json::Value,
+    #[schema(value_type = Object)]
+    pub candidate: PolicySet,
     /// Mandatory operator reason (`>= 8` non-whitespace characters).
     pub reason: String,
     /// Optional 6-digit authenticator code (fallback if `X-TOTP-Code` header is omitted).
@@ -580,16 +582,7 @@ pub async fn dry_run_policy(
     Json(req): Json<PolicyDryRunRequestDto>,
 ) -> Result<Json<PolicyDryRunReportDto>, Response> {
     let instance = "/api/v1/policies/dry-run";
-    let candidate: PolicySet = serde_json::from_value(req.candidate).map_err(|e| {
-        ErrorBody::new(
-            StatusCode::BAD_REQUEST,
-            ERR_VALIDATION_FAILED,
-            format!("invalid candidate PolicySet JSON: {e}"),
-            None,
-        )
-        .with_instance(instance)
-        .into_response()
-    })?;
+    let candidate = req.candidate;
     let active = pol
         .active_policy
         .read()
@@ -714,16 +707,7 @@ pub async fn activate_policy(
         .into_response());
     }
 
-    let candidate: PolicySet = serde_json::from_value(req.candidate).map_err(|e| {
-        ErrorBody::new(
-            StatusCode::BAD_REQUEST,
-            ERR_VALIDATION_FAILED,
-            format!("invalid candidate PolicySet JSON: {e}"),
-            None,
-        )
-        .with_instance(instance)
-        .into_response()
-    })?;
+    let candidate = req.candidate;
 
     let shadowed = candidate.validate().map_err(|e| {
         ErrorBody::new(

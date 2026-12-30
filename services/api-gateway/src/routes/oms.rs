@@ -14,12 +14,14 @@ use app_audit::{AuditStore, NewAuditEntry};
 use app_cache::CacheStore;
 use app_config::AppConfig;
 use app_core::SecretString;
-use app_http::{ERR_AUTH_FAILED, ERR_NOT_FOUND, ERR_VALIDATION_FAILED, ErrorBody};
+use app_http::{
+    ERR_AUTH_FAILED, ERR_NOT_FOUND, ERR_PAYLOAD_TOO_LARGE, ERR_VALIDATION_FAILED, ErrorBody,
+};
 use axum::{
     Json,
-    body::Bytes,
-    extract::{FromRef, Path, State},
-    http::{HeaderMap, StatusCode},
+    body::{Body, to_bytes},
+    extract::{FromRef, FromRequest, Path, Request, State},
+    http::StatusCode,
     response::{IntoResponse, Response},
 };
 use chrono::Utc;
@@ -296,6 +298,183 @@ fn is_valid_source_id(source_id: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
 }
 
+/// Verified webhook metadata + payload parsed by [`VerifiedOmsWebhook`] extractor.
+#[derive(Clone, Debug)]
+pub struct VerifiedOmsWebhook {
+    source_id: String,
+    delivery_id: String,
+    dedup_key: String,
+    payload: OmsWebhookPayloadDto,
+}
+
+/// Hard payload size cap for inbound OMS webhook bodies (`64 KiB`).
+const MAX_OMS_WEBHOOK_BODY_BYTES: usize = 64 * 1024;
+
+impl<S> FromRequest<S> for VerifiedOmsWebhook
+where
+    S: Send + Sync,
+    OmsGatewayState: FromRef<S>,
+{
+    type Rejection = Response;
+
+    async fn from_request(req: Request, state: &S) -> Result<Self, Self::Rejection> {
+        let oms = OmsGatewayState::from_ref(state);
+        let instance = req.uri().path().to_string();
+        let Some(source_id) = instance
+            .strip_prefix("/api/v1/webhooks/oms/")
+            .map(str::to_string)
+        else {
+            return Err(ErrorBody::new(
+                StatusCode::BAD_REQUEST,
+                ERR_VALIDATION_FAILED,
+                "invalid webhook source path",
+                None,
+            )
+            .with_instance(instance)
+            .into_response());
+        };
+        if !is_valid_source_id(&source_id) {
+            return Err(ErrorBody::new(
+                StatusCode::BAD_REQUEST,
+                ERR_VALIDATION_FAILED,
+                "invalid webhook source_id",
+                None,
+            )
+            .with_instance(instance)
+            .into_response());
+        }
+
+        let Some(sig) = req
+            .headers()
+            .get("x-truefill-signature")
+            .and_then(|v| v.to_str().ok())
+            .map(str::to_string)
+        else {
+            return Err(ErrorBody::new(
+                StatusCode::UNAUTHORIZED,
+                ERR_AUTH_FAILED,
+                "missing X-TrueFill-Signature header",
+                None,
+            )
+            .with_instance(instance)
+            .into_response());
+        };
+
+        let Some(ts_secs) = req
+            .headers()
+            .get("x-truefill-timestamp")
+            .and_then(|v| v.to_str().ok())
+            .and_then(|s| s.trim().parse::<i64>().ok())
+        else {
+            return Err(ErrorBody::new(
+                StatusCode::UNAUTHORIZED,
+                ERR_AUTH_FAILED,
+                "missing or invalid X-TrueFill-Timestamp header",
+                None,
+            )
+            .with_instance(instance)
+            .into_response());
+        };
+
+        let Some(secret) = oms.resolve_source_secret(&source_id) else {
+            return Err(ErrorBody::new(
+                StatusCode::UNAUTHORIZED,
+                ERR_AUTH_FAILED,
+                format!("no webhook secret configured for source '{source_id}'"),
+                None,
+            )
+            .with_instance(instance)
+            .into_response());
+        };
+
+        let Some(delivery_id) = req
+            .headers()
+            .get("x-truefill-delivery-id")
+            .and_then(|v| v.to_str().ok())
+            .map(str::trim)
+            .filter(|s| !s.is_empty() && s.len() <= 128)
+            .map(str::to_string)
+        else {
+            return Err(ErrorBody::new(
+                StatusCode::BAD_REQUEST,
+                ERR_VALIDATION_FAILED,
+                "missing or invalid X-TrueFill-Delivery-Id header",
+                None,
+            )
+            .with_instance(instance)
+            .into_response());
+        };
+
+        let (parts, body) = req.into_parts();
+        let Ok(raw_body) = to_bytes(body, MAX_OMS_WEBHOOK_BODY_BYTES).await else {
+            return Err(ErrorBody::new(
+                StatusCode::PAYLOAD_TOO_LARGE,
+                ERR_PAYLOAD_TOO_LARGE,
+                "inbound OMS webhook payload exceeds 64 KiB limit",
+                None,
+            )
+            .with_instance(instance)
+            .into_response());
+        };
+
+        let now_utc_secs = Utc::now().timestamp();
+        if let Err(err) = verify_oms_webhook_signature(
+            secret.expose().as_bytes(),
+            ts_secs,
+            now_utc_secs,
+            &raw_body,
+            &sig,
+        ) {
+            return Err(ErrorBody::new(
+                StatusCode::UNAUTHORIZED,
+                ERR_AUTH_FAILED,
+                err.to_string(),
+                None,
+            )
+            .with_instance(instance)
+            .into_response());
+        }
+
+        let dedup_key = webhook_dedup_key(&source_id, &delivery_id);
+        let claimed = oms
+            .cache
+            .set_nx(&dedup_key, "1", WEBHOOK_DEDUP_TTL_SECS)
+            .await
+            .unwrap_or(false);
+        if !claimed {
+            return Err(ErrorBody::new(
+                StatusCode::CONFLICT,
+                ERR_WEBHOOK_REPLAY,
+                format!("duplicate webhook delivery '{delivery_id}' within 600 s dedup window"),
+                None,
+            )
+            .with_instance(instance)
+            .into_response());
+        }
+
+        let rebuilt_req = Request::from_parts(parts, Body::from(raw_body));
+        let Json(payload) = Json::<OmsWebhookPayloadDto>::from_request(rebuilt_req, state)
+            .await
+            .map_err(|e| {
+                ErrorBody::new(
+                    StatusCode::BAD_REQUEST,
+                    ERR_VALIDATION_FAILED,
+                    format!("invalid webhook JSON body: {}", e.body_text()),
+                    None,
+                )
+                .with_instance(instance)
+                .into_response()
+            })?;
+
+        Ok(Self {
+            source_id,
+            delivery_id,
+            dedup_key,
+            payload,
+        })
+    }
+}
+
 /// Build the generic C02 OMS OpenAPI sub-router shared by `api-gateway` binary and integration tests.
 pub fn router<S>() -> OpenApiRouter<S>
 where
@@ -324,123 +503,14 @@ where
 )]
 pub async fn receive_oms_webhook(
     State(oms): State<OmsGatewayState>,
-    Path(source_id): Path<String>,
-    headers: HeaderMap,
-    raw_body: Bytes,
+    Path(_source_id): Path<String>,
+    verified: VerifiedOmsWebhook,
 ) -> Result<(StatusCode, Json<OmsWebhookAckDto>), Response> {
+    let source_id = verified.source_id;
+    let delivery_id = verified.delivery_id;
+    let dedup_key = verified.dedup_key;
+    let payload = verified.payload;
     let instance = format!("/api/v1/webhooks/oms/{source_id}");
-    if !is_valid_source_id(&source_id) {
-        return Err(ErrorBody::new(
-            StatusCode::BAD_REQUEST,
-            ERR_VALIDATION_FAILED,
-            "invalid webhook source_id",
-            None,
-        )
-        .with_instance(instance)
-        .into_response());
-    }
-
-    let Some(sig) = headers
-        .get("x-truefill-signature")
-        .and_then(|v| v.to_str().ok())
-    else {
-        return Err(ErrorBody::new(
-            StatusCode::UNAUTHORIZED,
-            ERR_AUTH_FAILED,
-            "missing X-TrueFill-Signature header",
-            None,
-        )
-        .with_instance(instance)
-        .into_response());
-    };
-
-    let Some(ts_secs) = headers
-        .get("x-truefill-timestamp")
-        .and_then(|v| v.to_str().ok())
-        .and_then(|s| s.trim().parse::<i64>().ok())
-    else {
-        return Err(ErrorBody::new(
-            StatusCode::UNAUTHORIZED,
-            ERR_AUTH_FAILED,
-            "missing or invalid X-TrueFill-Timestamp header",
-            None,
-        )
-        .with_instance(instance)
-        .into_response());
-    };
-
-    let Some(secret) = oms.resolve_source_secret(&source_id) else {
-        return Err(ErrorBody::new(
-            StatusCode::UNAUTHORIZED,
-            ERR_AUTH_FAILED,
-            format!("no webhook secret configured for source '{source_id}'"),
-            None,
-        )
-        .with_instance(instance)
-        .into_response());
-    };
-
-    let now_utc_secs = Utc::now().timestamp();
-    if let Err(err) = verify_oms_webhook_signature(
-        secret.expose().as_bytes(),
-        ts_secs,
-        now_utc_secs,
-        &raw_body,
-        sig,
-    ) {
-        return Err(ErrorBody::new(
-            StatusCode::UNAUTHORIZED,
-            ERR_AUTH_FAILED,
-            err.to_string(),
-            None,
-        )
-        .with_instance(instance)
-        .into_response());
-    }
-
-    let Some(delivery_id) = headers
-        .get("x-truefill-delivery-id")
-        .and_then(|v| v.to_str().ok())
-        .map(str::trim)
-        .filter(|s| !s.is_empty() && s.len() <= 128)
-    else {
-        return Err(ErrorBody::new(
-            StatusCode::BAD_REQUEST,
-            ERR_VALIDATION_FAILED,
-            "missing or invalid X-TrueFill-Delivery-Id header",
-            None,
-        )
-        .with_instance(instance)
-        .into_response());
-    };
-
-    let dedup_key = webhook_dedup_key(&source_id, delivery_id);
-    let claimed = oms
-        .cache
-        .set_nx(&dedup_key, "1", WEBHOOK_DEDUP_TTL_SECS)
-        .await
-        .unwrap_or(false);
-    if !claimed {
-        return Err(ErrorBody::new(
-            StatusCode::CONFLICT,
-            ERR_WEBHOOK_REPLAY,
-            format!("duplicate webhook delivery '{delivery_id}' within 600 s dedup window"),
-            None,
-        )
-        .with_instance(instance)
-        .into_response());
-    }
-
-    let payload: OmsWebhookPayloadDto = serde_json::from_slice(&raw_body).map_err(|e| {
-        ErrorBody::new(
-            StatusCode::BAD_REQUEST,
-            ERR_VALIDATION_FAILED,
-            format!("invalid webhook JSON body: {e}"),
-            None,
-        )
-        .with_instance(instance.clone())
-        .into_response()
-    })?;
 
     let mode = normalize_mode(&payload.mode, &instance)?;
     let side = match payload.side.trim().to_ascii_uppercase().as_str() {
