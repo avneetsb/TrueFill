@@ -54,6 +54,7 @@ tf-rules = { path = "../../crates/tf-rules" }
 tf-screener = { path = "../../crates/tf-screener" }
 tf-shm = { path = "../../crates/tf-shm" }
 tf-strategy = { path = "../../crates/tf-strategy" }
+tf-tax = { path = "../../crates/tf-tax" }
 thiserror.workspace = true
 tokio.workspace = true
 totp-rs.workspace = true
@@ -65,6 +66,7 @@ uuid.workspace = true
 
 [dev-dependencies]
 tower = { version = "0.5", features = ["util"] }
+zip.workspace = true
 
 [lints]
 workspace = true

@@ -211,6 +211,7 @@ dependencies = [
  "tf-screener",
  "tf-shm",
  "tf-strategy",
+ "tf-tax",
  "thiserror 2.0.27",
  "tokio",
  "totp-rs",
@@ -220,6 +221,7 @@ dependencies = [
  "utoipa",
  "utoipa-axum",
  "uuid",
+ "zip",
 ]
 
 [[package]]
@@ -7667,6 +7669,7 @@ dependencies = [
  "tf-rules",
  "tf-screener",
  "tf-shm",
+ "tf-tax",
  "thiserror 2.0.27",
  "tokio",
  "uuid",
@@ -7900,8 +7903,10 @@ dependencies = [
  "blake3",
  "candle-core",
  "candle-nn",
+ "chrono",
  "criterion",
  "dhat",
+ "faer",
  "forust-ml",
  "metrics",
  "ndarray",
@@ -7910,6 +7915,8 @@ dependencies = [
  "serde",
  "serde_json",
  "tf-core",
+ "tf-governance",
+ "tf-ledger",
  "thiserror 2.0.27",
  "uuid",
 ]
@@ -8102,8 +8109,18 @@ dependencies = [
 name = "tf-tax"
 version = "0.1.0"
 dependencies = [
+ "blake3",
+ "chrono",
  "csv",
+ "ed25519-dalek 3.0.0",
  "rust_xlsxwriter",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "tf-core",
+ "tf-rules",
+ "thiserror 2.0.27",
+ "uuid",
  "zip",
 ]
 
