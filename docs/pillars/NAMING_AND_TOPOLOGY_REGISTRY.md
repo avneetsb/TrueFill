@@ -56,7 +56,7 @@ Every artifact in the TrueFill repository — crates, modules, binaries, Docker 
 | **C01** | [Broker Gateway & Market Data](../components/C01_broker_gateway_market_data.md) | `tf-core`, `tf-black76`, `tf-brokers` | `tf_brokers::adapters::{dhan,zerodha,fyers}`, `tf_brokers::l5_agg`, `tf_black76::svi` | `tf-market-ingestor`, `tf-api-gateway` | `m0008_tf_c01_brokers_and_instruments.rs` | `tf.ticks.l5.*`, `tf.broker.*` / `tf:l5:*`, `tf:broker:*` | `secret/truefill/c01/brokers/*`, `secret/truefill/c01/sessions/*` |
 | **C02** | [TrueFill OMS & L5 Simulator](../components/C02_oms_l5_simulator.md) | `tf-oms` | `tf_oms::fsm`, `tf_oms::basket`, `tf_oms::stp_netting`, `tf_oms::l5_sim`, `tf_oms::calibration` | `tf-trading-engine`, `tf-research-worker`, `tf-api-gateway` | `m0011_tf_c02_oms_and_l5_sim.rs` | `tf.oms.events.*` / `tf:c02:*` | `secret/truefill/c02/webhooks/*` |
 | **C03** | [Enterprise Indian RMS & SPAN](../components/C03_indian_rms_span_charges.md) | `tf-rms`, `tf-black76` | `tf_rms::span`, `tf_rms::collateral`, `tf_rms::stress`, `tf_rms::delivery_ramp`, `tf_rms::charges` | `tf-trading-engine`, `tf-research-worker`, `tf-event-worker` | `m0012_tf_c03_rms_and_c16_constraints.rs` | `tf.risk.*` / `tf:c03:*` | None (reads C01 session margin) |
-| **C04** | [Automated Strategy Discovery](../components/C04_automated_strategy_discovery.md) | `tf-strategy` | `tf_strategy::features`, `tf_strategy::ir`, `tf_strategy::evolution`, `tf_strategy::gauntlet` | `tf-research-worker`, `tf-trading-engine` | `m0014_tf_c04_strategy_and_c05_ml.rs` | `tf.strategy.*` / `tf:c04:*` | None (optional Ollama local) |
+| **C04** | [Automated Strategy Discovery](../components/C04_automated_strategy_discovery.md) | `tf-strategy` | `tf_strategy::features`, `tf_strategy::ir`, `tf_strategy::evolution`, `tf_strategy::gauntlet` | `tf-research-worker`, `tf-trading-engine` | `m0014_tf_c04_strategy_and_c05_ml.rs` | `tf.strategy.*` / `tf:c04:*` | None (optional host `Splash`/`oMLX` or legacy Ollama) |
 | **C05** | [Strategy-Conditioned ML](../components/C05_strategy_ml_runtime_management.md) | `tf-ml` | `tf_ml::gbdt_fast`, `tf_ml::clamp`, `tf_ml::drift`, `tf_ml::triple_barrier`, `tf_ml::cql` | `tf-ml-service`, `tf-trading-engine`, `tf-research-worker` | `m0014_tf_c04_strategy_and_c05_ml.rs` | `tf.ml.*` / `tf:c05:*` | None |
 | **C06** | [Market Regime Engine](../components/C06_market_regime_engine.md) | `tf-regime` | `tf_regime::taxonomy`, `tf_regime::hmm_forward`, `tf_regime::bocpd`, `tf_regime::hysteresis`, `tf_regime::allocator` | `tf-ml-service`, `tf-trading-engine`, `tf-research-worker` | `m0015_tf_c06_regime_and_c07_position_mgmt.rs` | `tf.regime.*` / `tf:c06:*` | None |
 | **C07** | [Position Management Engine](../components/C07_position_management.md) | `tf-position` | `tf_position::pyramid`, `tf_position::scale_out`, `tf_position::options_roll`, `tf_position::hedge` | `tf-trading-engine`, `tf-research-worker` | `m0015_tf_c06_regime_and_c07_position_mgmt.rs` | `tf.ledger.events` / `tf:c07:*` | None |
@@ -218,10 +218,10 @@ flowchart TB
 | 13 | `truefill-grafana` | `grafana/grafana-oss:11.5.2` | `internal` | `unless-stopped` | Operator telemetry, latency SLOs, Metal/RAM pressure, C05 PSI/Brier dashboards (`:3000` inside `internal` network). |
 | 14 | `truefill-tempo` | `grafana/tempo:2.7.2` | `internal` | `unless-stopped` | Distributed OpenTelemetry trace store (OTLP HTTP `:4318`, `/ready` & query API `:3200`). |
 | 15 | `truefill-alertmanager` | `prom/alertmanager:v0.35.1` | `internal` | `unless-stopped` | Routes infrastructure & threshold alerts (`:9093`) into C12 alerting pipeline. |
-| *Opt* | `truefill-ollama` | Scaffold `--profile llm` Ollama | `internal` | `unless-stopped` | Optional `$0` local LLM (`:11434`) for C04 hypotheses & C08 grounded post-mortems. |
+| *Opt* | `truefill-ollama` | Scaffold `--profile llm` Ollama | `internal` | `unless-stopped` | **Legacy fallback** `$0` local LLM (`:11434`); superseded on Apple Silicon by host-native `Splash` / `oMLX` (`host.docker.internal:8000/v1`, `ADR-C15-05`). |
 
 **Container Hardening & Toolchain Lockstep Contract (`rust-app-scaffold v1.2.3`, commit `6a22eaa`):**
-- **`truefill-egress` (`envoyproxy/envoy:v1.40.0`):** Listens on `:3128` (`EGRESS_PROXY_URL=http://egress:3128`; `compose.native.yaml` binds `"127.0.0.1:3128:3128"`). Enables `CONNECT` upgrade with `connect_matcher` covering both `host` and `host:443`; all internal `reqwest` clients (via `app-pools` / `app_pools::validate_external_url_with_proxy`) configure `.no_proxy(...)` for internal Compose DNS names (`truefill-db`, `truefill-redis`, `truefill-nats`, `truefill-openbao`, `truefill-api-gateway`, `truefill-event-worker`, `truefill-ml-service`, `truefill-tempo`, `truefill-prometheus`, `truefill-ollama`); container healthcheck probes admin port via `/dev/tcp/127.0.0.1/9901` HTTP/1.1 (`GET /ready`).
+- **`truefill-egress` (`envoyproxy/envoy:v1.40.0`):** Listens on `:3128` (`EGRESS_PROXY_URL=http://egress:3128`; `compose.native.yaml` binds `"127.0.0.1:3128:3128"`). Enables `CONNECT` upgrade with `connect_matcher` covering both `host` and `host:443`; all internal `reqwest` clients (via `app-pools` / `app_pools::validate_external_url_with_proxy`) configure `.no_proxy(...)` for internal Compose DNS names (`truefill-db`, `truefill-redis`, `truefill-nats`, `truefill-openbao`, `truefill-api-gateway`, `truefill-event-worker`, `truefill-ml-service`, `truefill-tempo`, `truefill-prometheus`, `truefill-ollama`) **plus `host.docker.internal`, `127.0.0.1`, and `localhost`** so host-native `Splash` / `oMLX` traffic bypasses Envoy; container healthcheck probes admin port via `/dev/tcp/127.0.0.1/9901` HTTP/1.1 (`GET /ready`).
 - **`truefill-openbao` (`ghcr.io/openbao/openbao:2.7.4`):** **Never** sets `disable_mlock` (runs with `IPC_LOCK` capability to prevent secret material from swapping to disk).
 - **`truefill-ui` (`alpine:3.23` + patched unprivileged `nginx:8080`):** Serves static SPA assets via `ui/Dockerfile` + `ui/nginx.conf` (temp dirs under `/tmp/*`, `/assets/` `immutable`, `index.html|sw.js|manifest.webmanifest` `no-cache`). Caddy is used **exclusively** for `truefill-ingress`.
 - **Rust Dockerfile Lockstep:** All `services/*/Dockerfile` and `bins/*/Dockerfile` builder stages pin `rust:1.100-*` matching `rust-toolchain.toml` (`1.100.1`).
@@ -276,14 +276,17 @@ flowchart TB
     ING["com.truefill.market-ingestor\n(P-Core 3-Broker L5 Agg)"]
     RES["com.truefill.research-worker\n(E-Core + Metal GPU)"]
     MLS["com.truefill.ml-service\n(127.0.0.1:3001 Metal + AMX)"]
+    LAI["Host Local AI Engine (Optional)\nSplash / oMLX (127.0.0.1:8000/v1)"]
     NVME["Local NVMe SSD\nBronze/Silver/Gold Parquet + TFWL WAL"]
   end
 
   OP -->|"Tailnet TLS :443 (host :8443)"| CAD
   CAD --> UIC & APIG
   APIG -->|"host.docker.internal:9199"| WD
+  APIG -.->|"host.docker.internal:8000/v1 (no_proxy)"| LAI
   APIG --> DB & VK & NT & OB
   EVW --> DB & VK & NT & OB & ENV
+  EVW -.->|"host.docker.internal:8000/v1 (no_proxy)"| LAI
   ING -->|"127.0.0.1 Proxy"| ENV
   ENG -->|"127.0.0.1 Proxy"| ENV
   WD -->|"Emergency Cancel"| ENV
@@ -291,7 +294,9 @@ flowchart TB
   ENG <--> SHM <--> WD
   ING --> NT & NVME
   ENG <--> NT & VK & OB & NVME
-  RES <--> DB & VK & NVME & OLL
+  RES <--> DB & VK & NVME
+  RES -.->|"127.0.0.1:8000/v1 / legacy :11434"| LAI
+  RES -.->|"Legacy fallback"| OLL
   MLS <--> DB & NVME & ENG
   OBS --> APIG & ENG
 
@@ -309,7 +314,7 @@ flowchart TB
   class ENV egress
   class ENG,ING,NVME pcore
   class WD,SHM kill
-  class RES,MLS ecore
+  class RES,MLS,LAI ecore
 ```
 
 ### 5.2 Master Port Allocation Map (Zero Collisions)
@@ -331,7 +336,8 @@ flowchart TB
 | `3200` | `truefill-tempo` (`grafana/tempo:2.7.2`) | HTTP | `internal` + `127.0.0.1:3200` | Tempo `/ready` health & trace query API for Grafana trace exploration. |
 | `4318` | `truefill-tempo` (`grafana/tempo:2.7.2`) | HTTP (OTLP) | `internal` + `127.0.0.1:4318` (`compose.native.yaml`) | OpenTelemetry OTLP/HTTP trace ingestion from both Docker and native ARM64 services. |
 | `9093` | `truefill-alertmanager` (`prom/alertmanager:v0.35.1`) | HTTP | `internal` + `127.0.0.1:9093` | Alertmanager webhook emitter feeding C12 alerting engine. |
-| `11434` | `truefill-ollama` (`--profile llm`) | HTTP | `internal` + `127.0.0.1:11434` (`compose.native.yaml`) | Optional `$0` local LLM inference for C04 hypotheses & C08 post-mortems. |
+| `8000` *(host-native)* | `Splash` / `oMLX` (optional host MLX engine) | HTTP (OpenAI `/v1`) | `127.0.0.1:8000` strictly (Docker via `host.docker.internal:8000`) | Primary optional `$0` local AI engine (`ADR-C15-05`); keyless loopback OpenAI-compatible API for off-market C04 hypotheses, C08 post-mortems, and C10 circular-rule parsing. |
+| `11434` *(legacy opt)* | `truefill-ollama` (`--profile llm`) | HTTP | `internal` + `127.0.0.1:11434` (`compose.native.yaml`) | Legacy fallback `$0` local LLM inference for Linux/non-MLX hosts when `Splash` / `oMLX` is unavailable. |
 | `3128` / `9901` | `truefill-egress` (`envoyproxy/envoy:v1.40.0`) | HTTP Proxy / Admin | `internal` + `127.0.0.1:3128` (proxy), `internal:9901` (admin) | Static-IP egress forward proxy (`EGRESS_PROXY_URL=http://egress:3128`, admin `:9901/ready` via `/dev/tcp`). |
 
 ### 5.3 Docker Networks & Persistent Storage Volumes

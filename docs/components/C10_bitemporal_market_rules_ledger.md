@@ -791,7 +791,7 @@ stateDiagram-v2
 - **Graduation Criteria:** `100%` of upcoming lot/expiry/fee/tax changes caught `>= 7 days` ahead with `< 1` false-positive alert per month.
 
 ### `RFC-C10-02` — Semi-Automated Exchange Circular PDF Draft Extractor (v1 Shipped, Human-Gated Only)
-- **Status:** Promoted into **v1 Scope** (pure-Rust `lopdf` / `pdf-extract` text extraction + optional local Ollama `app-llm` field structurer; hard human TOTP commit gate).
+- **Status:** Promoted into **v1 Scope** (pure-Rust `lopdf` / `pdf-extract` text extraction + optional host-native **Splash**/**oMLX** `app-llm` field structurer via `host.docker.internal:8000/v1` with `<think>` stripping & JSON Schema per `ADR-C15-05`, or legacy Ollama; hard human TOTP commit gate).
 - **Extraction Pipeline:** Parses downloaded NSE/BSE/MCX/SEBI circular PDFs deterministically into candidate JSON diffs (`effective_from`, `underlying`, `rule_kind`, numeric value, `source_circular_ref`), attaches extraction confidence (`>= 0.90` recommended badge), and queues strictly as an *unapplied draft* inside the [UI Risk & Rules](UI_operator_command_center.md) diff review screen.
 - **Hard Safety Invariant:** Zero automated DB writes; every draft requires explicit operator diff inspection + RFC 6238 TOTP sign-off before closing the prior `known_range` and inserting the new bi-temporal row.
 - **Acceptance Criteria:** `>= 98%` exact field extraction across 50 historical NSE/SEBI PDF circulars (2022–2025) with `0` unapproved commits.

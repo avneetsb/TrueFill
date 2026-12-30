@@ -224,7 +224,7 @@ A feature enters the active mutation pool strictly if it clears all three filter
 | **Subtree Crossover** | `p_crossover = 0.70` `[0.30..0.90]` | Swaps two subtrees strictly matching `DimType` while enforcing `nodes <= 24` and `predicates <= 6` |
 | **3-Way Mutation** | `p_mutation = 0.25` `[0.05..0.50]` (`1/3` each mode) | (a) Gaussian param shift $\delta \sim \mathcal{N}(0,\; 0.10(\max-\min))$ snapped to `step` & clamped; (b) same-dim operator flip (`Gt <-> Lt`, `And <-> Or`); (c) IC-prior subtree replacement |
 | **C14 Dead-Zone & Zombie Pruning** | Pre-fetched `DeadZonePrior` hyperboxes + `tf:c14:zombie:{hex}` | Rejects candidate pre-backtest if inside hard-exclusion box (`weight = 1.0`, `>= 3` contiguous failures) or within `180d` C18 retirement cooldown |
-| **Ollama LLM Co-Pilot** | `app-llm` JSON `StrategyIr` + `c04.llm.max_repair_retries = 2` | Passes identical `DimType` check, C14 dedup, C16 filter, and 6-stage gauntlet; compiler error sent back up to `2` times |
+| **Host LLM Co-Pilot (`Splash`/`oMLX` or Ollama)** | `app-llm` OpenAI-compatible JSON Schema `StrategyIr` (`<think>` stripped, `ADR-C15-05`) + `c04.llm.max_repair_retries = 2` | Passes identical `DimType` check, C14 dedup, C16 filter, and 6-stage gauntlet; compiler error sent back up to `2` times |
 
 ---
 

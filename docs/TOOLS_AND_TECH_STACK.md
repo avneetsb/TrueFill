@@ -9,7 +9,7 @@
 | Auth & Crypto | `app-auth` (Argon2id, HMAC session cookies, CSRF) | MIT / Apache-2.0 | Zero-container single-owner auth on all `/api/*` |
 | Jobs & Scheduler | `app-jobs` (`FOR UPDATE SKIP LOCKED`, cron/interval) | MIT / Apache-2.0 | Durable background jobs, retention pruning & trash purge |
 | Audit & Portable I/O | `app-audit` (`m0006` audit + 30-day trash), `app-io` | MIT / Apache-2.0 | Immutable mutation logs, soft-delete restore, CSV/JSON/NDJSON |
-| Webhooks & LLM | `app-webhooks` (HMAC-SHA256), `app-llm` (Ollama/OpenAI/Anthropic) | MIT / Apache-2.0 | Replay-safe webhooks & pooled resilient LLM port |
+| Webhooks & LLM | `app-webhooks` (HMAC-SHA256), `app-llm` (Host **Splash**/**oMLX** OpenAI-compatible, legacy Ollama, Anthropic) | MIT / Apache-2.0 | Replay-safe webhooks & pooled resilient LLM port (`ADR-C15-05`) |
 | Storage & Notify | `app-storage` (`LocalFsBlobStore`), `app-notify` (ntfy/webhook) | MIT / Apache-2.0 | Zero-container blob storage & personal alerts |
 | Resilience | `app-resilience` (`RateLimiter`, `CircuitBreaker`, idempotency) | MIT / Apache-2.0 | Brute-force & downstream protection |
 | ORM / Migrations | SeaORM 2.0, sea-orm-migration 2.0 (`m0001..m0006`) | MIT / Apache-2.0 | Governed DB schema, transactions & migration safety lint |
@@ -18,7 +18,7 @@
 | Queue / Events | NATS JetStream 2.15 + async-nats 0.53 | Apache-2.0 | Pooled event bus, durable queues, automatic `dlq.*`, backpressure NAK |
 | Secret Manager | OpenBao | MPL-2.0 | Dedicated KVv2 secret store hydrated across all services |
 | Observability (`--profile obs`) | Prometheus, Alertmanager, Grafana OSS, Tempo OTLP | Apache-2.0 / AGPLv3 | Metrics, alert forwarding, dashboards & distributed tracing |
-| Local LLM (`--profile llm`) | Ollama | MIT | Optional local agentic model inference |
+| Local AI Engines (`Splash` / `oMLX` / `--profile llm`) | **Splash** (M3+ DFlash2), **oMLX** (all Apple Silicon Macs), legacy **Ollama** | OSS (MIT / Apache-2.0) | Optional host-native `$0` OpenAI-compatible inference (`mlx-community/Qwen3.6-35B-A3B-6bit` default) |
 | Factory Studio (`--profile studio`) | `services/factory-control` (localhost-only, non-prod) | MIT / Apache-2.0 | Blueprints, AI Spec Drafter, Time Machine, self-heal UI |
 | ML Flows | `app-ml` + `burn` 0.22 (`BurnLinearEmbedder`) | MIT / Apache-2.0 | Modular pure-Rust ML pipelines |
 | UI & Design System | React 19, Vite 6, Tailwind CSS v4, [shadcn/ui](https://github.com/shadcn-ui/ui) + [AllShadcn](https://allshadcn.com/) | MIT / ISC | Containerized dark-mode SPA console & offline PWA shell |
