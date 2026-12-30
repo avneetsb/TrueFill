@@ -10,7 +10,12 @@ publish = false
 faer.workspace = true
 libm.workspace = true
 rayon.workspace = true
+serde.workspace = true
 statrs.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
 
 [lints]
 workspace = true

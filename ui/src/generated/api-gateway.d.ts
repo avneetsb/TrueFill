@@ -229,6 +229,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/rules/as-of": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_rules_as_of"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rules/overrides": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["create_rule_override"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rules/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_rules_session"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rules/upcoming": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_rules_upcoming"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/trash": {
         parameters: {
             query?: never;
@@ -300,6 +364,15 @@ export interface components {
             receiver?: string | null;
             status: string;
         };
+        /** @description Per-broker AMO eligibility status (`FR-C10-02`). */
+        AmoEligibilityDto: {
+            allowed: boolean;
+            rejection_reason?: string | null;
+            /** Format: int64 */
+            safe_cutoff_ns: number;
+            /** Format: int64 */
+            window_opens_ns: number;
+        };
         AuditEntryDto: {
             action: string;
             actor: string;
@@ -323,6 +396,42 @@ export interface components {
             content_base64?: string | null;
             key: string;
             size_bytes: number;
+        };
+        /** @description Upcoming circular impact report (`T-7d`, `T-3d`, `T-1d` radar). */
+        CircularImpactReportDto: {
+            /** Format: int64 */
+            effective_from_ns: number;
+            exchange: string;
+            /** Format: int64 */
+            lot_delta_bps: number;
+            milestone: string;
+            /** Format: int32 */
+            new_lot_size: number;
+            /** Format: int32 */
+            old_lot_size?: number | null;
+            requires_c18_regate: boolean;
+            segment: string;
+            source_ref: string;
+            underlying: string;
+        };
+        /** @description Contiguous safe intraday MIS trading window (`m0024` `contiguous_trading_windows`). */
+        ContiguousWindowDto: {
+            allows_new_mis_entry: boolean;
+            /** Format: int32 */
+            auto_flat_trigger_ist_sec: number;
+            /** Format: int32 */
+            broker_cutoff_ist_sec: number;
+            /** Format: int32 */
+            cas_lockout_start_ist_sec?: number | null;
+            is_cas_lockout: boolean;
+            /** Format: int32 */
+            last_new_entry_ist_sec: number;
+            /** Format: int32 */
+            open_entry_ist_sec: number;
+            should_auto_flat: boolean;
+            /** Format: int32 */
+            trading_date_yyyymmdd: number;
+            us_dst_active: boolean;
         };
         CreateItemRequest: {
             description?: string;
@@ -360,6 +469,17 @@ export interface components {
             correlation_id?: string | null;
             /** @description Redacted human-readable message. */
             message: string;
+        };
+        /** @description Statutory fee schedule row serialized with exact integer `rate_1e8`. */
+        FeeEntryDto: {
+            fee_kind: string;
+            gst_taxable: boolean;
+            instrument_kind: string;
+            /** Format: int64 */
+            rate_1e8: number;
+            side: string;
+            source_ref: string;
+            stt_exercise_base?: string | null;
         };
         /** @description Health endpoint payload. */
         HealthStatus: {
@@ -452,12 +572,114 @@ export interface components {
             /** Format: uuid */
             trash_id: string;
         };
+        /** @description Response returned after atomically applying a C10 rule override and hot-reloading the snapshot. */
+        RuleOverrideAckDto: {
+            applied: boolean;
+            event_subject: string;
+            snapshot_blake3_hex: string;
+            superseded: boolean;
+        };
+        /** @description TOTP-gated manual C10 contract rule override request (`POST /api/v1/rules/overrides`). */
+        RuleOverrideReq: {
+            exchange: string;
+            /** Format: int32 */
+            expiry_series_yyyymmdd?: number | null;
+            /** Format: int32 */
+            expiry_weekday: number;
+            /** Format: int32 */
+            freeze_qty: number;
+            is_weekly_enabled: boolean;
+            /** Format: int32 */
+            lot_size: number;
+            /** @description Mandatory operator explanation (`>= 12` trimmed characters). */
+            reason: string;
+            segment: string;
+            /** @description Official exchange circular citation. */
+            source_circular_ref: string;
+            /** Format: int64 */
+            strike_step_1e4: number;
+            /** @description When `true`, closes open `known_range` on conflicting active rows before inserting. */
+            supersede_existing?: boolean;
+            /** Format: int64 */
+            tick_size_1e4: number;
+            underlying: string;
+            /** Format: int64 */
+            valid_from_ns: number;
+            /** Format: int64 */
+            valid_until_ns?: number | null;
+        };
+        /** @description Point-in-time resolved contract, statutory fee, and tax rule payload (`GET /api/v1/rules/as-of`). */
+        RulesAsOfDto: {
+            /** Format: int64 */
+            effective_ts_ns: number;
+            exchange: string;
+            /** Format: int32 */
+            expiry_weekday?: number | null;
+            fee_entries: components["schemas"]["FeeEntryDto"][];
+            /** Format: int32 */
+            freeze_qty?: number | null;
+            is_weekly_enabled?: boolean | null;
+            /** Format: int64 */
+            knowledge_ts_ns: number;
+            /** Format: int32 */
+            lot_size?: number | null;
+            segment: string;
+            snapshot_blake3_hex: string;
+            source_ref?: string | null;
+            /** Format: int64 */
+            strike_step_1e4?: number | null;
+            tax_rules?: components["schemas"]["TaxRulesDto"] | null;
+            /** Format: int64 */
+            tick_size_1e4?: number | null;
+            underlying: string;
+        };
         ServiceNamesDto: {
             api_gateway: string;
             event_worker: string;
             migrator: string;
             ml_service: string;
             ui: string;
+        };
+        /** @description All 6 exchange-segment session states + US-DST MCX close + AMO + contiguous MIS window. */
+        SessionStateDto: {
+            amo_eligibility: components["schemas"]["AmoEligibilityDto"];
+            any_live_exchange_active: boolean;
+            bse_eq: string;
+            bse_fno: string;
+            contiguous_window: components["schemas"]["ContiguousWindowDto"];
+            is_quiet_hours: boolean;
+            mcx_agri: string;
+            /** Format: int32 */
+            mcx_close_ist_sec: number;
+            mcx_com: string;
+            /** Format: int64 */
+            next_transition_ns: number;
+            nse_eq: string;
+            nse_fno: string;
+            snapshot_blake3_hex: string;
+            /** Format: int64 */
+            ts_ns: number;
+        };
+        /** @description Active Indian Income Tax rule set serialized with exact integer bps & paise. */
+        TaxRulesDto: {
+            /** Format: int32 */
+            cg_surcharge_cap_bps: number;
+            /** Format: int32 */
+            health_ed_cess_bps: number;
+            /** Format: int64 */
+            ltcg_112a_exemption_paise: number;
+            /** Format: int32 */
+            ltcg_112a_rate_bps: number;
+            /** Format: int64 */
+            sec_44ab_digital_limit_paise: number;
+            /** Format: int64 */
+            sec_44ab_non_digital_limit_paise: number;
+            /** Format: int64 */
+            sec_44ad_cash_lte5pct_limit_paise: number;
+            /** Format: int64 */
+            sec_44ad_standard_limit_paise: number;
+            /** Format: int32 */
+            stcg_111a_rate_bps: number;
         };
         TrashRecordDto: {
             actor: string;
@@ -1039,6 +1261,173 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlatformMetaDto"];
+                };
+            };
+        };
+    };
+    get_rules_as_of: {
+        parameters: {
+            query: {
+                /** @description Exchange (`NSE`, `BSE`, or `MCX`). */
+                exchange: string;
+                /** @description Market segment (`EQ`, `FNO`, `COM`, or `AGRI`). */
+                segment: string;
+                /** @description Canonical underlying symbol (e.g. `NIFTY`, `BANKNIFTY`, `GOLDM`). */
+                underlying: string;
+                /** @description Optional explicit expiry date (`YYYYMMDD`) for multi-lot coexistence resolution. */
+                expiry_series_yyyymmdd?: number | null;
+                /** @description Effective timestamp in UTC nanoseconds (defaults to current UTC timestamp). */
+                effective_ts_ns?: number | null;
+                /** @description Knowledge timestamp in UTC nanoseconds (defaults to `effective_ts_ns`). */
+                knowledge_ts_ns?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bi-temporal market rules resolved at (effective_ts_ns, knowledge_ts_ns) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RulesAsOfDto"];
+                };
+            };
+            /** @description Invalid exchange or segment */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    create_rule_override: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RuleOverrideReq"];
+            };
+        };
+        responses: {
+            /** @description Audited C10 bi-temporal rule override applied and snapshot reloaded */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleOverrideAckDto"];
+                };
+            };
+            /** @description Missing X-TOTP-Code header */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Invalid X-TOTP-Code */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Bi-temporal overlap rejected (SQLSTATE 23P01 parity) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Override reason shorter than minimum 12 chars or invalid range */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_rules_session: {
+        parameters: {
+            query?: {
+                /** @description Timestamp in UTC nanoseconds (defaults to current UTC timestamp). */
+                ts_ns?: number | null;
+                /** @description Broker ID (`1=Dhan`, `2=Zerodha`, `3=Fyers`; defaults to `1`). */
+                broker_id?: number | null;
+                /** @description Exchange (`NSE`, `BSE`, `MCX`; defaults to `NSE`). */
+                exchange?: string | null;
+                /** @description Segment (`EQ`, `FNO`, `COM`, `AGRI`; defaults to `FNO`). */
+                segment?: string | null;
+                /** @description Whether this date is an exchange expiry day (tightens Dhan F&O auto-flat to `15:00 IST`). */
+                is_expiry_day?: boolean | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Active per-segment Indian session phases, US-DST MCX close, AMO, and contiguous MIS window */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionStateDto"];
+                };
+            };
+            /** @description Invalid query parameter */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_rules_upcoming: {
+        parameters: {
+            query?: {
+                /** @description Reference timestamp in UTC nanoseconds (defaults to current UTC timestamp). */
+                now_ns?: number | null;
+                /** @description Horizon in calendar days (`1..=90`, default `7`). */
+                horizon_days?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Upcoming Circular Radar (T-7d, T-3d, T-1d) impact reports */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CircularImpactReportDto"][];
                 };
             };
         };

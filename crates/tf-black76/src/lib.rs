@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
-//! TrueFill Black-76 option pricing, Greeks, and portable CPU reference backend.
+//! TrueFill Black-76 option pricing, analytical Greeks, hybrid Newton-Raphson + Brent
+//! implied-volatility solver, Gatheral SVI arbitrage-free smile calibration, Dealer GEX,
+//! and portable CPU reference batch pricer (`#![forbid(unsafe_code)]`, zero I/O).
 
 use core::f64::consts::SQRT_2;
 
@@ -7,7 +9,23 @@ use faer as _;
 use rayon::prelude::*;
 use statrs as _;
 
-/// Input contract for batched Black-76 option pricing.
+/// Dealer Gamma Exposure (GEX) and zero-gamma flip interpolation.
+pub mod gex;
+/// Hybrid Newton-Raphson + bracketed Brent implied-volatility solver.
+pub mod iv_solver;
+/// Black-76 (`ACT/365F`) pricing and analytical first/second-order Greeks.
+pub mod pricing;
+/// Raw Gatheral SVI volatility smile calibration and Durrleman butterfly guard.
+pub mod svi;
+
+pub use gex::{ChainGexSummary, StrikeGexInput, StrikeGexPoint, compute_chain_gex};
+pub use iv_solver::solve_iv_black76;
+pub use pricing::{
+    Black76Error, Black76Greeks, MIN_TIME_YEARS, SECONDS_PER_YEAR, black76_greeks, norm_pdf_f64,
+};
+pub use svi::{SviError, SviParams, SviQuote, fit_svi_smile};
+
+/// Input contract for batched Black-76 option pricing (`32 B` GPU-coalesced stride).
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[repr(C)]
 pub struct Black76Input {
