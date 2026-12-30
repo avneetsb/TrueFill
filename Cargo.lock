@@ -379,7 +379,11 @@ dependencies = [
 name = "app-migrations"
 version = "0.1.0"
 dependencies = [
+ "app-config",
+ "app-pools",
+ "sea-orm",
  "sea-orm-migration",
+ "tokio",
 ]
 
 [[package]]
@@ -7510,6 +7514,14 @@ dependencies = [
  "once_cell",
  "rustix",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "tf-analytics"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "thiserror 2.0.27",
 ]
 
 [[package]]

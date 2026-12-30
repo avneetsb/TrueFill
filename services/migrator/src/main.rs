@@ -23,8 +23,29 @@ async fn main() -> anyhow::Result<()> {
     let _log_guard = app_telemetry::init(&service_name, &config)?;
 
     let db = DbPool::connect(&config).await?;
-    tracing::info!("applying database migrations");
-    Migrator::up(db.conn(), None).await?;
-    tracing::info!("database migrations completed");
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    match args.as_slice() {
+        [] => {
+            tracing::info!("applying database migrations");
+            Migrator::up(db.conn(), None).await?;
+            tracing::info!("database migrations completed");
+        }
+        [flag, n] if flag == "--down" => {
+            let steps: u32 = n
+                .parse()
+                .map_err(|e| anyhow::anyhow!("invalid --down step count '{n}': {e}"))?;
+            tracing::info!(steps, "rolling back database migrations");
+            Migrator::down(db.conn(), Some(steps)).await?;
+            tracing::info!(steps, "database rollback completed");
+        }
+        [flag] if flag == "--status" => {
+            Migrator::status(db.conn()).await?;
+        }
+        other => {
+            anyhow::bail!(
+                "unsupported migrator args {other:?}; expected [], [--down <N>], or [--status]"
+            );
+        }
+    }
     Ok(())
 }
