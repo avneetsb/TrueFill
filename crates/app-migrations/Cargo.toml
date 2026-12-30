@@ -9,5 +9,11 @@ publish = false
 [dependencies]
 sea-orm-migration.workspace = true
 
+[dev-dependencies]
+app-config = { path = "../app-config" }
+app-pools = { path = "../app-pools" }
+sea-orm.workspace = true
+tokio.workspace = true
+
 [lints]
 workspace = true

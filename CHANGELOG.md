@@ -4,6 +4,10 @@ All notable changes to **TrueFill** are documented in this file following [Keep 
 
 ## [Unreleased]
 
+### Added (Schema Foundation — `m0007..m0024` & `tf-analytics`)
+- **`crates/tf-analytics`:** Scaffolded the 22nd `crates/tf-*` domain crate (`#![forbid(unsafe_code)]`) for C23 historical & live data analytics and 4-stage fail-closed pipeline readiness gates.
+- **`crates/app-migrations` (`m0007..m0024`, `120` Domain Tables + `4` SQL Roles):** Added all 18 dependency-ordered, reversible SeaORM 2.0 domain migrations covering `C01..C23 + UI` (`6` bi-temporal `EXCLUDE USING gist` overlap-proof constraints, dynamic monthly range partitions on `oms_orders`/`oms_fills`/`decision_ledger`/`trade_actions`, `pgvector` HNSW `vector(64)` with graceful availability guard, live-only `tax_trade_fills` constraints, monotonic BRIN indexes, `oms_orders` RLS, and least-privilege SQL roles `tf_live_role`, `tf_paper_role`, `tf_autofactory_role`, `tf_tax_role`), verified with `cargo factory check-migrations`, `ARCH-07`, and live PostgreSQL 17 `up -> down -n 18 -> up` round-trip.
+
 ### Added (Phase 0 — `tf-p0-f4` Spike `s6`)
 - **Spike 6 (`tf-p0-f4-s6`):** Implemented zero-allocation `decode_dhan_full_162_le` (`162 B` LE) and `decode_zerodha_full_184_be` (`184 B` BE) binary WebSocket decoders into `256 B TickL5`, traversal-safe streaming `.spn.zip` XML parser (`zip 9.10.1` + `quick-xml 0.43`), sanitized golden fixtures under `crates/tf-brokers/tests/fixtures/`, and Envoy allowlist `403` enforcement (`decode_p99_us=0.083`, `0` allocs, `60,000` SPAN contracts in `404.1 KiB` peak heap, `403` on unlisted host).
 

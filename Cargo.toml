@@ -51,6 +51,7 @@ members = [
     "crates/tf-tax",
     "crates/tf-chaos",
     "crates/tf-screener",
+    "crates/tf-analytics",
     # FACTORY_ANCHOR:workspace_members
 ]
 
