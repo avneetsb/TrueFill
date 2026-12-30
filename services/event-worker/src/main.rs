@@ -597,6 +597,10 @@ async fn main() -> anyhow::Result<()> {
     job_registry.register(Arc::new(
         jobs::hist_backfill::HistBackfillJobHandler::default(),
     ));
+    job_registry.register(Arc::new(jobs::circular_extract::CircularExtractJobHandler));
+    job_registry.register(Arc::new(
+        jobs::rule_updater_watch::RuleUpdaterWatchJobHandler,
+    ));
     // FACTORY_ANCHOR:worker_job_registrations
     let job_store = Arc::new(SeaOrmJobStore::new(db.clone()));
     let jobs = JobEngine::new(job_store, Arc::new(job_registry), async_pool);

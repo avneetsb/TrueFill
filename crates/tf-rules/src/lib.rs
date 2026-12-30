@@ -11,6 +11,8 @@ use thiserror::Error;
 
 /// Per-segment NSE/BSE/MCX session calendar, US-DST MCX switch, and per-broker AMO windows.
 pub mod calendar;
+/// Pure-Rust bounded exchange circular PDF draft extractor (`DRAFT_REVIEW`, human-gated).
+pub mod circular_pdf;
 /// Per-broker contiguous safe intraday MIS trading windows and CAS lockout verification.
 pub mod contiguous_windows;
 /// Pure-integer corporate action strike, lot, price, and demerger cost-basis adjustments.

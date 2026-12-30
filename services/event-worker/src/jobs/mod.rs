@@ -1,3 +1,5 @@
 //! TrueFill C11 Lane 2 background job handlers registered in `event-worker`.
 
+pub mod circular_extract;
 pub mod hist_backfill;
+pub mod rule_updater_watch;
