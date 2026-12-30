@@ -182,10 +182,12 @@ dependencies = [
  "app-storage",
  "app-telemetry",
  "app-webhooks",
+ "async-trait",
  "axum",
  "base64 0.22.1",
  "blake3",
  "chrono",
+ "ed25519-dalek 3.0.0",
  "metrics-exporter-prometheus",
  "serde",
  "serde_json",
@@ -196,10 +198,13 @@ dependencies = [
  "tf-brokers",
  "tf-constraints",
  "tf-core",
+ "tf-governance",
  "tf-lakehouse",
  "tf-oms",
  "tf-rules",
  "tf-screener",
+ "tf-shm",
+ "thiserror 2.0.27",
  "tokio",
  "totp-rs",
  "tower",
@@ -7643,6 +7648,7 @@ dependencies = [
  "tf-governance",
  "tf-lakehouse",
  "tf-screener",
+ "tf-shm",
  "uuid",
 ]
 
@@ -7690,10 +7696,15 @@ dependencies = [
 name = "tf-governance"
 version = "0.1.0"
 dependencies = [
+ "blake3",
  "chrono",
  "ciborium",
+ "criterion",
  "ed25519-dalek 3.0.0",
+ "proptest",
  "serde",
+ "tf-core",
+ "tf-shm",
  "thiserror 2.0.27",
  "uuid",
 ]
@@ -7902,6 +7913,26 @@ dependencies = [
  "csv",
  "rust_xlsxwriter",
  "zip",
+]
+
+[[package]]
+name = "tf-watchdog"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "app-config",
+ "app-core",
+ "axum",
+ "chrono",
+ "serde",
+ "serde_json",
+ "subtle",
+ "tf-core",
+ "tf-governance",
+ "tf-shm",
+ "tokio",
+ "tower",
+ "tracing",
 ]
 
 [[package]]

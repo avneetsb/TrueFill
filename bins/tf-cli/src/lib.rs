@@ -11,6 +11,8 @@
 pub mod analytics;
 /// Offsite storage remote migration & offboarding drill CLI (`tf-p1-f11-t6`).
 pub mod archive;
+/// C19 triple-path emergency kill latch CLI (`trip`, `status`, `rearm`, `tf-p2-f5-t7`).
+pub mod kill;
 /// Deterministic 6-step resumable portable host export/import (`tf-p1-f11-t5`).
 pub mod portable;
 /// C22 dynamic universe screener CLI subcommands (`tf-p1-f10-t6`).
@@ -65,6 +67,12 @@ pub enum TfCommand {
         /// Screener subcommand.
         #[command(subcommand)]
         sub: screener::ScreenerSubcommand,
+    },
+    /// C19 triple-path emergency kill latch commands (`tf-p2-f5-t7`).
+    Kill {
+        /// Kill subcommand.
+        #[command(subcommand)]
+        sub: kill::KillSubcommand,
     },
 }
 

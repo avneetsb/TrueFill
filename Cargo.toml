@@ -54,6 +54,7 @@ members = [
     "crates/tf-analytics",
     "services/market-ingestor",
     "bins/tf-cli",
+    "bins/tf-watchdog",
     # FACTORY_ANCHOR:workspace_members
 ]
 

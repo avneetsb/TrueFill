@@ -19,6 +19,7 @@ tf-core = { path = "../../crates/tf-core" }
 tf-governance = { path = "../../crates/tf-governance" }
 tf-lakehouse = { path = "../../crates/tf-lakehouse" }
 tf-screener = { path = "../../crates/tf-screener" }
+tf-shm = { path = "../../crates/tf-shm" }
 uuid.workspace = true
 
 [lints]

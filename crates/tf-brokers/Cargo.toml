@@ -6,6 +6,12 @@ rust-version.workspace = true
 license.workspace = true
 publish = false
 
+[features]
+default = ["broker-dhan", "broker-zerodha", "broker-fyers"]
+broker-dhan = []
+broker-zerodha = []
+broker-fyers = []
+
 [dependencies]
 app-core.workspace = true
 app-notify.workspace = true

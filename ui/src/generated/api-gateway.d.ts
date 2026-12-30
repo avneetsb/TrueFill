@@ -373,6 +373,99 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/governance/deployments/transition": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Handle zero-TOTP downward brake `POST /api/v1/governance/deployments/transition`
+         *     (e.g. `DRAIN_ONLY`, `DEMOTED_TO_SHADOW`, `RETIRED`), revoking any active cert and incrementing
+         *     `tf:c18:rev_epoch`.
+         */
+        post: operations["transition_deployment_stage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/governance/dossiers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Handle `POST /api/v1/governance/dossiers` compiling machine prerequisites into a reviewable dossier. */
+        post: operations["create_promotion_dossier"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/governance/dossiers/{dossier_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Handle TOTP-gated `POST /api/v1/governance/dossiers/{dossier_id}/approve` verifying fresh C03
+         *     margin headroom (`<= 5 s`, `>= 20%`), signing 283B canonical payload via OpenBao Ed25519,
+         *     caching in Valkey + `CertCache`, and publishing `tf.certs.updated`.
+         */
+        post: operations["approve_promotion_dossier"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/governance/dossiers/{dossier_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Handle `POST /api/v1/governance/dossiers/{dossier_id}/reject` rejecting a pending dossier. */
+        post: operations["reject_promotion_dossier"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/governance/matrix": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Handle `GET /api/v1/governance/matrix` returning the `(Strategy × 3 Brokers)` deployment matrix. */
+        get: operations["get_governance_matrix"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/instruments/chain": {
         parameters: {
             query?: never;
@@ -509,6 +602,63 @@ export interface paths {
             cookie?: never;
         };
         get: operations["list_job_runs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/kill/rearm/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Handle Step 2 `POST /api/v1/kill/rearm/confirm` enforcing single-use RFC 6238 TOTP,
+         *     `>= 12`-char audit reason, single-use challenge consumption, and atomic SHM + Valkey + NATS clear.
+         */
+        post: operations["rearm_confirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/kill/rearm/preflight": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Handle Step 1 `POST /api/v1/kill/rearm/preflight` verifying clean live C01/C02 reconciliation
+         *     and issuing a single-use `120 s` challenge bound to a 32-byte `recon_snapshot_hash`.
+         */
+        post: operations["rearm_preflight"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/kill/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Handle `GET /api/v1/kill/status` reporting active kill latch status and epoch. */
+        get: operations["get_kill_status"];
         put?: never;
         post?: never;
         delete?: never;
@@ -917,6 +1067,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/oob-kill/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        /** Handle zero-auth `OPTIONS /oob-kill/health` liveness probe for Sticky Safety Header. */
+        options: operations["oob_kill_health"];
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/oob-kill/trip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Handle unthrottled zero-TOTP `POST /oob-kill/trip` for Sticky Safety Header, raw-HTML crash
+         *     fallback, and Telegram `/kill`.
+         */
+        post: operations["trip_oob_kill"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/webhooks/v1/telegram": {
         parameters: {
             query?: never;
@@ -1094,6 +1281,44 @@ export interface components {
             /** @description Optional OpenBao secret path requested by caller (Paper mode strictly forbids `secret/truefill/c01/*`). */
             secret_path_hint?: string | null;
         };
+        /** @description Response returned after OpenBao Ed25519 signing of an approved dossier. */
+        ApproveDossierAckDto: {
+            /** @description Exact canonical payload byte length (`283`). */
+            canonical_payload_bytes: number;
+            /**
+             * Format: uuid
+             * @description Newly issued certificate UUID.
+             */
+            cert_id: string;
+            /**
+             * Format: uuid
+             * @description Approved dossier UUID.
+             */
+            dossier_id: string;
+            /**
+             * Format: int32
+             * @description OpenBao signing key version.
+             */
+            key_version: number;
+            /** @description True once published on `tf.certs.updated` and cached in Valkey + `CertCache`. */
+            published: boolean;
+            /** @description Exact Ed25519 signature byte length (`64`). */
+            signature_bytes: number;
+            /** @description Promoted stage. */
+            stage: string;
+        };
+        /** @description Request body for TOTP-gated `POST /api/v1/governance/dossiers/{dossier_id}/approve`. */
+        ApproveDossierRequestDto: {
+            /** @description Operator review notes. */
+            operator_notes?: string;
+            /** @description Optional 6-digit phone code fallback if `X-TOTP-Code` header is omitted. */
+            totp_code?: string | null;
+            /**
+             * Format: int32
+             * @description Certificate validity duration in days (`1..=90`, default `30`).
+             */
+            validity_days?: number;
+        };
         AuditEntryDto: {
             action: string;
             actor: string;
@@ -1211,6 +1436,62 @@ export interface components {
             /** Format: int32 */
             window_days: number;
         };
+        /** @description Request body for `POST /api/v1/governance/dossiers`. */
+        CreateDossierRequestDto: {
+            /** @description Broker account string identifier. */
+            broker_account_id: string;
+            /**
+             * Format: int32
+             * @description Broker wire ID (`1=Dhan`, `2=Zerodha`, `3=Fyers`).
+             */
+            broker_id: number;
+            /** @description C23 LiveTrading readiness gate verdict. */
+            c23_readiness_green: boolean;
+            /**
+             * Format: int64
+             * @description Requested capital ceiling in exact paise.
+             */
+            capital_cap_paise: number;
+            /**
+             * Format: int32
+             * @description Completed shadow trade count (`>= 30`).
+             */
+            completed_trades: number;
+            /** @description Current stage (`PAPER_SHADOW`, `PENDING_GATE`, `MICRO_LIVE`, `SCALED_LIVE`, `PROBATION`). */
+            from_stage: string;
+            /** @description 64-hex BLAKE3 deterministic kernel build hash. */
+            kernel_version_hash_hex: string;
+            /**
+             * Format: int32
+             * @description Realized max drawdown in bps (`<= 1_500`).
+             */
+            max_drawdown_bps: number;
+            /**
+             * Format: int32
+             * @description Requested max lots.
+             */
+            max_lots: number;
+            /** @description 64-hex BLAKE3 ML model hash. */
+            ml_model_hash_hex: string;
+            /**
+             * Format: int32
+             * @description Out-of-sample Sharpe ratio in bps (`>= 15_000`).
+             */
+            oos_sharpe_bps: number;
+            /** @description C14 DSR/PBO overfit audit verdict. */
+            overfit_audit_passed: boolean;
+            /** @description 64-hex BLAKE3 position management hash. */
+            position_mgmt_hash_hex: string;
+            /**
+             * Format: uuid
+             * @description Target strategy UUID.
+             */
+            strategy_id: string;
+            /** @description 64-hex BLAKE3 strategy IR hash. */
+            strategy_ir_hash_hex: string;
+            /** @description Target promotion stage. */
+            target_stage: string;
+        };
         CreateItemRequest: {
             description?: string;
             metadata?: unknown;
@@ -1235,6 +1516,50 @@ export interface components {
             name: string;
             /** @description True when dependency passed readiness check. */
             ok: boolean;
+        };
+        /** @description Response returned after transitioning/revoking a deployment cell. */
+        DeploymentTransitionAckDto: {
+            /** @description Broker account string ID. */
+            broker_account_id: string;
+            /** @description True if an active live certificate was revoked. */
+            cert_revoked: boolean;
+            /** @description Prior stage. */
+            from_stage: string;
+            /**
+             * Format: int64
+             * @description Incremented monotonic `tf:c18:rev_epoch`.
+             */
+            rev_epoch: number;
+            /**
+             * Format: uuid
+             * @description Strategy UUID.
+             */
+            strategy_id: string;
+            /** @description New active stage. */
+            to_stage: string;
+        };
+        /** @description Request body for zero-TOTP downward brake `POST /api/v1/governance/deployments/transition`. */
+        DeploymentTransitionRequestDto: {
+            /** @description Broker account string ID. */
+            broker_account_id: string;
+            /** @description Operator or automated decay justification. */
+            reason: string;
+            /**
+             * Format: uuid
+             * @description Target strategy UUID.
+             */
+            strategy_id: string;
+            /** @description Target stage (downward brakes `PROBATION`, `DRAIN_ONLY`, `DEMOTED_TO_SHADOW`, `RETIRED` require zero TOTP). */
+            target_stage: string;
+        };
+        /** @description Individual check result inside a compiled dossier response. */
+        DossierCheckDto: {
+            /** @description Check identifier. */
+            check_id: string;
+            /** @description Evidence detail string. */
+            detail: string;
+            /** @description True if check passed. */
+            passed: boolean;
         };
         /** @description Unified RFC 7807 + legacy superset API error envelope returned across all HTTP microservices. */
         ErrorBody: {
@@ -1311,6 +1636,16 @@ export interface components {
             /** Format: uuid */
             job_id: string;
             status: string;
+        };
+        /** @description Matrix response DTO returned by `GET /api/v1/governance/matrix`. */
+        GovernanceMatrixDto: {
+            /** @description Active `(Strategy × 3 Brokers)` deployment cells. */
+            cells: components["schemas"]["MatrixCellDto"][];
+            /**
+             * Format: int64
+             * @description Current monotonic `tf:c18:rev_epoch`.
+             */
+            rev_epoch: number;
         };
         /** @description Health endpoint payload. */
         HealthStatus: {
@@ -1435,6 +1770,22 @@ export interface components {
             started_at: string;
             status: string;
         };
+        /** @description Response returned by `POST /oob-kill/trip` and `GET /api/v1/kill/status`. */
+        KillLatchStatusDto: {
+            /** @description Active global kill mode (`ARMED_CLEAR`, `HALT_NEW_ENTRIES`, `CANCEL_ALL`, `FLATTEN_ALL`). */
+            global_mode: string;
+            /** @description True if any kill latch is currently tripped. */
+            killed: boolean;
+            /**
+             * Format: int64
+             * @description Monotonic latch epoch.
+             */
+            latch_epoch: number;
+            /** @description True if POSIX SHM region was updated directly. */
+            shm_updated: boolean;
+            /** @description True if `tf-watchdog` tripped `BIT_WATCHDOG_TRIPPED`. */
+            watchdog_tripped: boolean;
+        };
         LoginRequest: {
             password: string;
             username: string;
@@ -1469,6 +1820,38 @@ export interface components {
         ManualAuthRequest: {
             /** @description One-time OAuth request token copied from the broker redirect URL (never logged). */
             request_token: string;
+        };
+        /** @description Matrix cell DTO returned by `GET /api/v1/governance/matrix`. */
+        MatrixCellDto: {
+            /**
+             * Format: uuid
+             * @description Active signed certificate UUID if live.
+             */
+            active_cert_id?: string | null;
+            /** @description Broker account string ID. */
+            broker_account_id: string;
+            /**
+             * Format: int32
+             * @description Broker ID (`1=Dhan`, `2=Zerodha`, `3=Fyers`).
+             */
+            broker_id: number;
+            /**
+             * Format: int64
+             * @description Capital ceiling in exact paise.
+             */
+            capital_cap_paise: number;
+            /**
+             * Format: int32
+             * @description Maximum contract lots.
+             */
+            max_lots: number;
+            /** @description Active lifecycle stage (`PAPER_SHADOW..RETIRED`). */
+            stage: string;
+            /**
+             * Format: uuid
+             * @description Strategy UUID.
+             */
+            strategy_id: string;
         };
         /** @description Acknowledgement returned on verified inbound OMS webhook delivery. */
         OmsWebhookAckDto: {
@@ -1517,6 +1900,17 @@ export interface components {
             strategy_id: number;
             /** @description Canonical symbol display label. */
             symbol: string;
+        };
+        /** @description Request body for zero-TOTP unthrottled `POST /oob-kill/trip`. */
+        OobKillTripRequestDto: {
+            /** @description Trigger channel (`UI_HEADER`, `HTML_FALLBACK`, `TELEGRAM`, `CLI`). */
+            channel?: string;
+            /** @description Kill mode (`halt`, `cancel`, `flatten`). */
+            mode?: string;
+            /** @description Human-readable reason string. */
+            reason?: string;
+            /** @description Target scope (`global`, `broker:1`, `segment:OPT`, `strategy:7`). */
+            scope?: string;
         };
         /** @description Option chain `ATM ± 10` completeness row (`GET /api/v1/analytics/option-chain-health`). */
         OptionChainHealthDto: {
@@ -1776,6 +2170,31 @@ export interface components {
              */
             weekly_loss_paise: number;
         };
+        /** @description Compiled promotion dossier DTO (`POST /api/v1/governance/dossiers`). */
+        PromotionDossierDto: {
+            /** @description Broker account ID. */
+            broker_account_id: string;
+            /** @description Per-check pass/fail breakdown. */
+            checks: components["schemas"]["DossierCheckDto"][];
+            /**
+             * Format: uuid
+             * @description Unique dossier UUIDv7.
+             */
+            dossier_id: string;
+            /** @description Current stage. */
+            from_stage: string;
+            /** @description True iff all machine prerequisites passed. */
+            machine_checks_passed: boolean;
+            /** @description Current dossier status (`OPEN`, `APPROVED`, `REJECTED`). */
+            status: string;
+            /**
+             * Format: uuid
+             * @description Strategy UUID.
+             */
+            strategy_id: string;
+            /** @description Target stage. */
+            target_stage: string;
+        };
         PutBlobRequest: {
             content_base64: string;
             key: string;
@@ -1795,6 +2214,66 @@ export interface components {
             label: string;
             stage: string;
             verdict: string;
+        };
+        /** @description Request body for Step 2 `POST /api/v1/kill/rearm/confirm`. */
+        RearmConfirmRequestDto: {
+            /**
+             * Format: uuid
+             * @description Single-use challenge UUIDv7 returned by Step 1 preflight.
+             */
+            rearm_challenge_id: string;
+            /** @description Mandatory trimmed audit reason (`>= 12` characters). */
+            reason: string;
+            /** @description 64-hex `recon_snapshot_hash_hex` echoed from Step 1 preflight. */
+            recon_snapshot_hash_hex: string;
+            /** @description Optional 6-digit phone code fallback if `X-TOTP-Code` header is omitted. */
+            totp_code?: string | null;
+        };
+        /** @description Response body returned after authorized Step 2 re-arm confirmation. */
+        RearmConfirmResponseDto: {
+            /** @description Resulting mode (`ARMED_CLEAR`). */
+            global_mode: string;
+            /**
+             * Format: int64
+             * @description Updated monotonic latch epoch.
+             */
+            latch_epoch: number;
+            /** @description True once SHM, Valkey, audit log, and NATS `tf.kill.latch` are cleared atomically. */
+            rearmed: boolean;
+            /** @description Re-armed scope key. */
+            scope_key: string;
+        };
+        /** @description Request body for Step 1 `POST /api/v1/kill/rearm/preflight`. */
+        RearmPreflightRequestDto: {
+            /** @description Scope key to re-arm (default `"global:all"`). */
+            scope_key?: string;
+        };
+        /** @description Response body returned by Step 1 `POST /api/v1/kill/rearm/preflight`. */
+        RearmPreflightResponseDto: {
+            /**
+             * Format: int64
+             * @description Expiry UTC timestamp in nanoseconds.
+             */
+            expires_at_ns: number;
+            /**
+             * Format: int32
+             * @description Observed open working orders (guaranteed `0`).
+             */
+            open_working_orders: number;
+            /**
+             * Format: uuid
+             * @description Single-use `120 s` challenge UUIDv7.
+             */
+            rearm_challenge_id: string;
+            /** @description Canonical 64-hex BLAKE3 digest of live C01/C02 reconciliation snapshot. */
+            recon_snapshot_hash_hex: string;
+            /** @description Scope key being re-armed. */
+            scope_key: string;
+            /**
+             * Format: int32
+             * @description Observed reconciliation diffs (guaranteed `0`).
+             */
+            unresolved_recon_diffs: number;
         };
         /** @description Atomic rebalance acknowledgment (`0` dropped `EXEC_HOT` frames). */
         RebalanceWsLanesAckDto: {
@@ -1824,6 +2303,25 @@ export interface components {
             severity: string;
             status: string;
             symbol: string;
+        };
+        /** @description Response returned after rejecting a promotion dossier. */
+        RejectDossierAckDto: {
+            /**
+             * Format: uuid
+             * @description Rejected dossier UUID.
+             */
+            dossier_id: string;
+            /** @description Rejection reason code. */
+            reason_code: string;
+            /** @description Status (`REJECTED`). */
+            status: string;
+        };
+        /** @description Request body for `POST /api/v1/governance/dossiers/{dossier_id}/reject`. */
+        RejectDossierRequestDto: {
+            /** @description Operator notes. */
+            operator_notes?: string;
+            /** @description Operator rejection reason code. */
+            reason_code: string;
         };
         RestoreTrashResponse: {
             restored: boolean;
@@ -2862,6 +3360,218 @@ export interface operations {
             };
         };
     };
+    transition_deployment_stage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeploymentTransitionRequestDto"];
+            };
+        };
+        responses: {
+            /** @description Deployment transitioned downward and tf:c18:rev_epoch bumped */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeploymentTransitionAckDto"];
+                };
+            };
+            /** @description Invalid stage or upward promotion attempted via brake route */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Deployment cell not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Illegal FSM transition */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    create_promotion_dossier: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateDossierRequestDto"];
+            };
+        };
+        responses: {
+            /** @description Promotion dossier compiled */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromotionDossierDto"];
+                };
+            };
+            /** @description Invalid stage, broker ID, or 64-hex artifact hash */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    approve_promotion_dossier: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Promotion dossier UUID */
+                dossier_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApproveDossierRequestDto"];
+            };
+        };
+        responses: {
+            /** @description Dossier approved and 283B Ed25519 PromotionCert issued */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApproveDossierAckDto"];
+                };
+            };
+            /** @description Missing 6-digit phone code */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Invalid or replayed 6-digit phone code */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Dossier not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Stale margin/cash headroom (<20% or >5s) or failed dossier checks */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description OpenBao Transit signer unreachable (fail-closed) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    reject_promotion_dossier: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Promotion dossier UUID */
+                dossier_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RejectDossierRequestDto"];
+            };
+        };
+        responses: {
+            /** @description Promotion dossier rejected */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RejectDossierAckDto"];
+                };
+            };
+            /** @description Dossier not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_governance_matrix: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Active (Strategy x 3 Brokers) lifecycle matrix */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GovernanceMatrixDto"];
+                };
+            };
+        };
+    };
     get_instruments_chain: {
         parameters: {
             query?: {
@@ -3221,6 +3931,128 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobRunDto"][];
+                };
+            };
+        };
+    };
+    rearm_confirm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RearmConfirmRequestDto"];
+            };
+        };
+        responses: {
+            /** @description Kill latch cleared and broadcast on tf.kill.latch */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RearmConfirmResponseDto"];
+                };
+            };
+            /** @description Missing 6-digit phone code */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Invalid or replayed 6-digit phone code */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unknown re-arm challenge ID */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Challenge expired, consumed, or snapshot hash drifted */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Audit reason shorter than 12 characters */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    rearm_preflight: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RearmPreflightRequestDto"];
+            };
+        };
+        responses: {
+            /** @description Clean reconciliation verified; 120 s re-arm challenge issued */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RearmPreflightResponseDto"];
+                };
+            };
+            /** @description Open working orders or unresolved reconciliation diffs block re-arm */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_kill_status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current kill latch status */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KillLatchStatusDto"];
                 };
             };
         };
@@ -4018,6 +4850,57 @@ export interface operations {
             };
             /** @description Invalid internal bearer token */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    oob_kill_health: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OOB kill proxy reachable */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    trip_oob_kill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OobKillTripRequestDto"];
+            };
+        };
+        responses: {
+            /** @description Emergency kill latch tripped immediately (zero TOTP required) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KillLatchStatusDto"];
+                };
+            };
+            /** @description Invalid kill scope or mode */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -185,6 +185,10 @@ impl ShmKillLatch {
             return Err(ShmError::OpenFailed(last_errno()));
         }
 
+        // Enforce strict owner-only 0o600 permissions regardless of process umask.
+        // SAFETY: fd is a freshly created shm descriptor owned exclusively here.
+        let _ = unsafe { libc::fchmod(fd, 0o600) };
+
         // SAFETY: fd is a freshly opened shm descriptor; size matches exact layout constant.
         let trunc_rc = unsafe { libc::ftruncate(fd, SHM_SIZE_BYTES as libc::off_t) };
         if trunc_rc != 0 {
@@ -292,6 +296,56 @@ impl ShmKillLatch {
                 Ok(_) => return next,
                 Err(observed) => current = observed,
             }
+        }
+    }
+
+    /// Atomically clear bits specified by `clear_mask` from `kill_bitmap` and bump `latch_epoch`.
+    #[inline]
+    pub fn clear_bits(&self, clear_mask: u64) -> u64 {
+        let latch = &self.region().latch.kill_bitmap;
+        let mut current = latch.load(Ordering::Acquire);
+        loop {
+            let next_epoch = ((current >> 48).wrapping_add(1)) & 0xFFFF;
+            let next = ((current & !clear_mask) & FAST_CLEAR_MASK) | (next_epoch << 48);
+            match latch.compare_exchange_weak(current, next, Ordering::AcqRel, Ordering::Acquire) {
+                Ok(_) => return next,
+                Err(observed) => current = observed,
+            }
+        }
+    }
+
+    /// Atomically clear all global/broker/segment/strategy latch bits (re-arm) and bump `latch_epoch`.
+    #[inline]
+    pub fn reset_all(&self) -> u64 {
+        let r = self.region();
+        for slot in &r.latch.strategy_modes {
+            slot.store(0, Ordering::Release);
+        }
+        self.clear_bits(FAST_CLEAR_MASK)
+    }
+
+    /// Return POSIX `fstat` permission mode bits (`0o777`) for an existing shm object name, if inspectable.
+    #[must_use]
+    pub fn inspect_mode_bits(name: &str) -> Option<u32> {
+        let cname = validate_name(name).ok()?;
+        // SAFETY: cname is a validated NUL-terminated POSIX shm name.
+        let fd = unsafe { libc::shm_open(cname.as_ptr(), libc::O_RDONLY, 0) };
+        if fd < 0 {
+            return None;
+        }
+        let mut st: libc::stat =
+            // SAFETY: libc::stat is a C POD struct valid when zero-initialized.
+            unsafe { core::mem::zeroed() };
+        // SAFETY: fd is open and &mut st is valid writable stack memory.
+        let rc = unsafe { libc::fstat(fd, &mut st) };
+        // SAFETY: fd was opened above and is closed unconditionally.
+        unsafe {
+            libc::close(fd);
+        }
+        if rc == 0 {
+            Some(u32::from(st.st_mode) & 0o777)
+        } else {
+            None
         }
     }
 

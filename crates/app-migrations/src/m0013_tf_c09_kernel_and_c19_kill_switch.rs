@@ -77,7 +77,7 @@ CREATE TABLE IF NOT EXISTS kill_switch_state (
 INSERT INTO kill_switch_state (
     scope_key, scope_type, target_id, mode, latch_epoch, tripped_by, trigger_channel, reason, updated_at_ns
 ) VALUES (
-    'global:all', 'GLOBAL', 'all', 0, 1, 'system_bootstrap', 'BOOTSTRAP', 'Initial armed fail-closed baseline', 0
+    'global:all', 'GLOBAL', 'all', 1, 1, 'system_bootstrap', 'BOOTSTRAP', 'Initial fail-closed HALT_NEW_ENTRIES baseline until quorum clears', 0
 ) ON CONFLICT (scope_key) DO NOTHING;
 
 CREATE TABLE IF NOT EXISTS kill_switch_events (
@@ -125,5 +125,55 @@ DROP TABLE IF EXISTS kernel_wal_segments;
             )
             .await?;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    const MIGRATION_SRC: &str = include_str!("m0013_tf_c09_kernel_and_c19_kill_switch.rs");
+
+    #[test]
+    fn m0013_c09_kernel_tables() {
+        for table in [
+            "kernel_wal_segments",
+            "kernel_checkpoints",
+            "kernel_reconciliation_runs",
+        ] {
+            assert!(
+                MIGRATION_SRC.contains(&format!("CREATE TABLE IF NOT EXISTS {table}")),
+                "m0013 missing C09 table {table}"
+            );
+            assert!(
+                MIGRATION_SRC.contains(&format!("DROP TABLE IF EXISTS {table}")),
+                "m0013 down() missing drop for {table}"
+            );
+        }
+        assert!(MIGRATION_SRC.contains("idx_kernel_wal_shard_date"));
+        assert!(MIGRATION_SRC.contains("idx_kernel_cp_latest"));
+        assert!(
+            MIGRATION_SRC
+                .contains("CHECK (outcome IN ('READY', 'HALTED_MISMATCH', 'HALTED_KILLED'))")
+        );
+    }
+
+    #[test]
+    fn m0013_c19_kill_seed() {
+        for table in [
+            "kill_switch_state",
+            "kill_switch_events",
+            "kill_rearm_challenges",
+        ] {
+            assert!(
+                MIGRATION_SRC.contains(&format!("CREATE TABLE IF NOT EXISTS {table}")),
+                "m0013 missing C19 table {table}"
+            );
+            assert!(
+                MIGRATION_SRC.contains(&format!("DROP TABLE IF EXISTS {table}")),
+                "m0013 down() missing drop for {table}"
+            );
+        }
+        assert!(MIGRATION_SRC.contains("'global:all', 'GLOBAL', 'all', 1, 1"));
+        assert!(MIGRATION_SRC.contains("ON CONFLICT (scope_key) DO NOTHING"));
+        assert!(MIGRATION_SRC.contains("CHECK (octet_length(recon_snapshot_hash) = 32)"));
     }
 }

@@ -709,6 +709,260 @@
         }
       }
     },
+    "/api/v1/governance/deployments/transition": {
+      "post": {
+        "summary": "Handle zero-TOTP downward brake `POST /api/v1/governance/deployments/transition`\n(e.g. `DRAIN_ONLY`, `DEMOTED_TO_SHADOW`, `RETIRED`), revoking any active cert and incrementing\n`tf:c18:rev_epoch`.",
+        "operationId": "transition_deployment_stage",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeploymentTransitionRequestDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Deployment transitioned downward and tf:c18:rev_epoch bumped",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentTransitionAckDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid stage or upward promotion attempted via brake route",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Deployment cell not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Illegal FSM transition",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/governance/dossiers": {
+      "post": {
+        "summary": "Handle `POST /api/v1/governance/dossiers` compiling machine prerequisites into a reviewable dossier.",
+        "operationId": "create_promotion_dossier",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateDossierRequestDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Promotion dossier compiled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PromotionDossierDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid stage, broker ID, or 64-hex artifact hash",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/governance/dossiers/{dossier_id}/approve": {
+      "post": {
+        "summary": "Handle TOTP-gated `POST /api/v1/governance/dossiers/{dossier_id}/approve` verifying fresh C03\nmargin headroom (`<= 5 s`, `>= 20%`), signing 283B canonical payload via OpenBao Ed25519,\ncaching in Valkey + `CertCache`, and publishing `tf.certs.updated`.",
+        "operationId": "approve_promotion_dossier",
+        "parameters": [
+          {
+            "name": "dossier_id",
+            "in": "path",
+            "description": "Promotion dossier UUID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveDossierRequestDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Dossier approved and 283B Ed25519 PromotionCert issued",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApproveDossierAckDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing 6-digit phone code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Invalid or replayed 6-digit phone code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Dossier not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Stale margin/cash headroom (<20% or >5s) or failed dossier checks",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "OpenBao Transit signer unreachable (fail-closed)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/governance/dossiers/{dossier_id}/reject": {
+      "post": {
+        "summary": "Handle `POST /api/v1/governance/dossiers/{dossier_id}/reject` rejecting a pending dossier.",
+        "operationId": "reject_promotion_dossier",
+        "parameters": [
+          {
+            "name": "dossier_id",
+            "in": "path",
+            "description": "Promotion dossier UUID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectDossierRequestDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Promotion dossier rejected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RejectDossierAckDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Dossier not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/governance/matrix": {
+      "get": {
+        "summary": "Handle `GET /api/v1/governance/matrix` returning the `(Strategy × 3 Brokers)` deployment matrix.",
+        "operationId": "get_governance_matrix",
+        "responses": {
+          "200": {
+            "description": "Active (Strategy x 3 Brokers) lifecycle matrix",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GovernanceMatrixDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/instruments/chain": {
       "get": {
         "operationId": "get_instruments_chain",
@@ -1171,6 +1425,140 @@
                   "items": {
                     "$ref": "#/components/schemas/JobRunDto"
                   }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/kill/rearm/confirm": {
+      "post": {
+        "summary": "Handle Step 2 `POST /api/v1/kill/rearm/confirm` enforcing single-use RFC 6238 TOTP,\n`>= 12`-char audit reason, single-use challenge consumption, and atomic SHM + Valkey + NATS clear.",
+        "operationId": "rearm_confirm",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RearmConfirmRequestDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Kill latch cleared and broadcast on tf.kill.latch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RearmConfirmResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing 6-digit phone code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Invalid or replayed 6-digit phone code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown re-arm challenge ID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Challenge expired, consumed, or snapshot hash drifted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Audit reason shorter than 12 characters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/kill/rearm/preflight": {
+      "post": {
+        "summary": "Handle Step 1 `POST /api/v1/kill/rearm/preflight` verifying clean live C01/C02 reconciliation\nand issuing a single-use `120 s` challenge bound to a 32-byte `recon_snapshot_hash`.",
+        "operationId": "rearm_preflight",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RearmPreflightRequestDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Clean reconciliation verified; 120 s re-arm challenge issued",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RearmPreflightResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Open working orders or unresolved reconciliation diffs block re-arm",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/kill/status": {
+      "get": {
+        "summary": "Handle `GET /api/v1/kill/status` reporting active kill latch status and epoch.",
+        "operationId": "get_kill_status",
+        "responses": {
+          "200": {
+            "description": "Current kill latch status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KillLatchStatusDto"
                 }
               }
             }
@@ -2221,6 +2609,55 @@
         }
       }
     },
+    "/oob-kill/health": {
+      "options": {
+        "summary": "Handle zero-auth `OPTIONS /oob-kill/health` liveness probe for Sticky Safety Header.",
+        "operationId": "oob_kill_health",
+        "responses": {
+          "204": {
+            "description": "OOB kill proxy reachable"
+          }
+        }
+      }
+    },
+    "/oob-kill/trip": {
+      "post": {
+        "summary": "Handle unthrottled zero-TOTP `POST /oob-kill/trip` for Sticky Safety Header, raw-HTML crash\nfallback, and Telegram `/kill`.",
+        "operationId": "trip_oob_kill",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OobKillTripRequestDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Emergency kill latch tripped immediately (zero TOTP required)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KillLatchStatusDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid kill scope or mode",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/webhooks/v1/telegram": {
       "post": {
         "operationId": "receive_telegram_webhook",
@@ -2691,6 +3128,78 @@
           }
         }
       },
+      "ApproveDossierAckDto": {
+        "type": "object",
+        "description": "Response returned after OpenBao Ed25519 signing of an approved dossier.",
+        "required": [
+          "dossier_id",
+          "cert_id",
+          "key_version",
+          "canonical_payload_bytes",
+          "signature_bytes",
+          "stage",
+          "published"
+        ],
+        "properties": {
+          "canonical_payload_bytes": {
+            "type": "integer",
+            "description": "Exact canonical payload byte length (`283`).",
+            "minimum": 0
+          },
+          "cert_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Newly issued certificate UUID."
+          },
+          "dossier_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Approved dossier UUID."
+          },
+          "key_version": {
+            "type": "integer",
+            "format": "int32",
+            "description": "OpenBao signing key version.",
+            "minimum": 0
+          },
+          "published": {
+            "type": "boolean",
+            "description": "True once published on `tf.certs.updated` and cached in Valkey + `CertCache`."
+          },
+          "signature_bytes": {
+            "type": "integer",
+            "description": "Exact Ed25519 signature byte length (`64`).",
+            "minimum": 0
+          },
+          "stage": {
+            "type": "string",
+            "description": "Promoted stage."
+          }
+        }
+      },
+      "ApproveDossierRequestDto": {
+        "type": "object",
+        "description": "Request body for TOTP-gated `POST /api/v1/governance/dossiers/{dossier_id}/approve`.",
+        "properties": {
+          "operator_notes": {
+            "type": "string",
+            "description": "Operator review notes."
+          },
+          "totp_code": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Optional 6-digit phone code fallback if `X-TOTP-Code` header is omitted."
+          },
+          "validity_days": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Certificate validity duration in days (`1..=90`, default `30`).",
+            "minimum": 0
+          }
+        }
+      },
       "AuditEntryDto": {
         "type": "object",
         "required": [
@@ -3078,6 +3587,105 @@
           }
         }
       },
+      "CreateDossierRequestDto": {
+        "type": "object",
+        "description": "Request body for `POST /api/v1/governance/dossiers`.",
+        "required": [
+          "strategy_id",
+          "broker_id",
+          "broker_account_id",
+          "from_stage",
+          "target_stage",
+          "strategy_ir_hash_hex",
+          "ml_model_hash_hex",
+          "position_mgmt_hash_hex",
+          "kernel_version_hash_hex",
+          "capital_cap_paise",
+          "max_lots",
+          "oos_sharpe_bps",
+          "completed_trades",
+          "max_drawdown_bps",
+          "overfit_audit_passed",
+          "c23_readiness_green"
+        ],
+        "properties": {
+          "broker_account_id": {
+            "type": "string",
+            "description": "Broker account string identifier."
+          },
+          "broker_id": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Broker wire ID (`1=Dhan`, `2=Zerodha`, `3=Fyers`).",
+            "minimum": 0
+          },
+          "c23_readiness_green": {
+            "type": "boolean",
+            "description": "C23 LiveTrading readiness gate verdict."
+          },
+          "capital_cap_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Requested capital ceiling in exact paise."
+          },
+          "completed_trades": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Completed shadow trade count (`>= 30`).",
+            "minimum": 0
+          },
+          "from_stage": {
+            "type": "string",
+            "description": "Current stage (`PAPER_SHADOW`, `PENDING_GATE`, `MICRO_LIVE`, `SCALED_LIVE`, `PROBATION`)."
+          },
+          "kernel_version_hash_hex": {
+            "type": "string",
+            "description": "64-hex BLAKE3 deterministic kernel build hash."
+          },
+          "max_drawdown_bps": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Realized max drawdown in bps (`<= 1_500`).",
+            "minimum": 0
+          },
+          "max_lots": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Requested max lots.",
+            "minimum": 0
+          },
+          "ml_model_hash_hex": {
+            "type": "string",
+            "description": "64-hex BLAKE3 ML model hash."
+          },
+          "oos_sharpe_bps": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Out-of-sample Sharpe ratio in bps (`>= 15_000`)."
+          },
+          "overfit_audit_passed": {
+            "type": "boolean",
+            "description": "C14 DSR/PBO overfit audit verdict."
+          },
+          "position_mgmt_hash_hex": {
+            "type": "string",
+            "description": "64-hex BLAKE3 position management hash."
+          },
+          "strategy_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Target strategy UUID."
+          },
+          "strategy_ir_hash_hex": {
+            "type": "string",
+            "description": "64-hex BLAKE3 strategy IR hash."
+          },
+          "target_stage": {
+            "type": "string",
+            "description": "Target promotion stage."
+          }
+        }
+      },
       "CreateItemRequest": {
         "type": "object",
         "required": [
@@ -3152,6 +3760,99 @@
           "ok": {
             "type": "boolean",
             "description": "True when dependency passed readiness check."
+          }
+        }
+      },
+      "DeploymentTransitionAckDto": {
+        "type": "object",
+        "description": "Response returned after transitioning/revoking a deployment cell.",
+        "required": [
+          "strategy_id",
+          "broker_account_id",
+          "from_stage",
+          "to_stage",
+          "rev_epoch",
+          "cert_revoked"
+        ],
+        "properties": {
+          "broker_account_id": {
+            "type": "string",
+            "description": "Broker account string ID."
+          },
+          "cert_revoked": {
+            "type": "boolean",
+            "description": "True if an active live certificate was revoked."
+          },
+          "from_stage": {
+            "type": "string",
+            "description": "Prior stage."
+          },
+          "rev_epoch": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Incremented monotonic `tf:c18:rev_epoch`.",
+            "minimum": 0
+          },
+          "strategy_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Strategy UUID."
+          },
+          "to_stage": {
+            "type": "string",
+            "description": "New active stage."
+          }
+        }
+      },
+      "DeploymentTransitionRequestDto": {
+        "type": "object",
+        "description": "Request body for zero-TOTP downward brake `POST /api/v1/governance/deployments/transition`.",
+        "required": [
+          "strategy_id",
+          "broker_account_id",
+          "target_stage",
+          "reason"
+        ],
+        "properties": {
+          "broker_account_id": {
+            "type": "string",
+            "description": "Broker account string ID."
+          },
+          "reason": {
+            "type": "string",
+            "description": "Operator or automated decay justification."
+          },
+          "strategy_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Target strategy UUID."
+          },
+          "target_stage": {
+            "type": "string",
+            "description": "Target stage (downward brakes `PROBATION`, `DRAIN_ONLY`, `DEMOTED_TO_SHADOW`, `RETIRED` require zero TOTP)."
+          }
+        }
+      },
+      "DossierCheckDto": {
+        "type": "object",
+        "description": "Individual check result inside a compiled dossier response.",
+        "required": [
+          "check_id",
+          "passed",
+          "detail"
+        ],
+        "properties": {
+          "check_id": {
+            "type": "string",
+            "description": "Check identifier."
+          },
+          "detail": {
+            "type": "string",
+            "description": "Evidence detail string."
+          },
+          "passed": {
+            "type": "boolean",
+            "description": "True if check passed."
           }
         }
       },
@@ -3360,6 +4061,29 @@
           },
           "status": {
             "type": "string"
+          }
+        }
+      },
+      "GovernanceMatrixDto": {
+        "type": "object",
+        "description": "Matrix response DTO returned by `GET /api/v1/governance/matrix`.",
+        "required": [
+          "rev_epoch",
+          "cells"
+        ],
+        "properties": {
+          "cells": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MatrixCellDto"
+            },
+            "description": "Active `(Strategy × 3 Brokers)` deployment cells."
+          },
+          "rev_epoch": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Current monotonic `tf:c18:rev_epoch`.",
+            "minimum": 0
           }
         }
       },
@@ -3733,6 +4457,41 @@
           }
         }
       },
+      "KillLatchStatusDto": {
+        "type": "object",
+        "description": "Response returned by `POST /oob-kill/trip` and `GET /api/v1/kill/status`.",
+        "required": [
+          "killed",
+          "global_mode",
+          "latch_epoch",
+          "watchdog_tripped",
+          "shm_updated"
+        ],
+        "properties": {
+          "global_mode": {
+            "type": "string",
+            "description": "Active global kill mode (`ARMED_CLEAR`, `HALT_NEW_ENTRIES`, `CANCEL_ALL`, `FLATTEN_ALL`)."
+          },
+          "killed": {
+            "type": "boolean",
+            "description": "True if any kill latch is currently tripped."
+          },
+          "latch_epoch": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Monotonic latch epoch.",
+            "minimum": 0
+          },
+          "shm_updated": {
+            "type": "boolean",
+            "description": "True if POSIX SHM region was updated directly."
+          },
+          "watchdog_tripped": {
+            "type": "boolean",
+            "description": "True if `tf-watchdog` tripped `BIT_WATCHDOG_TRIPPED`."
+          }
+        }
+      },
       "LoginRequest": {
         "type": "object",
         "required": [
@@ -3836,6 +4595,58 @@
           }
         }
       },
+      "MatrixCellDto": {
+        "type": "object",
+        "description": "Matrix cell DTO returned by `GET /api/v1/governance/matrix`.",
+        "required": [
+          "strategy_id",
+          "broker_id",
+          "broker_account_id",
+          "stage",
+          "capital_cap_paise",
+          "max_lots"
+        ],
+        "properties": {
+          "active_cert_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Active signed certificate UUID if live."
+          },
+          "broker_account_id": {
+            "type": "string",
+            "description": "Broker account string ID."
+          },
+          "broker_id": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Broker ID (`1=Dhan`, `2=Zerodha`, `3=Fyers`).",
+            "minimum": 0
+          },
+          "capital_cap_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Capital ceiling in exact paise."
+          },
+          "max_lots": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Maximum contract lots.",
+            "minimum": 0
+          },
+          "stage": {
+            "type": "string",
+            "description": "Active lifecycle stage (`PAPER_SHADOW..RETIRED`)."
+          },
+          "strategy_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Strategy UUID."
+          }
+        }
+      },
       "OmsWebhookAckDto": {
         "type": "object",
         "description": "Acknowledgement returned on verified inbound OMS webhook delivery.",
@@ -3927,6 +4738,28 @@
           "symbol": {
             "type": "string",
             "description": "Canonical symbol display label."
+          }
+        }
+      },
+      "OobKillTripRequestDto": {
+        "type": "object",
+        "description": "Request body for zero-TOTP unthrottled `POST /oob-kill/trip`.",
+        "properties": {
+          "channel": {
+            "type": "string",
+            "description": "Trigger channel (`UI_HEADER`, `HTML_FALLBACK`, `TELEGRAM`, `CLI`)."
+          },
+          "mode": {
+            "type": "string",
+            "description": "Kill mode (`halt`, `cancel`, `flatten`)."
+          },
+          "reason": {
+            "type": "string",
+            "description": "Human-readable reason string."
+          },
+          "scope": {
+            "type": "string",
+            "description": "Target scope (`global`, `broker:1`, `segment:OPT`, `strategy:7`)."
           }
         }
       },
@@ -4467,6 +5300,59 @@
           }
         }
       },
+      "PromotionDossierDto": {
+        "type": "object",
+        "description": "Compiled promotion dossier DTO (`POST /api/v1/governance/dossiers`).",
+        "required": [
+          "dossier_id",
+          "strategy_id",
+          "broker_account_id",
+          "from_stage",
+          "target_stage",
+          "machine_checks_passed",
+          "status",
+          "checks"
+        ],
+        "properties": {
+          "broker_account_id": {
+            "type": "string",
+            "description": "Broker account ID."
+          },
+          "checks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DossierCheckDto"
+            },
+            "description": "Per-check pass/fail breakdown."
+          },
+          "dossier_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Unique dossier UUIDv7."
+          },
+          "from_stage": {
+            "type": "string",
+            "description": "Current stage."
+          },
+          "machine_checks_passed": {
+            "type": "boolean",
+            "description": "True iff all machine prerequisites passed."
+          },
+          "status": {
+            "type": "string",
+            "description": "Current dossier status (`OPEN`, `APPROVED`, `REJECTED`)."
+          },
+          "strategy_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Strategy UUID."
+          },
+          "target_stage": {
+            "type": "string",
+            "description": "Target stage."
+          }
+        }
+      },
       "PutBlobRequest": {
         "type": "object",
         "required": [
@@ -4539,6 +5425,121 @@
           },
           "verdict": {
             "type": "string"
+          }
+        }
+      },
+      "RearmConfirmRequestDto": {
+        "type": "object",
+        "description": "Request body for Step 2 `POST /api/v1/kill/rearm/confirm`.",
+        "required": [
+          "rearm_challenge_id",
+          "recon_snapshot_hash_hex",
+          "reason"
+        ],
+        "properties": {
+          "rearm_challenge_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Single-use challenge UUIDv7 returned by Step 1 preflight."
+          },
+          "reason": {
+            "type": "string",
+            "description": "Mandatory trimmed audit reason (`>= 12` characters)."
+          },
+          "recon_snapshot_hash_hex": {
+            "type": "string",
+            "description": "64-hex `recon_snapshot_hash_hex` echoed from Step 1 preflight."
+          },
+          "totp_code": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Optional 6-digit phone code fallback if `X-TOTP-Code` header is omitted."
+          }
+        }
+      },
+      "RearmConfirmResponseDto": {
+        "type": "object",
+        "description": "Response body returned after authorized Step 2 re-arm confirmation.",
+        "required": [
+          "rearmed",
+          "scope_key",
+          "latch_epoch",
+          "global_mode"
+        ],
+        "properties": {
+          "global_mode": {
+            "type": "string",
+            "description": "Resulting mode (`ARMED_CLEAR`)."
+          },
+          "latch_epoch": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Updated monotonic latch epoch.",
+            "minimum": 0
+          },
+          "rearmed": {
+            "type": "boolean",
+            "description": "True once SHM, Valkey, audit log, and NATS `tf.kill.latch` are cleared atomically."
+          },
+          "scope_key": {
+            "type": "string",
+            "description": "Re-armed scope key."
+          }
+        }
+      },
+      "RearmPreflightRequestDto": {
+        "type": "object",
+        "description": "Request body for Step 1 `POST /api/v1/kill/rearm/preflight`.",
+        "properties": {
+          "scope_key": {
+            "type": "string",
+            "description": "Scope key to re-arm (default `\"global:all\"`)."
+          }
+        }
+      },
+      "RearmPreflightResponseDto": {
+        "type": "object",
+        "description": "Response body returned by Step 1 `POST /api/v1/kill/rearm/preflight`.",
+        "required": [
+          "rearm_challenge_id",
+          "scope_key",
+          "recon_snapshot_hash_hex",
+          "expires_at_ns",
+          "open_working_orders",
+          "unresolved_recon_diffs"
+        ],
+        "properties": {
+          "expires_at_ns": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Expiry UTC timestamp in nanoseconds."
+          },
+          "open_working_orders": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Observed open working orders (guaranteed `0`).",
+            "minimum": 0
+          },
+          "rearm_challenge_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Single-use `120 s` challenge UUIDv7."
+          },
+          "recon_snapshot_hash_hex": {
+            "type": "string",
+            "description": "Canonical 64-hex BLAKE3 digest of live C01/C02 reconciliation snapshot."
+          },
+          "scope_key": {
+            "type": "string",
+            "description": "Scope key being re-armed."
+          },
+          "unresolved_recon_diffs": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Observed reconciliation diffs (guaranteed `0`).",
+            "minimum": 0
           }
         }
       },
@@ -4625,6 +5626,47 @@
           },
           "symbol": {
             "type": "string"
+          }
+        }
+      },
+      "RejectDossierAckDto": {
+        "type": "object",
+        "description": "Response returned after rejecting a promotion dossier.",
+        "required": [
+          "dossier_id",
+          "status",
+          "reason_code"
+        ],
+        "properties": {
+          "dossier_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Rejected dossier UUID."
+          },
+          "reason_code": {
+            "type": "string",
+            "description": "Rejection reason code."
+          },
+          "status": {
+            "type": "string",
+            "description": "Status (`REJECTED`)."
+          }
+        }
+      },
+      "RejectDossierRequestDto": {
+        "type": "object",
+        "description": "Request body for `POST /api/v1/governance/dossiers/{dossier_id}/reject`.",
+        "required": [
+          "reason_code"
+        ],
+        "properties": {
+          "operator_notes": {
+            "type": "string",
+            "description": "Operator notes."
+          },
+          "reason_code": {
+            "type": "string",
+            "description": "Operator rejection reason code."
           }
         }
       },
