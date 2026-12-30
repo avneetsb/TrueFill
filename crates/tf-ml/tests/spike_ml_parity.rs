@@ -193,6 +193,10 @@ fn phase0_spike_ml_parity() {
     };
 
     let (cpu_q, cpu_loss) = run_cql_on(&cpu);
+    assert!(
+        !cpu_q.is_empty() && cpu_q.iter().all(|v| v.is_finite()),
+        "expected finite CQL CPU outputs"
+    );
     let (metal_max_diff, loss_diff, backend_label) = {
         #[cfg(target_os = "macos")]
         {
