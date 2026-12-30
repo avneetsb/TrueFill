@@ -343,7 +343,7 @@ Pillar 4 Spike 5 — **Time-box: `<= 4 h`**. Pass criterion: `tf-ml` p99 `< 250 
 - **Parent:** `tf-p0-f4`
 - **Type:** `spike`
 - **Estimated Effort:** `< 5 min`
-- **Research Completed:** `no`
+- **Research Completed:** `yes`
 - **Owning Component(s):** `crates/tf-brokers`, `crates/tf-rms`, `infra/egress/envoy.yaml`, [Rust Ecosystem](../../pillars/RUST_ECOSYSTEM_AND_FEASIBILITY.md), [C01 Sub-Spec](../../components/subspecs/C01_broker_wire_protocols_and_black76_math.md)
 
 ##### Objective
@@ -382,6 +382,7 @@ Pillar 4 Spike 6 — **Time-box: `<= 4 h`**. Retires Risks 2 & 3 (broker wire dr
 
 ##### Activity Log
 - `2026-12-27` — Spike framed from Pillar 4 Section 5 (Spike 6).
+- `2026-12-30` — **MEASURED PASS (offline golden WS fixtures + streaming `.spn.zip` + live Docker Envoy `403`):** `cargo test --release -p tf-brokers --test spike_ws_spn_egress -- --ignored --nocapture` -> `SPIKE_S6 decode_p99_us=0.083 decode_alloc_blocks=0 span_contracts=60000 span_scenarios=960000 span_ms=69.5 span_peak_kib=404.1 egress_unlisted_status=403`; live container probe `docker exec truefill-api-gateway curl --proxy http://egress:3128 http://unlisted.example.invalid/` -> `403` (`< 20 µs` 0-alloc decode, `< 20 MB` peak RAM, HTTP `403` unlisted egress block). Live broker feed verification remains gated on open operator gates `HG-01`/`HG-02`.
 
 ##### Decisions
 - Save sanitized binary golden packets (`Dhan 162 B`, `Zerodha 184 B`) under `crates/tf-brokers/tests/fixtures/` for CI regression testing.

@@ -4,6 +4,9 @@ All notable changes to **TrueFill** are documented in this file following [Keep 
 
 ## [Unreleased]
 
+### Added (Phase 0 — `tf-p0-f4` Spike `s6`)
+- **Spike 6 (`tf-p0-f4-s6`):** Implemented zero-allocation `decode_dhan_full_162_le` (`162 B` LE) and `decode_zerodha_full_184_be` (`184 B` BE) binary WebSocket decoders into `256 B TickL5`, traversal-safe streaming `.spn.zip` XML parser (`zip 9.10.1` + `quick-xml 0.43`), sanitized golden fixtures under `crates/tf-brokers/tests/fixtures/`, and Envoy allowlist `403` enforcement (`decode_p99_us=0.083`, `0` allocs, `60,000` SPAN contracts in `404.1 KiB` peak heap, `403` on unlisted host).
+
 ### Fixed (Egress Proxy & Docker Build Hardening)
 - **`infra/egress/envoy.yaml`:** Updated `dynamic_forward_proxy_cluster` `@type` URL to `type.googleapis.com/envoy.extensions.clusters.dynamic_forward_proxy.v3.ClusterConfig` so Envoy `v1.40.0` validates and starts healthy.
 - **`infra/docker/Dockerfile.rust` & `bins/.gitkeep`:** Added `sharing=locked` on shared Cargo registry/git BuildKit cache mounts (preventing parallel `.cargo-ok` unpack races) and added `COPY bins ./bins` ahead of workspace CLI/watchdog/chaos binaries.
