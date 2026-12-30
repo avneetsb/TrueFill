@@ -6,5 +6,20 @@ rust-version.workspace = true
 license.workspace = true
 publish = false
 
+[dependencies]
+blake3.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+smallvec = { workspace = true, features = ["serde"] }
+tf-black76 = { path = "../tf-black76" }
+tf-core = { path = "../tf-core" }
+tf-ledger = { path = "../tf-ledger" }
+tf-oms = { path = "../tf-oms" }
+thiserror.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+
 [lints]
 workspace = true

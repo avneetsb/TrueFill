@@ -54,6 +54,7 @@ members = [
     "crates/tf-analytics",
     "services/market-ingestor",
     "services/trading-engine",
+    "services/research-worker",
     "bins/tf-cli",
     "bins/tf-watchdog",
     "bins/tf-chaos-runner",

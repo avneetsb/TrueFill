@@ -25,6 +25,8 @@ pub mod otr_brake;
 pub mod primitives;
 /// Unified deterministic `<10/s`, 80% 3-strike & `OTR 35:1` pre-dispatch hook (`tf-p2-f13-t7`).
 pub mod rate_limit_hook;
+/// Loop 1 weekly Sim-to-Paper-to-Live auto-calibrator (`<= 15%/wk`, `>= 30` live fills, `tf-p3-f9-t4`).
+pub mod sim_autocal;
 /// Zero-allocation L5 matching simulator & bounded Huber calibrator (`tf-p2-f1-t6`).
 pub mod simulator;
 /// Realized slippage circuit breaker (`2.5x` median / 3 rejects) & scrubbed incident log (`tf-p2-f12-t7`).

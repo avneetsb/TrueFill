@@ -95,7 +95,21 @@ pub(crate) struct AppState {
     pub(crate) chaos: api_gateway::chaos::ChaosScorecardsGatewayState,
     pub(crate) compute: api_gateway::compute::ComputeGatewayState,
     pub(crate) registry: api_gateway::registry::RegistryGatewayState,
+    pub(crate) strategies: api_gateway::strategies::StrategiesGatewayState,
+    pub(crate) positions: api_gateway::positions::PositionsGatewayState,
     metrics: PrometheusHandle,
+}
+
+impl axum::extract::FromRef<AppState> for api_gateway::strategies::StrategiesGatewayState {
+    fn from_ref(input: &AppState) -> Self {
+        input.strategies.clone()
+    }
+}
+
+impl axum::extract::FromRef<AppState> for api_gateway::positions::PositionsGatewayState {
+    fn from_ref(input: &AppState) -> Self {
+        input.positions.clone()
+    }
 }
 
 impl axum::extract::FromRef<AppState> for api_gateway::compute::ComputeGatewayState {
@@ -603,6 +617,15 @@ struct AuthStatusDto {
         api_gateway::registry::RegistryInvalidateRequestDto,
         api_gateway::registry::RegistryInvalidateAckDto,
         api_gateway::registry::RegistryMemoStatsDto,
+        api_gateway::strategies::CreateDiscoveryCampaignReqDto,
+        api_gateway::strategies::DiscoveryCampaignAckDto,
+        api_gateway::strategies::StrategyIrDetailDto,
+        api_gateway::strategies::DiscoveryCapitalSpecDto,
+        api_gateway::strategies::StrategyGauntletReportDto,
+        api_gateway::positions::PositionTrancheDto,
+        api_gateway::positions::ManagedPositionTranchesDto,
+        api_gateway::positions::AdjustmentAttributionBucketDto,
+        api_gateway::positions::PositionAdjustmentAttributionDto,
         // FACTORY_ANCHOR:gateway_openapi_schemas
     ))
 )]
@@ -643,6 +666,8 @@ fn api_router() -> OpenApiRouter<AppState> {
         .merge(api_gateway::chaos::router())
         .merge(api_gateway::compute::router())
         .merge(api_gateway::registry::router())
+        .merge(api_gateway::strategies::router())
+        .merge(api_gateway::positions::router())
     // FACTORY_ANCHOR:gateway_routes
 }
 
@@ -795,6 +820,8 @@ async fn main() -> anyhow::Result<()> {
         Arc::clone(&cache),
         Arc::clone(&audit),
     );
+    let strategies_state = api_gateway::strategies::StrategiesGatewayState::new(Arc::clone(&audit));
+    let positions_state = api_gateway::positions::PositionsGatewayState::new();
     let state = AppState {
         config: Arc::clone(&config),
         auth: concrete_auth,
@@ -827,6 +854,8 @@ async fn main() -> anyhow::Result<()> {
         chaos: api_gateway::chaos::ChaosScorecardsGatewayState::default(),
         compute: api_gateway::compute::ComputeGatewayState::new(),
         registry: registry_state,
+        strategies: strategies_state,
+        positions: positions_state,
         metrics: _log_guard.metrics.clone(),
     };
 
@@ -1910,6 +1939,9 @@ mod tests {
             Arc::clone(&cache),
             Arc::clone(&audit_dyn),
         );
+        let strategies_state =
+            api_gateway::strategies::StrategiesGatewayState::new(Arc::clone(&audit_dyn));
+        let positions_state = api_gateway::positions::PositionsGatewayState::new();
         let state = AppState {
             config: Arc::clone(&cfg),
             auth: concrete_auth,
@@ -1942,6 +1974,8 @@ mod tests {
             chaos: api_gateway::chaos::ChaosScorecardsGatewayState::default(),
             compute: api_gateway::compute::ComputeGatewayState::new(),
             registry: registry_state,
+            strategies: strategies_state,
+            positions: positions_state,
             metrics: recorder.handle(),
         };
         TestCtx {

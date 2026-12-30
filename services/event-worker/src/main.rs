@@ -451,6 +451,13 @@ async fn ensure_system_jobs(db: &DbPool, jobs: &JobEngine) {
             payload: serde_json::json!({}),
             max_attempts: 3,
         },
+        JobSpec {
+            name: "c02-loop1-sim-autocal-weekend".to_string(),
+            kind: dags::loop1_calibrator::JOB_LOOP1_SIM_AUTOCAL.to_string(),
+            schedule: JobSchedule::Interval { seconds: 604_800 },
+            payload: serde_json::json!({}),
+            max_attempts: 3,
+        },
         // FACTORY_ANCHOR:worker_scheduled_jobs
     ];
     let tx = match db.conn().begin().await {
@@ -597,6 +604,9 @@ async fn main() -> anyhow::Result<()> {
     }));
     job_registry.register(Arc::new(
         dags::pre_market::PreMarketReadinessDagHandler::default(),
+    ));
+    job_registry.register(Arc::new(
+        dags::loop1_calibrator::Loop1SimCalibratorDagHandler,
     ));
     job_registry.register(Arc::new(
         jobs::hist_backfill::HistBackfillJobHandler::default(),

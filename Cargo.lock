@@ -203,9 +203,11 @@ dependencies = [
  "tf-lakehouse",
  "tf-ledger",
  "tf-oms",
+ "tf-position",
  "tf-rules",
  "tf-screener",
  "tf-shm",
+ "tf-strategy",
  "thiserror 2.0.27",
  "tokio",
  "totp-rs",
@@ -3266,6 +3268,7 @@ dependencies = [
  "tf-brokers",
  "tf-core",
  "tf-lakehouse",
+ "tf-oms",
  "tf-rms",
  "tf-rules",
  "tf-screener",
@@ -7905,10 +7908,49 @@ dependencies = [
 [[package]]
 name = "tf-position"
 version = "0.1.0"
+dependencies = [
+ "blake3",
+ "proptest",
+ "serde",
+ "serde_json",
+ "smallvec",
+ "tf-black76",
+ "tf-core",
+ "tf-ledger",
+ "tf-oms",
+ "thiserror 2.0.27",
+ "uuid",
+]
 
 [[package]]
 name = "tf-regime"
 version = "0.1.0"
+
+[[package]]
+name = "tf-research-worker"
+version = "0.1.0"
+dependencies = [
+ "app-cache",
+ "app-core",
+ "app-http",
+ "app-jobs",
+ "app-llm",
+ "app-pools",
+ "app-telemetry",
+ "async-trait",
+ "blake3",
+ "chrono",
+ "serde",
+ "serde_json",
+ "tf-core",
+ "tf-lakehouse",
+ "tf-oms",
+ "tf-screener",
+ "tf-strategy",
+ "tokio",
+ "tracing",
+ "uuid",
+]
 
 [[package]]
 name = "tf-rms"
@@ -7981,6 +8023,23 @@ dependencies = [
 [[package]]
 name = "tf-strategy"
 version = "0.1.0"
+dependencies = [
+ "blake3",
+ "libm",
+ "proptest",
+ "rand_chacha 0.10.1",
+ "rayon",
+ "serde",
+ "serde_json",
+ "smallvec",
+ "statrs",
+ "tf-black76",
+ "tf-core",
+ "tf-ledger",
+ "tf-oms",
+ "thiserror 2.0.27",
+ "uuid",
+]
 
 [[package]]
 name = "tf-sys-apple"

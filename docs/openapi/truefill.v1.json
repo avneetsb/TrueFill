@@ -744,6 +744,46 @@
         }
       }
     },
+    "/api/v1/discovery/campaigns": {
+      "post": {
+        "tags": [
+          "strategies"
+        ],
+        "operationId": "create_discovery_campaign",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateDiscoveryCampaignReqDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "C04 Lane 3 discovery campaign queued",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiscoveryCampaignAckDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid segment or payoff template",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/governance/deployments/transition": {
       "post": {
         "summary": "Handle zero-TOTP downward brake `POST /api/v1/governance/deployments/transition`\n(e.g. `DRAIN_ONLY`, `DEMOTED_TO_SHADOW`, `RETIRED`), revoking any active cert and incrementing\n`tf:c18:rev_epoch`.",
@@ -1980,6 +2020,90 @@
         }
       }
     },
+    "/api/v1/positions/{position_id}/attribution": {
+      "get": {
+        "tags": [
+          "positions"
+        ],
+        "operationId": "get_position_attribution",
+        "parameters": [
+          {
+            "name": "position_id",
+            "in": "path",
+            "description": "Managed position UUID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "C07 adjustment & hedge-drag P&L attribution",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PositionAdjustmentAttributionDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Position attribution not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/positions/{position_id}/tranches": {
+      "get": {
+        "tags": [
+          "positions"
+        ],
+        "operationId": "get_position_tranches",
+        "parameters": [
+          {
+            "name": "position_id",
+            "in": "path",
+            "description": "Managed position UUID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Managed position tranches & House-Money risk lock",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManagedPositionTranchesDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Managed position not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/registry/counters": {
       "get": {
         "tags": [
@@ -2614,6 +2738,90 @@
         }
       }
     },
+    "/api/v1/strategies/{strategy_id}/gauntlet": {
+      "get": {
+        "tags": [
+          "strategies"
+        ],
+        "operationId": "get_strategy_gauntlet",
+        "parameters": [
+          {
+            "name": "strategy_id",
+            "in": "path",
+            "description": "Strategy UUID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Six-stage anti-overfitting gauntlet report",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrategyGauntletReportDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Gauntlet report not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/strategies/{strategy_id}/ir": {
+      "get": {
+        "tags": [
+          "strategies"
+        ],
+        "operationId": "get_strategy_ir",
+        "parameters": [
+          {
+            "name": "strategy_id",
+            "in": "path",
+            "description": "Strategy UUID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Canonical StrategyIr AST and C14 digest",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrategyIrDetailDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Strategy not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/system/compute/self-test": {
       "post": {
         "tags": [
@@ -3102,6 +3310,38 @@
             "type": "integer",
             "format": "int64",
             "description": "Active monotonic policy version.",
+            "minimum": 0
+          }
+        }
+      },
+      "AdjustmentAttributionBucketDto": {
+        "type": "object",
+        "description": "Per-action attribution bucket for C08/C07 performance diagnostics.",
+        "required": [
+          "action_type",
+          "event_count",
+          "delta_pnl_paise",
+          "est_cost_paise"
+        ],
+        "properties": {
+          "action_type": {
+            "type": "string",
+            "description": "C07 action tag (`ADD_TRANCHE`, `SCALE_OUT`, `MOVE_STOP`, `ROLL_EXPIRY`, `CONVERT_FREE_SPREAD`, `DELTA_HEDGE`)."
+          },
+          "delta_pnl_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Cumulative delta P&L contribution in exact integer paise."
+          },
+          "est_cost_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Cumulative C03 estimated/realized execution costs in exact integer paise."
+          },
+          "event_count": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Count of executed events of this type.",
             "minimum": 0
           }
         }
@@ -4149,6 +4389,40 @@
           }
         }
       },
+      "CreateDiscoveryCampaignReqDto": {
+        "type": "object",
+        "description": "Request payload for `POST /api/v1/discovery/campaigns`.",
+        "required": [
+          "segment",
+          "payoff_template"
+        ],
+        "properties": {
+          "enable_ollama_copilot": {
+            "type": "boolean",
+            "description": "Whether optional local `$0` Ollama co-pilot is requested when host RAM `>= 64 GiB`."
+          },
+          "max_micro_batches": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Maximum 32-candidate Lane 3 micro-batches to schedule (`1..=100`).",
+            "minimum": 0
+          },
+          "payoff_template": {
+            "type": "string",
+            "description": "Target payoff template (`FUT_DIRECTIONAL`, `IRON_CONDOR`, etc.)."
+          },
+          "seed": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Deterministic PRNG seed for reproducible C04 evolution.",
+            "minimum": 0
+          },
+          "segment": {
+            "type": "string",
+            "description": "Target Indian market segment (`FNO`, `EQ`, `COM`)."
+          }
+        }
+      },
       "CreateDossierRequestDto": {
         "type": "object",
         "description": "Request body for `POST /api/v1/governance/dossiers`.",
@@ -4458,6 +4732,97 @@
             "type": "integer",
             "format": "int64",
             "description": "Stop trigger price (`1e-4` INR)."
+          }
+        }
+      },
+      "DiscoveryCampaignAckDto": {
+        "type": "object",
+        "description": "Response payload for `POST /api/v1/discovery/campaigns`.",
+        "required": [
+          "campaign_id",
+          "segment",
+          "payoff_template",
+          "status",
+          "micro_batch_size",
+          "max_micro_batches",
+          "queued_at"
+        ],
+        "properties": {
+          "campaign_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Enqueued C11 Lane 3 campaign UUID."
+          },
+          "max_micro_batches": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Max micro-batches scheduled.",
+            "minimum": 0
+          },
+          "micro_batch_size": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Enforced micro-batch size (`32`).",
+            "minimum": 0
+          },
+          "payoff_template": {
+            "type": "string",
+            "description": "Target payoff template."
+          },
+          "queued_at": {
+            "type": "string",
+            "description": "Enqueued timestamp (UTC RFC 3339)."
+          },
+          "segment": {
+            "type": "string",
+            "description": "Target segment (`FNO`, `EQ`, `COM`)."
+          },
+          "status": {
+            "type": "string",
+            "description": "Initial lifecycle state (`QUEUED_LANE_3`)."
+          }
+        }
+      },
+      "DiscoveryCapitalSpecDto": {
+        "type": "object",
+        "description": "Mandatory capital sizing metadata inside [`StrategyGauntletReportDto`].",
+        "required": [
+          "broker",
+          "min_lot_margin_paise",
+          "min_cash_component_paise",
+          "recommended_drawdown_buffer_paise",
+          "min_required_broker_capital_paise",
+          "scaling_step_margin_paise"
+        ],
+        "properties": {
+          "broker": {
+            "type": "string",
+            "description": "Segment-locked broker (`DHAN`, `ZERODHA`, `FYERS`)."
+          },
+          "min_cash_component_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "SEBI 50:50 cash-collateral floor in exact paise."
+          },
+          "min_lot_margin_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "1-lot SPAN + Exposure margin in exact paise."
+          },
+          "min_required_broker_capital_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Total minimum broker capital required in exact paise."
+          },
+          "recommended_drawdown_buffer_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Recommended drawdown buffer (`>= 2.5 × max_dd_1_lot`) in exact paise."
+          },
+          "scaling_step_margin_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Incremental scaling step margin in exact paise."
           }
         }
       },
@@ -5325,6 +5690,80 @@
           }
         }
       },
+      "ManagedPositionTranchesDto": {
+        "type": "object",
+        "description": "Response payload for `GET /api/v1/positions/{position_id}/tranches`.",
+        "required": [
+          "position_id",
+          "strategy_id",
+          "spec_hash_hex",
+          "state",
+          "initial_1r_paise",
+          "combined_stop_1e4",
+          "locked_risk_paise",
+          "realized_partial_pnl_paise",
+          "stop_lock_confirmed",
+          "tranches",
+          "roll_count"
+        ],
+        "properties": {
+          "combined_stop_1e4": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Combined stop-loss price (`1e-4` INR)."
+          },
+          "initial_1r_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Initial `1.0R` loss budget in exact integer paise (`> 0`)."
+          },
+          "locked_risk_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Current worst-case locked risk in exact paise (`<= initial_1r_paise`)."
+          },
+          "position_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Managed position UUID."
+          },
+          "realized_partial_pnl_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Cumulative realized partial P&L in exact paise."
+          },
+          "roll_count": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Options roll count (`0..=3`).",
+            "minimum": 0
+          },
+          "spec_hash_hex": {
+            "type": "string",
+            "description": "Canonical C07 `PositionMgmtSpec` BLAKE3 hex digest."
+          },
+          "state": {
+            "type": "string",
+            "description": "Lifecycle state (`OPEN`, `SCALING_OUT`, `CONVERTED_FREE`, `CLOSED`)."
+          },
+          "stop_lock_confirmed": {
+            "type": "boolean",
+            "description": "Exchange stop-lock confirmation status (`PRE-C07-06`)."
+          },
+          "strategy_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Owning strategy UUID."
+          },
+          "tranches": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PositionTrancheDto"
+            },
+            "description": "Active tranches."
+          }
+        }
+      },
       "ManualAuthAckDto": {
         "type": "object",
         "description": "Manual OAuth completion response.",
@@ -6136,6 +6575,80 @@
             "type": "integer",
             "format": "int64",
             "description": "Rolling weekly loss in paise."
+          }
+        }
+      },
+      "PositionAdjustmentAttributionDto": {
+        "type": "object",
+        "description": "Response payload for `GET /api/v1/positions/{position_id}/attribution`.",
+        "required": [
+          "position_id",
+          "total_adjustment_delta_pnl_paise",
+          "total_hedge_drag_paise",
+          "buckets"
+        ],
+        "properties": {
+          "buckets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdjustmentAttributionBucketDto"
+            },
+            "description": "Per-action attribution breakdown."
+          },
+          "position_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Managed position UUID."
+          },
+          "total_adjustment_delta_pnl_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Cumulative net P&L impact across all C07 adjustments in exact paise."
+          },
+          "total_hedge_drag_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Cumulative hedge-drag (`DELTA_HEDGE`) cost in exact paise."
+          }
+        }
+      },
+      "PositionTrancheDto": {
+        "type": "object",
+        "description": "Single filled tranche DTO inside [`ManagedPositionTranchesDto`].",
+        "required": [
+          "tranche_no",
+          "entry_price_1e4",
+          "lots",
+          "lot_size",
+          "is_grid_add"
+        ],
+        "properties": {
+          "entry_price_1e4": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Entry fill price (`1e-4` INR)."
+          },
+          "is_grid_add": {
+            "type": "boolean",
+            "description": "Whether this tranche was an opted-in grid add."
+          },
+          "lot_size": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Units per lot.",
+            "minimum": 0
+          },
+          "lots": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Integer lots held.",
+            "minimum": 0
+          },
+          "tranche_no": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Tranche sequence number (`1..=5`).",
+            "minimum": 0
           }
         }
       },
@@ -7763,6 +8276,171 @@
             "type": "integer",
             "format": "int64",
             "minimum": 0
+          }
+        }
+      },
+      "StrategyGauntletReportDto": {
+        "type": "object",
+        "description": "Response payload for `GET /api/v1/strategies/{strategy_id}/gauntlet`.",
+        "required": [
+          "report_id",
+          "strategy_id",
+          "cumulative_unique_trials_n",
+          "oos_trade_count",
+          "cpcv_median_sharpe",
+          "cpcv_positive_paths",
+          "wfo_efficiency",
+          "dsr",
+          "pbo",
+          "plateau_retention",
+          "stress_2x_sharpe",
+          "real_only_sharpe",
+          "synth_shock_max_dd",
+          "verdict"
+        ],
+        "properties": {
+          "capital_spec": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DiscoveryCapitalSpecDto",
+                "description": "Optional mandatory integer capital specification."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cpcv_median_sharpe": {
+            "type": "number",
+            "format": "double",
+            "description": "Stage-2 CPCV median Sharpe across 15 paths."
+          },
+          "cpcv_positive_paths": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Stage-2 positive CPCV paths (`0..=15`).",
+            "minimum": 0
+          },
+          "cumulative_unique_trials_n": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Monotonic C14 `cumulative_unique_trials_n` (`>= 1`).",
+            "minimum": 0
+          },
+          "dsr": {
+            "type": "number",
+            "format": "double",
+            "description": "Stage-4 Bailey–López de Prado DSR using C14 `global_n` (`>= 0.95`)."
+          },
+          "fail_reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Optional C14 9-variant fail reason."
+          },
+          "holdout_sharpe": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Stage-6c single-shot holdout Sharpe (`>= 0.80`)."
+          },
+          "oos_trade_count": {
+            "type": "integer",
+            "description": "Development OOS trade count (`>= 100` to pass).",
+            "minimum": 0
+          },
+          "pbo": {
+            "type": "number",
+            "format": "double",
+            "description": "Stage-4 CSCV PBO (`<= 0.10`)."
+          },
+          "plateau_retention": {
+            "type": "number",
+            "format": "double",
+            "description": "Stage-5a parameter plateau retention (`>= 0.70`)."
+          },
+          "real_only_sharpe": {
+            "type": "number",
+            "format": "double",
+            "description": "Stage-6a real-only provenance Sharpe (`>= 0.80`)."
+          },
+          "report_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Report UUID."
+          },
+          "strategy_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Strategy UUID."
+          },
+          "stress_2x_sharpe": {
+            "type": "number",
+            "format": "double",
+            "description": "Stage-5b `2×` Budget 2026 cost/latency stress Sharpe (`>= 0.80`)."
+          },
+          "synth_shock_max_dd": {
+            "type": "number",
+            "format": "double",
+            "description": "Stage-6b worst Black-76 synthetic shock drawdown (`<= 0.15`)."
+          },
+          "verdict": {
+            "type": "string",
+            "description": "Verdict (`PASS` or `FAIL`)."
+          },
+          "wfo_efficiency": {
+            "type": "number",
+            "format": "double",
+            "description": "Stage-3 Walk-Forward Efficiency (`>= 0.50`)."
+          }
+        }
+      },
+      "StrategyIrDetailDto": {
+        "type": "object",
+        "description": "Response payload for `GET /api/v1/strategies/{strategy_id}/ir`.",
+        "required": [
+          "strategy_id",
+          "canonical_ast_hex",
+          "ir_version",
+          "origin",
+          "payoff_template",
+          "ast_node_count",
+          "ir_json"
+        ],
+        "properties": {
+          "ast_node_count": {
+            "type": "integer",
+            "description": "Semantic AST node count (`1..=40`).",
+            "minimum": 0
+          },
+          "canonical_ast_hex": {
+            "type": "string",
+            "description": "Canonical C14 AST hash (`64` hex chars)."
+          },
+          "ir_json": {
+            "description": "Full canonical `StrategyIr` JSON document."
+          },
+          "ir_version": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Schema version (`1`).",
+            "minimum": 0
+          },
+          "origin": {
+            "type": "string",
+            "description": "Origin (`EVOLUTION`, `LLM`, `MANUAL`)."
+          },
+          "payoff_template": {
+            "type": "string",
+            "description": "Payoff template (`FUT_DIRECTIONAL`, `IRON_CONDOR`, etc.)."
+          },
+          "strategy_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Strategy UUID."
           }
         }
       },
