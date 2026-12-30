@@ -238,9 +238,9 @@ pub fn train_cql_on_device(
     })
 }
 
-fn deterministic_weight_vec(len: usize, salt: u64) -> Vec<f32> {
+fn deterministic_weight_vec(len: usize, layer_index: u64) -> Vec<f32> {
     let mut out = Vec::with_capacity(len);
-    let mut x = salt.wrapping_add(0xD1B5_4A32_D192_ED03);
+    let mut x = layer_index.wrapping_add(0xD1B5_4A32_D192_ED03);
     for _ in 0..len {
         x = x
             .wrapping_mul(6_364_136_223_846_793_005)
