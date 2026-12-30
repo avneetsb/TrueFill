@@ -3,6 +3,7 @@
 //! Linux CI. Zero raw pointers escape this module.
 
 use core::ptr::NonNull;
+use std::alloc::{Layout, alloc_zeroed, dealloc};
 use std::sync::Arc;
 
 use crate::AppleSysError;
@@ -20,7 +21,7 @@ pub struct PageAlignedBuffer {
     cap: usize,
 }
 
-// SAFETY: `PageAlignedBuffer` exclusively owns its `posix_memalign` allocation; `&self` only
+// SAFETY: `PageAlignedBuffer` exclusively owns its page-aligned allocation; `&self` only
 // exposes immutable views and `&mut self` is required for mutation.
 unsafe impl Send for PageAlignedBuffer {}
 // SAFETY: Shared references cannot mutate buffer contents without exclusive `&mut self`.
@@ -36,31 +37,25 @@ impl PageAlignedBuffer {
         let cap = len_bytes
             .checked_next_multiple_of(APPLE_SILICON_PAGE_SIZE)
             .ok_or(AppleSysError::SizeOverflow)?;
+        let layout = Layout::from_size_align(cap, APPLE_SILICON_PAGE_SIZE)
+            .map_err(|_| AppleSysError::SizeOverflow)?;
 
-        let mut raw: *mut core::ffi::c_void = core::ptr::null_mut();
-        // SAFETY: `APPLE_SILICON_PAGE_SIZE` (`16_384`) is a power of two >= `size_of::<*mut c_void>()`
-        // and `cap > 0` is a multiple of `APPLE_SILICON_PAGE_SIZE`.
-        let rc = unsafe { libc::posix_memalign(&mut raw, APPLE_SILICON_PAGE_SIZE, cap) };
-        if rc != 0 || raw.is_null() {
-            return Err(AppleSysError::AllocFailed(rc));
-        }
+        // SAFETY: `cap > 0` (checked above) and `APPLE_SILICON_PAGE_SIZE` (`16_384`) is a valid
+        // power-of-two alignment verified by `Layout::from_size_align`.
+        let raw = unsafe { alloc_zeroed(layout) };
+        let ptr = NonNull::new(raw).ok_or(AppleSysError::AllocFailed(libc::ENOMEM))?;
 
-        let addr = raw as usize;
+        let addr = ptr.as_ptr() as usize;
         if !addr.is_multiple_of(APPLE_SILICON_PAGE_SIZE)
             || !cap.is_multiple_of(APPLE_SILICON_PAGE_SIZE)
         {
-            // SAFETY: `raw` was just returned by `posix_memalign` and must be freed on invariant failure.
+            // SAFETY: `ptr` was allocated with `layout` immediately above and must be freed on error.
             unsafe {
-                libc::free(raw);
+                dealloc(ptr.as_ptr(), layout);
             }
             return Err(AppleSysError::AllocFailed(libc::EINVAL));
         }
 
-        // SAFETY: `raw` is a valid uniquely owned writable buffer of `cap` bytes.
-        unsafe {
-            core::ptr::write_bytes(raw.cast::<u8>(), 0, cap);
-        }
-        let ptr = NonNull::new(raw.cast::<u8>()).ok_or(AppleSysError::AllocFailed(rc))?;
         Ok(Self {
             ptr,
             len: len_bytes,
@@ -149,9 +144,11 @@ impl PageAlignedBuffer {
 
 impl Drop for PageAlignedBuffer {
     fn drop(&mut self) {
-        // SAFETY: `self.ptr` was allocated exclusively via `libc::posix_memalign` in `Self::alloc`.
-        unsafe {
-            libc::free(self.ptr.as_ptr().cast::<core::ffi::c_void>());
+        if let Ok(layout) = Layout::from_size_align(self.cap, APPLE_SILICON_PAGE_SIZE) {
+            // SAFETY: `self.ptr` was allocated exclusively via `alloc_zeroed(layout)` in `Self::alloc`.
+            unsafe {
+                dealloc(self.ptr.as_ptr(), layout);
+            }
         }
     }
 }
