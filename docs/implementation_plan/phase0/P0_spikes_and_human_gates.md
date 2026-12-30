@@ -245,7 +245,7 @@ Pillar 4 Spike 3 — **Time-box: `<= 4 h`**. Retires Risk 4 (`unsafe` quarantine
 - **Parent:** `tf-p0-f4`
 - **Type:** `spike`
 - **Estimated Effort:** `< 5 min`
-- **Research Completed:** `no`
+- **Research Completed:** `yes`
 - **Owning Component(s):** `crates/tf-lakehouse`, [Rust Ecosystem](../../pillars/RUST_ECOSYSTEM_AND_FEASIBILITY.md)
 
 ##### Objective
@@ -282,6 +282,7 @@ Pillar 4 Spike 4 — **Time-box: `<= 4 h`**. Pass criterion: Zstd ratio `>= 10×
 
 ##### Activity Log
 - `2026-12-27` — Spike framed from Pillar 4 Section 5 (Spike 4) & Section 3.6.
+- `2026-12-30` — **MEASURED PASS (macOS ARM64 NVMe):** `cargo test --release -p tf-lakehouse --test spike_parquet_scan -- --ignored --nocapture` -> `SPIKE_S4 rows=50000000 parquet_bytes=63426244 ratio=201.81x write_secs=1.36 scan_ms=1.57 result_rows=1` (`>= 10x` Zstd compression and `< 500 ms` filtered DataFusion scan; Zstd + `DELTA_BINARY_PACKED` + dictionary + `instrument_key` Bloom filter with `500_000` row-group cap; temp directory auto-deleted).
 
 ##### Decisions
 - Test with `128 MiB` row groups sorted by `(instrument_key, exchange_ts_ns)` matching C13 production layout.
@@ -293,7 +294,7 @@ Pillar 4 Spike 4 — **Time-box: `<= 4 h`**. Pass criterion: Zstd ratio `>= 10×
 - **Parent:** `tf-p0-f4`
 - **Type:** `spike`
 - **Estimated Effort:** `< 5 min`
-- **Research Completed:** `no`
+- **Research Completed:** `yes`
 - **Owning Component(s):** `crates/tf-ml`, [Rust Ecosystem](../../pillars/RUST_ECOSYSTEM_AND_FEASIBILITY.md)
 
 ##### Objective
@@ -330,6 +331,7 @@ Pillar 4 Spike 5 — **Time-box: `<= 4 h`**. Pass criterion: `tf-ml` p99 `< 250 
 
 ##### Activity Log
 - `2026-12-27` — Spike framed from Pillar 4 Section 5 (Spike 5) & Section 4.3.
+- `2026-12-30` — **MEASURED PASS (macOS ARM64 Metal):** `cargo test --release -p tf-ml --test spike_ml_parity -- --ignored --nocapture` -> `SPIKE_S5 nodes=30874 resident_kib=482.4 alloc_blocks=0 p99_us=5.17 gbdt_max_diff=1.669e-6 candle_backend=metal q_max_diff=0.000e0 loss_diff=0.000e0 cpu_loss=1.811708` (`16 B FlatTreeNode`, `0` heap allocs via `dhat::Alloc`, p99 `5.17 µs < 250 µs`, GBDT parity `<= 1e-5`, Candle Metal vs CPU `0.000e0 < 1e-4`).
 
 ##### Decisions
 - Export `missing_goes_left: u8` verbatim from `forust-ml` so NaN branches match training bit-for-bit.

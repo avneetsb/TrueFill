@@ -4,6 +4,10 @@ All notable changes to **TrueFill** are documented in this file following [Keep 
 
 ## [Unreleased]
 
+### Added (Phase 0 — `tf-p0-f4` Spikes `s4`, `s5`)
+- **Spike 4 (`tf-p0-f4-s4`):** Implemented `tf-lakehouse` Silver `TickL5` Arrow/Parquet writer & read-only DataFusion query helper (`Zstd`, `DELTA_BINARY_PACKED`, dictionary, `instrument_key` Bloom filter); measured `50M` rows compressed to `63.4 MB` (`201.81x` ratio, `1.36 s` write) and `1.57 ms` filtered scan (`result_rows=1`).
+- **Spike 5 (`tf-p0-f4-s5`):** Implemented `tf-ml` `16 B` `#[repr(C, align(16))] FlatTreeNode` evaluator (`forust-ml 0.8.1` JSON compiler with `missing_goes_left` NaN parity) and `candle-nn 0.11.1` `CqlQNet` (`64 -> 128 -> 128 -> 6`); measured `30,874` nodes (`482.4 KiB`), `0` allocs, `p99=5.17 µs`, `gbdt_max_diff=1.669e-6 <= 1e-5`, and Metal vs CPU `q_max_diff=0.000e0`, `loss_diff=0.000e0`.
+
 ### Added (Phase 0 — `tf-p0-f4` Spikes `s1`, `s2`, `s3`)
 - **Spike 1 (`tf-p0-f4-s1`):** Wired full Pillar 4 dependency graph across `crates/tf-*`; upgraded `quick-xml 0.37.5 -> 0.43.0` (`RUSTSEC-2026-0194`/`0195`), dropped unused `datafusion` `"compression"` feature (removing `bzip2-1.0.6`), and scoped `deny.toml` `gemm-f16` ban to `<0.19.0` for `candle-core 0.11.1`. `cargo deny check advisories licenses bans sources` passes cleanly.
 - **Spike 2 (`tf-p0-f4-s2`):** Implemented `tf-black76` CPU `f64` reference and `tf-sys-apple` runtime-compiled Metal MSL `df32` Black-76 kernel over `16 KiB` zero-copy `PageAlignedBuffer` (`117.35M` prices/s, `max_rel_err=5.955e-6`).
