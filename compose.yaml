@@ -204,7 +204,7 @@ services:
   # Primary API Gateway Microservice (OpenAPI 3.1)
   api-gateway:
     image: ${PROJECT_NAME:-truefill}/${API_GATEWAY_NAME:-api-gateway}:local
-    container_name: ${PROJECT_NAME:-truefill}-${API_GATEWAY_NAME:-api-gateway}
+    container_name: truefill-api-gateway
     build:
       context: .
       dockerfile: infra/docker/Dockerfile.rust
