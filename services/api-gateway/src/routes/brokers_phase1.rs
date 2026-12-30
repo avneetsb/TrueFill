@@ -478,7 +478,14 @@ async fn get_instruments_chain(
     let exchange = query.exchange.unwrap_or_else(|| "NSE".to_string());
     let underlying = query.underlying.unwrap_or_else(|| "NIFTY".to_string());
     let expiry = query.expiry.unwrap_or_else(|| "2026-12-31".to_string());
-    let count = i32::from(query.strikes_around_atm.unwrap_or(10).clamp(1, 120));
+    let requested = query.strikes_around_atm.unwrap_or(10);
+    let count: i32 = if requested == 0 {
+        1
+    } else if requested > 120 {
+        120
+    } else {
+        i32::from(requested)
+    };
 
     let (spot_rupees, step_rupees) = match underlying.to_ascii_uppercase().as_str() {
         "BANKNIFTY" => (51_200_i64, 100_i64),
@@ -487,8 +494,11 @@ async fn get_instruments_chain(
         _ => (24_500_i64, 50_i64),
     };
     let forward = spot_rupees as f64;
-    let mut rows = Vec::with_capacity((count * 2 + 1) as usize);
+    let mut rows = Vec::new();
     for off in -count..=count {
+        if rows.len() >= 241 {
+            break;
+        }
         let strike_rupees = spot_rupees + i64::from(off) * step_rupees;
         let strike_f = strike_rupees as f64;
         let smile = 0.145 + (f64::from(off.abs()) * 0.004);
