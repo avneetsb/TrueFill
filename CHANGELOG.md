@@ -4,6 +4,10 @@ All notable changes to **TrueFill** are documented in this file following [Keep 
 
 ## [Unreleased]
 
+### Added (Phase 0 — `tf-p0-f2` Core Domain Crates & `tf-core`)
+- **20 Base `crates/tf-*` Workspace Skeletons (`tf-p0-f2-t1`):** Registered 18 safe `#![forbid(unsafe_code)]` domain crates and 2 quarantined FFI leaf crates (`tf-sys-apple`, `tf-shm`) with `publish = false` at `# FACTORY_ANCHOR:workspace_members`.
+- **`crates/tf-core` Primitives (`tf-p0-f2-t2`..`t8`):** Implemented exact fixed-point `Price`/`Paise` + `i128`/`u128` rounding (`fixed_point.rs`), 6-part `InstrumentId` + BLAKE3 `InstrumentKey(u64)` (`instrument.rs`), `256 B` `align(128)` `TickL5` + `16 B` `DepthLevel` (`market_data.rs`), `BrokerId`/`OrderIntent`/`ClientOrderId` <-> `BrokerTag18` codecs (`broker.rs`, `order.rs`, `codec.rs`), `SecretString` re-export + `SecretStringExt` (`secret.rs`), deterministic `jiff 1.1.1` IST/MCX US-DST `Clock` facade (`time.rs`), and 7-group `proptest` suite (`tests/core_invariants.rs`).
+
 ### Added (Phase 0 — `tf-p0-f1` Bootstrap Guards)
 - **`deny.toml` (`tf-p0-f1-t5`):** Added explicit `[bans.deny]` guards prohibiting `burn-tch`, `burn-flex`, `gemm-f16`, `ort`, `openssl-sys`, and `pyo3` per Pillar 4 §1.3.
 - **`Cargo.toml` & `compose.yaml` (`tf-p0-f1-t1`):** Recorded explicit TrueFill workspace header and canonical `container_name: truefill-api-gateway` matching Pillar 2 naming registry.

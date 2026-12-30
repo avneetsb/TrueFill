@@ -948,6 +948,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "blake3"
+version = "1.8.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "68fe79e887dd9b3d00ffb29973ff39df3d99b81e6fefbde49636989bd56264d6"
+dependencies = [
+ "arrayvec",
+ "cc",
+ "cfg-if",
+ "constant_time_eq",
+ "cpufeatures 0.3.2",
+]
+
+[[package]]
 name = "block-buffer"
 version = "0.10.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1202,6 +1215,15 @@ checksum = "d66bb491e9fc48cb3fed9d57df886880a751d540d645ebc86b6d9d35b8fa8457"
 dependencies = [
  "getrandom 0.4.4",
  "tiny-keccak",
+]
+
+[[package]]
+name = "constant_time_eq"
+version = "0.6.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "144e7f1de087984240b7816d47f698b414979faa6f40839c5b86d6bd47db57b7"
+dependencies = [
+ "rustversion",
 ]
 
 [[package]]
@@ -2422,6 +2444,58 @@ name = "itoa"
 version = "1.0.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
+
+[[package]]
+name = "jiff"
+version = "1.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9d5393684dfd5427b4d4082e58d89fcbf1d7ed781ccb099fa4abd2274a77c2ec"
+dependencies = [
+ "jiff-core",
+ "jiff-static",
+ "jiff-tzdb-platform",
+ "log",
+ "portable-atomic",
+ "portable-atomic-util",
+ "serde_core",
+ "windows-link 0.2.1",
+]
+
+[[package]]
+name = "jiff-core"
+version = "1.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b1f918f02a7e79250969f68b51dd20caaf737427f9d48d66067690338cbce62c"
+dependencies = [
+ "log",
+]
+
+[[package]]
+name = "jiff-static"
+version = "1.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b59343d353d716f83000dd6cb7aad197cdb44001e4ada78d71f93d4e57bb851b"
+dependencies = [
+ "jiff-core",
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
+]
+
+[[package]]
+name = "jiff-tzdb"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "12e71a1b68a875a44a33bb7a1dd84392cb77145a3367a552a3cfe6a4f5cf3afc"
+
+[[package]]
+name = "jiff-tzdb-platform"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "dc65b284afcfa8f6cf189c7274c805505314a7ab975c60e1f548bff56525420e"
+dependencies = [
+ "jiff-tzdb",
+]
 
 [[package]]
 name = "jni"
@@ -4685,6 +4759,97 @@ dependencies = [
  "rustix",
  "windows-sys 0.61.2",
 ]
+
+[[package]]
+name = "tf-black76"
+version = "0.1.0"
+
+[[package]]
+name = "tf-brokers"
+version = "0.1.0"
+
+[[package]]
+name = "tf-chaos"
+version = "0.1.0"
+
+[[package]]
+name = "tf-compute"
+version = "0.1.0"
+
+[[package]]
+name = "tf-constraints"
+version = "0.1.0"
+
+[[package]]
+name = "tf-core"
+version = "0.1.0"
+dependencies = [
+ "app-core",
+ "blake3",
+ "jiff",
+ "proptest",
+ "serde",
+ "serde_json",
+ "subtle",
+ "thiserror",
+ "zeroize",
+]
+
+[[package]]
+name = "tf-governance"
+version = "0.1.0"
+
+[[package]]
+name = "tf-kernel"
+version = "0.1.0"
+
+[[package]]
+name = "tf-lakehouse"
+version = "0.1.0"
+
+[[package]]
+name = "tf-ledger"
+version = "0.1.0"
+
+[[package]]
+name = "tf-ml"
+version = "0.1.0"
+
+[[package]]
+name = "tf-oms"
+version = "0.1.0"
+
+[[package]]
+name = "tf-position"
+version = "0.1.0"
+
+[[package]]
+name = "tf-regime"
+version = "0.1.0"
+
+[[package]]
+name = "tf-rms"
+version = "0.1.0"
+
+[[package]]
+name = "tf-rules"
+version = "0.1.0"
+
+[[package]]
+name = "tf-shm"
+version = "0.1.0"
+
+[[package]]
+name = "tf-strategy"
+version = "0.1.0"
+
+[[package]]
+name = "tf-sys-apple"
+version = "0.1.0"
+
+[[package]]
+name = "tf-tax"
+version = "0.1.0"
 
 [[package]]
 name = "thiserror"
