@@ -6,6 +6,12 @@ pub mod host_probe;
 
 pub use host_probe::{ComputeBackendKind, HostProbeInputs, HostRuntimeProfile};
 
+use arc_swap as _;
+use faer as _;
+use rayon as _;
+use rtrb as _;
+use smallvec as _;
+
 /// Returns the canonical crate identifier.
 #[must_use]
 pub const fn crate_name() -> &'static str {

@@ -95,7 +95,7 @@ Grounded in Pillar 4 Sections 3 and 5 (`Risks 1–6`). Each spike carries a stri
 - **Parent:** `tf-p0-f4`
 - **Type:** `spike`
 - **Estimated Effort:** `< 5 min`
-- **Research Completed:** `no`
+- **Research Completed:** `yes`
 - **Owning Component(s):** `deny.toml`, `Cargo.toml`, [Rust Ecosystem](../../pillars/RUST_ECOSYSTEM_AND_FEASIBILITY.md)
 
 ##### Objective
@@ -133,6 +133,7 @@ Pillar 4 Spike 1 — **Time-box: `<= 4 h`**. Pass criterion: `cargo check --work
 
 ##### Activity Log
 - `2026-12-27` — Spike framed from Pillar 4 Section 5 (Spike 1).
+- `2026-12-30` — **MEASURED PASS:** `cargo check --workspace` (`dev` 17.53 s) and `cargo deny check advisories licenses bans sources` -> `advisories ok, bans ok, licenses ok, sources ok`. Caught and resolved 3 real supply-chain issues: (1) upgraded `quick-xml 0.37.5 -> 0.43.0` fixing `RUSTSEC-2026-0194` & `RUSTSEC-2026-0195`; (2) disabled unused `datafusion 56.1.0` default `"compression"` feature removing `bzip2`/`libbz2-rs-sys` (`bzip2-1.0.6`); (3) scoped `deny.toml` `gemm-f16` ban to `version = "<0.19.0"` because `candle-core 0.11.1` requires stable non-nightly `gemm-f16 0.19.0`.
 
 ##### Decisions
 - Pin exact minor lockstep for `arrow 60.1.0` / `parquet 60.3.0` / `datafusion 56.0.0` if transitive mismatch appears.
@@ -144,7 +145,7 @@ Pillar 4 Spike 1 — **Time-box: `<= 4 h`**. Pass criterion: `cargo check --work
 - **Parent:** `tf-p0-f4`
 - **Type:** `spike`
 - **Estimated Effort:** `< 5 min`
-- **Research Completed:** `no`
+- **Research Completed:** `yes`
 - **Owning Component(s):** `crates/tf-sys-apple`, `crates/tf-black76`, [Rust Ecosystem](../../pillars/RUST_ECOSYSTEM_AND_FEASIBILITY.md)
 
 ##### Objective
@@ -182,6 +183,7 @@ Pillar 4 Spike 2 — **Time-box: `<= 4 h`**. Pass criterion: `>= 100M` prices/se
 
 ##### Activity Log
 - `2026-12-27` — Spike framed from Pillar 4 Section 5 (Spike 2) & Section 4.2.
+- `2026-12-30` — **MEASURED PASS (macOS ARM64 Metal):** `cargo test --release -p tf-sys-apple --test spike_metal_b76 -- --ignored --nocapture` -> `backend=metal batch_n=4194304 runs=8 secs=0.2859 prices_per_sec=117349260 max_rel_err=5.955e-6 tail_fallbacks=3` (`>= 100M` prices/s and `<= 1e-5` max rel error via Dekker-Knuth `df32` subtraction + `|d1| > 4.5` / near-zero CPU `f64` fallback; runtime MSL compile via `newLibraryWithSource_options_error`, zero `build.rs`, zero `pub unsafe fn`).
 
 ##### Decisions
 - Route `|d1| > 6.0` buckets to Dekker-Knuth double-float (`f32 + f32`) or CPU `f64` if subnormal underflow occurs.
@@ -193,7 +195,7 @@ Pillar 4 Spike 2 — **Time-box: `<= 4 h`**. Pass criterion: `>= 100M` prices/se
 - **Parent:** `tf-p0-f4`
 - **Type:** `spike`
 - **Estimated Effort:** `< 5 min`
-- **Research Completed:** `no`
+- **Research Completed:** `yes`
 - **Owning Component(s):** `crates/tf-shm`, [Rust Ecosystem](../../pillars/RUST_ECOSYSTEM_AND_FEASIBILITY.md), [C18/C19 Sub-Spec](../../components/subspecs/C18_C19_governance_crypto_and_flatten_protocol.md)
 
 ##### Objective
@@ -231,6 +233,7 @@ Pillar 4 Spike 3 — **Time-box: `<= 4 h`**. Retires Risk 4 (`unsafe` quarantine
 
 ##### Activity Log
 - `2026-12-27` — Spike framed from Pillar 4 Section 5 (Spike 3) & C18/C19 Sub-Spec.
+- `2026-12-30` — **MEASURED PASS (macOS ARM64):** `cargo test --release -p tf-shm --test spike_shm_kill9 -- --ignored --nocapture` -> `read_latency_ns=0.664 mlocked=true iters=20000000`, `kill9_detect_ms=1.53 latch_bitmap=0x1a00000000002` (`< 10 ns` read latency, `<= 3 s` `kill -9` detection), `ARCH-02 unsafe_allowlist` 2/2 passed.
 
 ##### Decisions
 - Always unlink test-scoped SHM names (`/tf_kill_spike_*`) on teardown to avoid polluting `/tf_kill_watchdog_v1`.

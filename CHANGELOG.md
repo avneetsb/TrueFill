@@ -4,6 +4,11 @@ All notable changes to **TrueFill** are documented in this file following [Keep 
 
 ## [Unreleased]
 
+### Added (Phase 0 — `tf-p0-f4` Spikes `s1`, `s2`, `s3`)
+- **Spike 1 (`tf-p0-f4-s1`):** Wired full Pillar 4 dependency graph across `crates/tf-*`; upgraded `quick-xml 0.37.5 -> 0.43.0` (`RUSTSEC-2026-0194`/`0195`), dropped unused `datafusion` `"compression"` feature (removing `bzip2-1.0.6`), and scoped `deny.toml` `gemm-f16` ban to `<0.19.0` for `candle-core 0.11.1`. `cargo deny check advisories licenses bans sources` passes cleanly.
+- **Spike 2 (`tf-p0-f4-s2`):** Implemented `tf-black76` CPU `f64` reference and `tf-sys-apple` runtime-compiled Metal MSL `df32` Black-76 kernel over `16 KiB` zero-copy `PageAlignedBuffer` (`117.35M` prices/s, `max_rel_err=5.955e-6`).
+- **Spike 3 (`tf-p0-f4-s3`):** Implemented `tf-shm` `384 B` `align(128)` `WatchdogShmRegion` (`0600`, `mlock`, `0` `pub unsafe fn`); measured `0.664 ns` `Acquire` read latency and `1.53 ms` `kill -9` child detection.
+
 ### Added (Phase 0 — `tf-p0-f3` `ARCH-01..13` Fitness Suite)
 - **`crates/arch-tests/tests/` (`tf-p0-f3-t1`..`t4`):** Added all 13 executable architectural fitness tests (`kernel_determinism`, `unsafe_allowlist`, `chaos_prod_ban`, `autofactory_isolation`, `pool_enforcement`, `gateway_contracts`, `migration_safety`, `kernel_constructor`, `float_free_money`, `secret_hygiene`, `metal_precision_boundary`, `supply_chain_gate`, `c22_fleet_boundary`) with `cargo_metadata` graph auditing and negative `syn` fixture tests.
 

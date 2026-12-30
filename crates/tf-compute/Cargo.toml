@@ -7,6 +7,11 @@ license.workspace = true
 publish = false
 
 [dependencies]
+arc-swap.workspace = true
+faer.workspace = true
+rayon.workspace = true
+rtrb.workspace = true
+smallvec.workspace = true
 sysinfo.workspace = true
 
 [lints]
