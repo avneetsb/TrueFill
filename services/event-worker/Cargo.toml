@@ -26,6 +26,7 @@ futures.workspace = true
 metrics.workspace = true
 sea-orm.workspace = true
 serde_json.workspace = true
+tf-rules = { path = "../../crates/tf-rules" }
 tokio.workspace = true
 tracing.workspace = true
 uuid.workspace = true

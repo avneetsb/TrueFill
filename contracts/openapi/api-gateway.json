@@ -1026,6 +1026,33 @@
         }
       }
     },
+    "/api/v1/webhooks/telegram": {
+      "post": {
+        "operationId": "receive_telegram_webhook_alias",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TelegramUpdateDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Backward-compatible Telegram webhook alias",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TelegramWebhookReplyDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/webhooks/verify": {
       "post": {
         "operationId": "verify_inbound_webhook",
@@ -1046,6 +1073,70 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/WebhookVerifyDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/internal/alerts/alertmanager": {
+      "post": {
+        "operationId": "receive_internal_alertmanager",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AlertmanagerV4Payload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Alertmanager v4 alerts scrubbed, deduplicated, and queued/dispatched to C12",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertmanagerInternalAckDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid internal bearer token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/webhooks/v1/telegram": {
+      "post": {
+        "operationId": "receive_telegram_webhook",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TelegramUpdateDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Telegram update processed (empty body on silent unauthorized drop)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TelegramWebhookReplyDto"
                 }
               }
             }
@@ -1103,6 +1194,102 @@
           },
           "status": {
             "type": "string"
+          }
+        }
+      },
+      "AlertmanagerInternalAckDto": {
+        "type": "object",
+        "description": "Response returned with `202 Accepted` by `POST /internal/alerts/alertmanager`.",
+        "required": [
+          "accepted",
+          "duplicates_ignored",
+          "status"
+        ],
+        "properties": {
+          "accepted": {
+            "type": "integer",
+            "description": "Number of newly accepted alerts forwarded into C12.",
+            "minimum": 0
+          },
+          "duplicates_ignored": {
+            "type": "integer",
+            "description": "Number of duplicate alerts ignored via `am:{fingerprint}:{status}`.",
+            "minimum": 0
+          },
+          "status": {
+            "type": "string",
+            "description": "Aggregate acceptance status (`accepted`)."
+          }
+        }
+      },
+      "AlertmanagerV4Alert": {
+        "type": "object",
+        "description": "Single Prometheus Alertmanager v4 alert item.",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "annotations": {
+            "type": "object",
+            "description": "Prometheus alert annotations (`summary`, `description`, ...).",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "fingerprint": {
+            "type": "string",
+            "description": "Stable Alertmanager fingerprint hash used for deduplication."
+          },
+          "labels": {
+            "type": "object",
+            "description": "Prometheus alert labels (`alertname`, `severity`, `service`, ...).",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "startsAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "RFC 3339 alert start timestamp."
+          },
+          "status": {
+            "type": "string",
+            "description": "Alert state (`firing` or `resolved`)."
+          }
+        }
+      },
+      "AlertmanagerV4Payload": {
+        "type": "object",
+        "description": "Prometheus Alertmanager v4 webhook payload.",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "alerts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AlertmanagerV4Alert"
+            },
+            "description": "Individual alerts in the group."
+          },
+          "status": {
+            "type": "string",
+            "description": "Aggregate group status (`firing` or `resolved`)."
+          },
+          "version": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Alertmanager webhook schema version (`\"4\"`)."
           }
         }
       },
@@ -2166,6 +2353,110 @@
             "type": "integer",
             "format": "int32",
             "minimum": 0
+          }
+        }
+      },
+      "TelegramChatDto": {
+        "type": "object",
+        "description": "OpenAPI schema for inbound Telegram Bot chat metadata.",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Numeric `i64` Telegram chat ID."
+          }
+        }
+      },
+      "TelegramMessageDto": {
+        "type": "object",
+        "description": "OpenAPI schema for inbound Telegram Bot message payload.",
+        "required": [
+          "chat"
+        ],
+        "properties": {
+          "chat": {
+            "$ref": "#/components/schemas/TelegramChatDto",
+            "description": "Chat descriptor."
+          },
+          "from": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TelegramUserDto",
+                "description": "Optional sender descriptor."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Text message / command string."
+          }
+        }
+      },
+      "TelegramUpdateDto": {
+        "type": "object",
+        "description": "OpenAPI schema for inbound Telegram Bot webhook update.",
+        "properties": {
+          "message": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TelegramMessageDto",
+                "description": "Optional message object."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "update_id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Telegram update ID."
+          }
+        }
+      },
+      "TelegramUserDto": {
+        "type": "object",
+        "description": "OpenAPI schema for inbound Telegram Bot user metadata.",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Numeric `i64` Telegram user ID."
+          }
+        }
+      },
+      "TelegramWebhookReplyDto": {
+        "type": "object",
+        "description": "JSON callback payload returned for authenticated Telegram commands.",
+        "required": [
+          "ok",
+          "command",
+          "reply_text"
+        ],
+        "properties": {
+          "command": {
+            "type": "string",
+            "description": "Executed command verb."
+          },
+          "ok": {
+            "type": "boolean",
+            "description": "Indicates successful command processing."
+          },
+          "reply_text": {
+            "type": "string",
+            "description": "Scrubbed callback text."
           }
         }
       },

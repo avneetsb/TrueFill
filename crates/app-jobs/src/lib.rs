@@ -193,6 +193,13 @@ pub struct JobCancelResponse {
     pub cancel_requested: bool,
 }
 
+pub mod cancel;
+pub mod checkpoint;
+pub mod dag;
+pub mod lease;
+pub mod preempt;
+pub mod reaper;
+pub mod worker;
 // FACTORY_ANCHOR:job_mods
 
 /// Lifecycle state of a background job.
