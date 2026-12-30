@@ -256,15 +256,7 @@ fn json_err(
     message: String,
     correlation_id: Option<uuid::Uuid>,
 ) -> Response {
-    (
-        status,
-        Json(ErrorBody {
-            code: code.to_string(),
-            message,
-            correlation_id,
-        }),
-    )
-        .into_response()
+    ErrorBody::new(status, code, message, correlation_id).into_response()
 }
 
 /// Derives a deterministic RFC 6238 SHA-1 TOTP validator from configured gateway secret material.

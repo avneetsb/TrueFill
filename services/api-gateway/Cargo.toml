@@ -32,9 +32,15 @@ chrono.workspace = true
 metrics-exporter-prometheus.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+sha2.workspace = true
 subtle.workspace = true
+tf-analytics = { path = "../../crates/tf-analytics" }
+tf-black76 = { path = "../../crates/tf-black76" }
+tf-brokers = { path = "../../crates/tf-brokers" }
 tf-core = { path = "../../crates/tf-core" }
+tf-lakehouse = { path = "../../crates/tf-lakehouse" }
 tf-rules = { path = "../../crates/tf-rules" }
+tf-screener = { path = "../../crates/tf-screener" }
 tokio.workspace = true
 totp-rs.workspace = true
 tower-http.workspace = true

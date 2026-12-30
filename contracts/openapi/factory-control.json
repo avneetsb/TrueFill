@@ -469,15 +469,20 @@
       },
       "ErrorBody": {
         "type": "object",
-        "description": "Standard API error payload returned across all HTTP microservices.",
+        "description": "Unified RFC 7807 + legacy superset API error envelope returned across all HTTP microservices.",
         "required": [
           "code",
-          "message"
+          "message",
+          "status",
+          "type",
+          "title",
+          "detail",
+          "retryable"
         ],
         "properties": {
           "code": {
             "type": "string",
-            "description": "Stable machine-readable error code."
+            "description": "Stable machine-readable error code (e.g. `ERR_VALIDATION_FAILED`)."
           },
           "correlation_id": {
             "type": [
@@ -485,11 +490,57 @@
               "null"
             ],
             "format": "uuid",
-            "description": "Optional correlation ID for tracing logs."
+            "description": "Optional UUID correlation ID for log correlation."
+          },
+          "detail": {
+            "type": "string",
+            "description": "Detailed explanation unconditionally passed through [`SecretScrubber`] (RFC 7807 `detail`)."
+          },
+          "fields": {
+            "type": "object",
+            "description": "Optional per-field validation failure map (field name -> scrubbed reason).",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "instance": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Request path or resource URI identifying the error occurrence (RFC 7807 `instance`)."
           },
           "message": {
             "type": "string",
-            "description": "Redacted human-readable message."
+            "description": "Scrubbed human-readable summary message (backward-compatible legacy field)."
+          },
+          "request_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "String request identifier echoed from `x-request-id`."
+          },
+          "retryable": {
+            "type": "boolean",
+            "description": "Whether retrying the exact request later may succeed."
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "description": "HTTP status code matching the response status line (RFC 7807 `status`).",
+            "minimum": 0
+          },
+          "title": {
+            "type": "string",
+            "description": "Short, human-readable problem title (RFC 7807 `title`)."
+          },
+          "type": {
+            "type": "string",
+            "description": "Stable problem-type URI (RFC 7807 `type`)."
           }
         }
       },

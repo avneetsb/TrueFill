@@ -1,12 +1,23 @@
 //! Shared Axum response envelopes, graceful error mapping, OpenAPI schemas, and health routes.
 
+/// Unified RFC 7807 `application/problem+json` error envelope and canonical error codes.
+pub mod error;
+
+pub use error::{
+    API_VERSION_HEADER, ApiError, CURRENT_API_VERSION, ERR_AUTH_FAILED, ERR_BOUNDS_VIOLATION,
+    ERR_CSRF_INVALID, ERR_DEPENDENCY_UNAVAILABLE, ERR_IDEMPOTENCY_CONFLICT, ERR_INTERNAL,
+    ERR_KILL_SWITCH_TRIPPED, ERR_NOT_FOUND, ERR_PAYLOAD_TOO_LARGE, ERR_PIN_PROTECTED,
+    ERR_RATE_LIMITED, ERR_TOTP_REQUIRED_OR_INVALID, ERR_VALIDATION_FAILED, ErrorBody,
+    PROBLEM_JSON_CONTENT_TYPE, canonical_code_for_error, status_for_error,
+};
+
 use app_config::AppConfig;
-use app_core::{AppError, AppResult};
+use app_core::AppResult;
 use app_pools::HttpClientPool;
 use app_secrets::{OpenBaoClient, hydrate_config_secrets};
 use app_telemetry::LogPoolGuard;
 use axum::{
-    Json, Router,
+    Router,
     extract::{DefaultBodyLimit, MatchedPath, Request, State},
     http::{HeaderMap, HeaderValue, StatusCode},
     middleware::{self, Next},
@@ -107,106 +118,6 @@ pub async fn bootstrap_service_config(
     let service_name = config.service_name.clone();
     let telemetry = app_telemetry::init(&service_name, &config)?;
     Ok((config, telemetry))
-}
-
-/// Standard API error payload returned across all HTTP microservices.
-#[derive(Debug, Clone, Serialize, ToSchema)]
-pub struct ErrorBody {
-    /// Stable machine-readable error code.
-    pub code: String,
-    /// Redacted human-readable message.
-    pub message: String,
-    /// Optional correlation ID for tracing logs.
-    pub correlation_id: Option<Uuid>,
-}
-
-/// Wrapper mapping [`AppError`] to an HTTP status and redacted JSON payload.
-pub struct ApiError {
-    /// Underlying application error.
-    pub inner: AppError,
-    /// Optional correlation ID.
-    pub correlation_id: Option<Uuid>,
-}
-
-impl ApiError {
-    /// Wrap an [`AppError`] without a correlation ID.
-    #[must_use]
-    pub fn new(inner: AppError) -> Self {
-        Self {
-            inner,
-            correlation_id: None,
-        }
-    }
-
-    /// Wrap an [`AppError`] with a correlation ID.
-    #[must_use]
-    pub fn with_correlation(inner: AppError, correlation_id: Uuid) -> Self {
-        Self {
-            inner,
-            correlation_id: Some(correlation_id),
-        }
-    }
-}
-
-impl From<AppError> for ApiError {
-    fn from(inner: AppError) -> Self {
-        Self::new(inner)
-    }
-}
-
-/// Map an [`AppError`] to its canonical HTTP status code.
-#[must_use]
-pub const fn status_for_error(err: &AppError) -> StatusCode {
-    match err {
-        AppError::Validation(_) => StatusCode::BAD_REQUEST,
-        AppError::Unauthorized(_) => StatusCode::UNAUTHORIZED,
-        AppError::Forbidden(_) => StatusCode::FORBIDDEN,
-        AppError::NotFound(_) => StatusCode::NOT_FOUND,
-        AppError::Conflict(_) => StatusCode::CONFLICT,
-        AppError::Unavailable(_) => StatusCode::SERVICE_UNAVAILABLE,
-        AppError::RateLimited { .. } => StatusCode::TOO_MANY_REQUESTS,
-        AppError::Upstream(_) => StatusCode::BAD_GATEWAY,
-        _ => StatusCode::INTERNAL_SERVER_ERROR,
-    }
-}
-
-impl IntoResponse for ApiError {
-    fn into_response(self) -> Response {
-        let status = status_for_error(&self.inner);
-        let retry_after = match &self.inner {
-            AppError::RateLimited {
-                retry_after_secs, ..
-            } => Some(*retry_after_secs),
-            _ => None,
-        };
-        if status.is_server_error() {
-            tracing::error!(
-                error = %self.inner,
-                code = self.inner.code(),
-                correlation_id = ?self.correlation_id,
-                "http handler returned server error"
-            );
-        } else {
-            tracing::warn!(
-                error = %self.inner,
-                code = self.inner.code(),
-                correlation_id = ?self.correlation_id,
-                "http handler returned client error"
-            );
-        }
-        let body = ErrorBody {
-            code: self.inner.code().to_string(),
-            message: self.inner.public_message(),
-            correlation_id: self.correlation_id,
-        };
-        let mut resp = (status, Json(body)).into_response();
-        if let Some(secs) = retry_after
-            && let Ok(val) = HeaderValue::from_str(&secs.max(1).to_string())
-        {
-            resp.headers_mut().insert("retry-after", val);
-        }
-        resp
-    }
 }
 
 /// Health endpoint payload.
@@ -314,7 +225,8 @@ async fn observe_middleware(
     next: Next,
 ) -> Response {
     let method = req.method().as_str().to_string();
-    let is_api_path = req.uri().path().starts_with("/api/");
+    let req_path = req.uri().path().to_string();
+    let is_api_path = req_path.starts_with("/api/");
     let route = req
         .extensions()
         .get::<MatchedPath>()
@@ -346,6 +258,23 @@ async fn observe_middleware(
     let _ = span.set_parent(parent_cx);
 
     let mut resp = next.run(req).instrument(span).await;
+    if resp.status() == StatusCode::PAYLOAD_TOO_LARGE
+        && resp
+            .headers()
+            .get(axum::http::header::CONTENT_TYPE)
+            .and_then(|v| v.to_str().ok())
+            != Some(PROBLEM_JSON_CONTENT_TYPE)
+    {
+        resp = ErrorBody::new(
+            StatusCode::PAYLOAD_TOO_LARGE,
+            ERR_PAYLOAD_TOO_LARGE,
+            "request payload exceeds 2 MiB maximum limit",
+            Uuid::parse_str(&correlation_id).ok(),
+        )
+        .with_instance(req_path)
+        .with_request_id(correlation_id.clone())
+        .into_response();
+    }
     let status = resp.status().as_u16().to_string();
     let elapsed_secs = start.elapsed().as_secs_f64();
 
@@ -369,6 +298,10 @@ async fn observe_middleware(
         resp.headers_mut().insert("x-request-id", header_val);
     }
     resp.headers_mut().insert(
+        API_VERSION_HEADER,
+        HeaderValue::from_static(CURRENT_API_VERSION),
+    );
+    resp.headers_mut().insert(
         "x-content-type-options",
         HeaderValue::from_static("nosniff"),
     );
@@ -386,6 +319,7 @@ async fn observe_middleware(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use app_core::AppError;
     use axum::{body::Body, routing::get};
     use tower::ServiceExt;
 

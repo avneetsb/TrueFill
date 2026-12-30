@@ -190,7 +190,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn prometheus_builder_configures_duration_histogram_buckets() {
+    fn build_prometheus_builder_configures_duration_histogram_buckets() {
         let builder = build_prometheus_builder().expect("builder ok");
         let recorder = builder.build_recorder();
         let handle = recorder.handle();

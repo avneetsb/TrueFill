@@ -75,17 +75,38 @@ export interface components {
             embedding: number[];
             model: string;
         };
-        /** @description Standard API error payload returned across all HTTP microservices. */
+        /** @description Unified RFC 7807 + legacy superset API error envelope returned across all HTTP microservices. */
         ErrorBody: {
-            /** @description Stable machine-readable error code. */
+            /** @description Stable machine-readable error code (e.g. `ERR_VALIDATION_FAILED`). */
             code: string;
             /**
              * Format: uuid
-             * @description Optional correlation ID for tracing logs.
+             * @description Optional UUID correlation ID for log correlation.
              */
             correlation_id?: string | null;
-            /** @description Redacted human-readable message. */
+            /** @description Detailed explanation unconditionally passed through [`SecretScrubber`] (RFC 7807 `detail`). */
+            detail: string;
+            /** @description Optional per-field validation failure map (field name -> scrubbed reason). */
+            fields?: {
+                [key: string]: string;
+            };
+            /** @description Request path or resource URI identifying the error occurrence (RFC 7807 `instance`). */
+            instance?: string | null;
+            /** @description Scrubbed human-readable summary message (backward-compatible legacy field). */
             message: string;
+            /** @description String request identifier echoed from `x-request-id`. */
+            request_id?: string | null;
+            /** @description Whether retrying the exact request later may succeed. */
+            retryable: boolean;
+            /**
+             * Format: int32
+             * @description HTTP status code matching the response status line (RFC 7807 `status`).
+             */
+            status: number;
+            /** @description Short, human-readable problem title (RFC 7807 `title`). */
+            title: string;
+            /** @description Stable problem-type URI (RFC 7807 `type`). */
+            type: string;
         };
         /** @description Health endpoint payload. */
         HealthStatus: {

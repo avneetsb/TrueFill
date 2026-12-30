@@ -36,3 +36,8 @@ fn arch_06_gateway_uses_observe_router_and_dump_openapi() {
         );
     }
 }
+
+#[test]
+fn require_observe_router_and_dump_openapi() {
+    arch_06_gateway_uses_observe_router_and_dump_openapi();
+}
