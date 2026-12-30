@@ -10,9 +10,16 @@ publish = false
 flate2.workspace = true
 prost.workspace = true
 quick-xml.workspace = true
+tf-core = { path = "../tf-core" }
+thiserror.workspace = true
 tokio-tungstenite.workspace = true
 totp-rs.workspace = true
 zip.workspace = true
+
+[dev-dependencies]
+dhat.workspace = true
+futures.workspace = true
+tokio.workspace = true
 
 [lints]
 workspace = true
