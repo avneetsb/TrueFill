@@ -27,7 +27,12 @@ if [[ -n "${STAGED}" ]]; then
         exit 1
         ;;
       .env.*)
-        if [[ "${base_name}" != ".env.example" ]]; then
+        if [[ "${f}" == "infra/.env.host-auto" ]]; then
+          if [[ -f "${f}" ]] && grep -qiE '(PASSWORD|SECRET|TOKEN|API_KEY|PRIVATE_KEY|MPIN|TOTP)=' "${f}"; then
+            echo "[PRE-COMMIT ERROR] Secret key detected inside ${f}" >&2
+            exit 1
+          fi
+        elif [[ "${base_name}" != ".env.example" ]]; then
           echo "[PRE-COMMIT ERROR] Refusing to commit secret/env file: ${f}" >&2
           exit 1
         fi

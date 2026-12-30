@@ -1,0 +1,53 @@
+# Hybrid Apple Silicon & single-host native overlay (layered over compose.yaml).
+# Binds stateful infrastructure strictly to 127.0.0.1 (zero LAN exposure) and
+# gates containerized ml-service behind `profiles: ["linux-ml-only"]`.
+services:
+  db:
+    command: ["postgres", "-c", "max_connections=150"]
+    ports:
+      - "127.0.0.1:5432:5432"
+
+  redis:
+    ports:
+      - "127.0.0.1:6379:6379"
+
+  nats:
+    ports:
+      - "127.0.0.1:4222:4222"
+      - "127.0.0.1:8222:8222"
+
+  openbao:
+    ports:
+      - "127.0.0.1:8200:8200"
+
+  egress:
+    ports:
+      - "127.0.0.1:3128:3128"
+
+  tempo:
+    ports:
+      - "127.0.0.1:3200:3200"
+      - "127.0.0.1:4318:4318"
+
+  ollama:
+    image: ollama/ollama:0.40.26
+    profiles: ["llm"]
+    ports:
+      - "127.0.0.1:11434:11434"
+
+  api-gateway:
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      EGRESS_PROXY_URL: "http://egress:3128"
+      TF_WATCHDOG_OOB_URL: "http://host.docker.internal:9199/oob-kill/trip"
+      TF_ML_SERVICE_URL: "http://host.docker.internal:3001"
+
+  ml-service:
+    profiles: ["linux-ml-only"]
+
+  ingress:
+    depends_on:
+      ml-service:
+        condition: service_healthy
+        required: false

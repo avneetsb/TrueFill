@@ -1,7 +1,7 @@
-# Dedicated Egress Forward Proxy (Envoy v1.40, Apache-2.0).
-# Application containers sit on an `internal: true` network and MUST traverse this proxy
-# for approved outbound HTTP(S) calls (HTTP_PROXY / EGRESS_PROXY_URL=http://egress:3128).
-# Supports HTTP CONNECT tunneling for HTTPS and enforces an explicit outbound allowlist.
+# Dedicated Egress Forward Proxy (Envoy v1.40.0, Apache-2.0).
+# Application containers and native P-core daemons traverse this proxy
+# (EGRESS_PROXY_URL=http://egress:3128 / TF_EGRESS_PROXY_URL) bound to the
+# operator's SEBI-whitelisted static IPv4 address. Unlisted hosts return HTTP 403.
 static_resources:
   listeners:
     - name: egress_http_proxy
@@ -23,18 +23,41 @@ static_resources:
                   virtual_hosts:
                     - name: outbound_allowlist
                       domains:
+                        # Broker 1 — Dhan (F&O segment lock)
+                        - "api.dhan.co"
+                        - "api.dhan.co:443"
+                        - "api-feed.dhan.co"
+                        - "api-feed.dhan.co:443"
+                        - "auth.dhan.co"
+                        - "auth.dhan.co:443"
+                        # Broker 2 — Zerodha (Cash EQ segment lock)
+                        - "api.kite.trade"
+                        - "api.kite.trade:443"
+                        - "ws.kite.trade"
+                        - "ws.kite.trade:443"
+                        - "kite.zerodha.com"
+                        - "kite.zerodha.com:443"
+                        # Broker 3 — Fyers (MCX commodity segment lock)
+                        - "api-t1.fyers.in"
+                        - "api-t1.fyers.in:443"
+                        - "socket.fyers.in"
+                        - "socket.fyers.in:443"
+                        - "data-socket.fyers.in"
+                        - "data-socket.fyers.in:443"
+                        # Indian Exchanges (bhavcopy, SPAN, MWPL, circulars)
+                        - "archives.nseindia.com"
+                        - "archives.nseindia.com:443"
+                        - "www.nseindia.com"
+                        - "www.nseindia.com:443"
+                        - "www.bseindia.com"
+                        - "www.bseindia.com:443"
+                        - "www.mcxindia.com"
+                        - "www.mcxindia.com:443"
+                        # Operator Alerts (C12 P0-P3)
+                        - "api.telegram.org"
+                        - "api.telegram.org:443"
                         - "ntfy.sh"
                         - "ntfy.sh:443"
-                        - "discord.com"
-                        - "discord.com:443"
-                        - "api.github.com"
-                        - "api.github.com:443"
-                        - "api.openai.com"
-                        - "api.openai.com:443"
-                        - "api.anthropic.com"
-                        - "api.anthropic.com:443"
-                        - "generativelanguage.googleapis.com"
-                        - "generativelanguage.googleapis.com:443"
                       routes:
                         - match:
                             connect_matcher: {}
@@ -47,6 +70,22 @@ static_resources:
                             prefix: "/"
                           route:
                             cluster: dynamic_forward_proxy_cluster
+                    - name: default_deny
+                      domains:
+                        - "*"
+                      routes:
+                        - match:
+                            connect_matcher: {}
+                          direct_response:
+                            status: 403
+                            body:
+                              inline_string: "egress denied: host not in TrueFill allowlist\n"
+                        - match:
+                            prefix: "/"
+                          direct_response:
+                            status: 403
+                            body:
+                              inline_string: "egress denied: host not in TrueFill allowlist\n"
                 http_filters:
                   - name: envoy.filters.http.dynamic_forward_proxy
                     typed_config:
@@ -66,7 +105,7 @@ static_resources:
         name: envoy.clusters.dynamic_forward_proxy
         typed_config:
           "@type": >-
-            type.googleapis.com/envoy.extensions.clusters.dynamic_forward_proxy.v3.ClusterConfig
+            type.googleapis.com/envoy.clusters.dynamic_forward_proxy.v3.ClusterConfig
           dns_cache_config:
             name: egress_dns_cache
             dns_lookup_family: V4_ONLY

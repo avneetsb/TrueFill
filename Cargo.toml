@@ -50,6 +50,7 @@ members = [
     "crates/tf-kernel",
     "crates/tf-tax",
     "crates/tf-chaos",
+    "crates/tf-screener",
     # FACTORY_ANCHOR:workspace_members
 ]
 
@@ -140,6 +141,7 @@ zeroize = "1.9"
 # TrueFill core pure-Rust dependencies (Pillar 4 verified)
 blake3 = "1.8.9"
 jiff = "1.1.1"
+sysinfo = "0.33"
 
 # Optional pure-Rust n-dimensional tensor / linear-algebra backend (`--features tensor` or `--features burn`;
 # avoids `burn-tensor` -> `burn-tch` -> `zip 0.6.6` and `burn-flex` -> `gemm-f16` ARM64 inline-asm issues).
