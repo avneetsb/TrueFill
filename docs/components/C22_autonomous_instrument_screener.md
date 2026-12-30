@@ -119,7 +119,7 @@ To prevent noisy score oscillations around rank `12` or `42` from thrashing WebS
 
 #### `FR-C22-06` — Single-Host Auto-Detected Runtime Profile & Concurrent-Session Guard
 C22 persists the auto-detected hardware capability record (`host_runtime_profiles`, populated by **`crates/tf-compute::host_probe`** / `tf-cli host detect`) and single-writer active session lock (`host_session_locks`) — zero multi-Mac cluster or LAN/Tailscale sync assumptions (full continuous scaling formulas, `infra/.env.host-auto`, offline `tf-cli portable export`/`import`, pluggable storage remotes, and `TF_EGRESS_PROXY_URL` live in [SUB-C22 Sections 4–5](subspecs/C22_screener_scoring_storage_and_fleet_sync_spec.md)):
-- **Automatic Unknown-Host Scaling:** Docker RAM `clamp(round(total_ram_gb * 0.22), 3 GB, 16 GB)`, `TF_OLLAMA_ENABLED = (total_ram_gb >= 64)`, `active_disk_cap_gb = floor(usable_free_disk_gb * 0.65)`, Bronze `7d` (`<= 300 GB`) / `14d` (`301–600 GB`) / `30d` (`> 600 GB`), C14 memo **`clamp(floor(usable_free_disk_gb * 0.03), 2, 16) GiB`** (`ADR-C13-05`, `~60%` smaller), active PG `< 2.5 GB` (`90d` cold offload, `C21` tax online `< 50 MB/yr`), `MetalBackend` + `Accelerate AMX` on macOS Apple Silicon vs **`CpuSimdBackend` + `faer 0.21.6`** on any unknown Linux cloud VM.
+- **Automatic Unknown-Host Scaling:** Docker RAM `clamp(round(total_ram_gb * 0.22), 3 GB, 16 GB)`, `TF_LOCAL_AI_ENGINE_MODE = auto` (probing host-native **Splash**/**oMLX** on `127.0.0.1:8000` per `ADR-C15-05`; `TF_OLLAMA_ENABLED` retained as legacy `--profile llm` fallback), `active_disk_cap_gb = floor(usable_free_disk_gb * 0.65)`, Bronze `7d` (`<= 300 GB`) / `14d` (`301–600 GB`) / `30d` (`> 600 GB`), C14 memo **`clamp(floor(usable_free_disk_gb * 0.03), 2, 16) GiB`** (`ADR-C13-05`, `~60%` smaller), active PG `< 2.5 GB` (`90d` cold offload, `C21` tax online `< 50 MB/yr`), `MetalBackend` + `Accelerate AMX` on macOS Apple Silicon vs **`CpuSimdBackend` + `faer 0.21.6`** on any unknown Linux cloud VM.
 - **Single-Host Concurrent-Session Guard (`RACE-19`):** `host_session_locks` enforces a singleton row (`lock_id = 1`) carrying monotonic `lock_epoch` (`BIGINT`) and `host_fingerprint_hash`. Before connecting live broker sockets or submitting orders, `trading-engine` verifies its local `host_fingerprint_hash` and `lock_epoch` match PostgreSQL; an accidental second-host boot trips `KILLED_FAIL_CLOSED: STALE_HOST_SESSION_LOCK` via [C19](C19_failsafe_kill_switch.md).
 
 #### `FR-C22-07` — Operator Pin / Exclude Override API & Audit Trail
@@ -553,7 +553,7 @@ CREATE TABLE host_runtime_profiles (
     active_disk_cap_gb      INTEGER NOT NULL CHECK (active_disk_cap_gb >= 32),
     docker_mem_cap_mb       INTEGER NOT NULL CHECK (docker_mem_cap_mb >= 3072),
     has_metal_gpu           BOOLEAN NOT NULL DEFAULT false,
-    ollama_enabled          BOOLEAN NOT NULL DEFAULT false,
+    ollama_enabled          BOOLEAN NOT NULL DEFAULT false, -- legacy Docker Ollama flag; host Splash/oMLX preferred per ADR-C15-05 (local_ai_engine_mode)
     is_battery_powered      BOOLEAN NOT NULL DEFAULT false,
     is_fanless_laptop       BOOLEAN NOT NULL DEFAULT false,
     thermal_duty_pct        SMALLINT NOT NULL CHECK (thermal_duty_pct BETWEEN 40 AND 100),

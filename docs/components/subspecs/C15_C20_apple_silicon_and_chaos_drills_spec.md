@@ -149,7 +149,7 @@ Sibling shaders in `crates/tf-sys-apple/shaders/`:
 `matmul_cov_amx` mirrors upper triangle to lower triangle and clamps diagonal variance `>= 1e-12` (`EC-C15-14`).
 
 **Single-Host Continuous Auto-Scaling Matrix (`crates/tf-compute::host_probe` / `tf-cli host detect` — Identical `< 36.21 µs` C09 Core & Math Accuracy on Every Host):**
-Docker RAM = `clamp(round(total_ram_gb * 0.22), 3 GB, 16 GB)` -> writes `infra/.env.host-auto` (`TF_OLLAMA_ENABLED = (total_ram_gb >= 64)`). Active disk cap = `floor(usable_free_disk_gb * 0.65)`; Bronze = `7d` (`<= 300 GB`) / `14d` (`301–600 GB`) / `30d` (`> 600 GB`); C14 memo = **`clamp(floor(usable_free_disk_gb * 0.03), 2, 16) GiB`** (`ADR-C13-05`, `~60%` smaller); active PG `< 2.5 GB` via `90d` offload (`C21` tax online `< 50 MB/yr`).
+Docker RAM = `clamp(round(total_ram_gb * 0.22), 3 GB, 16 GB)` -> writes `infra/.env.host-auto` (`TF_LOCAL_AI_ENGINE_MODE = auto`, preferring host-native **Splash**/**oMLX** on `127.0.0.1:8000` per `ADR-C15-05`; legacy `TF_OLLAMA_ENABLED` fallback for `--profile llm`). Active disk cap = `floor(usable_free_disk_gb * 0.65)`; Bronze = `7d` (`<= 300 GB`) / `14d` (`301–600 GB`) / `30d` (`> 600 GB`); C14 memo = **`clamp(floor(usable_free_disk_gb * 0.03), 2, 16) GiB`** (`ADR-C13-05`, `~60%` smaller); active PG `< 2.5 GB` via `90d` offload (`C21` tax online `< 50 MB/yr`).
 
 | Reference Host (Illustrative) | Hardware (RAM / Free Disk) | `infra/.env.host-auto` Docker RAM | Thermal Duty-Cycle & Battery Guard | Backend / VRAM Cap / Tile Size | C14 Memo Cap | Active Disk Cap, Headroom & Retention |
 |---|---|---|---|---|---|---|

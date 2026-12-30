@@ -129,6 +129,7 @@ flowchart LR
     subgraph ECORE["Efficiency Cores + Auto-Detected GPU/SIMD (QOS_CLASS_UTILITY)"]
       RES["tf-research-worker\n(com.truefill.research-worker\nC11 Lane 3 + C02/C04/C14/C17)"]
       MLS["tf-ml-service\n(com.truefill.ml-service\nforust-ml + Metal/CPU SIMD + AMX)"]
+      LAI["Host Local AI Engine (Optional, $0)\nSplash (M3+ DFlash2) or oMLX\n127.0.0.1:8000/v1 (Qwen3.6-35B-A3B)"]
     end
     NVME["Internal Disk (Auto-Scaled via infra/.env.host-auto)\n~15 GB/yr Live | ~29 GB 5yr | <=45 GB Cap (256 GB SSD)\n<25 MB Rules | 0 GB Permanent Gold | 0 Synth L5"]
     VAULT["Offline Portable Vault (Zero Peer LAN / Zero Lock-In)\nusb_vault_crypt (/Volumes/TrueFillVault)\nOptional gdrive_ultra_crypt | tf-cli portable export/import"]
@@ -143,8 +144,12 @@ flowchart LR
     EVW["truefill-event-worker\n(C11 Lanes 1-2, C08, C10, C12, C13, C21, C22)"]
     OBS["truefill-prometheus | truefill-grafana\ntruefill-tempo | truefill-alertmanager"]
     UI_C["truefill-ui (React 19 PWA)"]
-    OLL["truefill-ollama (--profile llm, optional, $0)"]
+    OLL["truefill-ollama (--profile llm, optional legacy, $0)"]
   end
+
+  RES -. "Optional HTTP :8000/v1" .-> LAI
+  EVW -. "host.docker.internal:8000/v1" .-> LAI
+  GW -. "probe/config :8000/v1" .-> LAI
 
   ING --> NVME
   NVME <--> VAULT
@@ -378,7 +383,7 @@ Rendered from the bundled [Paper UI Design Book](design/paper/README.md) (`102` 
 ## 6. Exact Mapping onto `rust-app-scaffold v1.2.3`
 
 ### 6.1 Reused Scaffold Infrastructure & 21 Foundation Crates
-- **Infra:** `truefill-db` (PostgreSQL 17 + `pgvector` + `pg_duckdb`), `truefill-redis` (Valkey 8.1), `truefill-nats` (NATS 2.15 JetStream), `truefill-openbao` (OpenBao 2.7.4), `truefill-ingress` (Caddy 2.11.9), `truefill-egress` (Envoy 1.40.0), `truefill-prometheus`/`grafana`/`tempo`/`alertmanager`, optional `truefill-ollama`.
+- **Infra:** `truefill-db` (PostgreSQL 17 + `pgvector` + `pg_duckdb`), `truefill-redis` (Valkey 8.1), `truefill-nats` (NATS 2.15 JetStream), `truefill-openbao` (OpenBao 2.7.4), `truefill-ingress` (Caddy 2.11.9), `truefill-egress` (Envoy 1.40.0), `truefill-prometheus`/`grafana`/`tempo`/`alertmanager`, host-native optional **Splash** / **oMLX** (`127.0.0.1:8000/v1`, `ADR-C15-05`), and legacy optional `truefill-ollama` (`--profile llm`).
 - **Foundation Crates:** All 21 `app-*` crates + `arch-tests` (`ARCH-01..ARCH-14`) + `xtask` reused cleanly (exact extend/wrap boundaries in [Scaffold Integration Guide](pillars/SCAFFOLD_INTEGRATION_GUIDE.md)); SeaORM 2.0 migrations **`m0007..m0024`** (`18` migrations, **`120` tables**, `+8` new tables in `m0024_tf_historical_rules_premarket_risk_and_top20_allocator.rs`) anchor cleanly after `m0001..m0006` in `crates/app-migrations/src/lib.rs`.
 
 ### 6.2 Exactly 22 TrueFill Crates (`20` `#![forbid(unsafe_code)]` + `2` Audited FFI Leaves)

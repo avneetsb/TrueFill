@@ -485,7 +485,7 @@ Add `crates/tf-compute/src/autotune.rs` running binary-search micro-benchmarks a
 
 ##### Context
 Implements `RFC-C15-01` and [C15 Section 6.3](../../components/C15_apple_silicon_compute_engine.md) VRAM/thermal safeguards driven continuously by single-host **`host_probe`** (working identically on Apple Silicon Macs **AND unknown Linux/macOS cloud VMs** — zero hardcoded Mac model matrix):
-- `MetalBackend` (macOS Apple Silicon when Metal GPU is detected): Unified Memory cap `<= 50%`, `256 MiB` tiling, auto-detected `infra/.env.host-auto` (`crates/tf-compute::host_probe` / `tf-cli host detect`, `Docker RAM = clamp(round(total_ram_gb * 0.22), 3 GB, 16 GB)`, `TF_OLLAMA_ENABLED = (total_ram_gb >= 64)`), AC-power-only + `70%` duty-cycle throttle automatically engaged when battery/fanless is detected.
+- `MetalBackend` (macOS Apple Silicon when Metal GPU is detected): Unified Memory cap `<= 50%`, `256 MiB` tiling, auto-detected `infra/.env.host-auto` (`crates/tf-compute::host_probe` / `tf-cli host detect`, `Docker RAM = clamp(round(total_ram_gb * 0.22), 3 GB, 16 GB)`, `TF_LOCAL_AI_ENGINE_MODE = auto` probing host-native **Splash**/**oMLX** per `ADR-C15-05` + `tf-p3-f10`), AC-power-only + `70%` duty-cycle throttle automatically engaged when battery/fanless is detected.
 - `CpuSimdBackend` (Linux Docker CI & unknown Linux/macOS cloud VMs without Metal): pure-Rust `faer 0.21.6` + deterministic `Philox4x32-10`, C14 memo cache `clamp(floor(usable_free_disk_gb * 0.03), 2, 16) GiB` (`2–16 GiB` w/ `90d` losing-trial trace pruning).
 
 ##### Priority
