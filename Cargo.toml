@@ -150,6 +150,7 @@ ndarray = "0.17"
 # Benchmarking & Testing
 criterion = { version = "0.8", features = ["html_reports"] }
 proptest = "1.6"
+cargo_metadata = "0.19"
 syn = { version = "2.0", features = ["full", "visit"] }
 quote = "1.0"
 
