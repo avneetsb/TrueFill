@@ -6,5 +6,26 @@ rust-version.workspace = true
 license.workspace = true
 publish = false
 
+[dependencies]
+arc-swap.workspace = true
+blake3.workspace = true
+chrono.workspace = true
+serde.workspace = true
+sha2.workspace = true
+tf-core = { path = "../tf-core" }
+thiserror.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+app-config = { path = "../app-config" }
+app-pools = { path = "../app-pools" }
+criterion.workspace = true
+sea-orm.workspace = true
+tokio.workspace = true
+
+[[bench]]
+name = "rules_snapshot_lookup"
+harness = false
+
 [lints]
 workspace = true

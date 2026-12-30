@@ -184,11 +184,15 @@ dependencies = [
  "app-webhooks",
  "axum",
  "base64 0.22.1",
+ "blake3",
  "chrono",
  "metrics-exporter-prometheus",
  "serde",
  "serde_json",
+ "tf-core",
+ "tf-rules",
  "tokio",
+ "totp-rs",
  "tower",
  "tower-http",
  "tracing",
@@ -7530,8 +7534,11 @@ version = "0.1.0"
 dependencies = [
  "faer",
  "libm",
+ "proptest",
  "rayon",
+ "serde",
  "statrs",
+ "thiserror 2.0.27",
 ]
 
 [[package]]
@@ -7657,6 +7664,21 @@ version = "0.1.0"
 [[package]]
 name = "tf-rules"
 version = "0.1.0"
+dependencies = [
+ "app-config",
+ "app-pools",
+ "arc-swap",
+ "blake3",
+ "chrono",
+ "criterion",
+ "sea-orm",
+ "serde",
+ "sha2 0.11.3",
+ "tf-core",
+ "thiserror 2.0.27",
+ "tokio",
+ "uuid",
+]
 
 [[package]]
 name = "tf-screener"

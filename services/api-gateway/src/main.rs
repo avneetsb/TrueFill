@@ -47,11 +47,12 @@ use utoipa::{IntoParams, OpenApi, ToSchema};
 use utoipa_axum::{router::OpenApiRouter, routes};
 use uuid::Uuid;
 
+mod routes;
 // FACTORY_ANCHOR:gateway_mods
 
 #[derive(Clone)]
 pub(crate) struct AppState {
-    config: Arc<AppConfig>,
+    pub(crate) config: Arc<AppConfig>,
     auth: Arc<SingleOwnerAuth>,
     pub(crate) db: DbPool,
     items: ItemRepository,
@@ -59,12 +60,13 @@ pub(crate) struct AppState {
     pub(crate) events: Arc<dyn EventPublisher>,
     http: HttpClientPool,
     notifier: Arc<dyn Notifier>,
-    audit: Arc<dyn AuditStore>,
+    pub(crate) audit: Arc<dyn AuditStore>,
     jobs: JobEngine,
     job_store: Arc<dyn app_jobs::JobStore>,
     storage: Arc<dyn BlobStore>,
     login_limiter: RateLimiter,
     pub(crate) async_pool: AsyncTaskPool,
+    pub(crate) rules: Arc<tf_rules::RulesSnapshotHandle>,
     metrics: PrometheusHandle,
 }
 
@@ -414,6 +416,15 @@ struct AuthStatusDto {
         ErrorBody,
         HealthStatus,
         DependencyStatus,
+        routes::rules::FeeEntryDto,
+        routes::rules::TaxRulesDto,
+        routes::rules::RulesAsOfDto,
+        routes::rules::AmoEligibilityDto,
+        routes::rules::ContiguousWindowDto,
+        routes::rules::SessionStateDto,
+        routes::rules::CircularImpactReportDto,
+        routes::rules::RuleOverrideReq,
+        routes::rules::RuleOverrideAckDto,
         // FACTORY_ANCHOR:gateway_openapi_schemas
     ))
 )]
@@ -438,6 +449,7 @@ fn api_router() -> OpenApiRouter<AppState> {
         .routes(routes!(list_trash_entries))
         .routes(routes!(restore_trash_entry))
         .routes(routes!(verify_inbound_webhook))
+        .merge(routes::rules::router())
     // FACTORY_ANCHOR:gateway_routes
 }
 
@@ -508,6 +520,8 @@ async fn main() -> anyhow::Result<()> {
         auth: concrete_auth.clone() as Arc<dyn AuthProvider>,
         revocation_cache: Some(Arc::clone(&cache)),
     };
+    let rules_snapshot = tf_rules::seeds::build_seeded_2021_2026_snapshot()?;
+    let rules = Arc::new(tf_rules::RulesSnapshotHandle::new(rules_snapshot));
     let state = AppState {
         config: Arc::clone(&config),
         auth: concrete_auth,
@@ -523,6 +537,7 @@ async fn main() -> anyhow::Result<()> {
         storage,
         login_limiter: RateLimiter::new(10, std::time::Duration::from_secs(60)),
         async_pool,
+        rules,
         metrics: _log_guard.metrics.clone(),
     };
 
@@ -1476,14 +1491,15 @@ mod tests {
     use metrics_exporter_prometheus::PrometheusBuilder;
     use tower::ServiceExt as _;
 
-    struct TestCtx {
-        app: Router,
-        cfg: Arc<AppConfig>,
+    pub(crate) struct TestCtx {
+        pub(crate) app: Router,
+        pub(crate) cfg: Arc<AppConfig>,
+        pub(crate) state: AppState,
         notifier: Arc<RecordingNotifier>,
         audit: Arc<InMemoryAuditStore>,
     }
 
-    fn test_app() -> TestCtx {
+    pub(crate) fn test_app() -> TestCtx {
         let mut cfg = AppConfig::for_tests();
         cfg.service_name = "api-gateway".to_string();
         cfg.webhook_signing_secret = Some(SecretString::new("whsec-gateway-router-test-key"));
@@ -1507,6 +1523,8 @@ mod tests {
             revocation_cache: Some(Arc::clone(&cache)),
         };
         let recorder = PrometheusBuilder::new().build_recorder();
+        let rules_snapshot =
+            tf_rules::seeds::build_seeded_2021_2026_snapshot().expect("seeded C10 snapshot");
         let state = AppState {
             config: Arc::clone(&cfg),
             auth: concrete_auth,
@@ -1522,17 +1540,19 @@ mod tests {
             storage: Arc::new(InMemoryBlobStore::default()),
             login_limiter: RateLimiter::new(10, std::time::Duration::from_secs(60)),
             async_pool,
+            rules: Arc::new(tf_rules::RulesSnapshotHandle::new(rules_snapshot)),
             metrics: recorder.handle(),
         };
         TestCtx {
-            app: build_app(state, auth_mw_state),
+            app: build_app(state.clone(), auth_mw_state),
             cfg,
+            state,
             notifier,
             audit,
         }
     }
 
-    async fn read_json(resp: axum::response::Response) -> serde_json::Value {
+    pub(crate) async fn read_json(resp: axum::response::Response) -> serde_json::Value {
         let bytes = to_bytes(resp.into_body(), 1024 * 1024)
             .await
             .expect("body bytes");

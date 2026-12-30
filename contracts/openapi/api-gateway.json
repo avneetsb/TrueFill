@@ -637,6 +637,310 @@
         }
       }
     },
+    "/api/v1/rules/as-of": {
+      "get": {
+        "operationId": "get_rules_as_of",
+        "parameters": [
+          {
+            "name": "exchange",
+            "in": "query",
+            "description": "Exchange (`NSE`, `BSE`, or `MCX`).",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "segment",
+            "in": "query",
+            "description": "Market segment (`EQ`, `FNO`, `COM`, or `AGRI`).",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "underlying",
+            "in": "query",
+            "description": "Canonical underlying symbol (e.g. `NIFTY`, `BANKNIFTY`, `GOLDM`).",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "expiry_series_yyyymmdd",
+            "in": "query",
+            "description": "Optional explicit expiry date (`YYYYMMDD`) for multi-lot coexistence resolution.",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "effective_ts_ns",
+            "in": "query",
+            "description": "Effective timestamp in UTC nanoseconds (defaults to current UTC timestamp).",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "knowledge_ts_ns",
+            "in": "query",
+            "description": "Knowledge timestamp in UTC nanoseconds (defaults to `effective_ts_ns`).",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Bi-temporal market rules resolved at (effective_ts_ns, knowledge_ts_ns)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RulesAsOfDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid exchange or segment",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/rules/overrides": {
+      "post": {
+        "operationId": "create_rule_override",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RuleOverrideReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Audited C10 bi-temporal rule override applied and snapshot reloaded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleOverrideAckDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing X-TOTP-Code header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Invalid X-TOTP-Code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Bi-temporal overlap rejected (SQLSTATE 23P01 parity)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Override reason shorter than minimum 12 chars or invalid range",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/rules/session": {
+      "get": {
+        "operationId": "get_rules_session",
+        "parameters": [
+          {
+            "name": "ts_ns",
+            "in": "query",
+            "description": "Timestamp in UTC nanoseconds (defaults to current UTC timestamp).",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "broker_id",
+            "in": "query",
+            "description": "Broker ID (`1=Dhan`, `2=Zerodha`, `3=Fyers`; defaults to `1`).",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "exchange",
+            "in": "query",
+            "description": "Exchange (`NSE`, `BSE`, `MCX`; defaults to `NSE`).",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "segment",
+            "in": "query",
+            "description": "Segment (`EQ`, `FNO`, `COM`, `AGRI`; defaults to `FNO`).",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "is_expiry_day",
+            "in": "query",
+            "description": "Whether this date is an exchange expiry day (tightens Dhan F&O auto-flat to `15:00 IST`).",
+            "required": false,
+            "schema": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Active per-segment Indian session phases, US-DST MCX close, AMO, and contiguous MIS window",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionStateDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid query parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/rules/upcoming": {
+      "get": {
+        "operationId": "get_rules_upcoming",
+        "parameters": [
+          {
+            "name": "now_ns",
+            "in": "query",
+            "description": "Reference timestamp in UTC nanoseconds (defaults to current UTC timestamp).",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "horizon_days",
+            "in": "query",
+            "description": "Horizon in calendar days (`1..=90`, default `7`).",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int32",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Upcoming Circular Radar (T-7d, T-3d, T-1d) impact reports",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CircularImpactReportDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/trash": {
       "get": {
         "operationId": "list_trash_entries",
@@ -825,6 +1129,34 @@
           }
         }
       },
+      "AmoEligibilityDto": {
+        "type": "object",
+        "description": "Per-broker AMO eligibility status (`FR-C10-02`).",
+        "required": [
+          "allowed",
+          "window_opens_ns",
+          "safe_cutoff_ns"
+        ],
+        "properties": {
+          "allowed": {
+            "type": "boolean"
+          },
+          "rejection_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "safe_cutoff_ns": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "window_opens_ns": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "AuditEntryDto": {
         "type": "object",
         "required": [
@@ -912,6 +1244,124 @@
           "size_bytes": {
             "type": "integer",
             "minimum": 0
+          }
+        }
+      },
+      "CircularImpactReportDto": {
+        "type": "object",
+        "description": "Upcoming circular impact report (`T-7d`, `T-3d`, `T-1d` radar).",
+        "required": [
+          "exchange",
+          "segment",
+          "underlying",
+          "milestone",
+          "effective_from_ns",
+          "new_lot_size",
+          "lot_delta_bps",
+          "requires_c18_regate",
+          "source_ref"
+        ],
+        "properties": {
+          "effective_from_ns": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "exchange": {
+            "type": "string"
+          },
+          "lot_delta_bps": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "milestone": {
+            "type": "string"
+          },
+          "new_lot_size": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "old_lot_size": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "requires_c18_regate": {
+            "type": "boolean"
+          },
+          "segment": {
+            "type": "string"
+          },
+          "source_ref": {
+            "type": "string"
+          },
+          "underlying": {
+            "type": "string"
+          }
+        }
+      },
+      "ContiguousWindowDto": {
+        "type": "object",
+        "description": "Contiguous safe intraday MIS trading window (`m0024` `contiguous_trading_windows`).",
+        "required": [
+          "trading_date_yyyymmdd",
+          "open_entry_ist_sec",
+          "last_new_entry_ist_sec",
+          "auto_flat_trigger_ist_sec",
+          "broker_cutoff_ist_sec",
+          "us_dst_active",
+          "allows_new_mis_entry",
+          "is_cas_lockout",
+          "should_auto_flat"
+        ],
+        "properties": {
+          "allows_new_mis_entry": {
+            "type": "boolean"
+          },
+          "auto_flat_trigger_ist_sec": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "broker_cutoff_ist_sec": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "cas_lockout_start_ist_sec": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "is_cas_lockout": {
+            "type": "boolean"
+          },
+          "last_new_entry_ist_sec": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "open_entry_ist_sec": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "should_auto_flat": {
+            "type": "boolean"
+          },
+          "trading_date_yyyymmdd": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "us_dst_active": {
+            "type": "boolean"
           }
         }
       },
@@ -1015,6 +1465,45 @@
           "message": {
             "type": "string",
             "description": "Redacted human-readable message."
+          }
+        }
+      },
+      "FeeEntryDto": {
+        "type": "object",
+        "description": "Statutory fee schedule row serialized with exact integer `rate_1e8`.",
+        "required": [
+          "instrument_kind",
+          "side",
+          "fee_kind",
+          "rate_1e8",
+          "gst_taxable",
+          "source_ref"
+        ],
+        "properties": {
+          "fee_kind": {
+            "type": "string"
+          },
+          "gst_taxable": {
+            "type": "boolean"
+          },
+          "instrument_kind": {
+            "type": "string"
+          },
+          "rate_1e8": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "side": {
+            "type": "string"
+          },
+          "source_ref": {
+            "type": "string"
+          },
+          "stt_exercise_base": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       },
@@ -1317,6 +1806,217 @@
           }
         }
       },
+      "RuleOverrideAckDto": {
+        "type": "object",
+        "description": "Response returned after atomically applying a C10 rule override and hot-reloading the snapshot.",
+        "required": [
+          "applied",
+          "superseded",
+          "snapshot_blake3_hex",
+          "event_subject"
+        ],
+        "properties": {
+          "applied": {
+            "type": "boolean"
+          },
+          "event_subject": {
+            "type": "string"
+          },
+          "snapshot_blake3_hex": {
+            "type": "string"
+          },
+          "superseded": {
+            "type": "boolean"
+          }
+        }
+      },
+      "RuleOverrideReq": {
+        "type": "object",
+        "description": "TOTP-gated manual C10 contract rule override request (`POST /api/v1/rules/overrides`).",
+        "required": [
+          "exchange",
+          "segment",
+          "underlying",
+          "lot_size",
+          "tick_size_1e4",
+          "strike_step_1e4",
+          "freeze_qty",
+          "expiry_weekday",
+          "is_weekly_enabled",
+          "valid_from_ns",
+          "source_circular_ref",
+          "reason"
+        ],
+        "properties": {
+          "exchange": {
+            "type": "string"
+          },
+          "expiry_series_yyyymmdd": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "expiry_weekday": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "freeze_qty": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "is_weekly_enabled": {
+            "type": "boolean"
+          },
+          "lot_size": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "reason": {
+            "type": "string",
+            "description": "Mandatory operator explanation (`>= 12` trimmed characters)."
+          },
+          "segment": {
+            "type": "string"
+          },
+          "source_circular_ref": {
+            "type": "string",
+            "description": "Official exchange circular citation."
+          },
+          "strike_step_1e4": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "supersede_existing": {
+            "type": "boolean",
+            "description": "When `true`, closes open `known_range` on conflicting active rows before inserting."
+          },
+          "tick_size_1e4": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "underlying": {
+            "type": "string"
+          },
+          "valid_from_ns": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "valid_until_ns": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          }
+        }
+      },
+      "RulesAsOfDto": {
+        "type": "object",
+        "description": "Point-in-time resolved contract, statutory fee, and tax rule payload (`GET /api/v1/rules/as-of`).",
+        "required": [
+          "exchange",
+          "segment",
+          "underlying",
+          "effective_ts_ns",
+          "knowledge_ts_ns",
+          "snapshot_blake3_hex",
+          "fee_entries"
+        ],
+        "properties": {
+          "effective_ts_ns": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "exchange": {
+            "type": "string"
+          },
+          "expiry_weekday": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "fee_entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FeeEntryDto"
+            }
+          },
+          "freeze_qty": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "is_weekly_enabled": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "knowledge_ts_ns": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "lot_size": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "segment": {
+            "type": "string"
+          },
+          "snapshot_blake3_hex": {
+            "type": "string"
+          },
+          "source_ref": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "strike_step_1e4": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "tax_rules": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TaxRulesDto"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tick_size_1e4": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "underlying": {
+            "type": "string"
+          }
+        }
+      },
       "ServiceNamesDto": {
         "type": "object",
         "required": [
@@ -1341,6 +2041,131 @@
           },
           "ui": {
             "type": "string"
+          }
+        }
+      },
+      "SessionStateDto": {
+        "type": "object",
+        "description": "All 6 exchange-segment session states + US-DST MCX close + AMO + contiguous MIS window.",
+        "required": [
+          "ts_ns",
+          "snapshot_blake3_hex",
+          "nse_eq",
+          "nse_fno",
+          "bse_eq",
+          "bse_fno",
+          "mcx_com",
+          "mcx_agri",
+          "mcx_close_ist_sec",
+          "any_live_exchange_active",
+          "is_quiet_hours",
+          "next_transition_ns",
+          "amo_eligibility",
+          "contiguous_window"
+        ],
+        "properties": {
+          "amo_eligibility": {
+            "$ref": "#/components/schemas/AmoEligibilityDto"
+          },
+          "any_live_exchange_active": {
+            "type": "boolean"
+          },
+          "bse_eq": {
+            "type": "string"
+          },
+          "bse_fno": {
+            "type": "string"
+          },
+          "contiguous_window": {
+            "$ref": "#/components/schemas/ContiguousWindowDto"
+          },
+          "is_quiet_hours": {
+            "type": "boolean"
+          },
+          "mcx_agri": {
+            "type": "string"
+          },
+          "mcx_close_ist_sec": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "mcx_com": {
+            "type": "string"
+          },
+          "next_transition_ns": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "nse_eq": {
+            "type": "string"
+          },
+          "nse_fno": {
+            "type": "string"
+          },
+          "snapshot_blake3_hex": {
+            "type": "string"
+          },
+          "ts_ns": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "TaxRulesDto": {
+        "type": "object",
+        "description": "Active Indian Income Tax rule set serialized with exact integer bps & paise.",
+        "required": [
+          "stcg_111a_rate_bps",
+          "ltcg_112a_rate_bps",
+          "ltcg_112a_exemption_paise",
+          "cg_surcharge_cap_bps",
+          "health_ed_cess_bps",
+          "sec_44ab_digital_limit_paise",
+          "sec_44ab_non_digital_limit_paise",
+          "sec_44ad_standard_limit_paise",
+          "sec_44ad_cash_lte5pct_limit_paise"
+        ],
+        "properties": {
+          "cg_surcharge_cap_bps": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "health_ed_cess_bps": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "ltcg_112a_exemption_paise": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "ltcg_112a_rate_bps": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "sec_44ab_digital_limit_paise": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "sec_44ab_non_digital_limit_paise": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "sec_44ad_cash_lte5pct_limit_paise": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "sec_44ad_standard_limit_paise": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "stcg_111a_rate_bps": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
           }
         }
       },
