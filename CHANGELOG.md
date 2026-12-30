@@ -4,6 +4,9 @@ All notable changes to **TrueFill** are documented in this file following [Keep 
 
 ## [Unreleased]
 
+### Added (Phase 0 — `tf-p0-f3` `ARCH-01..13` Fitness Suite)
+- **`crates/arch-tests/tests/` (`tf-p0-f3-t1`..`t4`):** Added all 13 executable architectural fitness tests (`kernel_determinism`, `unsafe_allowlist`, `chaos_prod_ban`, `autofactory_isolation`, `pool_enforcement`, `gateway_contracts`, `migration_safety`, `kernel_constructor`, `float_free_money`, `secret_hygiene`, `metal_precision_boundary`, `supply_chain_gate`, `c22_fleet_boundary`) with `cargo_metadata` graph auditing and negative `syn` fixture tests.
+
 ### Added (Phase 0 — `tf-p0-f3` Hybrid Infra & `tf-p0-f2-t9` `tf-screener`)
 - **`compose.native.yaml` (`tf-p0-f3-t5`):** Added hybrid Apple Silicon overlay binding stateful infra strictly to `127.0.0.1`, setting PostgreSQL `max_connections=150`, gating `ml-service` behind `profiles: ["linux-ml-only"]`, and enabling `axum` `ws` + `multipart` features in `services/api-gateway`.
 - **`infra/egress/envoy.yaml` (`tf-p0-f3-t6`):** Configured exact 15-FQDN SEBI static-IP allowlist (Dhan, Zerodha, Fyers, NSE/BSE/MCX, Telegram/ntfy) with HTTP `CONNECT` support and default-deny `403` catch-all.
