@@ -77,7 +77,7 @@ make bootstrap
 
 # 4. Optional runtime overlays & profiles
 make up-obs           # Prometheus + Grafana + Tempo + Alertmanager
-make up-llm           # Local Ollama LLM inference (--profile llm)
+make up-llm           # Legacy optional Docker Ollama LLM inference (--profile llm); host Splash/oMLX preferred (ADR-C15-05)
 make up-prod-tailnet  # Hardened production stack over private Tailscale HTTPS
 make up-prod-public   # Hardened production stack with Caddy Let's Encrypt TLS
 
@@ -99,7 +99,8 @@ make check
 | **Grafana Dashboards & Tempo Traces** | `http://127.0.0.1:8080/grafana/` | `--profile obs` |
 | **Prometheus Metrics & Rules** | `http://127.0.0.1:8080/prometheus/` | `--profile obs` |
 | **Alertmanager (Forwarding to `app-notify`)** | `http://127.0.0.1:8080/alerts/` | `--profile obs` |
-| **Local LLM Inference (Ollama)** | `http://127.0.0.1:11434/` | `--profile llm` |
+| **Host-Native Local AI (`Splash` / `oMLX`)** | `http://127.0.0.1:8000/v1` | Optional Host (`ADR-C15-05`, `$0`) |
+| **Legacy Local LLM Inference (Ollama)** | `http://127.0.0.1:11434/` | `--profile llm` |
 
 ## TrueFill Specification & Implementation Suite (106 Interlinked Docs)
 

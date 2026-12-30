@@ -4,16 +4,16 @@
 
 ---
 
-This master index catalogs **every single Architecture Decision Record (93 ADRs)** and **Request for Comments (58 RFCs)** across all 23 TrueFill components (`C01..C23`) and the Operator Command Center UI (`24` components total). Every row links directly to the owning specification containing full context, alternatives considered, quantified consequences, and graduation criteria.
+This master index catalogs **every single Architecture Decision Record (94 ADRs)** and **Request for Comments (58 RFCs)** across all 23 TrueFill components (`C01..C23`) and the Operator Command Center UI (`24` components total). Every row links directly to the owning specification containing full context, alternatives considered, quantified consequences, and graduation criteria.
 
 ## Decision Architecture Map
 
 ```mermaid
 flowchart LR
-  IDX["ADR_RFC_INDEX.md\n93 ADRs + 58 RFCs\n(100% Verified)"] --> C2A["Cluster 2A: Data, Jobs, Screener & Analytics\n(C01, C10, C13, C11, C22, C23)\n25 ADRs + 15 RFCs"]
+  IDX["ADR_RFC_INDEX.md\n94 ADRs + 58 RFCs\n(100% Verified)"] --> C2A["Cluster 2A: Data, Jobs, Screener & Analytics\n(C01, C10, C13, C11, C22, C23)\n25 ADRs + 15 RFCs"]
   IDX --> C2B["Cluster 2B: Core & Safety\n(C09, C02, C03, C16, C18, C19)\n25 ADRs + 15 RFCs"]
   IDX --> C2C["Cluster 2C: Alpha & ML\n(C04, C05, C06, C07)\n13 ADRs + 9 RFCs"]
-  IDX --> C2D["Cluster 2D: Learning & Compute\n(C08, C14, C15, C17)\n15 ADRs + 10 RFCs"]
+  IDX --> C2D["Cluster 2D: Learning & Compute\n(C08, C14, C15, C17)\n16 ADRs + 10 RFCs"]
   IDX --> C2E["Cluster 2E: Ops, Tax & UI\n(C12, C20, C21, UI)\n15 ADRs + 9 RFCs"]
 
   classDef hub fill:#dbeafe,stroke:#1d4ed8,stroke-width:2px,color:#1e3a8a
@@ -31,7 +31,7 @@ flowchart LR
 
 ---
 
-## 1. Complete ADR Registry (93 ADRs)
+## 1. Complete ADR Registry (94 ADRs)
 
 | ID | Component | Decision Title | Status |
 |---|---|---|---|
@@ -95,6 +95,7 @@ flowchart LR
 | `ADR-C15-02` | [C15 Compute](components/C15_apple_silicon_compute_engine.md) | `f32` Metal GPU Screening Paired with Mandatory `i64`/`f64` CPU Final Verification | Proposed |
 | `ADR-C15-03` | [C15 Compute](components/C15_apple_silicon_compute_engine.md) | `16_384`-Byte Page-Aligned Arrow Buffers and `128`-Byte Cache-Line SPSC Rings | Proposed |
 | `ADR-C15-04` | [C15 Compute](components/C15_apple_silicon_compute_engine.md) | Automatic Unknown-Host Hardware Detection & Continuous Scaling (`Metal` vs `CpuSimdBackend`) | Proposed |
+| `ADR-C15-05` | [C15 Compute](components/C15_apple_silicon_compute_engine.md) · [P3_f10](implementation_plan/phase3/P3_f10_host_local_ai_engines.md) | Host-Native OpenAI-Compatible Local AI Engines (`Splash` & `oMLX`) With Shared MLX Checkpoints Over Mandatory Docker Ollama | Accepted |
 | `ADR-C16-01` | [C16 Constraints](components/C16_user_constraints_policy_engine.md) | Risk-Reducing Orders Exempt From Entry Throttles | Proposed |
 | `ADR-C16-02` | [C16 Constraints](components/C16_user_constraints_policy_engine.md) | Mandatory `PolicySet` Parameter in `tf-kernel::Kernel::new()` | Proposed |
 | `ADR-C16-03` | [C16 Constraints](components/C16_user_constraints_policy_engine.md) | Pre-Compiled Flat `EffectivePolicyTable` Over Dynamic Tree Traversal | Proposed |

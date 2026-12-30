@@ -8,10 +8,10 @@
 
 | Metric | Verified Value |
 |---|---|
-| **Total Beads** | **`370`** (`1` root + `38` P0 + `102` P1 + `96` P2 + `61` P3 + `72` P4) |
+| **Total Beads** | **`375`** (`1` root + `38` P0 + `102` P1 + `96` P2 + `66` P3 + `72` P4; plus `60` Phase 5 Control Plane beads under `tf-p5`) |
 | **Epics** | `6` (`tf-root` + `tf-p0..tf-p4`) |
-| **Features** | `52` |
-| **Atomic Implementation Tasks (`< 5 min`)** | `298` |
+| **Features** | `53` |
+| **Atomic Implementation Tasks (`< 5 min`)** | `302` |
 | **Technical Feasibility Spikes (`Research: no`)** | `6` (`tf-p0-f4-s1..s6`) |
 | **Human Gate Decision Beads** | `8` (`HG-01..HG-08`) |
 | **Total Hard Blocking Edges (`blocks`)** | `837` |
@@ -25,7 +25,7 @@ flowchart LR
   ROOT["tf-root (1 Epic)"] --> P0["Phase 0: tf-p0\n38 Beads | 22 Crates | ARCH-14 | HG-01..03"]
   P0 --> P1["Phase 1: tf-p1\n102 Beads | m0007..10,21..24 | C22, C23, 4-Lane WS & 5-Yr Rules"]
   P1 --> P2["Phase 2: tf-p2\n96 Beads | m0011..13,18,20,23..24 | 20 Drills | HG-04..05"]
-  P2 --> P3["Phase 3: tf-p3\n61 Beads | m0014..17,22 | Alpha, Gauntlet & C15"]
+  P2 --> P3["Phase 3: tf-p3\n66 Beads | m0014..17,22 | Alpha, Gauntlet, C15 & Local AI"]
   P3 --> P4["Phase 4: tf-p4\n72 Beads | Closed-Loop RL, OPE, C21 Tax | HG-06..08"]
 
   classDef root fill:#f1f5f9,stroke:#334155,stroke-width:2px,color:#0f172a
@@ -516,6 +516,11 @@ Once the operator approves this documentation suite and runs Phase 0 `bd init`, 
 | `tf-p4-f11-t4` | `tf-p4-f11` | `task` | `< 5 min` | `P1` | UI, C03, C10, C16 (`ui/src/views/risk/*`, `ui/src/ | `tf-p4-f11-t1`, `tf-p4-f11-t2`, `tf-p2-f13-t6`, `tf-p2-f13-t7`, `tf-p1-f14-t6` | `tf-p4-f11-t1`, `tf-p4-f11-t2`, `tf-p2-f13-t6`, `tf-p2-f13-t7`, `tf-p1-f14-t6` | `npm --prefix ui run test -- risk_top20_rules_views` | [P4_f11_ui_exhaustive_permutations_and_no_manual_trade.md](phase4/P4_f11_ui_exhaustive_permutations_and_no_manual_trade.md) |
 | `tf-p4-f11-t5` | `tf-p4-f11` | `task` | `< 5 min` | `P1` | UI, C21, C22, C23 (`ui/src/views/analytics/*`, `ui | `tf-p4-f11-t1`, `tf-p4-f11-t2`, `tf-p4-f8-t4`, `tf-p4-f10-t9`, `tf-p1-f14-t4` | `tf-p4-f11-t1`, `tf-p4-f11-t2`, `tf-p4-f8-t4`, `tf-p4-f10-t9`, `tf-p1-f14-t4` | `npm --prefix ui run test -- analytics_exclusions_tax_views` | [P4_f11_ui_exhaustive_permutations_and_no_manual_trade.md](phase4/P4_f11_ui_exhaustive_permutations_and_no_manual_trade.md) |
 | `tf-p4-f11-t6` | `tf-p4-f11` | `task` | `< 5 min` | `P0` | UI, Design (`ui/e2e/permutations_102.spec.ts`, `ui | `tf-p4-f11-t2`, `tf-p4-f11-t3`, `tf-p4-f11-t4`, `tf-p4-f11-t5`, `tf-p4-f8-t5` | `tf-p4-f11-t2`, `tf-p4-f11-t3`, `tf-p4-f11-t4`, `tf-p4-f11-t5`, `tf-p4-f8-t5` | `npx --prefix ui playwright test e2e/permutations_102.spec.ts && make ui-check && make visual-qa` | [P4_f11_ui_exhaustive_permutations_and_no_manual_trade.md](phase4/P4_f11_ui_exhaustive_permutations_and_no_manual_trade.md) |
+| `tf-p3-f10` | `tf-p3` | `feature` | `~20 min` (`4` atomic leaves `< 5 min` each) | `P1` | `C15`, `C04`, `C08`, `C10`, `C17`, `UI` (`ADR-C15-05`) | `tf-p3-f2` | none | `cargo test -p app-llm -p app-config -p tf-lakehouse -p tf-compute -p api-gateway && make contracts && make ui-check` | [P3_f10_host_local_ai_engines.md](phase3/P3_f10_host_local_ai_engines.md) |
+| `tf-p3-f10-t1` | `tf-p3-f10` | `task` | `< 5 min` | `P1` | `C15` (`crates/app-llm`, `crates/app-config`) | none | none | `cargo test -p app-llm && cargo test -p app-config` | [P3_f10_host_local_ai_engines.md](phase3/P3_f10_host_local_ai_engines.md) |
+| `tf-p3-f10-t2` | `tf-p3-f10` | `task` | `< 5 min` | `P1` | `C15`, `C13` (`host_probe`, `compose.native.yaml`) | `tf-p3-f10-t1` | none | `cargo test -p tf-lakehouse host_probe && cargo test -p tf-compute host_probe && docker compose -f compose.yaml -f compose.native.yaml config --quiet` | [P3_f10_host_local_ai_engines.md](phase3/P3_f10_host_local_ai_engines.md) |
+| `tf-p3-f10-t3` | `tf-p3-f10` | `task` | `< 5 min` | `P1` | `C15`, `C04`, `C08`, `C10` (`api-gateway`, workers) | `tf-p3-f10-t2` | none | `cargo test -p api-gateway ai_engine && make contracts` | [P3_f10_host_local_ai_engines.md](phase3/P3_f10_host_local_ai_engines.md) |
+| `tf-p3-f10-t4` | `tf-p3-f10` | `task` | `< 5 min` | `P1` | `UI` (`ui/src/views/`, Paper `14.1`, `14.10`, `09.7`) | `tf-p3-f10-t3` | none | `npm --prefix ui run test -- --run LocalAiEngine && make ui-check` | [P3_f10_host_local_ai_engines.md](phase3/P3_f10_host_local_ai_engines.md) |
 
 ## 5. Navigation
 

@@ -397,6 +397,17 @@ services:
       EGRESS_PROXY_URL: "http://egress:3128"
       TF_WATCHDOG_OOB_URL: "http://host.docker.internal:9199/oob-kill/trip"
       TF_ML_SERVICE_URL: "http://host.docker.internal:3001"
+      LLM_PROVIDER: "${LLM_PROVIDER:-openai_compatible}"
+      LLM_BASE_URL: "${LLM_BASE_URL:-http://host.docker.internal:8000/v1}"
+      LLM_MODEL: "${LLM_MODEL:-mlx-community/Qwen3.6-35B-A3B-6bit}"
+  event-worker:
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      EGRESS_PROXY_URL: "http://egress:3128"
+      LLM_PROVIDER: "${LLM_PROVIDER:-openai_compatible}"
+      LLM_BASE_URL: "${LLM_BASE_URL:-http://host.docker.internal:8000/v1}"
+      LLM_MODEL: "${LLM_MODEL:-mlx-community/Qwen3.6-35B-A3B-6bit}"
   ml-service:
     profiles: ["linux-ml-only"]
 ```
@@ -413,6 +424,8 @@ TrueFill makes **zero assumptions about the operator's hardware** — no hardcod
 | **`TF_BRONZE_RETENTION_DAYS`** | Disk-tiered **`7d` / `14d` / `30d`** | `7d`–`14d` (auto-scaled) | `30d` (auto-scaled) |
 | **`TF_COMPUTE_BACKEND`** | `MetalBackend` (Apple Silicon) vs `CpuSimdBackend` (unknown Linux VM) | `metal` | `cpu_simd` |
 | **`TF_AC_ONLY_LANE3`** | `true` when host reports a battery; `false` on desktop/VM | `true` (auto-pauses Lane 3 on battery) | `false` |
+| **`TF_LOCAL_AI_ENGINE_MODE`** | `auto` -> probe `Splash` (`127.0.0.1:8000`) -> `oMLX` (`127.0.0.1:8000`) -> optional legacy Ollama (`:11434`) -> `off`; never blocks startup | `off` / `omlx` (`mlx-community/Qwen3.5-9B-Instruct-4bit` on `16–35 GB`) | `off` or operator-configured `openai_compatible` URL |
+| **`LLM_PROVIDER` / `LLM_BASE_URL` / `LLM_MODEL`** | Populated when a host-native OpenAI-compatible engine (`Splash` / `oMLX`) passes `/v1/models` probe (`ADR-C15-05`); rewrites `127.0.0.1` -> `host.docker.internal` for Docker workers | Empty (`off`) unless host engine detected | Empty (`off`) unless remote/host engine configured (`128 GB` ref: `mlx-community/Qwen3.6-35B-A3B-6bit`) |
 
 > [!TIP]
 > Portable backup stays completely host-agnostic via **`usb_vault_crypt`** (`/Volumes/TrueFillVault`, `tf-cli portable export/import`) plus optional Tier-1 `gdrive_ultra_crypt` (`tf-cli archive migrate-off-gdrive`, zero lock-in).
@@ -432,7 +445,7 @@ All external traffic from TrueFill (both containers via `EGRESS_PROXY_URL=http:/
 
 > **Broker Pruning (`ADR-C01-04`):** `AngelOne` and `Upstox` are intentionally pruned from the Envoy allowlist, `crates/tf-brokers` feature flags (`broker-{dhan,zerodha,fyers}`), and active runtime with zero quality loss.
 
-**Envoy Hardening Contract (`truefill-egress`):** Listens on `:3128` (`EGRESS_PROXY_URL=http://egress:3128`; `compose.native.yaml` binds `"127.0.0.1:3128:3128"`). Enables HTTP `CONNECT` upgrade support with `connect_matcher` covering **both** `host` and `host:443` forms for every allowlisted FQDN. Every `reqwest` client (via `app-pools`, including `app_pools::validate_external_url_with_proxy`) configures `.no_proxy(...)` for internal Compose DNS names (`truefill-db`, `truefill-redis`, `truefill-nats`, `truefill-openbao`, `truefill-api-gateway`, `truefill-event-worker`, `truefill-ml-service`, `truefill-tempo`, `truefill-prometheus`, `truefill-ollama`) so intra-cluster traffic never loops through Envoy. Container healthcheck probes Envoy's admin port via bash `/dev/tcp/127.0.0.1/9901` HTTP/1.1 (`GET /ready`) without bundling `curl`.
+**Envoy Hardening Contract (`truefill-egress`):** Listens on `:3128` (`EGRESS_PROXY_URL=http://egress:3128`; `compose.native.yaml` binds `"127.0.0.1:3128:3128"`). Enables HTTP `CONNECT` upgrade support with `connect_matcher` covering **both** `host` and `host:443` forms for every allowlisted FQDN. Every `reqwest` client (via `app-pools`, including `app_pools::validate_external_url_with_proxy`) configures `.no_proxy(...)` for internal Compose DNS names (`truefill-db`, `truefill-redis`, `truefill-nats`, `truefill-openbao`, `truefill-api-gateway`, `truefill-event-worker`, `truefill-ml-service`, `truefill-tempo`, `truefill-prometheus`, `truefill-ollama`) **plus `host.docker.internal` / `127.0.0.1` / `localhost`** so intra-cluster and host-native loopback AI traffic (`Splash` / `oMLX`) never loops through Envoy. Container healthcheck probes Envoy's admin port via bash `/dev/tcp/127.0.0.1/9901` HTTP/1.1 (`GET /ready`) without bundling `curl`.
 
 ### 5.3 Exact Caddy `infra/ingress/Caddyfile` Routes & `truefill-ui` Nginx Contract
 
@@ -521,7 +534,7 @@ Caddy (`caddy:2.11.9-alpine`) is **exclusively** `truefill-ingress` — listenin
 | 13 | `app-auth` | **Reuse As-Is** | `argon2 0.5` session auth + RFC 6238 TOTP (`totp-rs 6.0.0`) confirmation gate for C16, C18, C19 re-arm, and C21 FY lock. |
 | 14 | `app-storage` | **Reuse As-Is** | Used by [C13](../components/C13_medallion_data_pipeline.md) for cold backup tiering and `rclone crypt` encrypted offsite archives. |
 | 15 | `app-notify` | **Extend In-Place (C12)** | Add compile-time `RedactedText` 8-class scrubber, P0 direct-fire bypass, failover chain, and authenticated 2-way Telegram per [C12](../components/C12_notification_alerting_engine.md). |
-| 16 | `app-llm` | **Reuse As-Is** | Optional local Ollama (`--profile llm`, `$0` default) client for C04 strategy hypothesis prompts and C08 hallucination-checked post-mortems. |
+| 16 | `app-llm` | **Extend In-Place (`tf-p3-f10-t1`)** | Keyless loopback `openai_compatible` client for host-native `Splash` / `oMLX` engines (primary `$0` path, `ADR-C15-05`) with deterministic `<think>`/`reasoning_content` stripping, `GET /v1/models` probe, legacy Ollama (`--profile llm`) fallback, and pure-Rust offline mode (`off`). Used by C04 hypotheses, C08 grounded post-mortems, and C10 circular-rule parsing. |
 | 17 | `app-io` | **Reuse As-Is** | RFC 4180 CSV / JSON / NDJSON streaming exporters used by C21 8-file CA pack and C08 journal export. |
 | 18 | `app-audit` | **Reuse As-Is** | Immutable append-only audit log for every C16 policy change, C18 cert mint/revoke, C19 kill/re-arm, and C21 FY lock. |
 | 19 | `app-webhooks` | **Reuse As-Is** | `hmac 0.13` + `sha2 0.11` + `subtle 2.6` constant-time signature & `±30 s` replay window verification for C02 TradingView/Chartink alerts. |

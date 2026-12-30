@@ -530,6 +530,9 @@ pub struct JournalTradeTagsDto {
 | `GET` | `/api/v1/registry/memo/stats` | `SESSION` | Used GiB vs active auto-detected host cap (**`2–16 GiB`** C14 memo cap scaled by free disk), hit ratio %, active layer counts, last LRU eviction, optional `storage_summary` (`total_gb_yr: 20`, `silver_gb_yr`, `gold_gb_yr`, `tier_b_aged_partitions`, `c14_memo_cap_gib`) | `RL_READ_FAST` |
 | `GET` | `/api/v1/system/compute/status` | `SESSION` | `BackendCapabilities`, CPU-vs-Metal crossovers, live VRAM vs `50%` cap, `MemoryPressureLevel`, last parity run | `RL_READ_FAST` |
 | `POST` | `/api/v1/system/compute/self-test` | `CSRF` | `{ re_autotune: bool }` -> runs 5-kernel CPU-vs-Metal parity check (`<= 1e-5`) & refreshes Valkey auto-tune | `RL_READ_HEAVY` |
+| `GET` | `/api/v1/system/ai-engine` | `SESSION` | Active `LocalAiEngineConfigDto` (`mode`, `provider`, `base_url`, `effective_container_url`, `model`, `recommended_model`, `status`, `discovered_models[]`, `last_probe_at`, `ac_only_guardrail`, `strip_thinking_tags`) — zero secrets (`ADR-C15-05`) | `RL_READ_FAST` |
+| `POST` | `/api/v1/system/ai-engine/probe` | `CSRF` | `{ base_url?: string }` -> probes loopback `/v1/models` (`Splash` / `oMLX` / custom OpenAI-compatible; rejects non-loopback unless explicitly enabled), returns latency ms, model list, & detected engine family | `RL_READ_HEAVY` |
+| `PUT` | `/api/v1/system/ai-engine` | `CSRF` | `{ mode: "auto"\|"splash"\|"omlx"\|"custom_openai"\|"ollama_legacy"\|"off", base_url?, model?, ac_only_guardrail?, strip_thinking_tags? }` -> validates bounds, persists host runtime profile, & hot-reloads non-hot-path LLM client (`C04`/`C08`/`C10`) | `RL_MUTATE_STD` |
 
 ### 3.16 User Constraints ([C16](../components/C16_user_constraints_policy_engine.md)) & Autonomous Alpha Loop ([C17](../components/C17_autonomous_alpha_loop.md))
 | Method | Exact Path | Auth / TOTP Tier | Key Request / Query & Response DTO | Rate Class |
@@ -1002,7 +1005,7 @@ Every single one of the `102` Paper screens across all `16` pages (`64` baseline
 | **09 Lifecycle Matrix & Governance** | `6` (`09.1–09.6`) | `/api/v1/governance/{matrix,dossiers,deployments/transition,migrations}`, `/api/v1/rules/contiguous-windows`, `/api/v1/risk/premarket-plan`, `/api/v1/chaos/scorecards` |
 | **10 Indian ITR Tax Desk (C21)** | `6` (`10.1–10.6`) | `/api/v1/tax/fy/{fy}/{summary,import-csv,reconcile-diff,tlh-radar,expenses,lock,export-pack}`, `/api/v1/rules/history` |
 | **11 Autonomous Screener (C22)** | `6` (`11.1–11.6`) | `/api/v1/screener/{universe,scores,run,pin,exclude,tier-budgets,excluded,fno-history}`, `/api/v1/brokers/ws-lanes{,/rebalance}` |
-| **12 Host Runtime & Portable Vault** | `6` (`12.1–12.6`) | `/api/v1/host/*`, `/api/v1/storage/*`, `/api/v1/analytics/coverage-5yr`, `/api/v1/chaos/scorecards` |
+| **12 Host Runtime & Portable Vault** | `6` (`12.1–12.6`) + live Paper `14.10` | `/api/v1/host/*`, `/api/v1/system/ai-engine{,/probe}`, `/api/v1/storage/*`, `/api/v1/analytics/coverage-5yr`, `/api/v1/chaos/scorecards` |
 | **13 Data Analytics & Readiness (C23)** | `6` (`13.1–13.6`) | `/api/v1/analytics/{coverage/*,coverage-5yr,gaps,option-chain-health,readiness,feed-quality,storage-health,export-report,ws-lanes,ws-lane-health}` |
 | **14 Safety Modals & Error States** | `4` (`14.1–14.4`) | `/oob-kill/trip`, `/api/v1/kill/rearm/{preflight,confirm}`, `/api/v1/risk/{premarket-plan,rate-limits}`, `/api/v1/oms/incidents`, `/api/v1/rl/rollback/{policy_id}` |
 | **15 Mobile App & Tablet Layouts** | `8` (`15.1–15.8`) | `/ws/v1/stream`, `/api/v1/conviction/top20`, `/api/v1/risk/premarket-plan`, `/api/v1/journal/periods/{period}`, `/api/v1/oms/{mode}/approvals` (governance only) |

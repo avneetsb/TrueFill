@@ -27,7 +27,7 @@ flowchart TD
 | [02 — Secret Rotation & OpenBao Unseal](02-secret-rotation-and-openbao-unseal.md) | Prod OpenBao Raft+TLS init/unseal, internal CA rotation, Argon2id password/API key/session revocation |
 | [03 — Zero-Downtime Upgrade & Rollback](03-zero-downtime-upgrade-and-rollback.md) | Migration checks, signed multi-arch GHCR pulls, Cosign/SLSA verification, `:rollback` & Git/DB undo |
 | [04 — Incident Triage & Stuck Jobs](04-incident-triage-and-stuck-jobs.md) | Factory Studio Doctor & Incidents, stuck/failed jobs, DLQ spikes, zero-SPOF fallback alerting |
-| [05 — Adding a Feature with Local LLMs](05-adding-a-feature-with-local-llms.md) | Visual Field Builder, `specs/*.yaml`, Ollama `qwen3:30b-a3b`, `agent-loop.sh` v3, 20-tool MCP v2, evals |
+| [05 — Adding a Feature with Local LLMs](05-adding-a-feature-with-local-llms.md) | Host-native **Splash** / **oMLX** (`mlx-community/Qwen3.6-35B-A3B-6bit`, `ADR-C15-05`), legacy Ollama, `specs/*.yaml`, `agent-loop.sh` v3, evals |
 | [06 — Multi-App Host & Remote Access](06-multi-app-host-and-remote-access.md) | Cloning isolated personal apps, port allocation, Tailscale HTTPS vs Caddy Let's Encrypt, RAM/PG budgeting |
 
 See also [Production Operations](../PRODUCTION_OPS.md) and [Troubleshooting](../TROUBLESHOOTING.md).

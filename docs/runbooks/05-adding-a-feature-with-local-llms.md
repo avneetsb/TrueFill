@@ -1,6 +1,6 @@
 # 05 — Adding a Feature with Local or Low-Cost LLMs
 
-Ship full-stack features reliably using `qwen3:30b-a3b` locally (`--profile llm`) or low-cost cloud models (Claude Haiku, Gemini Hydrogen, ChatGPT Luna) without fighting context overflow or drift.
+Ship full-stack features reliably using host-native OpenAI-compatible Apple Silicon engines (**Splash** or **oMLX** serving `mlx-community/Qwen3.6-35B-A3B-6bit`, `ADR-C15-05`), optional legacy Ollama (`--profile llm`), or low-cost cloud models without fighting context overflow or drift.
 
 ## 1. Choose Your Spec Path
 
@@ -12,6 +12,20 @@ Ship full-stack features reliably using `qwen3:30b-a3b` locally (`--profile llm`
   ```
 
 ## 2. Start an Optional Local LLM (Zero API Cost)
+
+Preferred host-native Apple Silicon path (no Docker virtualization overhead, shared MLX weights):
+
+```bash
+# Splash (M3+ fastest, DFlash2 speculative decoding)
+splash serve --model mlx-community/Qwen3.6-35B-A3B-6bit
+
+# Or oMLX (all Apple Silicon Macs, tiered RAM/SSD KV cache)
+omlx serve --model-dir ~/models --port 8000
+```
+
+Configure TrueFill with `LLM_PROVIDER=splash` (or `omlx`), `LLM_BASE_URL=http://127.0.0.1:8000/v1`, `LLM_MODEL=mlx-community/Qwen3.6-35B-A3B-6bit` (`LLM_STRIP_THINKING=true`, `LLM_STRICT_JSON_SCHEMA=true`; Dockerized services bridge via `host.docker.internal:8000/v1`).
+
+Legacy Docker Ollama fallback (`--profile llm`):
 
 ```bash
 make up-llm

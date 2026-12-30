@@ -2,6 +2,8 @@
 
 This folder ships the complete, plain-English **TrueFill Operator Command Center** UI designs directly inside the repository so every full-page scrollable screen, permutation, edge case, empty/loading/error state, popup, hidden drawer, collapsed rail, interaction state, animation storyboard, component, token, and printable PDF stays versioned alongside the specs and code (`ADR-UI-04`, `ADR-UI-05`, `ADR-UI-06`).
 
+> **Live Paper File Sync Notice (`2026-12-31`, 187 Screens Across Pages `00`–`19`):** The bundled offline PNG/JSX snapshot below covers the `102`-screen baseline export. The live Paper design file **`TrueFill — Operator Command Center`** now contains **187 hierarchical screens across 20 pages (`00`–`19`)**, including the Phase 5 Control Plane pages plus newly added **`14.10 · This Machine — Local AI Engine (Splash / oMLX)`** and refreshed **`14.1 · This Machine — Full Page (Single Host)`** / **`09.7 · AI — Pause Discovery, Budgets & Reset`** (`ADR-C15-05`, `tf-p3-f10`). Full repo export of all 187 PNG/JSX files is tracked in **`tf-p5-f5-t02`**.
+
 > **Back to documentation:** [TrueFill Master Hub](../../README.md) · [UI Operator Command Center Spec](../../components/UI_operator_command_center.md)
 
 ---

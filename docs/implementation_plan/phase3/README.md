@@ -1,6 +1,6 @@
 # TrueFill Phase 3 — Research, Discovery, Decision Ledger, Apple Silicon Compute (`tf-p3`)
 
-[Implementation Plans](../README.md) | [Bead Dependency Ledger](../BEAD_DEPENDENCY_LEDGER.md) | [Master TrueFill Wiki](../../README.md) | [C15 + C14 Child Plan](P3_f1_f2_c15_apple_silicon.md) | [C04 + C07 + C08 + UI v3 Child Plan](P3_f4_f5_c04_strategy_and_c07_position.md) | [Backtest Hardening & Autotuner (`f9`)](P3_f9_backtest_hardening_and_compute_autotuner.md)
+[Implementation Plans](../README.md) | [Bead Dependency Ledger](../BEAD_DEPENDENCY_LEDGER.md) | [Master TrueFill Wiki](../../README.md) | [C15 + C14 Child Plan](P3_f1_f2_c15_apple_silicon.md) | [C04 + C07 + C08 + UI v3 Child Plan](P3_f4_f5_c04_strategy_and_c07_position.md) | [Backtest Hardening & Autotuner (`f9`)](P3_f9_backtest_hardening_and_compute_autotuner.md) | [Host Local AI Engines (`f10`)](P3_f10_host_local_ai_engines.md)
 
 ---
 
@@ -15,7 +15,8 @@ Phase 3 delivers TrueFill's quantitative research speed layer, honest multiple-t
 | [P3_f4_f5_c04_strategy_and_c07_position.md](P3_f4_f5_c04_strategy_and_c07_position.md) | `tf-p3-f4`, `tf-p3-f5` | `11` (`6 + 5`) | [C04](../../components/C04_automated_strategy_discovery.md) (`m0014`), [C07](../../components/C07_position_management.md) (`m0015`) |
 | [P3_f6_f7_f8_c08_ledger_and_ui3.md](P3_f6_f7_f8_c08_ledger_and_ui3.md) | `tf-p3-f6`, `tf-p3-f7`, `tf-p3-f8` | `18` (`6 + 7 + 5`) | [C08](../../components/C08_decision_ledger_post_exit_rl.md) (`m0016`, `m0022` rollups/counterfactuals/RL snapshots), [UI v3](../../components/UI_operator_command_center.md) (Views 6–7) |
 | [P3_f9_backtest_hardening_and_compute_autotuner.md](P3_f9_backtest_hardening_and_compute_autotuner.md) | `tf-p3-f9` | `6` | [C04](../../components/C04_automated_strategy_discovery.md), [C09](../../components/C09_unified_deterministic_kernel.md), [C15](../../components/C15_apple_silicon_compute_engine.md) (shared features, 6-pillar gauntlet, stress matrix, Loop 1, 2s autotuner, multi-shard P-core) |
-| **Total Phase 3** | **`9` features (`tf-p3-f1..f9`)** | **`51` atomic leaves** | **`61` total beads (`1` epic + `9` features + `51` leaves)** |
+| [P3_f10_host_local_ai_engines.md](P3_f10_host_local_ai_engines.md) | `tf-p3-f10` | `4` | [C15](../../components/C15_apple_silicon_compute_engine.md), [C04](../../components/C04_automated_strategy_discovery.md), [C08](../../components/C08_decision_ledger_post_exit_rl.md), [C10](../../components/C10_bitemporal_market_rules_ledger.md), [C17](../../components/C17_autonomous_alpha_loop.md), [UI](../../components/UI_operator_command_center.md) (host-native Splash/oMLX OpenAI-compatible, `Qwen3.6-35B-A3B-6bit`, Paper `14.10` / `09.7`) |
+| **Total Phase 3** | **`10` features (`tf-p3-f1..f10`)** | **`55` atomic leaves** | **`66` total beads (`1` epic + `10` features + `55` leaves)** |
 
 ---
 
@@ -35,6 +36,7 @@ flowchart TB
   F7["tf-p3-f7: C08 Counterfactual RL & Rollups\n(7 leaves | +5m..Expiry, Timing, RL Snapshots, /journal/*)"]
   F8["tf-p3-f8: UI v3 Research Views\n(5 leaves | Strategy Lab, 7D Matrix, Replay, Analytics)"]
   F9["tf-p3-f9: Backtest Hardening & Autotuner\n(6 leaves | Shared Features, 6-Pillar, Loop 1, P-Core)"]
+  F10["tf-p3-f10: Host Local AI Engines\n(4 leaves | Splash/oMLX, Qwen3.6-35B, Paper 14.10)"]
   P4["Phase 4 Epic (tf-p4)\n(C05 ML, C06 Regime, C17, C21, UI v4)"]
 
   P2 --> F1
@@ -51,10 +53,12 @@ flowchart TB
   F4 --> F8
   F7 --> F8
   F2 & F3 & F4 --> F9
+  F2 & F4 --> F10
   F5 --> P4
   F7 --> P4
   F8 --> P4
   F9 --> P4
+  F10 --> P4
 
   classDef ext fill:#f1f5f9,stroke:#334155,stroke-width:1.5px,color:#0f172a
   classDef c15 fill:#e0f2fe,stroke:#0369a1,stroke-width:2px,color:#0c4a6e
@@ -100,6 +104,7 @@ All eight numeric gates below must pass with recorded CI evidence before opening
 | **G3-6: `pgvector` HNSW SLA** | Top-20 cosine similarity query finishes in `< 50 ms` p99 at `1_000_000` rows (`ef_search = 64`, `>= 95%` recall@20). | `tf-p3-f6-t5` |
 | **G3-7: Postgres Outage Durability** | `60 s` Postgres outage during `500` live/paper trades drops `0` executed trades, emits `0` duplicates on NVMe spill WAL replay, and never stalls C09. | `tf-p3-f6-t4`, `tf-p3-f6-t6` |
 | **G3-8: House-Money Safety** | `50_000`-path C07 `proptest` proves worst-case combined stop loss `<= 1.0R` after costs; `allow_averaging_down = false` rejects `100%` of losing-position adds. | `tf-p3-f5-t2`, `tf-p3-f5-t5` |
+| **G3-9: Host Local AI & Fallback** | `app-llm` discovers `/v1/models` on keyless loopback Splash/oMLX (`http://127.0.0.1:8000/v1`), strips `<think>…</think>` blocks before JSON parsing, bridges Dockerized workers via `host.docker.internal`, passes `make contracts` + `make ui-check` matching Paper `14.1` / `14.10` / `09.7`, and degrades cleanly to pure Rust when offline. | `tf-p3-f10-t1..t4` |
 
 ---
 
@@ -110,7 +115,7 @@ All eight numeric gates below must pass with recorded CI evidence before opening
 - **Bead ID:** `tf-p3`
 - **Parent:** `tf-root`
 - **Type:** `epic`
-- **Estimated Effort:** `~255 min (9 features, 51 atomic leaves)`
+- **Estimated Effort:** `~275 min (10 features, 55 atomic leaves)`
 - **Research Completed:** `yes`
 - **Owning Component(s):** [C15](../../components/C15_apple_silicon_compute_engine.md), [C14](../../components/C14_permutation_search_registry.md), [C04](../../components/C04_automated_strategy_discovery.md) ([Sub-Spec](../../components/subspecs/C04_causal_features_ir_and_gauntlet_math.md)), [C07](../../components/C07_position_management.md), [C08](../../components/C08_decision_ledger_post_exit_rl.md), [UI v3](../../components/UI_operator_command_center.md)
 
@@ -156,6 +161,7 @@ Aligned with [DEVELOPMENT_LIFECYCLE.md](../../DEVELOPMENT_LIFECYCLE.md) Phase 3,
 ##### Activity Log
 - `2026-12-27`: Epic `tf-p3` created in recursive Beads implementation plan (`8` features, `41` atomic leaves).
 - `2026-12-29`: Extended `tf-p3-f7` (`t5..t7`) and `tf-p3-f8` (`t5`) consuming `m0022` C08 rollup/timing/RL tables, and added `tf-p3-f9` ([`P3_f9_backtest_hardening_and_compute_autotuner.md`](P3_f9_backtest_hardening_and_compute_autotuner.md), `6` leaves), bringing Phase 3 to `9` features / `51` atomic leaves / `61` total beads.
+- `2026-12-31`: Added `tf-p3-f10` ([`P3_f10_host_local_ai_engines.md`](P3_f10_host_local_ai_engines.md), `4` leaves) for host-native OpenAI-compatible **Splash** and **oMLX** local AI engines (`ADR-C15-05`, shared `mlx-community/Qwen3.6-35B-A3B-6bit` checkpoint, live Paper `14.1`/`14.10`/`09.7`), bringing Phase 3 to `10` features / `55` atomic leaves / `66` total beads.
 
 ##### Decisions
 - Pure-Rust ML/GPU stack (`objc2 0.6`, `objc2-metal 0.3.2`, `block2 0.6`, `candle-core 0.11.1`, `candle-nn 0.11.1`, `faer 0.21.6`, `accelerate-src 0.3.2`, `rtrb 0.3.1`, `ciborium 0.2.2` with explicit `cmp_value_rfc8949` bytewise map key sort / optional `cbor2 1.0.6`, `statrs 0.19.1`, `rand_chacha 0.10.1`, `blake3 1.8.9`, `arrow 60.1.0`, `parquet 60.3.0`, `datafusion 56.0.0`); `burn-tch`, `burn-flex`, `gemm-f16`, `ort`, and `pyo3` remain banned.
@@ -170,4 +176,5 @@ Aligned with [DEVELOPMENT_LIFECYCLE.md](../../DEVELOPMENT_LIFECYCLE.md) Phase 3,
 - **Child Plan 1:** [P3_f1_f2_c15_apple_silicon.md](P3_f1_f2_c15_apple_silicon.md) (`tf-p3-f1..f3`, `16` leaves)
 - **Child Plan 2:** [P3_f4_f5_c04_strategy_and_c07_position.md](P3_f4_f5_c04_strategy_and_c07_position.md) (`tf-p3-f4..f8`, `25` leaves)
 - **Child Plan 3:** [P3_f9_backtest_hardening_and_compute_autotuner.md](P3_f9_backtest_hardening_and_compute_autotuner.md) (`tf-p3-f9`, `6` leaves)
+- **Child Plan 4:** [P3_f10_host_local_ai_engines.md](P3_f10_host_local_ai_engines.md) (`tf-p3-f10`, `4` leaves)
 - **Master Wiki Root:** [README.md](../../README.md) | [DEVELOPMENT_LIFECYCLE.md](../../DEVELOPMENT_LIFECYCLE.md)
