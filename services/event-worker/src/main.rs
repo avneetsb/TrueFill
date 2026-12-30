@@ -21,6 +21,7 @@ use std::sync::Arc;
 use std::time::Duration;
 use tokio::net::TcpListener;
 
+mod c08;
 mod dags;
 mod jobs;
 
@@ -458,6 +459,34 @@ async fn ensure_system_jobs(db: &DbPool, jobs: &JobEngine) {
             payload: serde_json::json!({}),
             max_attempts: 3,
         },
+        JobSpec {
+            name: "c08-post-exit-counterfactual-replay".to_string(),
+            kind: c08::post_exit_dag::JOB_C08_POST_EXIT_REPLAY.to_string(),
+            schedule: JobSchedule::Interval { seconds: 3_600 },
+            payload: serde_json::json!({}),
+            max_attempts: 3,
+        },
+        JobSpec {
+            name: "c08-rl-parquet-export".to_string(),
+            kind: c08::rl_and_postmortem_jobs::JOB_C08_RL_PARQUET_EXPORT.to_string(),
+            schedule: JobSchedule::Interval { seconds: 86_400 },
+            payload: serde_json::json!({}),
+            max_attempts: 3,
+        },
+        JobSpec {
+            name: "c08-grounded-postmortem".to_string(),
+            kind: c08::rl_and_postmortem_jobs::JOB_C08_GROUNDED_POSTMORTEM.to_string(),
+            schedule: JobSchedule::Interval { seconds: 86_400 },
+            payload: serde_json::json!({}),
+            max_attempts: 3,
+        },
+        JobSpec {
+            name: "c08-journal-period-rollups".to_string(),
+            kind: c08::rollup_dag::JOB_C08_JOURNAL_ROLLUPS.to_string(),
+            schedule: JobSchedule::Interval { seconds: 86_400 },
+            payload: serde_json::json!({}),
+            max_attempts: 3,
+        },
         // FACTORY_ANCHOR:worker_scheduled_jobs
     ];
     let tx = match db.conn().begin().await {
@@ -608,6 +637,12 @@ async fn main() -> anyhow::Result<()> {
     job_registry.register(Arc::new(
         dags::loop1_calibrator::Loop1SimCalibratorDagHandler,
     ));
+    job_registry.register(Arc::new(c08::post_exit_dag::C08PostExitDagHandler));
+    job_registry.register(Arc::new(c08::rl_and_postmortem_jobs::C08RlPackJobHandler));
+    job_registry.register(Arc::new(
+        c08::rl_and_postmortem_jobs::C08PostMortemJobHandler,
+    ));
+    job_registry.register(Arc::new(c08::rollup_dag::C08JournalRollupDagHandler));
     job_registry.register(Arc::new(
         jobs::hist_backfill::HistBackfillJobHandler::default(),
     ));
@@ -795,6 +830,8 @@ async fn main() -> anyhow::Result<()> {
         }
     });
 
+    let c08_consumer =
+        c08::ledger_consumer::C08LedgerConsumer::new(Arc::clone(&cache), Arc::clone(&event_pub));
     let mut messages = consumer.messages().await?;
     tracing::info!(
         stream = %config.nats_stream_name,
@@ -813,6 +850,22 @@ async fn main() -> anyhow::Result<()> {
             maybe_msg = messages.next() => {
                 match maybe_msg {
                     Some(Ok(msg)) => {
+                        if msg.subject.starts_with("tf.ledger.events")
+                            && let Ok(ev) = serde_json::from_slice::<tf_ledger::ingestion::ring_emitter::LedgerPersistEvent>(&msg.payload)
+                        {
+                            match c08_consumer.process_event(ev).await {
+                                Ok(outcome) => {
+                                    tracing::debug!(?outcome, subject = %msg.subject, "processed C08 ledger event");
+                                    let _ = msg.ack().await;
+                                    continue;
+                                }
+                                Err(err) => {
+                                    tracing::warn!(error = %err, subject = %msg.subject, "C08 ledger consumer transient error; nacking");
+                                    let _ = msg.ack_with(app_pools::async_nats::jetstream::AckKind::Nak(Some(Duration::from_secs(5)))).await;
+                                    continue;
+                                }
+                            }
+                        }
                         let parsed = serde_json::from_slice::<EventEnvelope<serde_json::Value>>(&msg.payload);
                         let row = match parsed {
                             Ok(env) => TelemetryRow {

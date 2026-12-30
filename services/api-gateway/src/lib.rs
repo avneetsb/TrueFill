@@ -64,6 +64,14 @@ pub mod strategies;
 #[path = "routes/positions.rs"]
 pub mod positions;
 
+/// C08 Decision Ledger replay, HNSW similarity, post-mortem, tagging, and export routes (`tf-p3-f6-t5`, `tf-p3-f7-t4`).
+#[path = "routes/ledger.rs"]
+pub mod ledger;
+
+/// C08 Trade Journal rollups, calendar heatmap, timing counterfactuals & comparison routes (`tf-p3-f7-t7`).
+#[path = "routes/journal.rs"]
+pub mod journal;
+
 static TEST_SHM_SEQ: AtomicU64 = AtomicU64::new(1);
 
 /// Lightweight state composing Phase 2 sub-routers for integration tests.
@@ -89,6 +97,22 @@ pub struct Phase2GatewayState {
     pub strategies: strategies::StrategiesGatewayState,
     /// C07 managed position tranches & attribution state.
     pub positions: positions::PositionsGatewayState,
+    /// C08 decision ledger replay & similarity state.
+    pub ledger: ledger::LedgerGatewayState,
+    /// C08 trade journal rollups & comparison state.
+    pub journal: journal::JournalGatewayState,
+}
+
+impl FromRef<Phase2GatewayState> for ledger::LedgerGatewayState {
+    fn from_ref(input: &Phase2GatewayState) -> Self {
+        input.ledger.clone()
+    }
+}
+
+impl FromRef<Phase2GatewayState> for journal::JournalGatewayState {
+    fn from_ref(input: &Phase2GatewayState) -> Self {
+        input.journal.clone()
+    }
 }
 
 impl FromRef<Phase2GatewayState> for strategies::StrategiesGatewayState {
@@ -241,6 +265,9 @@ pub fn build_phase2_test_gateway() -> Result<Phase2TestGateway, String> {
     );
     let strategies_state = strategies::StrategiesGatewayState::new(Arc::clone(&audit_dyn));
     let positions_state = positions::PositionsGatewayState::new();
+    let ledger_state = ledger::LedgerGatewayState::new(Arc::clone(&audit_dyn));
+    let journal_state =
+        journal::JournalGatewayState::new(Arc::clone(&audit_dyn), Arc::clone(&event_pub));
     let oob_kill_state = oob_kill::OobKillGatewayState::new(
         Arc::clone(&config),
         Arc::clone(&cache),
@@ -267,6 +294,8 @@ pub fn build_phase2_test_gateway() -> Result<Phase2TestGateway, String> {
         registry: registry_state,
         strategies: strategies_state,
         positions: positions_state,
+        ledger: ledger_state,
+        journal: journal_state,
     };
 
     let auth_provider = Arc::new(SingleOwnerAuth::from_config(&config));
@@ -286,6 +315,8 @@ pub fn build_phase2_test_gateway() -> Result<Phase2TestGateway, String> {
         .merge(registry::router::<Phase2GatewayState>())
         .merge(strategies::router::<Phase2GatewayState>())
         .merge(positions::router::<Phase2GatewayState>())
+        .merge(ledger::router::<Phase2GatewayState>())
+        .merge(journal::router::<Phase2GatewayState>())
         .split_for_parts();
 
     let app = app_http::observe_router(

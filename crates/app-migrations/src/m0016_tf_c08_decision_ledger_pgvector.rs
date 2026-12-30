@@ -2,16 +2,8 @@
 
 use sea_orm_migration::prelude::*;
 
-#[derive(DeriveMigrationName)]
-pub struct Migration;
-
-#[async_trait::async_trait]
-impl MigrationTrait for Migration {
-    async fn up(&self, manager: &SchemaManager) -> Result<(), DbErr> {
-        manager
-            .get_connection()
-            .execute_unprepared(
-                r#"
+/// DDL statement creating m0016 C08 monthly-partitioned ledger tables and local HNSW indexes.
+pub const M0016_UP_SQL: &str = r#"
 DO $$
 DECLARE
     has_vec BOOLEAN := EXISTS (SELECT 1 FROM pg_available_extensions WHERE name = 'vector');
@@ -212,8 +204,17 @@ CREATE TABLE IF NOT EXISTS post_exit_outcomes (
     PRIMARY KEY (decision_id, horizon),
     FOREIGN KEY (decision_id, decision_month) REFERENCES decision_ledger(decision_id, signal_month)
 );
-                "#,
-            )
+"#;
+
+#[derive(DeriveMigrationName)]
+pub struct Migration;
+
+#[async_trait::async_trait]
+impl MigrationTrait for Migration {
+    async fn up(&self, manager: &SchemaManager) -> Result<(), DbErr> {
+        manager
+            .get_connection()
+            .execute_unprepared(M0016_UP_SQL)
             .await?;
         Ok(())
     }
@@ -221,14 +222,55 @@ CREATE TABLE IF NOT EXISTS post_exit_outcomes (
     async fn down(&self, manager: &SchemaManager) -> Result<(), DbErr> {
         manager
             .get_connection()
-            .execute_unprepared(
-                r#"
+            .execute_unprepared(M0016_DOWN_SQL)
+            .await?;
+        Ok(())
+    }
+}
+
+/// Reversible down DDL dropping m0016 child tables before partitioned parents.
+pub const M0016_DOWN_SQL: &str = r#"
 DROP TABLE IF EXISTS post_exit_outcomes;
 DROP TABLE IF EXISTS trade_actions CASCADE;
 DROP TABLE IF EXISTS decision_ledger CASCADE;
-                "#,
-            )
-            .await?;
-        Ok(())
+"#;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn m0016_partitions_and_hnsw() {
+        for required in [
+            "CREATE EXTENSION IF NOT EXISTS vector",
+            "CREATE TABLE IF NOT EXISTS decision_ledger",
+            "PARTITION BY RANGE (signal_month)",
+            "setup_embedding         vector(64) NOT NULL",
+            "chk_live_cert_present",
+            "chk_waterfall_exact_zero",
+            "CREATE TABLE IF NOT EXISTS trade_actions",
+            "PARTITION BY RANGE (action_month)",
+            "decision_ledger_default PARTITION OF decision_ledger DEFAULT",
+            "trade_actions_default PARTITION OF trade_actions DEFAULT",
+            "USING hnsw (setup_embedding vector_cosine_ops) WITH (m = 16, ef_construction = 64)",
+            "idx_decision_ledger_skip_coalesce",
+            "CREATE TABLE IF NOT EXISTS post_exit_outcomes",
+        ] {
+            assert!(
+                M0016_UP_SQL.contains(required),
+                "m0016 UP SQL missing required clause: {required}"
+            );
+        }
+
+        let peo_pos = M0016_DOWN_SQL
+            .find("DROP TABLE IF EXISTS post_exit_outcomes")
+            .unwrap_or(usize::MAX);
+        let ta_pos = M0016_DOWN_SQL
+            .find("DROP TABLE IF EXISTS trade_actions")
+            .unwrap_or(usize::MAX);
+        let dl_pos = M0016_DOWN_SQL
+            .find("DROP TABLE IF EXISTS decision_ledger")
+            .unwrap_or(usize::MAX);
+        assert!(peo_pos < ta_pos && ta_pos < dl_pos);
     }
 }

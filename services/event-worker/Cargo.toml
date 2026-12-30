@@ -16,6 +16,7 @@ app-db.workspace = true
 app-events.workspace = true
 app-http.workspace = true
 app-jobs.workspace = true
+app-llm.workspace = true
 app-notify.workspace = true
 app-pools.workspace = true
 app-secrets.workspace = true
@@ -26,11 +27,13 @@ chrono.workspace = true
 futures.workspace = true
 metrics.workspace = true
 sea-orm.workspace = true
+serde.workspace = true
 serde_json.workspace = true
 tf-analytics = { path = "../../crates/tf-analytics" }
 tf-brokers = { path = "../../crates/tf-brokers" }
 tf-core = { path = "../../crates/tf-core" }
 tf-lakehouse = { path = "../../crates/tf-lakehouse" }
+tf-ledger = { path = "../../crates/tf-ledger" }
 tf-oms = { path = "../../crates/tf-oms" }
 tf-rms = { path = "../../crates/tf-rms" }
 tf-rules = { path = "../../crates/tf-rules" }
