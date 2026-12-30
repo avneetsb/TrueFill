@@ -39,6 +39,7 @@ import { DecisionReplay } from "@/views/DecisionReplay";
 import { JobsPipeline } from "@/views/JobsPipeline";
 import { L5OptionChain } from "@/views/L5OptionChain";
 import { LifecycleMatrixView } from "@/views/LifecycleMatrixView";
+import { ActiveLocalAiCallout, LocalAiEnginePanel } from "@/views/LocalAiEnginePanel";
 import { RmsPolicyView } from "@/views/RmsPolicyView";
 import { ScreenerUniverse } from "@/views/ScreenerUniverse";
 import { StrategyLab } from "@/views/StrategyLab";
@@ -486,7 +487,10 @@ export function App() {
               <HardDrive className="h-4 w-4" /> Storage
             </TabsTrigger>
             <TabsTrigger value="ml">
-              <Brain className="h-4 w-4" /> ML Flows
+              <Brain className="h-4 w-4" /> AI &amp; Market Mood
+            </TabsTrigger>
+            <TabsTrigger value="local-ai">
+              <Brain className="h-4 w-4" /> Local AI Engine
             </TabsTrigger>
             <TabsTrigger value="api">
               <FileCode2 className="h-4 w-4" /> API &amp; Metrics
@@ -639,6 +643,11 @@ export function App() {
           </TabsContent>
 
           <TabsContent value="ml" className="space-y-6">
+            <ActiveLocalAiCallout
+              preset="splash"
+              model="mlx-community/Qwen3.6-35B-A3B-6bit"
+              reachable={false}
+            />
             <Card>
               <CardHeader>
                 <CardTitle>Embeddings &amp; Cosine Similarity</CardTitle>
@@ -704,6 +713,10 @@ export function App() {
                 )}
               </CardContent>
             </Card>
+          </TabsContent>
+
+          <TabsContent value="local-ai">
+            <LocalAiEnginePanel onNotify={notify} />
           </TabsContent>
 
           <TabsContent value="api" className="space-y-6">

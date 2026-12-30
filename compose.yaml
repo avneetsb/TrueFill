@@ -218,6 +218,13 @@ services:
       PROJECT_NAME: ${PROJECT_NAME:-truefill}
       SERVICE_NAME: ${API_GATEWAY_NAME:-api-gateway}
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      LLM_PROVIDER: ${LLM_PROVIDER:-disabled}
+      LLM_BASE_URL: ${LLM_BASE_URL:-http://host.docker.internal:8000/v1}
+      LLM_MODEL: ${LLM_MODEL:-mlx-community/Qwen3.6-35B-A3B-6bit}
+      LLM_STRIP_THINKING: ${LLM_STRIP_THINKING:-true}
+      LLM_STRICT_JSON_SCHEMA: ${LLM_STRICT_JSON_SCHEMA:-true}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
       - blobs_data:/data/blobs
     stop_grace_period: 30s
@@ -264,6 +271,13 @@ services:
       PROJECT_NAME: ${PROJECT_NAME:-truefill}
       SERVICE_NAME: ${EVENT_WORKER_NAME:-event-worker}
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      LLM_PROVIDER: ${LLM_PROVIDER:-disabled}
+      LLM_BASE_URL: ${LLM_BASE_URL:-http://host.docker.internal:8000/v1}
+      LLM_MODEL: ${LLM_MODEL:-mlx-community/Qwen3.6-35B-A3B-6bit}
+      LLM_STRIP_THINKING: ${LLM_STRIP_THINKING:-true}
+      LLM_STRICT_JSON_SCHEMA: ${LLM_STRICT_JSON_SCHEMA:-true}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     stop_grace_period: 30s
     security_opt:
       - no-new-privileges:true

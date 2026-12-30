@@ -18,6 +18,7 @@ app-events.workspace = true
 app-http.workspace = true
 app-io.workspace = true
 app-jobs.workspace = true
+app-llm.workspace = true
 app-notify.workspace = true
 app-pools.workspace = true
 app-resilience.workspace = true

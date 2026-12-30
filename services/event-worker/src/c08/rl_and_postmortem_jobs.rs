@@ -1,8 +1,11 @@
 //! C08 Gold Offline-RL Parquet Exporter & Grounded Post-Mortem C11 Lane 2 Jobs
 //! (`tf-p3-f7-t2`, `tf-p3-f7-t3`).
 
+use std::sync::Arc;
+
 use app_core::AppResult;
 use app_jobs::{JobContext, JobHandler};
+use app_llm::LlmClient;
 use async_trait::async_trait;
 use tf_ledger::postmortem::{PostMortemFactsJson, VerifiedTradeFact, generate_grounded_postmortem};
 use uuid::Uuid;
@@ -49,8 +52,18 @@ impl JobHandler for C08RlPackJobHandler {
 
 /// Lane 2 job producing grounded daily (`16:00`/`00:15 IST`) and weekly (`Sat 09:00 IST`)
 /// post-mortems with deterministic Rust fallback whenever local AI is disabled/unreachable.
-#[derive(Debug, Default)]
-pub struct C08PostMortemJobHandler;
+#[derive(Default)]
+pub struct C08PostMortemJobHandler {
+    llm: Option<Arc<dyn LlmClient>>,
+}
+
+impl C08PostMortemJobHandler {
+    /// Construct handler wired to an optional host-native `app-llm` client (`Splash`/`oMLX`/`Ollama`).
+    #[must_use]
+    pub fn new(llm: Option<Arc<dyn LlmClient>>) -> Self {
+        Self { llm }
+    }
+}
 
 #[async_trait]
 impl JobHandler for C08PostMortemJobHandler {
@@ -90,7 +103,7 @@ impl JobHandler for C08PostMortemJobHandler {
                 exit_regret_paise: 5_000,
             }],
         };
-        let artifact = generate_grounded_postmortem(None, facts).await;
+        let artifact = generate_grounded_postmortem(self.llm.as_deref(), facts).await;
         ctx.report_progress(100, "c08 grounded post-mortem generated")
             .await?;
         Ok(serde_json::json!({

@@ -3392,6 +3392,107 @@
         }
       }
     },
+    "/api/v1/system/ai-engine": {
+      "get": {
+        "tags": [
+          "system"
+        ],
+        "summary": "`GET /api/v1/system/ai-engine`",
+        "operationId": "get_ai_engine_config",
+        "responses": {
+          "200": {
+            "description": "Current host-native Local AI Engine configuration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocalAiEngineConfigDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "system"
+        ],
+        "summary": "`PUT /api/v1/system/ai-engine`",
+        "operationId": "put_ai_engine_config",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateAiEngineReqDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Updated local AI engine settings (audited)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocalAiEngineConfigDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid preset or non-loopback endpoint rejected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/system/ai-engine/probe": {
+      "post": {
+        "tags": [
+          "system"
+        ],
+        "summary": "`POST /api/v1/system/ai-engine/probe`",
+        "operationId": "post_probe_ai_engine",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProbeAiEngineReqDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "SSRF-safe local /v1/models reachability and latency probe",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProbeAiEngineRespDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Rejected non-loopback host or invalid URL",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/system/compute/self-test": {
       "post": {
         "tags": [
@@ -5977,6 +6078,29 @@
           }
         }
       },
+      "GuardrailedAiJobDto": {
+        "type": "object",
+        "description": "Guardrailed off-market job status row shown on Paper `14.10`.",
+        "required": [
+          "job_name",
+          "guardrail",
+          "pure_rust_fallback"
+        ],
+        "properties": {
+          "guardrail": {
+            "type": "string",
+            "description": "Verification guardrail protecting downstream systems."
+          },
+          "job_name": {
+            "type": "string",
+            "description": "Plain-English job title (zero spec jargon)."
+          },
+          "pure_rust_fallback": {
+            "type": "string",
+            "description": "Pure-Rust fallback behavior when local AI is stopped or on battery."
+          }
+        }
+      },
       "HealthStatus": {
         "type": "object",
         "description": "Health endpoint payload.",
@@ -6821,6 +6945,65 @@
           "status": {
             "type": "string",
             "description": "Export completion status (`READY`)."
+          }
+        }
+      },
+      "LocalAiEngineConfigDto": {
+        "type": "object",
+        "description": "Response payload for `GET /api/v1/system/ai-engine` and `PUT /api/v1/system/ai-engine`.",
+        "required": [
+          "preset",
+          "base_url",
+          "model",
+          "strip_thinking",
+          "strict_json_schema",
+          "pure_rust_fallback_active",
+          "live_order_access",
+          "recommended_tiers",
+          "guardrailed_jobs"
+        ],
+        "properties": {
+          "base_url": {
+            "type": "string",
+            "description": "Normalized local/host-gateway endpoint URL."
+          },
+          "guardrailed_jobs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GuardrailedAiJobDto"
+            },
+            "description": "Off-market guardrailed jobs consuming optional local AI."
+          },
+          "live_order_access": {
+            "type": "boolean",
+            "description": "Always `false` — LLM endpoints NEVER place orders or read live broker credentials."
+          },
+          "model": {
+            "type": "string",
+            "description": "Selected model identifier."
+          },
+          "preset": {
+            "type": "string",
+            "description": "Active engine preset (`splash`, `omlx`, `openai_compatible`, `ollama`, `disabled`)."
+          },
+          "pure_rust_fallback_active": {
+            "type": "boolean",
+            "description": "True when pure-Rust deterministic fallback stays permanently armed."
+          },
+          "recommended_tiers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecommendedMlxTierDto"
+            },
+            "description": "Hardware-tiered shared MLX checkpoint recommendations."
+          },
+          "strict_json_schema": {
+            "type": "boolean",
+            "description": "Enforce strict JSON Schema structured outputs."
+          },
+          "strip_thinking": {
+            "type": "boolean",
+            "description": "Strip `<think>...</think>` blocks deterministically prior to JSON Schema parsing."
           }
         }
       },
@@ -8036,6 +8219,69 @@
           }
         }
       },
+      "ProbeAiEngineReqDto": {
+        "type": "object",
+        "description": "Request payload for `POST /api/v1/system/ai-engine/probe`.",
+        "properties": {
+          "base_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Optional loopback/host-gateway base URL override."
+          },
+          "preset": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Optional preset override (`splash`, `omlx`, `openai_compatible`, `ollama`, `disabled`)."
+          }
+        }
+      },
+      "ProbeAiEngineRespDto": {
+        "type": "object",
+        "description": "Response payload for `POST /api/v1/system/ai-engine/probe`.",
+        "required": [
+          "reachable",
+          "probed_url",
+          "latency_ms",
+          "loaded_models",
+          "detail",
+          "pure_rust_fallback_ready"
+        ],
+        "properties": {
+          "detail": {
+            "type": "string",
+            "description": "Plain-English status detail."
+          },
+          "latency_ms": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Measured round-trip latency (`ms`).",
+            "minimum": 0
+          },
+          "loaded_models": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Model IDs returned by `/v1/models`."
+          },
+          "probed_url": {
+            "type": "string",
+            "description": "Normalized endpoint that was probed."
+          },
+          "pure_rust_fallback_ready": {
+            "type": "boolean",
+            "description": "Always true — pure-Rust deterministic fallback remains ready regardless of probe result."
+          },
+          "reachable": {
+            "type": "boolean",
+            "description": "True iff `/v1/models` (or `/api/tags`) responded HTTP 200 cleanly."
+          }
+        }
+      },
       "PromotionDossierDto": {
         "type": "object",
         "description": "Compiled promotion dossier DTO (`POST /api/v1/governance/dossiers`).",
@@ -8330,6 +8576,34 @@
           "fyers_plan_tier": {
             "type": "string",
             "description": "Target Fyers subscription tier (`STANDARD` or `PRIME`)."
+          }
+        }
+      },
+      "RecommendedMlxTierDto": {
+        "type": "object",
+        "description": "Hardware-tiered shared MLX checkpoint recommendation row (`ADR-C15-05`).",
+        "required": [
+          "ram_tier",
+          "checkpoint_id",
+          "approx_ram",
+          "engine_note"
+        ],
+        "properties": {
+          "approx_ram": {
+            "type": "string",
+            "description": "Approximate unified memory footprint."
+          },
+          "checkpoint_id": {
+            "type": "string",
+            "description": "Shared HuggingFace MLX checkpoint ID reused by both Splash & oMLX."
+          },
+          "engine_note": {
+            "type": "string",
+            "description": "Recommended host engine & optional Splash drafter note."
+          },
+          "ram_tier": {
+            "type": "string",
+            "description": "Host RAM tier label (`>= 64 GB`, `36-63 GB`, `16-35 GB`)."
           }
         }
       },
@@ -10574,6 +10848,35 @@
             "format": "date-time"
           },
           "snapshot": {}
+        }
+      },
+      "UpdateAiEngineReqDto": {
+        "type": "object",
+        "description": "Request payload for `PUT /api/v1/system/ai-engine`.",
+        "required": [
+          "preset"
+        ],
+        "properties": {
+          "base_url": {
+            "type": "string",
+            "description": "Loopback/host-gateway base URL (ignored when `preset == \"disabled\"`)."
+          },
+          "model": {
+            "type": "string",
+            "description": "Target model identifier."
+          },
+          "preset": {
+            "type": "string",
+            "description": "Engine preset (`splash`, `omlx`, `openai_compatible`, `ollama`, `disabled`)."
+          },
+          "strict_json_schema": {
+            "type": "boolean",
+            "description": "Require strict JSON Schema outputs."
+          },
+          "strip_thinking": {
+            "type": "boolean",
+            "description": "Deterministically strip `<think>...</think>` reasoning blocks before JSON parsing."
+          }
         }
       },
       "UpdateDecisionTagsReqDto": {

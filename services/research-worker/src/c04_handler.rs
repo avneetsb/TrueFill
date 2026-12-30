@@ -13,11 +13,13 @@ use std::sync::Arc;
 use app_cache::{CacheStore, SingleFlightGroup, single_flight_get_or_load_json};
 use app_core::{AppError, AppResult};
 use app_jobs::{JobContext, JobHandler};
-use app_llm::{ChatMessage, LlmClient, LlmRequest};
+use app_llm::{ChatMessage, LlmClient, LlmRequest, strip_thinking_blocks};
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 use tf_core::{Paise, StrategyCapitalSpec};
-use tf_lakehouse::host_probe::{HostHardwareSnapshot, HostRuntimeBudget, compute_host_budget};
+use tf_lakehouse::host_probe::{
+    HostHardwareSnapshot, HostRuntimeBudget, LocalAiEngineMode, compute_host_budget,
+};
 use tf_oms::broker_lock::MAX_CANDIDATE_IDEAS_PER_BROKER;
 use tf_screener::dag::ActiveUniverseSnapshot;
 use tf_strategy::evolution::genetic::{EvolutionConfig, seed_population};
@@ -174,8 +176,9 @@ impl C04DiscoveryCampaignHandler {
         Ok((cache_key, computed))
     }
 
-    /// Attempt `$0` local Ollama hypothesis synthesis with up to `max_repair_retries = 2`.
-    /// Returns `Ok(None)` when Ollama is disabled, unreachable, or fails repair so evolution continues.
+    /// Attempt `$0` local AI (`Splash` / `oMLX` / `Ollama`) hypothesis synthesis with up to `max_repair_retries = 2`.
+    /// Strips hybrid-thinking `<think>...</think>` blocks prior to `StrategyIr` parsing and returns `None`
+    /// whenever the engine is disabled, unreachable, or fails repair so pure evolutionary search continues.
     async fn try_llm_copilot_candidate(
         &self,
         admitted: &[FeatureId],
@@ -183,7 +186,7 @@ impl C04DiscoveryCampaignHandler {
         budget: &HostRuntimeBudget,
     ) -> Option<StrategyIr> {
         let client = self.llm.as_ref()?;
-        if !budget.ollama_enabled {
+        if matches!(budget.local_ai_mode, LocalAiEngineMode::Disabled) {
             return None;
         }
         let mut prompt = build_initial_prompt(admitted, payoff, "TRENDING_LOW_VOL");
@@ -195,11 +198,12 @@ impl C04DiscoveryCampaignHandler {
             let Ok(resp) = client.chat(req).await else {
                 tracing::warn!(
                     provider = client.provider_name(),
-                    "optional Ollama co-pilot unreachable; falling back to pure evolutionary search"
+                    "optional local AI co-pilot unreachable; falling back to pure evolutionary search"
                 );
                 return None;
             };
-            match parse_and_validate_llm_reply(&resp.content) {
+            let cleaned = strip_thinking_blocks(&resp.content);
+            match parse_and_validate_llm_reply(&cleaned) {
                 Ok(ir) => return Some(ir),
                 Err(err) => {
                     prompt = build_repair_prompt(&prompt, &err.to_string());

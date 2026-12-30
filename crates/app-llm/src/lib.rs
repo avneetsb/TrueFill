@@ -17,6 +17,117 @@ use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::Mutex;
 
+/// Default loopback OpenAI-compatible base URL for host-native Splash and oMLX engines.
+pub const DEFAULT_HOST_OPENAI_BASE_URL: &str = "http://127.0.0.1:8000/v1";
+/// Primary shared MLX checkpoint for `>= 64 GB` Apple Silicon hosts (`ADR-C15-05`).
+pub const DEFAULT_HOST_MLX_MODEL: &str = "mlx-community/Qwen3.6-35B-A3B-6bit";
+/// Optional Splash DFlash2 speculative drafter for `Qwen3.6-35B-A3B`.
+pub const DEFAULT_SPLASH_DRAFTER_MODEL: &str = "incoai/Qwen3.6-35B-A3B-DFlash2";
+
+/// Supported local and OpenAI-compatible LLM engine presets (`ADR-C15-05`, `tf-p3-f10-t1`).
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum LlmEnginePreset {
+    /// Host-native Apple Silicon Splash (`M3+` custom Metal kernels + DFlash2).
+    Splash,
+    /// Host-native Apple Silicon oMLX (continuous batching + tiered RAM/SSD KV cache).
+    Omlx,
+    /// Generic OpenAI-compatible HTTP endpoint (`vLLM`, `llama.cpp`, LM Studio, etc.).
+    OpenAiCompatible,
+    /// Optional Docker or local Ollama server (`--profile llm`).
+    Ollama,
+    /// Local AI disabled — 100% pure-Rust deterministic fallback active.
+    Disabled,
+    /// In-memory test double.
+    Memory,
+}
+
+impl LlmEnginePreset {
+    /// Parse a case-insensitive preset identifier.
+    #[must_use]
+    pub fn from_provider_str(raw: &str) -> Option<Self> {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "splash" => Some(Self::Splash),
+            "omlx" => Some(Self::Omlx),
+            "openai" | "openai_compatible" => Some(Self::OpenAiCompatible),
+            "ollama" => Some(Self::Ollama),
+            "disabled" | "off" => Some(Self::Disabled),
+            "memory" | "noop" => Some(Self::Memory),
+            _ => None,
+        }
+    }
+
+    /// Canonical lowercase string matching `LLM_PROVIDER`.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Splash => "splash",
+            Self::Omlx => "omlx",
+            Self::OpenAiCompatible => "openai_compatible",
+            Self::Ollama => "ollama",
+            Self::Disabled => "disabled",
+            Self::Memory => "memory",
+        }
+    }
+}
+
+/// Health and model-discovery probe outcome returned by [`LlmClient::probe_health`].
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct LlmProbeStatus {
+    /// True when the engine responded cleanly to `/models` (or `/api/tags`).
+    pub reachable: bool,
+    /// Measured probe latency in milliseconds.
+    pub latency_ms: u32,
+    /// Model IDs currently advertised by the engine.
+    pub loaded_models: Vec<String>,
+    /// Human-readable status detail.
+    pub detail: String,
+}
+
+/// Deterministically strip `<think>...</think>` blocks emitted by hybrid-thinking
+/// `Qwen3.5`/`Qwen3.6` models before strict JSON Schema parsing (`ADR-C15-05`).
+#[must_use]
+pub fn strip_thinking_blocks(raw: &str) -> String {
+    let mut out = String::with_capacity(raw.len());
+    let lower = raw.to_ascii_lowercase();
+    let mut cursor = 0_usize;
+    while cursor < raw.len() {
+        let Some(rel_start) = lower[cursor..].find("<think>") else {
+            out.push_str(&raw[cursor..]);
+            break;
+        };
+        let start = cursor + rel_start;
+        out.push_str(&raw[cursor..start]);
+        let after_open = start + "<think>".len();
+        if let Some(rel_end) = lower[after_open..].find("</think>") {
+            cursor = after_open + rel_end + "</think>".len();
+        } else {
+            // Unclosed <think> block — discard trailing reasoning safely.
+            break;
+        }
+    }
+    out.trim().to_string()
+}
+
+/// Parse an OpenAI-compatible `GET /v1/models` JSON payload into sorted model IDs.
+pub fn parse_openai_models_list(val: &Value) -> AppResult<Vec<String>> {
+    let arr = val
+        .get("data")
+        .and_then(Value::as_array)
+        .ok_or_else(|| AppError::Upstream("openai /models response missing data[]".to_string()))?;
+    let mut models: Vec<String> = arr
+        .iter()
+        .filter_map(|item| {
+            item.get("id")
+                .and_then(Value::as_str)
+                .map(ToString::to_string)
+        })
+        .collect();
+    models.sort();
+    models.dedup();
+    Ok(models)
+}
+
 /// Boxed asynchronous stream of text chunks returned by [`LlmClient::chat_stream`].
 pub type LlmTextStream = Pin<Box<dyn Stream<Item = AppResult<String>> + Send>>;
 
@@ -199,6 +310,30 @@ pub trait LlmClient: Send + Sync {
             async move { Ok(resp.content) },
         )))
     }
+
+    /// Discover currently loaded model IDs (`GET {base_url}/models` for OpenAI-compatible engines).
+    async fn list_models(&self) -> AppResult<Vec<String>> {
+        Ok(vec![self.default_model().to_string()])
+    }
+
+    /// Non-throwing health & model discovery probe (`ADR-C15-05`).
+    async fn probe_health(&self) -> LlmProbeStatus {
+        let started = std::time::Instant::now();
+        match self.list_models().await {
+            Ok(models) => LlmProbeStatus {
+                reachable: true,
+                latency_ms: u32::try_from(started.elapsed().as_millis()).unwrap_or(u32::MAX),
+                loaded_models: models,
+                detail: "connected".to_string(),
+            },
+            Err(err) => LlmProbeStatus {
+                reachable: false,
+                latency_ms: u32::try_from(started.elapsed().as_millis()).unwrap_or(u32::MAX),
+                loaded_models: Vec::new(),
+                detail: err.to_string(),
+            },
+        }
+    }
 }
 
 fn trim_trailing_slash(url: &str) -> &str {
@@ -336,14 +471,24 @@ pub fn parse_openai_response(val: &Value, fallback_model: &str) -> AppResult<Llm
                 .collect()
         })
         .unwrap_or_default();
-    let content = msg
+    let raw_content = msg
         .get("content")
         .and_then(Value::as_str)
         .map(ToString::to_string)
-        .or_else(|| (!tool_calls.is_empty()).then(String::new))
+        .or_else(|| {
+            // Hybrid-thinking servers may place empty content + reasoning_content or tool_calls.
+            if !tool_calls.is_empty() {
+                Some(String::new())
+            } else {
+                msg.get("reasoning_content")
+                    .and_then(Value::as_str)
+                    .map(ToString::to_string)
+            }
+        })
         .ok_or_else(|| {
             AppError::Upstream("openai response missing choices[0].message.content".to_string())
         })?;
+    let content = strip_thinking_blocks(&raw_content);
     let model = val
         .get("model")
         .and_then(Value::as_str)
@@ -509,10 +654,11 @@ impl LlmClient for OllamaLlmClient {
     }
 }
 
-/// Adapter for OpenAI-compatible APIs (OpenAI, OpenRouter, vLLM, llama.cpp).
+/// Adapter for OpenAI-compatible APIs (host-native Splash, oMLX, OpenAI, OpenRouter, vLLM, llama.cpp).
 #[derive(Clone)]
 pub struct OpenAiCompatibleLlmClient {
     http: HttpClientPool,
+    provider_label: String,
     base_url: String,
     model: String,
     api_key: Option<SecretString>,
@@ -530,8 +676,40 @@ impl OpenAiCompatibleLlmClient {
     ) -> Self {
         Self {
             http,
+            provider_label: "openai_compatible".to_string(),
             base_url: trim_trailing_slash(&base_url.into()).to_string(),
             model: model.into(),
+            api_key,
+            timeout_secs: 120,
+        }
+    }
+
+    /// Create a host-native Splash or oMLX keyless loopback OpenAI-compatible client.
+    #[must_use]
+    pub fn with_preset(
+        http: HttpClientPool,
+        preset: LlmEnginePreset,
+        base_url: impl Into<String>,
+        model: impl Into<String>,
+        api_key: Option<SecretString>,
+    ) -> Self {
+        let raw_url = base_url.into();
+        let effective_url = if raw_url.trim().is_empty() {
+            DEFAULT_HOST_OPENAI_BASE_URL.to_string()
+        } else {
+            trim_trailing_slash(&raw_url).to_string()
+        };
+        let raw_model = model.into();
+        let effective_model = if raw_model.trim().is_empty() {
+            DEFAULT_HOST_MLX_MODEL.to_string()
+        } else {
+            raw_model
+        };
+        Self {
+            http,
+            provider_label: preset.as_str().to_string(),
+            base_url: effective_url,
+            model: effective_model,
             api_key,
             timeout_secs: 120,
         }
@@ -551,12 +729,20 @@ impl OpenAiCompatibleLlmClient {
             format!("{}/v1/chat/completions", self.base_url)
         }
     }
+
+    fn models_endpoint(&self) -> String {
+        if self.base_url.ends_with("/v1") {
+            format!("{}/models", self.base_url)
+        } else {
+            format!("{}/v1/models", self.base_url)
+        }
+    }
 }
 
 #[async_trait]
 impl LlmClient for OpenAiCompatibleLlmClient {
     fn provider_name(&self) -> &str {
-        "openai_compatible"
+        &self.provider_label
     }
 
     fn default_model(&self) -> &str {
@@ -593,7 +779,70 @@ impl LlmClient for OpenAiCompatibleLlmClient {
             .json()
             .await
             .map_err(|e| AppError::Upstream(format!("openai-compatible decode failed: {e}")))?;
-        parse_openai_response(&val, &fallback_model)
+        let mut parsed = parse_openai_response(&val, &fallback_model)?;
+        parsed.provider = self.provider_label.clone();
+        Ok(parsed)
+    }
+
+    async fn list_models(&self) -> AppResult<Vec<String>> {
+        let mut builder = self
+            .http
+            .client()
+            .get(self.models_endpoint())
+            .timeout(Duration::from_secs(self.timeout_secs.clamp(1, 10)));
+        if let Some(key) = &self.api_key
+            && !key.expose().trim().is_empty()
+        {
+            builder = builder.bearer_auth(key.expose());
+        }
+        let resp = builder
+            .send()
+            .await
+            .map_err(|e| AppError::Upstream(format!("openai-compatible /models failed: {e}")))?;
+        if !resp.status().is_success() {
+            return Err(AppError::Upstream(format!(
+                "openai-compatible /models returned HTTP {}",
+                resp.status()
+            )));
+        }
+        let val: Value = resp.json().await.map_err(|e| {
+            AppError::Upstream(format!("openai-compatible /models decode failed: {e}"))
+        })?;
+        parse_openai_models_list(&val)
+    }
+}
+
+/// Disabled adapter signaling workers to execute 100% pure-Rust fallback immediately.
+#[derive(Clone, Debug, Default)]
+pub struct DisabledLlmClient;
+
+#[async_trait]
+impl LlmClient for DisabledLlmClient {
+    fn provider_name(&self) -> &str {
+        "disabled"
+    }
+
+    fn default_model(&self) -> &str {
+        "pure-rust-fallback"
+    }
+
+    async fn chat(&self, _req: LlmRequest) -> AppResult<LlmResponse> {
+        Err(AppError::Unavailable(
+            "local AI engine disabled; pure-Rust deterministic fallback active".to_string(),
+        ))
+    }
+
+    async fn list_models(&self) -> AppResult<Vec<String>> {
+        Ok(Vec::new())
+    }
+
+    async fn probe_health(&self) -> LlmProbeStatus {
+        LlmProbeStatus {
+            reachable: false,
+            latency_ms: 0,
+            loaded_models: Vec::new(),
+            detail: "Local AI disabled — pure-Rust deterministic engine active".to_string(),
+        }
     }
 }
 
@@ -750,6 +999,14 @@ impl LlmClient for ResilientLlmClient {
             }
         }
     }
+
+    async fn list_models(&self) -> AppResult<Vec<String>> {
+        self.inner.list_models().await
+    }
+
+    async fn probe_health(&self) -> LlmProbeStatus {
+        self.inner.probe_health().await
+    }
 }
 
 fn is_non_tripping_llm_error(err: &AppError) -> bool {
@@ -831,6 +1088,26 @@ impl LlmClient for InMemoryLlmClient {
 pub fn build_llm_client(config: &AppConfig, http: HttpClientPool) -> AppResult<Arc<dyn LlmClient>> {
     let timeout_secs = config.llm_request_timeout_secs.max(1);
     let inner: Arc<dyn LlmClient> = match config.llm_provider.trim().to_ascii_lowercase().as_str() {
+        "splash" => Arc::new(
+            OpenAiCompatibleLlmClient::with_preset(
+                http,
+                LlmEnginePreset::Splash,
+                &config.llm_base_url,
+                &config.llm_model,
+                config.llm_api_key.clone(),
+            )
+            .with_timeout_secs(timeout_secs),
+        ),
+        "omlx" => Arc::new(
+            OpenAiCompatibleLlmClient::with_preset(
+                http,
+                LlmEnginePreset::Omlx,
+                &config.llm_base_url,
+                &config.llm_model,
+                config.llm_api_key.clone(),
+            )
+            .with_timeout_secs(timeout_secs),
+        ),
         "ollama" => Arc::new(
             OllamaLlmClient::new(http, &config.llm_base_url, &config.llm_model)
                 .with_timeout_secs(timeout_secs),
@@ -844,6 +1121,7 @@ pub fn build_llm_client(config: &AppConfig, http: HttpClientPool) -> AppResult<A
             )
             .with_timeout_secs(timeout_secs),
         ),
+        "disabled" | "off" => Arc::new(DisabledLlmClient),
         "anthropic" => {
             let api_key = config
                 .llm_api_key
@@ -964,8 +1242,83 @@ mod tests {
             "memory"
         );
 
+        cfg.llm_provider = "splash".to_string();
+        cfg.llm_api_key = None;
+        cfg.llm_base_url = DEFAULT_HOST_OPENAI_BASE_URL.to_string();
+        cfg.llm_model = DEFAULT_HOST_MLX_MODEL.to_string();
+        assert_eq!(
+            build_llm_client(&cfg, http.clone())
+                .expect("splash ok")
+                .provider_name(),
+            "splash"
+        );
+
+        cfg.llm_provider = "omlx".to_string();
+        assert_eq!(
+            build_llm_client(&cfg, http.clone())
+                .expect("omlx ok")
+                .provider_name(),
+            "omlx"
+        );
+
+        cfg.llm_provider = "disabled".to_string();
+        assert_eq!(
+            build_llm_client(&cfg, http.clone())
+                .expect("disabled ok")
+                .provider_name(),
+            "disabled"
+        );
+
         cfg.llm_provider = "unknown-vendor".to_string();
         assert!(build_llm_client(&cfg, http).is_err());
+    }
+
+    #[test]
+    fn strip_thinking_blocks_and_openai_models_discovery_work_deterministically() {
+        assert_eq!(
+            strip_thinking_blocks("<think>step 1\nstep 2</think>{\"ok\":true}"),
+            "{\"ok\":true}"
+        );
+        assert_eq!(
+            strip_thinking_blocks("<THINK>hidden</THINK>  {\"a\":1} "),
+            "{\"a\":1}"
+        );
+        assert_eq!(
+            strip_thinking_blocks("{\"a\":1}<think>unclosed tail"),
+            "{\"a\":1}"
+        );
+        let parsed = parse_openai_response(
+            &json!({
+                "model": DEFAULT_HOST_MLX_MODEL,
+                "choices": [{
+                    "message": {
+                        "content": "<think>checking schema</think>{\"verdict\":\"PASS\"}",
+                        "reasoning_content": "extra chain"
+                    }
+                }],
+                "usage": { "prompt_tokens": 12, "completion_tokens": 8, "total_tokens": 20 }
+            }),
+            DEFAULT_HOST_MLX_MODEL,
+        )
+        .expect("qwen3.6 parse");
+        assert_eq!(parsed.content, "{\"verdict\":\"PASS\"}");
+
+        let models = parse_openai_models_list(&json!({
+            "object": "list",
+            "data": [
+                { "id": "mlx-community/Qwen3.6-35B-A3B-6bit" },
+                { "id": "mlx-community/Qwen3.5-9B-Instruct-4bit" },
+                { "id": "mlx-community/Qwen3.6-35B-A3B-6bit" }
+            ]
+        }))
+        .expect("models list");
+        assert_eq!(
+            models,
+            vec![
+                "mlx-community/Qwen3.5-9B-Instruct-4bit".to_string(),
+                "mlx-community/Qwen3.6-35B-A3B-6bit".to_string(),
+            ]
+        );
     }
 
     #[test]

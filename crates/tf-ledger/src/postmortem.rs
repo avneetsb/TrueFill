@@ -302,11 +302,10 @@ pub async fn generate_grounded_postmortem(
         ]);
         match client.chat(req).await {
             Ok(resp) => {
-                if verify_postmortem_narrative(&facts, &resp.content, POSTMORTEM_NUM_TOLERANCE)
-                    .is_ok()
-                {
+                let cleaned = app_llm::strip_thinking_blocks(&resp.content);
+                if verify_postmortem_narrative(&facts, &cleaned, POSTMORTEM_NUM_TOLERANCE).is_ok() {
                     return PostMortemArtifact {
-                        markdown: resp.content,
+                        markdown: cleaned,
                         hallucination_guard_passed: true,
                         used_deterministic_fallback: false,
                         rejected_attempts,

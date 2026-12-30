@@ -26,6 +26,49 @@ impl ComputeBackendKind {
     }
 }
 
+/// Selected host-native or container local AI engine mode (`ADR-C15-05`, `tf-p3-f10-t2`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LocalAiEngineMode {
+    /// Host-native Apple Silicon OpenAI-compatible engine (`Splash` or `oMLX`) on `:8000/v1`.
+    ExternalHostOpenAi,
+    /// Optional Docker Ollama profile (`--profile llm`).
+    DockerOllama,
+    /// Disabled — 100% pure-Rust deterministic fallback active.
+    Disabled,
+}
+
+impl LocalAiEngineMode {
+    /// Canonical value written to `TF_LOCAL_AI_MODE`.
+    #[must_use]
+    pub const fn as_env_str(self) -> &'static str {
+        match self {
+            Self::ExternalHostOpenAi => "external_host_openai",
+            Self::DockerOllama => "docker_ollama",
+            Self::Disabled => "disabled",
+        }
+    }
+}
+
+/// Hardware-tiered shared MLX checkpoint recommendation (`ADR-C15-05`).
+#[must_use]
+pub const fn recommended_shared_mlx_model(
+    total_ram_gb: u64,
+    is_apple_silicon: bool,
+) -> Option<&'static str> {
+    if !is_apple_silicon {
+        return None;
+    }
+    if total_ram_gb >= 64 {
+        Some("mlx-community/Qwen3.6-35B-A3B-6bit")
+    } else if total_ram_gb >= 36 {
+        Some("mlx-community/Qwen3.6-35B-A3B-4bit")
+    } else if total_ram_gb >= 16 {
+        Some("mlx-community/Qwen3.5-9B-Instruct-4bit")
+    } else {
+        None
+    }
+}
+
 /// Raw host metrics consumed by deterministic sizing formulas.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct HostProbeInputs {
@@ -58,6 +101,10 @@ pub struct HostRuntimeProfile {
     pub ac_only_lane3: bool,
     /// Optional local Ollama enabled only when `total_ram_gb >= 64`.
     pub ollama_enabled: bool,
+    /// Engine-agnostic local AI mode (`ExternalHostOpenAi`, `DockerOllama`, `Disabled`).
+    pub local_ai_mode: LocalAiEngineMode,
+    /// Hardware-tiered recommended shared MLX checkpoint ID (if Apple Silicon `>= 16 GB`).
+    pub recommended_mlx_model: Option<&'static str>,
     /// Logical CPU core count detected on host.
     pub cpu_cores: usize,
 }
@@ -88,6 +135,15 @@ impl HostRuntimeProfile {
             ComputeBackendKind::CpuSimd
         };
 
+        let recommended_mlx_model = recommended_shared_mlx_model(ram, inputs.is_apple_silicon);
+        let local_ai_mode = if recommended_mlx_model.is_some() {
+            LocalAiEngineMode::ExternalHostOpenAi
+        } else if ram >= 64 {
+            LocalAiEngineMode::DockerOllama
+        } else {
+            LocalAiEngineMode::Disabled
+        };
+
         Self {
             docker_ram_gb,
             active_disk_cap_gb,
@@ -96,6 +152,8 @@ impl HostRuntimeProfile {
             compute_backend,
             ac_only_lane3: inputs.has_battery,
             ollama_enabled: ram >= 64,
+            local_ai_mode,
+            recommended_mlx_model,
             cpu_cores: inputs.cpu_cores.max(1),
         }
     }
@@ -138,6 +196,8 @@ TF_BRONZE_RETENTION_DAYS={}\n\
 TF_COMPUTE_BACKEND={}\n\
 TF_AC_ONLY_LANE3={}\n\
 TF_OLLAMA_ENABLED={}\n\
+TF_LOCAL_AI_MODE={}\n\
+TF_RECOMMENDED_MLX_MODEL={}\n\
 TF_HOST_CPU_CORES={}\n",
             self.docker_ram_gb,
             self.active_disk_cap_gb,
@@ -146,6 +206,8 @@ TF_HOST_CPU_CORES={}\n",
             self.compute_backend.as_env_str(),
             self.ac_only_lane3,
             self.ollama_enabled,
+            self.local_ai_mode.as_env_str(),
+            self.recommended_mlx_model.unwrap_or("none"),
             self.cpu_cores,
         )
     }
@@ -171,6 +233,35 @@ mod tests {
         assert_eq!(laptop.compute_backend, ComputeBackendKind::Metal);
         assert!(laptop.ac_only_lane3);
         assert!(!laptop.ollama_enabled);
+        assert_eq!(laptop.local_ai_mode, LocalAiEngineMode::ExternalHostOpenAi);
+        assert_eq!(
+            laptop.recommended_mlx_model,
+            Some("mlx-community/Qwen3.5-9B-Instruct-4bit")
+        );
+
+        let mid_mac = HostRuntimeProfile::from_inputs(HostProbeInputs {
+            total_ram_gb: 48,
+            usable_free_disk_gb: 512,
+            cpu_cores: 14,
+            has_battery: true,
+            is_apple_silicon: true,
+        });
+        assert_eq!(
+            mid_mac.recommended_mlx_model,
+            Some("mlx-community/Qwen3.6-35B-A3B-4bit")
+        );
+
+        let max_mac = HostRuntimeProfile::from_inputs(HostProbeInputs {
+            total_ram_gb: 128,
+            usable_free_disk_gb: 1024,
+            cpu_cores: 18,
+            has_battery: true,
+            is_apple_silicon: true,
+        });
+        assert_eq!(
+            max_mac.recommended_mlx_model,
+            Some("mlx-community/Qwen3.6-35B-A3B-6bit")
+        );
 
         let vm = HostRuntimeProfile::from_inputs(HostProbeInputs {
             total_ram_gb: 64,

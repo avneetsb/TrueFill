@@ -175,6 +175,7 @@ dependencies = [
  "app-http",
  "app-io",
  "app-jobs",
+ "app-llm",
  "app-notify",
  "app-pools",
  "app-resilience",

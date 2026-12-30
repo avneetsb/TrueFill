@@ -42,6 +42,17 @@ services:
       EGRESS_PROXY_URL: "http://egress:3128"
       TF_WATCHDOG_OOB_URL: "http://host.docker.internal:9199/oob-kill/trip"
       TF_ML_SERVICE_URL: "http://host.docker.internal:3001"
+      LLM_PROVIDER: ${LLM_PROVIDER:-splash}
+      LLM_BASE_URL: ${LLM_BASE_URL:-http://host.docker.internal:8000/v1}
+      LLM_MODEL: ${LLM_MODEL:-mlx-community/Qwen3.6-35B-A3B-6bit}
+
+  event-worker:
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      LLM_PROVIDER: ${LLM_PROVIDER:-splash}
+      LLM_BASE_URL: ${LLM_BASE_URL:-http://host.docker.internal:8000/v1}
+      LLM_MODEL: ${LLM_MODEL:-mlx-community/Qwen3.6-35B-A3B-6bit}
 
   ml-service:
     profiles: ["linux-ml-only"]
