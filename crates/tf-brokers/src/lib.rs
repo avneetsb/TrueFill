@@ -2,21 +2,36 @@
 //! TrueFill segment-locked Indian broker adapters (`Dhan=1` F&O, `Zerodha=2` EQ, `Fyers=3` MCX).
 //!
 //! Provides zero-allocation binary WebSocket frame decoders into `256 B` cache-aligned
-//! [`tf_core::market_data::TickL5`] slots and streaming `.spn.zip` SPAN XML parsing.
+//! [`tf_core::market_data::TickL5`] slots, OpenBao TOTP/OAuth anti-CAPTCHA auth management,
+//! multi-broker L5 aggregation + `BACKFILL_SYNTH`, 9-kind REST reconciliation, segregated
+//! 4-lane WS routing + `RACE-23` `< 50 ms` failover, rate-budgeted `HIST_BACKFILL`, and
+//! streaming `.spn.zip` SPAN XML parsing.
+
+pub mod adapters;
+pub mod aggregator;
+pub mod auth;
+pub mod backfill_budget;
+pub mod dhan_depth20;
+pub mod fyers_general_ws;
+pub mod quorum_failover;
+pub mod recon;
+pub mod ws_lanes;
 
 use std::io::{BufReader, Read, Seek};
 use std::path::{Component, Path};
 
+use app_pools as _;
 use flate2 as _;
 use prost as _;
 use quick_xml::Reader;
 use quick_xml::events::Event;
+use rtrb as _;
 use tf_core::broker::BrokerId;
 use tf_core::instrument::InstrumentKey;
 use tf_core::market_data::{DepthLevel, FLAG_CROSSED, FLAG_PARTIAL_L5, Provenance, TickL5};
 use thiserror::Error;
 use tokio_tungstenite as _;
-use totp_rs as _;
+use tracing as _;
 use zip::ZipArchive;
 
 /// Exact byte length of Dhan HQ v2 Full Mode binary packet (`8 B` header + `154 B` payload).

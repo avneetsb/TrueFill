@@ -57,6 +57,7 @@ use utoipa_axum::{router::OpenApiRouter, routes};
 use uuid::Uuid;
 
 mod routes;
+mod ws;
 // FACTORY_ANCHOR:gateway_mods
 
 #[derive(Clone)]
@@ -78,6 +79,7 @@ pub(crate) struct AppState {
     pub(crate) rules: Arc<tf_rules::RulesSnapshotHandle>,
     pub(crate) c12_dispatcher: Arc<C12Dispatcher>,
     pub(crate) telegram_handler: Arc<TelegramCommandHandler>,
+    pub(crate) market_data_subs: ws::market_data::MarketDataSubRegistry,
     metrics: PrometheusHandle,
 }
 
@@ -487,6 +489,10 @@ fn build_app(state: AppState, auth_mw_state: AuthMiddlewareState) -> Router {
         .route("/readyz", get(readyz))
         .route("/metrics", get(metrics_handler))
         .route(
+            "/ws/v1/market-data",
+            get(ws::market_data::market_data_ws_handler),
+        )
+        .route(
             "/openapi.json",
             get({
                 let doc = Arc::clone(&openapi_json);
@@ -586,6 +592,7 @@ async fn main() -> anyhow::Result<()> {
         rules,
         c12_dispatcher,
         telegram_handler,
+        market_data_subs: ws::market_data::MarketDataSubRegistry::default(),
         metrics: _log_guard.metrics.clone(),
     };
 
@@ -1616,6 +1623,7 @@ mod tests {
             rules: Arc::new(tf_rules::RulesSnapshotHandle::new(rules_snapshot)),
             c12_dispatcher,
             telegram_handler,
+            market_data_subs: ws::market_data::MarketDataSubRegistry::default(),
             metrics: recorder.handle(),
         };
         TestCtx {
