@@ -9,6 +9,8 @@ use ciborium as _;
 pub mod cert;
 /// C18 `< 200 ns` zero-allocation `CertCache` with `verify_strict()` and `rev_epoch` sync (`tf-p2-f6-t3`).
 pub mod cert_cache;
+/// C19 external cloud dead-man opaque signed heartbeat (`tf-p2-f12-t7`).
+pub mod cloud_deadman;
 /// C18 promotion dossier prerequisite evaluation and artifact hash binding (`tf-p2-f6-t4`).
 pub mod dossier;
 /// C19 deterministic 7-phase short-first hedge-safe `FLATTEN_ALL` coordinator (`tf-p2-f5-t4`).

@@ -1,0 +1,40 @@
+[package]
+name = "tf-trading-engine"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[[bin]]
+name = "tf-trading-engine"
+path = "src/main.rs"
+
+[dependencies]
+app-config.workspace = true
+app-core.workspace = true
+app-http.workspace = true
+app-pools.workspace = true
+app-telemetry.workspace = true
+async-trait.workspace = true
+chrono.workspace = true
+metrics.workspace = true
+rtrb.workspace = true
+sea-orm.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tf-constraints = { path = "../../crates/tf-constraints" }
+tf-core = { path = "../../crates/tf-core" }
+tf-governance = { path = "../../crates/tf-governance" }
+tf-kernel = { path = "../../crates/tf-kernel" }
+tf-oms = { path = "../../crates/tf-oms" }
+tf-rms = { path = "../../crates/tf-rms" }
+tf-rules = { path = "../../crates/tf-rules" }
+tf-shm = { path = "../../crates/tf-shm" }
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+
+[lints]
+workspace = true

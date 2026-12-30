@@ -90,7 +90,17 @@ pub(crate) struct AppState {
     pub(crate) policies: api_gateway::policies::PoliciesGatewayState,
     pub(crate) oob_kill: api_gateway::oob_kill::OobKillGatewayState,
     pub(crate) governance: api_gateway::governance::GovernanceGatewayState,
+    pub(crate) execution_protection:
+        api_gateway::execution_protection::ExecutionProtectionGatewayState,
     metrics: PrometheusHandle,
+}
+
+impl axum::extract::FromRef<AppState>
+    for api_gateway::execution_protection::ExecutionProtectionGatewayState
+{
+    fn from_ref(input: &AppState) -> Self {
+        input.execution_protection.clone()
+    }
 }
 
 impl axum::extract::FromRef<AppState> for api_gateway::oms::OmsGatewayState {
@@ -550,6 +560,15 @@ struct AuthStatusDto {
         api_gateway::governance::RejectDossierAckDto,
         api_gateway::governance::DeploymentTransitionRequestDto,
         api_gateway::governance::DeploymentTransitionAckDto,
+        api_gateway::execution_protection::ProtectionAlertEvent,
+        api_gateway::execution_protection::DisasterSlLinkDto,
+        api_gateway::execution_protection::OtrGuardSnapshotDto,
+        api_gateway::execution_protection::SlippageGuardSnapshotDto,
+        api_gateway::execution_protection::MppCollarConfigDto,
+        api_gateway::execution_protection::CloudDeadmanStatusDto,
+        api_gateway::execution_protection::ExecutionProtectionSnapshotDto,
+        api_gateway::execution_protection::ExecutionIncidentDto,
+        api_gateway::execution_protection::ExecutionIncidentsPageDto,
         // FACTORY_ANCHOR:gateway_openapi_schemas
     ))
 )]
@@ -586,6 +605,7 @@ fn api_router() -> OpenApiRouter<AppState> {
         .merge(api_gateway::policies::router())
         .merge(api_gateway::oob_kill::router())
         .merge(api_gateway::governance::router())
+        .merge(api_gateway::execution_protection::router())
     // FACTORY_ANCHOR:gateway_routes
 }
 
@@ -729,6 +749,10 @@ async fn main() -> anyhow::Result<()> {
         Arc::clone(&audit),
         cert_signer,
     );
+    let execution_protection_state =
+        api_gateway::execution_protection::ExecutionProtectionGatewayState::new(Arc::clone(
+            &c12_dispatcher,
+        ));
     let state = AppState {
         config: Arc::clone(&config),
         auth: concrete_auth,
@@ -757,6 +781,7 @@ async fn main() -> anyhow::Result<()> {
         policies: policies_state,
         oob_kill: oob_kill_state,
         governance: governance_state,
+        execution_protection: execution_protection_state,
         metrics: _log_guard.metrics.clone(),
     };
 
@@ -1831,6 +1856,10 @@ mod tests {
             Arc::clone(&audit_dyn),
             cert_signer,
         );
+        let execution_protection_state =
+            api_gateway::execution_protection::ExecutionProtectionGatewayState::new(Arc::clone(
+                &c12_dispatcher,
+            ));
         let state = AppState {
             config: Arc::clone(&cfg),
             auth: concrete_auth,
@@ -1859,6 +1888,7 @@ mod tests {
             policies: policies_state,
             oob_kill: oob_kill_state,
             governance: governance_state,
+            execution_protection: execution_protection_state,
             metrics: recorder.handle(),
         };
         TestCtx {

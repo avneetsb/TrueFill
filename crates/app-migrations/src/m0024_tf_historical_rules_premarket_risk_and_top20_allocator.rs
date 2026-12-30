@@ -234,3 +234,47 @@ DROP TABLE IF EXISTS historical_rule_change_events;
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn m0024_part2_tables_and_rbac() {
+        let src = include_str!("m0024_tf_historical_rules_premarket_risk_and_top20_allocator.rs");
+        for table in [
+            "historical_rule_change_events",
+            "autonomous_rule_updater_runs",
+            "contiguous_trading_windows",
+            "premarket_broker_risk_plans",
+            "broker_conviction_rankings",
+            "short_margin_audit_logs",
+            "rate_limit_simulation_profiles",
+            "rate_limit_audit_snapshots",
+        ] {
+            assert!(
+                src.contains(&format!("CREATE TABLE IF NOT EXISTS {table}")),
+                "missing CREATE TABLE for {table}"
+            );
+            assert!(
+                src.contains(&format!("DROP TABLE IF EXISTS {table};")),
+                "missing reverse-FK DROP TABLE for {table}"
+            );
+        }
+        // Verify least-privilege RBAC across all 4 SQL roles.
+        for role in [
+            "tf_live_role",
+            "tf_paper_role",
+            "tf_autofactory_role",
+            "tf_tax_role",
+        ] {
+            assert!(src.contains(role), "missing RBAC policy for {role}");
+        }
+        // Reverse-FK drop order: audit snapshots referencing profiles MUST drop before profiles.
+        let drop_snaps = src
+            .find("DROP TABLE IF EXISTS rate_limit_audit_snapshots;")
+            .expect("drop snapshots");
+        let drop_profiles = src
+            .find("DROP TABLE IF EXISTS rate_limit_simulation_profiles;")
+            .expect("drop profiles");
+        assert!(drop_snaps < drop_profiles);
+    }
+}

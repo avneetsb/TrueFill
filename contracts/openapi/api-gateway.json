@@ -1583,6 +1583,86 @@
         }
       }
     },
+    "/api/v1/oms/execution-protection": {
+      "get": {
+        "tags": [
+          "oms"
+        ],
+        "operationId": "get_execution_protection",
+        "responses": {
+          "200": {
+            "description": "Live snapshot of OMS execution-protection guards",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExecutionProtectionSnapshotDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/oms/incidents": {
+      "get": {
+        "tags": [
+          "oms"
+        ],
+        "operationId": "list_execution_incidents",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "description": "1-indexed page number (default `1`).",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            }
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "description": "Rows per page (`1..=100`, default `25`).",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            }
+          },
+          {
+            "name": "severity",
+            "in": "query",
+            "description": "Optional severity filter (`P0`, `P1`, `P2`).",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated redacted OMS execution incidents",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExecutionIncidentsPageDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/oms/{mode}/approvals": {
       "get": {
         "summary": "Handle `GET /api/v1/oms/{mode}/approvals` listing pending and recent Action Center orders.",
@@ -3440,6 +3520,39 @@
           }
         }
       },
+      "CloudDeadmanStatusDto": {
+        "type": "object",
+        "description": "External cloud dead-man liveness summary DTO.",
+        "required": [
+          "last_sent_seq",
+          "last_ack_ts_ns",
+          "consecutive_failures",
+          "liveness"
+        ],
+        "properties": {
+          "consecutive_failures": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Consecutive failed pushes.",
+            "minimum": 0
+          },
+          "last_ack_ts_ns": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Last acknowledged timestamp (UTC ns)."
+          },
+          "last_sent_seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Last acknowledged heartbeat sequence.",
+            "minimum": 0
+          },
+          "liveness": {
+            "type": "string",
+            "description": "Liveness status (`HEALTHY`, `DEGRADED_WARNING`, `BLACKOUT_ALERT_P0`)."
+          }
+        }
+      },
       "ContiguousWindowDto": {
         "type": "object",
         "description": "Contiguous safe intraday MIS trading window (`m0024` `contiguous_trading_windows`).",
@@ -3833,6 +3946,72 @@
           }
         }
       },
+      "DisasterSlLinkDto": {
+        "type": "object",
+        "description": "Active Disaster SL-L link DTO.",
+        "required": [
+          "broker_id",
+          "strategy_id",
+          "instrument_key",
+          "position_net_qty",
+          "sl_qty",
+          "trigger_price_1e4",
+          "limit_price_1e4",
+          "sl_resize_seq",
+          "state"
+        ],
+        "properties": {
+          "broker_id": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Owning broker ID (`1=Dhan`, `2=Zerodha`, `3=Fyers`).",
+            "minimum": 0
+          },
+          "instrument_key": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Instrument key.",
+            "minimum": 0
+          },
+          "limit_price_1e4": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Collared MPP limit price (`1e-4` INR)."
+          },
+          "position_net_qty": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Signed open net position qty."
+          },
+          "sl_qty": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Exchange SL-L qty.",
+            "minimum": 0
+          },
+          "sl_resize_seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Monotonic `RACE-22` sequence.",
+            "minimum": 0
+          },
+          "state": {
+            "type": "string",
+            "description": "Lifecycle state (`ACTIVE`, `CANCEL_PENDING_BEFORE_EXIT`, etc.)."
+          },
+          "strategy_id": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Owning strategy ID.",
+            "minimum": 0
+          },
+          "trigger_price_1e4": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Stop trigger price (`1e-4` INR)."
+          }
+        }
+      },
       "DossierCheckDto": {
         "type": "object",
         "description": "Individual check result inside a compiled dossier response.",
@@ -3930,6 +4109,147 @@
           "type": {
             "type": "string",
             "description": "Stable problem-type URI (RFC 7807 `type`)."
+          }
+        }
+      },
+      "ExecutionIncidentDto": {
+        "type": "object",
+        "description": "Redacted execution incident row DTO (`oms_execution_incident_log`).",
+        "required": [
+          "seq",
+          "severity",
+          "kind",
+          "summary",
+          "ts_ns"
+        ],
+        "properties": {
+          "broker_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Optional broker ID.",
+            "minimum": 0
+          },
+          "instrument_key": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Optional instrument key.",
+            "minimum": 0
+          },
+          "kind": {
+            "type": "string",
+            "description": "Structured incident kind."
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Deterministic sequence number.",
+            "minimum": 0
+          },
+          "severity": {
+            "type": "string",
+            "description": "Severity (`P0`, `P1`, `P2`)."
+          },
+          "summary": {
+            "type": "string",
+            "description": "Redacted summary strictly scrubbed via `SecretScrubber`."
+          },
+          "ts_ns": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Occurrence timestamp (UTC ns)."
+          }
+        }
+      },
+      "ExecutionIncidentsPageDto": {
+        "type": "object",
+        "description": "Paginated response for `GET /api/v1/oms/incidents`.",
+        "required": [
+          "items",
+          "page",
+          "per_page",
+          "total"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExecutionIncidentDto"
+            },
+            "description": "Paginated scrubbed incident rows (newest first)."
+          },
+          "page": {
+            "type": "integer",
+            "description": "Current 1-indexed page.",
+            "minimum": 0
+          },
+          "per_page": {
+            "type": "integer",
+            "description": "Page size.",
+            "minimum": 0
+          },
+          "total": {
+            "type": "integer",
+            "description": "Total matching rows.",
+            "minimum": 0
+          }
+        }
+      },
+      "ExecutionProtectionSnapshotDto": {
+        "type": "object",
+        "description": "Combined response for `GET /api/v1/oms/execution-protection`.",
+        "required": [
+          "disaster_sl_links",
+          "otr_guards",
+          "slippage_guards",
+          "mpp_collar",
+          "reconnect_barrier_state",
+          "ntp_skew_ms",
+          "cloud_deadman"
+        ],
+        "properties": {
+          "cloud_deadman": {
+            "$ref": "#/components/schemas/CloudDeadmanStatusDto",
+            "description": "External cloud dead-man heartbeat ack & liveness summary."
+          },
+          "disaster_sl_links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DisasterSlLinkDto"
+            },
+            "description": "Active exchange-resident Disaster SL-L links."
+          },
+          "mpp_collar": {
+            "$ref": "#/components/schemas/MppCollarConfigDto",
+            "description": "Active mandatory MPP collar config."
+          },
+          "ntp_skew_ms": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Latest NTP clock skew probe measurement in milliseconds."
+          },
+          "otr_guards": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OtrGuardSnapshotDto"
+            },
+            "description": "Per-instrument SEBI `OTR 35:1` ratios & options exemption counters."
+          },
+          "reconnect_barrier_state": {
+            "type": "string",
+            "description": "Current 4-step reconnect barrier stage."
+          },
+          "slippage_guards": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SlippageGuardSnapshotDto"
+            },
+            "description": "Per-instrument slippage & consecutive-reject circuit breakers."
           }
         }
       },
@@ -4647,6 +4967,28 @@
           }
         }
       },
+      "MppCollarConfigDto": {
+        "type": "object",
+        "description": "MPP collar configuration DTO.",
+        "required": [
+          "default_collar_bps",
+          "max_flatten_collar_bps"
+        ],
+        "properties": {
+          "default_collar_bps": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Default collar in basis points.",
+            "minimum": 0
+          },
+          "max_flatten_collar_bps": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Max emergency flatten escalation collar in bps.",
+            "minimum": 0
+          }
+        }
+      },
       "OmsWebhookAckDto": {
         "type": "object",
         "description": "Acknowledgement returned on verified inbound OMS webhook delivery.",
@@ -4969,6 +5311,54 @@
             "type": "integer",
             "format": "int64",
             "minimum": 0
+          }
+        }
+      },
+      "OtrGuardSnapshotDto": {
+        "type": "object",
+        "description": "Per-instrument OTR 35:1 status DTO.",
+        "required": [
+          "broker_id",
+          "instrument_key",
+          "effective_otr_x100",
+          "raw_otr_x100",
+          "options_exempt_hits",
+          "status"
+        ],
+        "properties": {
+          "broker_id": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Broker ID.",
+            "minimum": 0
+          },
+          "effective_otr_x100": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Effective OTR ratio ×100 (`3_500` = `35.00:1`).",
+            "minimum": 0
+          },
+          "instrument_key": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Instrument key.",
+            "minimum": 0
+          },
+          "options_exempt_hits": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Options `±40% LTP / ±₹20` exemption hits.",
+            "minimum": 0
+          },
+          "raw_otr_x100": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Raw OTR ratio ×100 including exempt orders.",
+            "minimum": 0
+          },
+          "status": {
+            "type": "string",
+            "description": "Guard state (`NORMAL`, `WARN_P2`, `HALTED`)."
           }
         }
       },
@@ -5352,6 +5742,21 @@
             "description": "Target stage."
           }
         }
+      },
+      "ProtectionAlertEvent": {
+        "type": "string",
+        "description": "Canonical execution-protection trigger mapped onto C12 `P0..=P2` alerts (`tf-p2-f12-t8`).",
+        "enum": [
+          "DISASTER_SL_FAILURE",
+          "ORPHAN_HEDGE_TIMEOUT",
+          "EXTERNAL_DEADMAN_BLACKOUT",
+          "OTR35_HARD_TRIP",
+          "SLIPPAGE_BREAKER_TRIP",
+          "NTP_SKEW_BLOCK1000_MS",
+          "OTR25_WARNING",
+          "NTP_SKEW_WARN250_MS",
+          "CHASE_STEP2_ESCALATION"
+        ]
       },
       "PutBlobRequest": {
         "type": "object",
@@ -6301,6 +6706,54 @@
           "shadowed_by": {
             "type": "string",
             "description": "Shadowing parent layer."
+          }
+        }
+      },
+      "SlippageGuardSnapshotDto": {
+        "type": "object",
+        "description": "Per-instrument slippage circuit breaker DTO.",
+        "required": [
+          "broker_id",
+          "instrument_key",
+          "median_slippage_bps",
+          "last_realized_bps",
+          "consecutive_rejects",
+          "halted"
+        ],
+        "properties": {
+          "broker_id": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Broker ID.",
+            "minimum": 0
+          },
+          "consecutive_rejects": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Consecutive broker rejections.",
+            "minimum": 0
+          },
+          "halted": {
+            "type": "boolean",
+            "description": "True when halted by slippage/reject circuit breaker."
+          },
+          "instrument_key": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Instrument key.",
+            "minimum": 0
+          },
+          "last_realized_bps": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Most recent realized slippage in bps.",
+            "minimum": 0
+          },
+          "median_slippage_bps": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Rolling median realized slippage in bps.",
+            "minimum": 0
           }
         }
       },

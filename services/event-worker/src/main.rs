@@ -606,6 +606,9 @@ async fn main() -> anyhow::Result<()> {
         jobs::rule_updater_watch::RuleUpdaterWatchJobHandler,
     ));
     job_registry.register(Arc::new(jobs::span_sync::SpanSyncJobHandler));
+    job_registry.register(Arc::new(
+        jobs::premarket_risk_plan::PremarketRiskPlanJobHandler::default(),
+    ));
     job_registry.register(Arc::new(tf_screener::dag::ScreenerDagJobHandler::daily(
         Arc::clone(&cache),
         Arc::clone(&event_pub),
