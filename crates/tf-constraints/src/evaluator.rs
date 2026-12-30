@@ -80,6 +80,8 @@ pub enum BlockReason {
     BelowMinLotAfterClamp,
     /// EmergencyFlatten submitted with zero open position (`abs(open_pos) == 0`).
     PositionFlipZeroOpen,
+    /// Order attempted during exchange Pre-Open / Call Auction / Closing Auction Session (`tf-p2-f13-t5`).
+    CasWindowLockout,
 }
 
 /// Deterministic decision returned by [`evaluate_order_intent`].

@@ -224,6 +224,22 @@ pub enum OmsError {
     /// Zero or negative quantity/price validation error.
     #[error("invalid order parameter: {0}")]
     InvalidParam(String),
+    /// Missing, stale, or non-positive reference price for mandatory MPP collar calculation.
+    #[error("missing or stale MPP reference price (ltp={ltp_1e4}, opp={best_opp_1e4})")]
+    MissingMppReference {
+        /// Last traded price in `1e-4` INR.
+        ltp_1e4: i64,
+        /// Best opposing quote in `1e-4` INR.
+        best_opp_1e4: i64,
+    },
+    /// Blind uncollared `MARKET` or `SL-M` order rejected on live dispatch (`tf-p2-f12-t1`).
+    #[error(
+        "uncollared market order type {order_type:?} denied: mandatory MPP collared limit required"
+    )]
+    UncollaredMarketOrderDenied {
+        /// Attempted order type.
+        order_type: OrderType,
+    },
 }
 
 /// Deterministic in-memory OMS order record.

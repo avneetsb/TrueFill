@@ -7,7 +7,8 @@ use clap::Parser;
 use tf_cli::{
     ArchiveSubcommand, HostSubcommand, PortableSubcommand, TfCli, TfCommand,
     analytics::execute_analytics_command, archive::run_migrate_off_gdrive,
-    kill::execute_kill_command, portable::run_portable_export, screener::execute_screener_command,
+    kill::execute_kill_command, portable::run_portable_export, replay::execute_replay_command,
+    screener::execute_screener_command,
 };
 use tf_lakehouse::host_probe::{compute_host_budget, probe_local_host, write_host_auto_env};
 
@@ -88,6 +89,10 @@ fn main() -> anyhow::Result<()> {
         }
         TfCommand::Kill { sub } => {
             let out = execute_kill_command(&sub).map_err(anyhow::Error::msg)?;
+            println!("{}", serde_json::to_string_pretty(&out)?);
+        }
+        TfCommand::Replay { sub } => {
+            let out = execute_replay_command(&sub).map_err(anyhow::Error::msg)?;
             println!("{}", serde_json::to_string_pretty(&out)?);
         }
     }

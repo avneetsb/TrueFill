@@ -7615,6 +7615,7 @@ dependencies = [
  "serde_json",
  "tf-black76",
  "tf-core",
+ "tf-oms",
  "thiserror 2.0.27",
  "tokio",
  "tokio-tungstenite 0.30.0",
@@ -7644,9 +7645,12 @@ dependencies = [
  "serde",
  "serde_json",
  "tf-analytics",
+ "tf-constraints",
  "tf-core",
  "tf-governance",
+ "tf-kernel",
  "tf-lakehouse",
+ "tf-oms",
  "tf-screener",
  "tf-shm",
  "uuid",
@@ -7669,11 +7673,13 @@ name = "tf-constraints"
 version = "0.1.0"
 dependencies = [
  "blake3",
+ "chrono",
  "criterion",
  "proptest",
  "serde",
  "serde_json",
  "tf-core",
+ "tf-rules",
  "thiserror 2.0.27",
 ]
 
@@ -7714,8 +7720,22 @@ name = "tf-kernel"
 version = "0.1.0"
 dependencies = [
  "blake3",
+ "chrono",
+ "ciborium",
+ "criterion",
  "rand_chacha 0.10.1",
+ "serde",
+ "sha2 0.11.3",
  "smallvec",
+ "tf-constraints",
+ "tf-core",
+ "tf-governance",
+ "tf-oms",
+ "tf-rms",
+ "tf-rules",
+ "tf-shm",
+ "thiserror 2.0.27",
+ "uuid",
 ]
 
 [[package]]
@@ -7826,7 +7846,9 @@ version = "0.1.0"
 name = "tf-rms"
 version = "0.1.0"
 dependencies = [
+ "arc-swap",
  "blake3",
+ "chrono",
  "proptest",
  "quick-xml",
  "rand_chacha 0.10.1",
@@ -7913,6 +7935,36 @@ dependencies = [
  "csv",
  "rust_xlsxwriter",
  "zip",
+]
+
+[[package]]
+name = "tf-trading-engine"
+version = "0.1.0"
+dependencies = [
+ "app-config",
+ "app-core",
+ "app-http",
+ "app-pools",
+ "app-telemetry",
+ "async-trait",
+ "chrono",
+ "metrics",
+ "rtrb",
+ "sea-orm",
+ "serde",
+ "serde_json",
+ "tf-constraints",
+ "tf-core",
+ "tf-governance",
+ "tf-kernel",
+ "tf-oms",
+ "tf-rms",
+ "tf-rules",
+ "tf-shm",
+ "thiserror 2.0.27",
+ "tokio",
+ "tracing",
+ "uuid",
 ]
 
 [[package]]

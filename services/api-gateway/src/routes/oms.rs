@@ -540,11 +540,20 @@ pub async fn receive_oms_webhook(
         "SLM" => OrderType::Slm,
         _ => OrderType::Limit,
     };
-    let _parsed_product = match payload.product.trim().to_ascii_uppercase().as_str() {
-        "NRML" => ProductType::Nrml,
-        "CNC" => ProductType::Cnc,
-        _ => ProductType::Mis,
-    };
+    let product_upper = payload.product.trim().to_ascii_uppercase();
+    if intent.increases_risk() && product_upper != "MIS" && !product_upper.is_empty() {
+        return Err(ErrorBody::new(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            ERR_VALIDATION_FAILED,
+            format!(
+                "intraday MIS-only execution enforced (ARCH-14): product '{product_upper}' rejected for opening order"
+            ),
+            None,
+        )
+        .with_instance(instance)
+        .into_response());
+    }
+    let _parsed_product = ProductType::Mis;
     let _parsed_key = InstrumentKey(payload.instrument_key);
     let _parsed_price = Price(payload.limit_price_1e4);
 

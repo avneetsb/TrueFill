@@ -15,9 +15,12 @@ clap.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tf-analytics = { path = "../../crates/tf-analytics" }
+tf-constraints = { path = "../../crates/tf-constraints" }
 tf-core = { path = "../../crates/tf-core" }
 tf-governance = { path = "../../crates/tf-governance" }
+tf-kernel = { path = "../../crates/tf-kernel" }
 tf-lakehouse = { path = "../../crates/tf-lakehouse" }
+tf-oms = { path = "../../crates/tf-oms" }
 tf-screener = { path = "../../crates/tf-screener" }
 tf-shm = { path = "../../crates/tf-shm" }
 uuid.workspace = true

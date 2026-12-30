@@ -10,6 +10,8 @@
 
 /// Anti-Tilt `is_loosening(old, new)` deterministic comparator.
 pub mod anti_tilt;
+/// Hard zero-CAS (Call Auction / Closing Auction Session) window gate (`tf-p2-f13-t5`).
+pub mod cas_gate;
 /// Pure historical C08 dry-run simulator producing `PolicyDryRunReport`.
 pub mod dry_run;
 /// Zero-allocation `< 5 µs` `evaluate_order_intent()` hot-path gate.
@@ -20,6 +22,8 @@ pub mod intersect;
 pub mod runtime_state;
 /// Five-domain `PolicySet` v1 schema and canonical BLAKE3 `policy_hash`.
 pub mod schema;
+/// Top-20 decreasing-conviction margin allocator guarded against `RACE-26` (`tf-p2-f13-t6`).
+pub mod top20_allocator;
 /// Cross-field bounds validator and shadowed-override detector.
 pub mod validate;
 

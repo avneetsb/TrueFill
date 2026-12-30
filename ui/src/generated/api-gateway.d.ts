@@ -683,6 +683,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/oms/execution-protection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_execution_protection"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/oms/incidents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_execution_incidents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/oms/{mode}/approvals": {
         parameters: {
             query?: never;
@@ -1391,6 +1423,26 @@ export interface components {
             source_ref: string;
             underlying: string;
         };
+        /** @description External cloud dead-man liveness summary DTO. */
+        CloudDeadmanStatusDto: {
+            /**
+             * Format: int32
+             * @description Consecutive failed pushes.
+             */
+            consecutive_failures: number;
+            /**
+             * Format: int64
+             * @description Last acknowledged timestamp (UTC ns).
+             */
+            last_ack_ts_ns: number;
+            /**
+             * Format: int64
+             * @description Last acknowledged heartbeat sequence.
+             */
+            last_sent_seq: number;
+            /** @description Liveness status (`HEALTHY`, `DEGRADED_WARNING`, `BLACKOUT_ALERT_P0`). */
+            liveness: string;
+        };
         /** @description Contiguous safe intraday MIS trading window (`m0024` `contiguous_trading_windows`). */
         ContiguousWindowDto: {
             allows_new_mis_entry: boolean;
@@ -1552,6 +1604,51 @@ export interface components {
             /** @description Target stage (downward brakes `PROBATION`, `DRAIN_ONLY`, `DEMOTED_TO_SHADOW`, `RETIRED` require zero TOTP). */
             target_stage: string;
         };
+        /** @description Active Disaster SL-L link DTO. */
+        DisasterSlLinkDto: {
+            /**
+             * Format: int32
+             * @description Owning broker ID (`1=Dhan`, `2=Zerodha`, `3=Fyers`).
+             */
+            broker_id: number;
+            /**
+             * Format: int64
+             * @description Instrument key.
+             */
+            instrument_key: number;
+            /**
+             * Format: int64
+             * @description Collared MPP limit price (`1e-4` INR).
+             */
+            limit_price_1e4: number;
+            /**
+             * Format: int32
+             * @description Signed open net position qty.
+             */
+            position_net_qty: number;
+            /**
+             * Format: int32
+             * @description Exchange SL-L qty.
+             */
+            sl_qty: number;
+            /**
+             * Format: int64
+             * @description Monotonic `RACE-22` sequence.
+             */
+            sl_resize_seq: number;
+            /** @description Lifecycle state (`ACTIVE`, `CANCEL_PENDING_BEFORE_EXIT`, etc.). */
+            state: string;
+            /**
+             * Format: int32
+             * @description Owning strategy ID.
+             */
+            strategy_id: number;
+            /**
+             * Format: int64
+             * @description Stop trigger price (`1e-4` INR).
+             */
+            trigger_price_1e4: number;
+        };
         /** @description Individual check result inside a compiled dossier response. */
         DossierCheckDto: {
             /** @description Check identifier. */
@@ -1593,6 +1690,66 @@ export interface components {
             title: string;
             /** @description Stable problem-type URI (RFC 7807 `type`). */
             type: string;
+        };
+        /** @description Redacted execution incident row DTO (`oms_execution_incident_log`). */
+        ExecutionIncidentDto: {
+            /**
+             * Format: int32
+             * @description Optional broker ID.
+             */
+            broker_id?: number | null;
+            /**
+             * Format: int64
+             * @description Optional instrument key.
+             */
+            instrument_key?: number | null;
+            /** @description Structured incident kind. */
+            kind: string;
+            /**
+             * Format: int64
+             * @description Deterministic sequence number.
+             */
+            seq: number;
+            /** @description Severity (`P0`, `P1`, `P2`). */
+            severity: string;
+            /** @description Redacted summary strictly scrubbed via `SecretScrubber`. */
+            summary: string;
+            /**
+             * Format: int64
+             * @description Occurrence timestamp (UTC ns).
+             */
+            ts_ns: number;
+        };
+        /** @description Paginated response for `GET /api/v1/oms/incidents`. */
+        ExecutionIncidentsPageDto: {
+            /** @description Paginated scrubbed incident rows (newest first). */
+            items: components["schemas"]["ExecutionIncidentDto"][];
+            /** @description Current 1-indexed page. */
+            page: number;
+            /** @description Page size. */
+            per_page: number;
+            /** @description Total matching rows. */
+            total: number;
+        };
+        /** @description Combined response for `GET /api/v1/oms/execution-protection`. */
+        ExecutionProtectionSnapshotDto: {
+            /** @description External cloud dead-man heartbeat ack & liveness summary. */
+            cloud_deadman: components["schemas"]["CloudDeadmanStatusDto"];
+            /** @description Active exchange-resident Disaster SL-L links. */
+            disaster_sl_links: components["schemas"]["DisasterSlLinkDto"][];
+            /** @description Active mandatory MPP collar config. */
+            mpp_collar: components["schemas"]["MppCollarConfigDto"];
+            /**
+             * Format: int64
+             * @description Latest NTP clock skew probe measurement in milliseconds.
+             */
+            ntp_skew_ms: number;
+            /** @description Per-instrument SEBI `OTR 35:1` ratios & options exemption counters. */
+            otr_guards: components["schemas"]["OtrGuardSnapshotDto"][];
+            /** @description Current 4-step reconnect barrier stage. */
+            reconnect_barrier_state: string;
+            /** @description Per-instrument slippage & consecutive-reject circuit breakers. */
+            slippage_guards: components["schemas"]["SlippageGuardSnapshotDto"][];
         };
         /** @description Request body for `POST /api/v1/analytics/export-report`. */
         ExportReportRequest: {
@@ -1853,6 +2010,19 @@ export interface components {
              */
             strategy_id: string;
         };
+        /** @description MPP collar configuration DTO. */
+        MppCollarConfigDto: {
+            /**
+             * Format: int32
+             * @description Default collar in basis points.
+             */
+            default_collar_bps: number;
+            /**
+             * Format: int32
+             * @description Max emergency flatten escalation collar in bps.
+             */
+            max_flatten_collar_bps: number;
+        };
         /** @description Acknowledgement returned on verified inbound OMS webhook delivery. */
         OmsWebhookAckDto: {
             /** @description True once accepted and deduplicated. */
@@ -1978,6 +2148,36 @@ export interface components {
             vega_1e4: number;
             /** Format: int64 */
             volume: number;
+        };
+        /** @description Per-instrument OTR 35:1 status DTO. */
+        OtrGuardSnapshotDto: {
+            /**
+             * Format: int32
+             * @description Broker ID.
+             */
+            broker_id: number;
+            /**
+             * Format: int64
+             * @description Effective OTR ratio ×100 (`3_500` = `35.00:1`).
+             */
+            effective_otr_x100: number;
+            /**
+             * Format: int64
+             * @description Instrument key.
+             */
+            instrument_key: number;
+            /**
+             * Format: int64
+             * @description Options `±40% LTP / ±₹20` exemption hits.
+             */
+            options_exempt_hits: number;
+            /**
+             * Format: int64
+             * @description Raw OTR ratio ×100 including exempt orders.
+             */
+            raw_otr_x100: number;
+            /** @description Guard state (`NORMAL`, `WARN_P2`, `HALTED`). */
+            status: string;
         };
         /** @description Action Center pending approval item DTO (`GET /api/v1/oms/{mode}/approvals`). */
         PendingApprovalOrderDto: {
@@ -2195,6 +2395,11 @@ export interface components {
             /** @description Target stage. */
             target_stage: string;
         };
+        /**
+         * @description Canonical execution-protection trigger mapped onto C12 `P0..=P2` alerts (`tf-p2-f12-t8`).
+         * @enum {string}
+         */
+        ProtectionAlertEvent: "DISASTER_SL_FAILURE" | "ORPHAN_HEDGE_TIMEOUT" | "EXTERNAL_DEADMAN_BLACKOUT" | "OTR35_HARD_TRIP" | "SLIPPAGE_BREAKER_TRIP" | "NTP_SKEW_BLOCK1000_MS" | "OTR25_WARNING" | "NTP_SKEW_WARN250_MS" | "CHASE_STEP2_ESCALATION";
         PutBlobRequest: {
             content_base64: string;
             key: string;
@@ -2512,6 +2717,36 @@ export interface components {
             scope: string;
             /** @description Shadowing parent layer. */
             shadowed_by: string;
+        };
+        /** @description Per-instrument slippage circuit breaker DTO. */
+        SlippageGuardSnapshotDto: {
+            /**
+             * Format: int32
+             * @description Broker ID.
+             */
+            broker_id: number;
+            /**
+             * Format: int32
+             * @description Consecutive broker rejections.
+             */
+            consecutive_rejects: number;
+            /** @description True when halted by slippage/reject circuit breaker. */
+            halted: boolean;
+            /**
+             * Format: int64
+             * @description Instrument key.
+             */
+            instrument_key: number;
+            /**
+             * Format: int32
+             * @description Most recent realized slippage in bps.
+             */
+            last_realized_bps: number;
+            /**
+             * Format: int32
+             * @description Rolling median realized slippage in bps.
+             */
+            median_slippage_bps: number;
         };
         /** @description Lakehouse & metadata storage budget breakdown (`GET /api/v1/analytics/storage-health`). */
         StorageHealthDto: {
@@ -4073,6 +4308,53 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlatformMetaDto"];
+                };
+            };
+        };
+    };
+    get_execution_protection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Live snapshot of OMS execution-protection guards */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExecutionProtectionSnapshotDto"];
+                };
+            };
+        };
+    };
+    list_execution_incidents: {
+        parameters: {
+            query?: {
+                /** @description 1-indexed page number (default `1`). */
+                page?: number | null;
+                /** @description Rows per page (`1..=100`, default `25`). */
+                per_page?: number | null;
+                /** @description Optional severity filter (`P0`, `P1`, `P2`). */
+                severity?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Paginated redacted OMS execution incidents */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExecutionIncidentsPageDto"];
                 };
             };
         };

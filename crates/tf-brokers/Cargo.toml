@@ -30,6 +30,7 @@ serde.workspace = true
 serde_json.workspace = true
 tf-black76 = { path = "../tf-black76" }
 tf-core = { path = "../tf-core" }
+tf-oms = { path = "../tf-oms" }
 thiserror.workspace = true
 tokio.workspace = true
 tokio-tungstenite.workspace = true

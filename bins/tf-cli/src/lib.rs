@@ -15,6 +15,8 @@ pub mod archive;
 pub mod kill;
 /// Deterministic 6-step resumable portable host export/import (`tf-p1-f11-t5`).
 pub mod portable;
+/// C09 deterministic WAL replay & `RFC-C09-02` binary-search bisect (`tf-p2-f4-t7`).
+pub mod replay;
 /// C22 dynamic universe screener CLI subcommands (`tf-p1-f10-t6`).
 pub mod screener;
 
@@ -73,6 +75,12 @@ pub enum TfCommand {
         /// Kill subcommand.
         #[command(subcommand)]
         sub: kill::KillSubcommand,
+    },
+    /// C09 deterministic WAL replay, counterfactual & `RFC-C09-02` bisect (`tf-p2-f4-t7`).
+    Replay {
+        /// Replay subcommand.
+        #[command(subcommand)]
+        sub: replay::ReplaySubcommand,
     },
 }
 

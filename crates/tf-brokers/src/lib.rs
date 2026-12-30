@@ -16,6 +16,7 @@ pub mod dhan_depth20;
 pub mod fyers_general_ws;
 pub mod proto_gen;
 pub mod quorum_failover;
+pub mod rate_limit_sim;
 pub mod recon;
 pub mod ws_lanes;
 
