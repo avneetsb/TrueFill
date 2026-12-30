@@ -1380,6 +1380,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/system/ai-engine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** `GET /api/v1/system/ai-engine` */
+        get: operations["get_ai_engine_config"];
+        /** `PUT /api/v1/system/ai-engine` */
+        put: operations["put_ai_engine_config"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/system/ai-engine/probe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** `POST /api/v1/system/ai-engine/probe` */
+        post: operations["post_probe_ai_engine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/system/compute/self-test": {
         parameters: {
             query?: never;
@@ -2555,6 +2590,15 @@ export interface components {
              */
             rev_epoch: number;
         };
+        /** @description Guardrailed off-market job status row shown on Paper `14.10`. */
+        GuardrailedAiJobDto: {
+            /** @description Verification guardrail protecting downstream systems. */
+            guardrail: string;
+            /** @description Plain-English job title (zero spec jargon). */
+            job_name: string;
+            /** @description Pure-Rust fallback behavior when local AI is stopped or on battery. */
+            pure_rust_fallback: string;
+        };
         /** @description Health endpoint payload. */
         HealthStatus: {
             /** @description Individual dependency readiness details. */
@@ -2947,6 +2991,27 @@ export interface components {
             sha256_hex: string;
             /** @description Export completion status (`READY`). */
             status: string;
+        };
+        /** @description Response payload for `GET /api/v1/system/ai-engine` and `PUT /api/v1/system/ai-engine`. */
+        LocalAiEngineConfigDto: {
+            /** @description Normalized local/host-gateway endpoint URL. */
+            base_url: string;
+            /** @description Off-market guardrailed jobs consuming optional local AI. */
+            guardrailed_jobs: components["schemas"]["GuardrailedAiJobDto"][];
+            /** @description Always `false` — LLM endpoints NEVER place orders or read live broker credentials. */
+            live_order_access: boolean;
+            /** @description Selected model identifier. */
+            model: string;
+            /** @description Active engine preset (`splash`, `omlx`, `openai_compatible`, `ollama`, `disabled`). */
+            preset: string;
+            /** @description True when pure-Rust deterministic fallback stays permanently armed. */
+            pure_rust_fallback_active: boolean;
+            /** @description Hardware-tiered shared MLX checkpoint recommendations. */
+            recommended_tiers: components["schemas"]["RecommendedMlxTierDto"][];
+            /** @description Enforce strict JSON Schema structured outputs. */
+            strict_json_schema: boolean;
+            /** @description Strip `<think>...</think>` blocks deterministically prior to JSON Schema parsing. */
+            strip_thinking: boolean;
         };
         LoginRequest: {
             password: string;
@@ -3562,6 +3627,31 @@ export interface components {
             /** @description Truncation flag (`NONE`, `TRUNCATED_AT_EXPIRY`, `PERP_5D_CAP`, `SESSION_CLOSE_CAP`). */
             truncation_flag: string;
         };
+        /** @description Request payload for `POST /api/v1/system/ai-engine/probe`. */
+        ProbeAiEngineReqDto: {
+            /** @description Optional loopback/host-gateway base URL override. */
+            base_url?: string | null;
+            /** @description Optional preset override (`splash`, `omlx`, `openai_compatible`, `ollama`, `disabled`). */
+            preset?: string | null;
+        };
+        /** @description Response payload for `POST /api/v1/system/ai-engine/probe`. */
+        ProbeAiEngineRespDto: {
+            /** @description Plain-English status detail. */
+            detail: string;
+            /**
+             * Format: int32
+             * @description Measured round-trip latency (`ms`).
+             */
+            latency_ms: number;
+            /** @description Model IDs returned by `/v1/models`. */
+            loaded_models: string[];
+            /** @description Normalized endpoint that was probed. */
+            probed_url: string;
+            /** @description Always true — pure-Rust deterministic fallback remains ready regardless of probe result. */
+            pure_rust_fallback_ready: boolean;
+            /** @description True iff `/v1/models` (or `/api/tags`) responded HTTP 200 cleanly. */
+            reachable: boolean;
+        };
         /** @description Compiled promotion dossier DTO (`POST /api/v1/governance/dossiers`). */
         PromotionDossierDto: {
             /** @description Broker account ID. */
@@ -3685,6 +3775,17 @@ export interface components {
         RebalanceWsLanesRequest: {
             /** @description Target Fyers subscription tier (`STANDARD` or `PRIME`). */
             fyers_plan_tier?: string;
+        };
+        /** @description Hardware-tiered shared MLX checkpoint recommendation row (`ADR-C15-05`). */
+        RecommendedMlxTierDto: {
+            /** @description Approximate unified memory footprint. */
+            approx_ram: string;
+            /** @description Shared HuggingFace MLX checkpoint ID reused by both Splash & oMLX. */
+            checkpoint_id: string;
+            /** @description Recommended host engine & optional Splash drafter note. */
+            engine_note: string;
+            /** @description Host RAM tier label (`>= 64 GB`, `36-63 GB`, `16-35 GB`). */
+            ram_tier: string;
         };
         /** @description Nine-kind broker reconciliation discrepancy row. */
         ReconciliationDiffDto: {
@@ -4659,6 +4760,19 @@ export interface components {
             /** Format: date-time */
             restored_at?: string | null;
             snapshot: unknown;
+        };
+        /** @description Request payload for `PUT /api/v1/system/ai-engine`. */
+        UpdateAiEngineReqDto: {
+            /** @description Loopback/host-gateway base URL (ignored when `preset == "disabled"`). */
+            base_url?: string;
+            /** @description Target model identifier. */
+            model?: string;
+            /** @description Engine preset (`splash`, `omlx`, `openai_compatible`, `ollama`, `disabled`). */
+            preset: string;
+            /** @description Require strict JSON Schema outputs. */
+            strict_json_schema?: boolean;
+            /** @description Deterministically strip `<think>...</think>` reasoning blocks before JSON parsing. */
+            strip_thinking?: boolean;
         };
         /** @description Request payload for `PATCH /api/v1/ledger/decisions/{decision_id}/tags`. */
         UpdateDecisionTagsReqDto: {
@@ -7399,6 +7513,92 @@ export interface operations {
             };
             /** @description Strategy not found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_ai_engine_config: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current host-native Local AI Engine configuration */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocalAiEngineConfigDto"];
+                };
+            };
+        };
+    };
+    put_ai_engine_config: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateAiEngineReqDto"];
+            };
+        };
+        responses: {
+            /** @description Updated local AI engine settings (audited) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocalAiEngineConfigDto"];
+                };
+            };
+            /** @description Invalid preset or non-loopback endpoint rejected */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    post_probe_ai_engine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProbeAiEngineReqDto"];
+            };
+        };
+        responses: {
+            /** @description SSRF-safe local /v1/models reachability and latency probe */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProbeAiEngineRespDto"];
+                };
+            };
+            /** @description Rejected non-loopback host or invalid URL */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };

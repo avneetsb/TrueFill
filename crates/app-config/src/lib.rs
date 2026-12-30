@@ -161,7 +161,7 @@ pub struct AppConfig {
     /// Optional dedicated HMAC secret for verifying inbound webhooks (`WEBHOOK_SIGNING_SECRET`).
     pub webhook_signing_secret: Option<SecretString>,
 
-    /// Default LLM provider (`ollama`, `openai`, `openai_compatible`, `anthropic`, `memory`).
+    /// Default LLM provider (`splash`, `omlx`, `openai`, `openai_compatible`, `ollama`, `anthropic`, `disabled`, `memory`).
     pub llm_provider: String,
     /// Base URL for the configured LLM provider endpoint.
     pub llm_base_url: String,
@@ -173,6 +173,10 @@ pub struct AppConfig {
     pub llm_rate_limit_rpm: u32,
     /// Dedicated per-request timeout (seconds) for LLM provider calls.
     pub llm_request_timeout_secs: u64,
+    /// Strip `<think>...</think>` blocks deterministically prior to JSON Schema parsing (Qwen3.5/3.6).
+    pub llm_strip_thinking: bool,
+    /// Enforce strict JSON Schema structured outputs when supported by the local AI engine.
+    pub llm_strict_json_schema: bool,
 
     /// Configured name for the opt-in Factory Studio control plane microservice.
     pub factory_control_name: String,
@@ -261,6 +265,8 @@ struct DefaultConfig<'a> {
     llm_api_key: Option<&'a str>,
     llm_rate_limit_rpm: u32,
     llm_request_timeout_secs: u64,
+    llm_strip_thinking: bool,
+    llm_strict_json_schema: bool,
     factory_control_name: &'a str,
     factory_control_bind: &'a str,
     factory_workspace_dir: &'a str,
@@ -345,6 +351,8 @@ impl Default for DefaultConfig<'static> {
             llm_api_key: None,
             llm_rate_limit_rpm: 60,
             llm_request_timeout_secs: 120,
+            llm_strip_thinking: true,
+            llm_strict_json_schema: true,
             factory_control_name: "factory-control",
             factory_control_bind: "0.0.0.0:3099",
             factory_workspace_dir: "/workspace",
@@ -470,6 +478,8 @@ impl AppConfig {
                 llm_api_key: None,
                 llm_rate_limit_rpm: 60,
                 llm_request_timeout_secs: 120,
+                llm_strip_thinking: true,
+                llm_strict_json_schema: true,
                 factory_control_name: "factory-control".to_string(),
                 factory_control_bind: "0.0.0.0:3099".to_string(),
                 factory_workspace_dir: "/workspace".to_string(),
@@ -577,8 +587,28 @@ impl AppConfig {
         if self.ml_embedding_dim == 0 {
             errors.push("ML_EMBEDDING_DIM must be > 0".to_string());
         }
-        if self.llm_provider.trim().is_empty() || self.llm_base_url.trim().is_empty() {
-            errors.push("LLM_PROVIDER and LLM_BASE_URL must be non-empty".to_string());
+        let provider_lc = self.llm_provider.trim().to_ascii_lowercase();
+        if provider_lc.is_empty() {
+            errors.push("LLM_PROVIDER must be non-empty".to_string());
+        } else if !matches!(
+            provider_lc.as_str(),
+            "splash"
+                | "omlx"
+                | "ollama"
+                | "openai"
+                | "openai_compatible"
+                | "anthropic"
+                | "disabled"
+                | "memory"
+                | "noop"
+        ) {
+            errors.push(format!(
+                "LLM_PROVIDER='{}' is invalid; expected splash | omlx | openai_compatible | ollama | disabled | memory",
+                self.llm_provider
+            ));
+        }
+        if provider_lc != "disabled" && self.llm_base_url.trim().is_empty() {
+            errors.push("LLM_BASE_URL must be non-empty unless LLM_PROVIDER=disabled".to_string());
         }
         if self.llm_rate_limit_rpm == 0 {
             errors.push("LLM_RATE_LIMIT_RPM must be > 0".to_string());

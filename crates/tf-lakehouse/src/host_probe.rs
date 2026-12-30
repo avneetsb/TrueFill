@@ -36,6 +36,50 @@ impl HostComputeBackend {
     }
 }
 
+/// Engine-agnostic local AI mode replacing Ollama-only `total_ram_gb >= 64` gating (`ADR-C15-05`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LocalAiEngineMode {
+    /// Host-native Apple Silicon OpenAI-compatible engine (`Splash` or `oMLX`).
+    ExternalHostOpenAi,
+    /// Optional Docker Ollama profile (`--profile llm`).
+    DockerOllama,
+    /// Disabled — pure-Rust deterministic fallback active.
+    Disabled,
+}
+
+impl LocalAiEngineMode {
+    /// Lowercase env token emitted to `infra/.env.host-auto`.
+    #[must_use]
+    pub const fn as_env_str(self) -> &'static str {
+        match self {
+            Self::ExternalHostOpenAi => "external_host_openai",
+            Self::DockerOllama => "docker_ollama",
+            Self::Disabled => "disabled",
+        }
+    }
+}
+
+/// Hardware-tiered shared MLX checkpoint ID for host-native Splash & oMLX (`ADR-C15-05`).
+#[must_use]
+pub const fn recommended_mlx_model_for_host(
+    total_ram_gb: u32,
+    is_apple_silicon: bool,
+) -> Option<&'static str> {
+    if !is_apple_silicon {
+        return None;
+    }
+    if total_ram_gb >= 64 {
+        Some("mlx-community/Qwen3.6-35B-A3B-6bit")
+    } else if total_ram_gb >= 36 {
+        Some("mlx-community/Qwen3.6-35B-A3B-4bit")
+    } else if total_ram_gb >= 16 {
+        Some("mlx-community/Qwen3.5-9B-Instruct-4bit")
+    } else {
+        None
+    }
+}
+
 /// Raw host telemetry sampled from `sysinfo` (or injected deterministically in tests/CI).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HostHardwareSnapshot {
@@ -78,6 +122,10 @@ pub struct HostRuntimeBudget {
     pub lane3_duty_cycle_pct: u8,
     /// Local Ollama enabled strictly when `total_ram_gb >= 64`.
     pub ollama_enabled: bool,
+    /// Engine-agnostic local AI mode (`ExternalHostOpenAi`, `DockerOllama`, `Disabled`).
+    pub local_ai_mode: LocalAiEngineMode,
+    /// Hardware-tiered recommended shared MLX model ID (empty when not Apple Silicon `>= 16 GB`).
+    pub recommended_mlx_model: Option<String>,
     /// Detected CPU core count.
     pub host_cpu_cores: u32,
 }
@@ -116,6 +164,17 @@ pub fn compute_host_budget(hw: &HostHardwareSnapshot) -> HostRuntimeBudget {
     let ac_only_lane3 = hw.is_fanless || hw.on_battery || hw.os.eq_ignore_ascii_case("macos");
     let lane3_duty_cycle_pct = if hw.is_fanless { 70 } else { 100 };
 
+    let is_apple_silicon = hw.has_metal && hw.os.eq_ignore_ascii_case("macos");
+    let recommended_mlx_model =
+        recommended_mlx_model_for_host(hw.total_ram_gb, is_apple_silicon).map(ToString::to_string);
+    let local_ai_mode = if recommended_mlx_model.is_some() {
+        LocalAiEngineMode::ExternalHostOpenAi
+    } else if ollama_enabled {
+        LocalAiEngineMode::DockerOllama
+    } else {
+        LocalAiEngineMode::Disabled
+    };
+
     HostRuntimeBudget {
         docker_ram_gb,
         active_disk_cap_gb,
@@ -125,6 +184,8 @@ pub fn compute_host_budget(hw: &HostHardwareSnapshot) -> HostRuntimeBudget {
         ac_only_lane3,
         lane3_duty_cycle_pct,
         ollama_enabled,
+        local_ai_mode,
+        recommended_mlx_model,
         host_cpu_cores: hw.cpu_cores.max(1),
     }
 }
@@ -182,6 +243,8 @@ pub fn render_host_auto_env(budget: &HostRuntimeBudget) -> String {
          TF_AC_ONLY_LANE3={}\n\
          TF_LANE3_DUTY_CYCLE_PCT={}\n\
          TF_OLLAMA_ENABLED={}\n\
+         TF_LOCAL_AI_MODE={}\n\
+         TF_RECOMMENDED_MLX_MODEL={}\n\
          TF_HOST_CPU_CORES={}\n",
         budget.docker_ram_gb,
         budget.active_disk_cap_gb,
@@ -191,6 +254,8 @@ pub fn render_host_auto_env(budget: &HostRuntimeBudget) -> String {
         budget.ac_only_lane3,
         budget.lane3_duty_cycle_pct,
         budget.ollama_enabled,
+        budget.local_ai_mode.as_env_str(),
+        budget.recommended_mlx_model.as_deref().unwrap_or("none"),
         budget.host_cpu_cores,
     )
 }
@@ -267,7 +332,34 @@ mod tests {
         assert_eq!(b_mac.compute_backend, HostComputeBackend::Metal);
         assert_eq!(b_mac.lane3_duty_cycle_pct, 70);
         assert!(!b_mac.ollama_enabled);
+        assert_eq!(b_mac.local_ai_mode, LocalAiEngineMode::ExternalHostOpenAi);
+        assert_eq!(
+            b_mac.recommended_mlx_model.as_deref(),
+            Some("mlx-community/Qwen3.5-9B-Instruct-4bit")
+        );
         assert!(should_pause_lane3_for_power(&mac_fanless, &b_mac));
+
+        // 1b. Mid-tier 48 GB and high-tier 128 GB Apple Silicon Macs select shared MLX tiers
+        let mut mac_48 = mac_fanless.clone();
+        mac_48.total_ram_gb = 48;
+        let b_mac48 = compute_host_budget(&mac_48);
+        assert_eq!(b_mac48.local_ai_mode, LocalAiEngineMode::ExternalHostOpenAi);
+        assert_eq!(
+            b_mac48.recommended_mlx_model.as_deref(),
+            Some("mlx-community/Qwen3.6-35B-A3B-4bit")
+        );
+
+        let mut mac_128 = mac_fanless.clone();
+        mac_128.total_ram_gb = 128;
+        let b_mac128 = compute_host_budget(&mac_128);
+        assert_eq!(
+            b_mac128.local_ai_mode,
+            LocalAiEngineMode::ExternalHostOpenAi
+        );
+        assert_eq!(
+            b_mac128.recommended_mlx_model.as_deref(),
+            Some("mlx-community/Qwen3.6-35B-A3B-6bit")
+        );
 
         // 2. Large 128 GB unknown Linux x86_64 cloud VM
         let linux_vm = HostHardwareSnapshot {
@@ -287,12 +379,16 @@ mod tests {
         assert_eq!(b_vm.compute_backend, HostComputeBackend::CpuSimd);
         assert_eq!(b_vm.lane3_duty_cycle_pct, 100);
         assert!(b_vm.ollama_enabled);
+        assert_eq!(b_vm.local_ai_mode, LocalAiEngineMode::DockerOllama);
+        assert_eq!(b_vm.recommended_mlx_model, None);
         assert!(!should_pause_lane3_for_power(&linux_vm, &b_vm));
 
         let env_str = render_host_auto_env(&b_vm);
         assert!(env_str.contains("TF_DOCKER_RAM_GB=16"));
         assert!(env_str.contains("TF_COMPUTE_BACKEND=cpu_simd"));
         assert!(env_str.contains("TF_OLLAMA_ENABLED=true"));
+        assert!(env_str.contains("TF_LOCAL_AI_MODE=docker_ollama"));
+        assert!(env_str.contains("TF_RECOMMENDED_MLX_MODEL=none"));
 
         // 3. Cold offload permanently refuses to touch ANY C21 tax table or unverified partition.
         let eligible = filter_cold_offload_candidates(

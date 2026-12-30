@@ -605,6 +605,7 @@ async fn main() -> anyhow::Result<()> {
     let redis = RedisPool::connect(&config)?;
     let cache: Arc<dyn CacheStore> = Arc::new(PooledRedisCache::new(redis, "truefill"));
     let http = HttpClientPool::build(&config)?;
+    let llm_client = app_llm::build_llm_client(&config, http.clone()).ok();
     let notifier = build_notifier(&config, http);
     let queue = QueuePool::connect(&config).await?;
     let publisher = JetStreamPublisher::new(queue);
@@ -640,7 +641,7 @@ async fn main() -> anyhow::Result<()> {
     job_registry.register(Arc::new(c08::post_exit_dag::C08PostExitDagHandler));
     job_registry.register(Arc::new(c08::rl_and_postmortem_jobs::C08RlPackJobHandler));
     job_registry.register(Arc::new(
-        c08::rl_and_postmortem_jobs::C08PostMortemJobHandler,
+        c08::rl_and_postmortem_jobs::C08PostMortemJobHandler::new(llm_client),
     ));
     job_registry.register(Arc::new(c08::rollup_dag::C08JournalRollupDagHandler));
     job_registry.register(Arc::new(
