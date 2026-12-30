@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.truefill.trading-engine</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/usr/local/bin/tf-trading-engine</string>
+    </array>
+    <key>ProcessType</key>
+    <string>Interactive</string>
+    <key>KeepAlive</key>
+    <true/>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>ThrottleInterval</key>
+    <integer>5</integer>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>TF_FAIL_CLOSED</key>
+        <string>true</string>
+        <key>TF_WATCHDOG_SHM_NAME</key>
+        <string>/tf_kill_watchdog_v1</string>
+        <key>TF_NATS_URL</key>
+        <string>nats://127.0.0.1:4222</string>
+        <key>TF_ML_SERVICE_URL</key>
+        <string>http://127.0.0.1:3001</string>
+        <key>TF_OPENBAO_ADDR</key>
+        <string>http://127.0.0.1:8200</string>
+    </dict>
+    <key>StandardOutPath</key>
+    <string>/Users/Shared/truefill/logs/trading-engine.stdout.log</string>
+    <key>StandardErrorPath</key>
+    <string>/Users/Shared/truefill/logs/trading-engine.stderr.log</string>
+</dict>
+</plist>

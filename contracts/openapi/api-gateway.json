@@ -1980,6 +1980,158 @@
         }
       }
     },
+    "/api/v1/registry/counters": {
+      "get": {
+        "tags": [
+          "research"
+        ],
+        "operationId": "get_registry_counters",
+        "responses": {
+          "200": {
+            "description": "Monotonic C14 global-N and holdout touch counters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegistryCountersListDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/registry/coverage": {
+      "get": {
+        "tags": [
+          "research"
+        ],
+        "operationId": "get_registry_coverage",
+        "responses": {
+          "200": {
+            "description": "7-dimension C14 permutation search coverage matrix",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegistryCoverageMatrixDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/registry/invalidate": {
+      "post": {
+        "tags": [
+          "research"
+        ],
+        "operationId": "invalidate_registry_trials",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegistryInvalidateRequestDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Trials surgically invalidated (is_stale = true) preserving monotonic global_n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegistryInvalidateAckDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid X-TOTP-Code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/registry/memo/stats": {
+      "get": {
+        "tags": [
+          "research"
+        ],
+        "operationId": "get_registry_memo_stats",
+        "responses": {
+          "200": {
+            "description": "Bounded NVMe Parquet memoization cache statistics",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegistryMemoStatsDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/registry/trials/{trial_id}": {
+      "get": {
+        "tags": [
+          "research"
+        ],
+        "operationId": "get_registry_trial",
+        "parameters": [
+          {
+            "name": "trial_id",
+            "in": "path",
+            "description": "C14 trial UUID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "C14 trial details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegistryTrialDetailDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Trial not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/rules/as-of": {
       "get": {
         "operationId": "get_rules_as_of",
@@ -2455,6 +2607,46 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/StorageTieringBreakdownDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/system/compute/self-test": {
+      "post": {
+        "tags": [
+          "system"
+        ],
+        "operationId": "run_compute_self_test",
+        "responses": {
+          "200": {
+            "description": "Executes 5-kernel CPU <-> Metal parity self-test and records result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComputeParityRunDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/system/compute/status": {
+      "get": {
+        "tags": [
+          "system"
+        ],
+        "operationId": "get_compute_status",
+        "responses": {
+          "200": {
+            "description": "Current C15 compute backend status, memory budget, and latest parity run",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComputeStatusDto"
                 }
               }
             }
@@ -3675,6 +3867,138 @@
           "liveness": {
             "type": "string",
             "description": "Liveness status (`HEALTHY`, `DEGRADED_WARNING`, `BLACKOUT_ALERT_P0`)."
+          }
+        }
+      },
+      "ComputeParityRunDto": {
+        "type": "object",
+        "description": "Serialized parity self-test summary matching `m0017` `compute_parity_runs`.",
+        "required": [
+          "run_id",
+          "recorded_at",
+          "service_name",
+          "chip_id",
+          "backend_active",
+          "black76_max_rel_err",
+          "indicator_max_rel_err",
+          "bootstrap_ks_pvalue",
+          "amx_cov_max_abs_err",
+          "infer_max_abs_err",
+          "unaligned_copy_total",
+          "passed"
+        ],
+        "properties": {
+          "amx_cov_max_abs_err": {
+            "type": "number",
+            "format": "double",
+            "description": "Kernel 4: AMX vs `faer` covariance max absolute error (`<= 1e-12`)."
+          },
+          "backend_active": {
+            "type": "string",
+            "description": "Effective backend (`METAL` or `CPU_SIMD`)."
+          },
+          "black76_max_rel_err": {
+            "type": "number",
+            "format": "double",
+            "description": "Kernel 1: Black-76 max relative error (`<= 1e-5`)."
+          },
+          "bootstrap_ks_pvalue": {
+            "type": "number",
+            "format": "double",
+            "description": "Kernel 3: `10_000`-path Philox4x32-10 KS p-value (`> 0.05`)."
+          },
+          "chip_id": {
+            "type": "string",
+            "description": "Host chip / architecture identifier."
+          },
+          "indicator_max_rel_err": {
+            "type": "number",
+            "format": "double",
+            "description": "Kernel 2: Indicator max relative error (`<= 1e-5`)."
+          },
+          "infer_max_abs_err": {
+            "type": "number",
+            "format": "double",
+            "description": "Kernel 5: Batched inference max absolute error (`<= 1e-4`)."
+          },
+          "p1_alert_code": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Optional C12 `P1` alert code on parity mismatch."
+          },
+          "passed": {
+            "type": "boolean",
+            "description": "Overall parity pass flag."
+          },
+          "recorded_at": {
+            "type": "string",
+            "description": "UTC ISO-8601 recorded timestamp."
+          },
+          "run_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Parity run UUID."
+          },
+          "service_name": {
+            "type": "string",
+            "description": "Service name invoking self-test."
+          },
+          "unaligned_copy_total": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Zero-copy alignment violation counter (`0`).",
+            "minimum": 0
+          }
+        }
+      },
+      "ComputeStatusDto": {
+        "type": "object",
+        "description": "Response payload for `GET /api/v1/system/compute/status`.",
+        "required": [
+          "chip_id",
+          "backend_active",
+          "unified_mem_cap_pct",
+          "active_tile_bytes",
+          "unaligned_copy_total"
+        ],
+        "properties": {
+          "active_tile_bytes": {
+            "type": "integer",
+            "description": "Active compute tile size in bytes (`<= 256 MiB`).",
+            "minimum": 0
+          },
+          "backend_active": {
+            "type": "string",
+            "description": "Active compute backend (`METAL` or `CPU_SIMD`)."
+          },
+          "chip_id": {
+            "type": "string",
+            "description": "Host chip / architecture identifier."
+          },
+          "last_parity_run": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ComputeParityRunDto",
+                "description": "Latest recorded 5-kernel parity run, if executed."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unaligned_copy_total": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Zero-copy alignment violation counter (`0`).",
+            "minimum": 0
+          },
+          "unified_mem_cap_pct": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Configured unified memory cap percentage (`<= 50`).",
+            "minimum": 0
           }
         }
       },
@@ -6156,6 +6480,417 @@
           },
           "symbol": {
             "type": "string"
+          }
+        }
+      },
+      "RegistryCountersListDto": {
+        "type": "object",
+        "description": "Response for `GET /api/v1/registry/counters`.",
+        "required": [
+          "counters"
+        ],
+        "properties": {
+          "counters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RegistryGlobalCounterDto"
+            },
+            "description": "Monotonic counter rows."
+          }
+        }
+      },
+      "RegistryCoverageCellDto": {
+        "type": "object",
+        "description": "Aggregated coverage cell DTO.",
+        "required": [
+          "dims",
+          "cell_status",
+          "total_trials",
+          "passed_count",
+          "failed_count",
+          "in_flight_count",
+          "retired_count"
+        ],
+        "properties": {
+          "best_oos_sharpe": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "float",
+            "description": "Best OOS Sharpe observed."
+          },
+          "cell_status": {
+            "type": "string",
+            "description": "Status (`UNEXPLORED`, `EXPLORING`, `EXHAUSTED_DEAD`, `WINNER_FOUND`, `RETIRED_ONLY`)."
+          },
+          "dims": {
+            "$ref": "#/components/schemas/RegistryCoverageDimsDto",
+            "description": "7D coordinates."
+          },
+          "failed_count": {
+            "type": "integer",
+            "description": "Failed trial count.",
+            "minimum": 0
+          },
+          "in_flight_count": {
+            "type": "integer",
+            "description": "In-flight trial count.",
+            "minimum": 0
+          },
+          "passed_count": {
+            "type": "integer",
+            "description": "Passed trial count.",
+            "minimum": 0
+          },
+          "retired_count": {
+            "type": "integer",
+            "description": "Retired trial count.",
+            "minimum": 0
+          },
+          "total_trials": {
+            "type": "integer",
+            "description": "Active trial count.",
+            "minimum": 0
+          }
+        }
+      },
+      "RegistryCoverageDimsDto": {
+        "type": "object",
+        "description": "Seven-dimension coverage coordinate DTO.",
+        "required": [
+          "underlying",
+          "timeframe_sec",
+          "strategy_family",
+          "feature_set_id",
+          "ml_model_family",
+          "regime_profile_id",
+          "pos_mgmt_family"
+        ],
+        "properties": {
+          "feature_set_id": {
+            "type": "string",
+            "description": "Feature set ID."
+          },
+          "ml_model_family": {
+            "type": "string",
+            "description": "ML model family."
+          },
+          "pos_mgmt_family": {
+            "type": "string",
+            "description": "Position management family."
+          },
+          "regime_profile_id": {
+            "type": "string",
+            "description": "Regime profile ID."
+          },
+          "strategy_family": {
+            "type": "string",
+            "description": "Strategy archetype family."
+          },
+          "timeframe_sec": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Bar timeframe in seconds."
+          },
+          "underlying": {
+            "type": "string",
+            "description": "Underlying symbol."
+          }
+        }
+      },
+      "RegistryCoverageMatrixDto": {
+        "type": "object",
+        "description": "Response for `GET /api/v1/registry/coverage`.",
+        "required": [
+          "cells",
+          "unexplored_cells",
+          "exploring_cells",
+          "exhausted_dead_cells",
+          "winner_found_cells",
+          "retired_only_cells"
+        ],
+        "properties": {
+          "cells": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RegistryCoverageCellDto"
+            },
+            "description": "7D coverage cells."
+          },
+          "exhausted_dead_cells": {
+            "type": "integer",
+            "description": "Count of `EXHAUSTED_DEAD` cells.",
+            "minimum": 0
+          },
+          "exploring_cells": {
+            "type": "integer",
+            "description": "Count of `EXPLORING` cells.",
+            "minimum": 0
+          },
+          "retired_only_cells": {
+            "type": "integer",
+            "description": "Count of `RETIRED_ONLY` cells.",
+            "minimum": 0
+          },
+          "unexplored_cells": {
+            "type": "integer",
+            "description": "Count of `UNEXPLORED` cells.",
+            "minimum": 0
+          },
+          "winner_found_cells": {
+            "type": "integer",
+            "description": "Count of `WINNER_FOUND` cells.",
+            "minimum": 0
+          }
+        }
+      },
+      "RegistryGlobalCounterDto": {
+        "type": "object",
+        "description": "Monotonic global-N counter DTO mirroring `m0017` `registry_global_counters`.",
+        "required": [
+          "universe_key",
+          "dataset_family",
+          "cumulative_unique_trials_n",
+          "holdout_touches_count",
+          "updated_at"
+        ],
+        "properties": {
+          "cumulative_unique_trials_n": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Strictly non-decreasing unique trial count `N`."
+          },
+          "dataset_family": {
+            "type": "string",
+            "description": "Dataset family."
+          },
+          "holdout_touches_count": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Strictly non-decreasing holdout touch counter."
+          },
+          "universe_key": {
+            "type": "string",
+            "description": "Universe key."
+          },
+          "updated_at": {
+            "type": "string",
+            "description": "Last updated ISO-8601 timestamp."
+          }
+        }
+      },
+      "RegistryInvalidateAckDto": {
+        "type": "object",
+        "description": "Acknowledgement for `POST /api/v1/registry/invalidate`.",
+        "required": [
+          "trials_invalidated",
+          "cache_keys_purged",
+          "global_n_preserved"
+        ],
+        "properties": {
+          "cache_keys_purged": {
+            "type": "integer",
+            "description": "Number of Valkey `tf:c14:fp:*` entries purged via individual `DEL` (zero `KEYS` commands).",
+            "minimum": 0
+          },
+          "global_n_preserved": {
+            "type": "boolean",
+            "description": "Always `true` verifying `global_n` was preserved monotonically."
+          },
+          "trials_invalidated": {
+            "type": "integer",
+            "description": "Number of trials marked `is_stale = true`.",
+            "minimum": 0
+          }
+        }
+      },
+      "RegistryInvalidateRequestDto": {
+        "type": "object",
+        "description": "Request payload for `POST /api/v1/registry/invalidate` (requires `X-TOTP-Code`).",
+        "required": [
+          "reason"
+        ],
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "Mandatory audit reason (`>= 8` characters)."
+          },
+          "totp_code": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Optional 6-digit phone TOTP fallback when `X-TOTP-Code` header is omitted."
+          },
+          "underlying": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Optional underlying filter (e.g. `\"NIFTY\"`)."
+          }
+        }
+      },
+      "RegistryMemoStatsDto": {
+        "type": "object",
+        "description": "Response payload for `GET /api/v1/registry/memo/stats`.",
+        "required": [
+          "max_budget_bytes",
+          "active_bytes",
+          "active_entries",
+          "evicted_entries",
+          "corrupt_files_deleted",
+          "hits",
+          "misses"
+        ],
+        "properties": {
+          "active_bytes": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Active Parquet memo bytes on NVMe.",
+            "minimum": 0
+          },
+          "active_entries": {
+            "type": "integer",
+            "description": "Active entry count.",
+            "minimum": 0
+          },
+          "corrupt_files_deleted": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Corrupt files deleted (`tf_c14_memo_corrupt_total`).",
+            "minimum": 0
+          },
+          "evicted_entries": {
+            "type": "integer",
+            "description": "Cumulative LRU evictions.",
+            "minimum": 0
+          },
+          "hits": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Memo cache hits.",
+            "minimum": 0
+          },
+          "max_budget_bytes": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Configured budget ceiling in bytes (`2..=16 GiB`).",
+            "minimum": 0
+          },
+          "misses": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Memo cache misses.",
+            "minimum": 0
+          }
+        }
+      },
+      "RegistryTrialDetailDto": {
+        "type": "object",
+        "description": "Single trial detail DTO for `GET /api/v1/registry/trials/{trial_id}`.",
+        "required": [
+          "trial_id",
+          "fingerprint_hex",
+          "canonical_ast_hex",
+          "universe_key",
+          "dataset_family",
+          "dims",
+          "verdict",
+          "counted_in_global_n",
+          "is_stale"
+        ],
+        "properties": {
+          "c18_reason_code": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Optional C18 retirement reason code."
+          },
+          "canonical_ast_hex": {
+            "type": "string",
+            "description": "Hex-encoded 32-byte canonical AST hash."
+          },
+          "counted_in_global_n": {
+            "type": "boolean",
+            "description": "Whether counted in `global_n`."
+          },
+          "dataset_family": {
+            "type": "string",
+            "description": "Dataset family."
+          },
+          "dims": {
+            "$ref": "#/components/schemas/RegistryCoverageDimsDto",
+            "description": "7D coordinates."
+          },
+          "dsr_score": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "float",
+            "description": "Deflated Sharpe Ratio."
+          },
+          "fail_reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Optional fail reason."
+          },
+          "fingerprint_hex": {
+            "type": "string",
+            "description": "Hex-encoded 32-byte composite fingerprint."
+          },
+          "is_stale": {
+            "type": "boolean",
+            "description": "Whether invalidated stale."
+          },
+          "max_dd_bps": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Max drawdown in bps."
+          },
+          "oos_sharpe": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "float",
+            "description": "OOS Sharpe ratio."
+          },
+          "trade_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Executed trade count."
+          },
+          "trial_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Trial UUID."
+          },
+          "universe_key": {
+            "type": "string",
+            "description": "Universe key."
+          },
+          "verdict": {
+            "type": "string",
+            "description": "Current verdict (`IN_FLIGHT`, `PASSED`, `FAILED`, `RETIRED_WITH_REASON`)."
+          },
+          "zombie_cooldown_until": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Optional zombie cooldown expiry date (`YYYY-MM-DD`)."
           }
         }
       },

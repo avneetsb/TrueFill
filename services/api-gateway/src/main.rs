@@ -93,7 +93,21 @@ pub(crate) struct AppState {
     pub(crate) execution_protection:
         api_gateway::execution_protection::ExecutionProtectionGatewayState,
     pub(crate) chaos: api_gateway::chaos::ChaosScorecardsGatewayState,
+    pub(crate) compute: api_gateway::compute::ComputeGatewayState,
+    pub(crate) registry: api_gateway::registry::RegistryGatewayState,
     metrics: PrometheusHandle,
+}
+
+impl axum::extract::FromRef<AppState> for api_gateway::compute::ComputeGatewayState {
+    fn from_ref(input: &AppState) -> Self {
+        input.compute.clone()
+    }
+}
+
+impl axum::extract::FromRef<AppState> for api_gateway::registry::RegistryGatewayState {
+    fn from_ref(input: &AppState) -> Self {
+        input.registry.clone()
+    }
 }
 
 impl axum::extract::FromRef<AppState> for api_gateway::chaos::ChaosScorecardsGatewayState {
@@ -578,6 +592,17 @@ struct AuthStatusDto {
         api_gateway::execution_protection::ExecutionIncidentsPageDto,
         api_gateway::chaos::ChaosScorecardRowDto,
         api_gateway::chaos::ChaosScorecardsListDto,
+        api_gateway::compute::ComputeParityRunDto,
+        api_gateway::compute::ComputeStatusDto,
+        api_gateway::registry::RegistryCoverageDimsDto,
+        api_gateway::registry::RegistryCoverageCellDto,
+        api_gateway::registry::RegistryCoverageMatrixDto,
+        api_gateway::registry::RegistryGlobalCounterDto,
+        api_gateway::registry::RegistryCountersListDto,
+        api_gateway::registry::RegistryTrialDetailDto,
+        api_gateway::registry::RegistryInvalidateRequestDto,
+        api_gateway::registry::RegistryInvalidateAckDto,
+        api_gateway::registry::RegistryMemoStatsDto,
         // FACTORY_ANCHOR:gateway_openapi_schemas
     ))
 )]
@@ -616,6 +641,8 @@ fn api_router() -> OpenApiRouter<AppState> {
         .merge(api_gateway::governance::router())
         .merge(api_gateway::execution_protection::router())
         .merge(api_gateway::chaos::router())
+        .merge(api_gateway::compute::router())
+        .merge(api_gateway::registry::router())
     // FACTORY_ANCHOR:gateway_routes
 }
 
@@ -763,6 +790,11 @@ async fn main() -> anyhow::Result<()> {
         api_gateway::execution_protection::ExecutionProtectionGatewayState::new(Arc::clone(
             &c12_dispatcher,
         ));
+    let registry_state = api_gateway::registry::RegistryGatewayState::new(
+        Arc::clone(&config),
+        Arc::clone(&cache),
+        Arc::clone(&audit),
+    );
     let state = AppState {
         config: Arc::clone(&config),
         auth: concrete_auth,
@@ -793,6 +825,8 @@ async fn main() -> anyhow::Result<()> {
         governance: governance_state,
         execution_protection: execution_protection_state,
         chaos: api_gateway::chaos::ChaosScorecardsGatewayState::default(),
+        compute: api_gateway::compute::ComputeGatewayState::new(),
+        registry: registry_state,
         metrics: _log_guard.metrics.clone(),
     };
 
@@ -1871,6 +1905,11 @@ mod tests {
             api_gateway::execution_protection::ExecutionProtectionGatewayState::new(Arc::clone(
                 &c12_dispatcher,
             ));
+        let registry_state = api_gateway::registry::RegistryGatewayState::new(
+            Arc::clone(&cfg),
+            Arc::clone(&cache),
+            Arc::clone(&audit_dyn),
+        );
         let state = AppState {
             config: Arc::clone(&cfg),
             auth: concrete_auth,
@@ -1901,6 +1940,8 @@ mod tests {
             governance: governance_state,
             execution_protection: execution_protection_state,
             chaos: api_gateway::chaos::ChaosScorecardsGatewayState::default(),
+            compute: api_gateway::compute::ComputeGatewayState::new(),
+            registry: registry_state,
             metrics: recorder.handle(),
         };
         TestCtx {

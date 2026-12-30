@@ -169,3 +169,57 @@ DROP TABLE IF EXISTS registry_global_counters;
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    const SRC: &str = include_str!("m0017_tf_c14_registry_and_c15_compute.rs");
+
+    #[test]
+    fn m0017_compute_parity_runs() {
+        let up_section = SRC.split("async fn down(").next().unwrap_or("");
+        assert!(up_section.contains("CREATE TABLE IF NOT EXISTS compute_parity_runs"));
+        assert!(up_section.contains("CHECK (backend_active IN ('METAL','CPU_SIMD'))"));
+        assert!(up_section.contains("black76_max_rel_err"));
+        assert!(up_section.contains("indicator_max_rel_err"));
+        assert!(up_section.contains("bootstrap_ks_pvalue"));
+        assert!(up_section.contains("amx_cov_max_abs_err"));
+        assert!(up_section.contains("infer_max_abs_err"));
+        let down_section = SRC.split("async fn down(").nth(1).unwrap_or("");
+        assert!(down_section.contains("DROP TABLE IF EXISTS compute_parity_runs;"));
+    }
+
+    #[test]
+    fn m0017_anti_reset_trigger() {
+        let up_section = SRC.split("async fn down(").next().unwrap_or("");
+        for required in [
+            "CREATE TABLE IF NOT EXISTS registry_global_counters",
+            "CREATE OR REPLACE FUNCTION fn_prevent_counter_decrement()",
+            "CREATE TRIGGER trg_prevent_counter_decrement",
+            "USING ERRCODE = 'check_violation'",
+            "CREATE TABLE IF NOT EXISTS registry_holdout_touches",
+            "CHECK (touches_used <= max_touches_allowed)",
+            "CREATE TABLE IF NOT EXISTS registry_trials",
+            "idx_registry_trials_coverage",
+            "idx_registry_trials_stale_lease",
+            "idx_registry_trials_ast_verdict",
+            "CREATE TABLE IF NOT EXISTS registry_memo_cache",
+            "idx_registry_memo_lru",
+        ] {
+            assert!(
+                up_section.contains(required),
+                "missing m0017 DDL: {required}"
+            );
+        }
+        let down_section = SRC.split("async fn down(").nth(1).unwrap_or("");
+        let trig_pos = down_section
+            .find("DROP TRIGGER IF EXISTS trg_prevent_counter_decrement")
+            .unwrap_or(usize::MAX);
+        let fn_pos = down_section
+            .find("DROP FUNCTION IF EXISTS fn_prevent_counter_decrement()")
+            .unwrap_or(usize::MAX);
+        let tbl_pos = down_section
+            .find("DROP TABLE IF EXISTS registry_global_counters;")
+            .unwrap_or(usize::MAX);
+        assert!(trig_pos < fn_pos && fn_pos < tbl_pos);
+    }
+}

@@ -839,6 +839,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/registry/counters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_registry_counters"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/registry/coverage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_registry_coverage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/registry/invalidate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["invalidate_registry_trials"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/registry/memo/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_registry_memo_stats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/registry/trials/{trial_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_registry_trial"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/rules/as-of": {
         parameters: {
             query?: never;
@@ -991,6 +1071,38 @@ export interface paths {
             cookie?: never;
         };
         get: operations["get_storage_tiering_breakdown"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/system/compute/self-test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["run_compute_self_test"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/system/compute/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_compute_status"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1508,6 +1620,76 @@ export interface components {
             last_sent_seq: number;
             /** @description Liveness status (`HEALTHY`, `DEGRADED_WARNING`, `BLACKOUT_ALERT_P0`). */
             liveness: string;
+        };
+        /** @description Serialized parity self-test summary matching `m0017` `compute_parity_runs`. */
+        ComputeParityRunDto: {
+            /**
+             * Format: double
+             * @description Kernel 4: AMX vs `faer` covariance max absolute error (`<= 1e-12`).
+             */
+            amx_cov_max_abs_err: number;
+            /** @description Effective backend (`METAL` or `CPU_SIMD`). */
+            backend_active: string;
+            /**
+             * Format: double
+             * @description Kernel 1: Black-76 max relative error (`<= 1e-5`).
+             */
+            black76_max_rel_err: number;
+            /**
+             * Format: double
+             * @description Kernel 3: `10_000`-path Philox4x32-10 KS p-value (`> 0.05`).
+             */
+            bootstrap_ks_pvalue: number;
+            /** @description Host chip / architecture identifier. */
+            chip_id: string;
+            /**
+             * Format: double
+             * @description Kernel 2: Indicator max relative error (`<= 1e-5`).
+             */
+            indicator_max_rel_err: number;
+            /**
+             * Format: double
+             * @description Kernel 5: Batched inference max absolute error (`<= 1e-4`).
+             */
+            infer_max_abs_err: number;
+            /** @description Optional C12 `P1` alert code on parity mismatch. */
+            p1_alert_code?: string | null;
+            /** @description Overall parity pass flag. */
+            passed: boolean;
+            /** @description UTC ISO-8601 recorded timestamp. */
+            recorded_at: string;
+            /**
+             * Format: uuid
+             * @description Parity run UUID.
+             */
+            run_id: string;
+            /** @description Service name invoking self-test. */
+            service_name: string;
+            /**
+             * Format: int64
+             * @description Zero-copy alignment violation counter (`0`).
+             */
+            unaligned_copy_total: number;
+        };
+        /** @description Response payload for `GET /api/v1/system/compute/status`. */
+        ComputeStatusDto: {
+            /** @description Active compute tile size in bytes (`<= 256 MiB`). */
+            active_tile_bytes: number;
+            /** @description Active compute backend (`METAL` or `CPU_SIMD`). */
+            backend_active: string;
+            /** @description Host chip / architecture identifier. */
+            chip_id: string;
+            last_parity_run?: components["schemas"]["ComputeParityRunDto"] | null;
+            /**
+             * Format: int64
+             * @description Zero-copy alignment violation counter (`0`).
+             */
+            unaligned_copy_total: number;
+            /**
+             * Format: int32
+             * @description Configured unified memory cap percentage (`<= 50`).
+             */
+            unified_mem_cap_pct: number;
         };
         /** @description Contiguous safe intraday MIS trading window (`m0024` `contiguous_trading_windows`). */
         ContiguousWindowDto: {
@@ -2574,6 +2756,187 @@ export interface components {
             severity: string;
             status: string;
             symbol: string;
+        };
+        /** @description Response for `GET /api/v1/registry/counters`. */
+        RegistryCountersListDto: {
+            /** @description Monotonic counter rows. */
+            counters: components["schemas"]["RegistryGlobalCounterDto"][];
+        };
+        /** @description Aggregated coverage cell DTO. */
+        RegistryCoverageCellDto: {
+            /**
+             * Format: float
+             * @description Best OOS Sharpe observed.
+             */
+            best_oos_sharpe?: number | null;
+            /** @description Status (`UNEXPLORED`, `EXPLORING`, `EXHAUSTED_DEAD`, `WINNER_FOUND`, `RETIRED_ONLY`). */
+            cell_status: string;
+            /** @description 7D coordinates. */
+            dims: components["schemas"]["RegistryCoverageDimsDto"];
+            /** @description Failed trial count. */
+            failed_count: number;
+            /** @description In-flight trial count. */
+            in_flight_count: number;
+            /** @description Passed trial count. */
+            passed_count: number;
+            /** @description Retired trial count. */
+            retired_count: number;
+            /** @description Active trial count. */
+            total_trials: number;
+        };
+        /** @description Seven-dimension coverage coordinate DTO. */
+        RegistryCoverageDimsDto: {
+            /** @description Feature set ID. */
+            feature_set_id: string;
+            /** @description ML model family. */
+            ml_model_family: string;
+            /** @description Position management family. */
+            pos_mgmt_family: string;
+            /** @description Regime profile ID. */
+            regime_profile_id: string;
+            /** @description Strategy archetype family. */
+            strategy_family: string;
+            /**
+             * Format: int32
+             * @description Bar timeframe in seconds.
+             */
+            timeframe_sec: number;
+            /** @description Underlying symbol. */
+            underlying: string;
+        };
+        /** @description Response for `GET /api/v1/registry/coverage`. */
+        RegistryCoverageMatrixDto: {
+            /** @description 7D coverage cells. */
+            cells: components["schemas"]["RegistryCoverageCellDto"][];
+            /** @description Count of `EXHAUSTED_DEAD` cells. */
+            exhausted_dead_cells: number;
+            /** @description Count of `EXPLORING` cells. */
+            exploring_cells: number;
+            /** @description Count of `RETIRED_ONLY` cells. */
+            retired_only_cells: number;
+            /** @description Count of `UNEXPLORED` cells. */
+            unexplored_cells: number;
+            /** @description Count of `WINNER_FOUND` cells. */
+            winner_found_cells: number;
+        };
+        /** @description Monotonic global-N counter DTO mirroring `m0017` `registry_global_counters`. */
+        RegistryGlobalCounterDto: {
+            /**
+             * Format: int64
+             * @description Strictly non-decreasing unique trial count `N`.
+             */
+            cumulative_unique_trials_n: number;
+            /** @description Dataset family. */
+            dataset_family: string;
+            /**
+             * Format: int64
+             * @description Strictly non-decreasing holdout touch counter.
+             */
+            holdout_touches_count: number;
+            /** @description Universe key. */
+            universe_key: string;
+            /** @description Last updated ISO-8601 timestamp. */
+            updated_at: string;
+        };
+        /** @description Acknowledgement for `POST /api/v1/registry/invalidate`. */
+        RegistryInvalidateAckDto: {
+            /** @description Number of Valkey `tf:c14:fp:*` entries purged via individual `DEL` (zero `KEYS` commands). */
+            cache_keys_purged: number;
+            /** @description Always `true` verifying `global_n` was preserved monotonically. */
+            global_n_preserved: boolean;
+            /** @description Number of trials marked `is_stale = true`. */
+            trials_invalidated: number;
+        };
+        /** @description Request payload for `POST /api/v1/registry/invalidate` (requires `X-TOTP-Code`). */
+        RegistryInvalidateRequestDto: {
+            /** @description Mandatory audit reason (`>= 8` characters). */
+            reason: string;
+            /** @description Optional 6-digit phone TOTP fallback when `X-TOTP-Code` header is omitted. */
+            totp_code?: string | null;
+            /** @description Optional underlying filter (e.g. `"NIFTY"`). */
+            underlying?: string | null;
+        };
+        /** @description Response payload for `GET /api/v1/registry/memo/stats`. */
+        RegistryMemoStatsDto: {
+            /**
+             * Format: int64
+             * @description Active Parquet memo bytes on NVMe.
+             */
+            active_bytes: number;
+            /** @description Active entry count. */
+            active_entries: number;
+            /**
+             * Format: int64
+             * @description Corrupt files deleted (`tf_c14_memo_corrupt_total`).
+             */
+            corrupt_files_deleted: number;
+            /** @description Cumulative LRU evictions. */
+            evicted_entries: number;
+            /**
+             * Format: int64
+             * @description Memo cache hits.
+             */
+            hits: number;
+            /**
+             * Format: int64
+             * @description Configured budget ceiling in bytes (`2..=16 GiB`).
+             */
+            max_budget_bytes: number;
+            /**
+             * Format: int64
+             * @description Memo cache misses.
+             */
+            misses: number;
+        };
+        /** @description Single trial detail DTO for `GET /api/v1/registry/trials/{trial_id}`. */
+        RegistryTrialDetailDto: {
+            /** @description Optional C18 retirement reason code. */
+            c18_reason_code?: string | null;
+            /** @description Hex-encoded 32-byte canonical AST hash. */
+            canonical_ast_hex: string;
+            /** @description Whether counted in `global_n`. */
+            counted_in_global_n: boolean;
+            /** @description Dataset family. */
+            dataset_family: string;
+            /** @description 7D coordinates. */
+            dims: components["schemas"]["RegistryCoverageDimsDto"];
+            /**
+             * Format: float
+             * @description Deflated Sharpe Ratio.
+             */
+            dsr_score?: number | null;
+            /** @description Optional fail reason. */
+            fail_reason?: string | null;
+            /** @description Hex-encoded 32-byte composite fingerprint. */
+            fingerprint_hex: string;
+            /** @description Whether invalidated stale. */
+            is_stale: boolean;
+            /**
+             * Format: int32
+             * @description Max drawdown in bps.
+             */
+            max_dd_bps?: number | null;
+            /**
+             * Format: float
+             * @description OOS Sharpe ratio.
+             */
+            oos_sharpe?: number | null;
+            /**
+             * Format: int32
+             * @description Executed trade count.
+             */
+            trade_count?: number | null;
+            /**
+             * Format: uuid
+             * @description Trial UUID.
+             */
+            trial_id: string;
+            /** @description Universe key. */
+            universe_key: string;
+            /** @description Current verdict (`IN_FLIGHT`, `PASSED`, `FAILED`, `RETIRED_WITH_REASON`). */
+            verdict: string;
+            /** @description Optional zombie cooldown expiry date (`YYYY-MM-DD`). */
+            zombie_cooldown_until?: string | null;
         };
         /** @description Response returned after rejecting a promotion dossier. */
         RejectDossierAckDto: {
@@ -4687,6 +5050,140 @@ export interface operations {
             };
         };
     };
+    get_registry_counters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Monotonic C14 global-N and holdout touch counters */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegistryCountersListDto"];
+                };
+            };
+        };
+    };
+    get_registry_coverage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 7-dimension C14 permutation search coverage matrix */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegistryCoverageMatrixDto"];
+                };
+            };
+        };
+    };
+    invalidate_registry_trials: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegistryInvalidateRequestDto"];
+            };
+        };
+        responses: {
+            /** @description Trials surgically invalidated (is_stale = true) preserving monotonic global_n */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegistryInvalidateAckDto"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Missing or invalid X-TOTP-Code */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_registry_memo_stats: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bounded NVMe Parquet memoization cache statistics */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegistryMemoStatsDto"];
+                };
+            };
+        };
+    };
+    get_registry_trial: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description C14 trial UUID */
+                trial_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description C14 trial details */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegistryTrialDetailDto"];
+                };
+            };
+            /** @description Trial not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     get_rules_as_of: {
         parameters: {
             query: {
@@ -5016,6 +5513,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StorageTieringBreakdownDto"];
+                };
+            };
+        };
+    };
+    run_compute_self_test: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Executes 5-kernel CPU <-> Metal parity self-test and records result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComputeParityRunDto"];
+                };
+            };
+        };
+    };
+    get_compute_status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current C15 compute backend status, memory budget, and latest parity run */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComputeStatusDto"];
                 };
             };
         };
