@@ -4,6 +4,10 @@ All notable changes to **TrueFill** are documented in this file following [Keep 
 
 ## [Unreleased]
 
+### Fixed (Egress Proxy & Docker Build Hardening)
+- **`infra/egress/envoy.yaml`:** Updated `dynamic_forward_proxy_cluster` `@type` URL to `type.googleapis.com/envoy.extensions.clusters.dynamic_forward_proxy.v3.ClusterConfig` so Envoy `v1.40.0` validates and starts healthy.
+- **`infra/docker/Dockerfile.rust` & `bins/.gitkeep`:** Added `sharing=locked` on shared Cargo registry/git BuildKit cache mounts (preventing parallel `.cargo-ok` unpack races) and added `COPY bins ./bins` ahead of workspace CLI/watchdog/chaos binaries.
+
 ### Added (Phase 0 — `tf-p0-f4` Spikes `s4`, `s5`)
 - **Spike 4 (`tf-p0-f4-s4`):** Implemented `tf-lakehouse` Silver `TickL5` Arrow/Parquet writer & read-only DataFusion query helper (`Zstd`, `DELTA_BINARY_PACKED`, dictionary, `instrument_key` Bloom filter); measured `50M` rows compressed to `63.4 MB` (`201.81x` ratio, `1.36 s` write) and `1.57 ms` filtered scan (`result_rows=1`).
 - **Spike 5 (`tf-p0-f4-s5`):** Implemented `tf-ml` `16 B` `#[repr(C, align(16))] FlatTreeNode` evaluator (`forust-ml 0.8.1` JSON compiler with `missing_goes_left` NaN parity) and `candle-nn 0.11.1` `CqlQNet` (`64 -> 128 -> 128 -> 6`); measured `30,874` nodes (`482.4 KiB`), `0` allocs, `p99=5.17 µs`, `gbdt_max_diff=1.669e-6 <= 1e-5`, and Metal vs CPU `q_max_diff=0.000e0`, `loss_diff=0.000e0`.
