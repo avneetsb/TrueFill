@@ -1,0 +1,42 @@
+[package]
+name = "tf-research-worker"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+name = "tf_research_worker"
+path = "src/lib.rs"
+
+[[bin]]
+name = "tf-research-worker"
+path = "src/main.rs"
+
+[dependencies]
+app-cache.workspace = true
+app-core.workspace = true
+app-http.workspace = true
+app-jobs.workspace = true
+app-llm.workspace = true
+app-pools.workspace = true
+app-telemetry.workspace = true
+async-trait.workspace = true
+blake3.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tf-core = { path = "../../crates/tf-core" }
+tf-lakehouse = { path = "../../crates/tf-lakehouse" }
+tf-oms = { path = "../../crates/tf-oms" }
+tf-screener = { path = "../../crates/tf-screener" }
+tf-strategy = { path = "../../crates/tf-strategy" }
+tokio.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+chrono.workspace = true
+
+[lints]
+workspace = true

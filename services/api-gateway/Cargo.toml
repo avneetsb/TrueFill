@@ -46,9 +46,11 @@ tf-governance = { path = "../../crates/tf-governance" }
 tf-lakehouse = { path = "../../crates/tf-lakehouse" }
 tf-ledger = { path = "../../crates/tf-ledger" }
 tf-oms = { path = "../../crates/tf-oms" }
+tf-position = { path = "../../crates/tf-position" }
 tf-rules = { path = "../../crates/tf-rules" }
 tf-screener = { path = "../../crates/tf-screener" }
 tf-shm = { path = "../../crates/tf-shm" }
+tf-strategy = { path = "../../crates/tf-strategy" }
 thiserror.workspace = true
 tokio.workspace = true
 totp-rs.workspace = true

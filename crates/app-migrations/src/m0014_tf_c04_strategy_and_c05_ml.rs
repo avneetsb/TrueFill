@@ -131,3 +131,52 @@ DROP TABLE IF EXISTS strategy_catalog;
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    const SRC: &str = include_str!("m0014_tf_c04_strategy_and_c05_ml.rs");
+
+    #[test]
+    fn m0014_c04_tables() {
+        let up_section = SRC.split("async fn down(").next().unwrap_or("");
+        for required in [
+            "CREATE TABLE IF NOT EXISTS strategy_catalog",
+            "CHECK (octet_length(canonical_ast_hash) = 32)",
+            "CHECK (origin IN ('EVOLUTION', 'LLM', 'MANUAL'))",
+            "CHECK (ast_node_count BETWEEN 1 AND 40)",
+            "CREATE TABLE IF NOT EXISTS gauntlet_reports",
+            "REFERENCES strategy_catalog(strategy_id)",
+            "CHECK (cumulative_unique_trials_n >= 1)",
+            "CHECK (verdict IN ('PASS', 'FAIL'))",
+            "'NEGATIVE_ALPHA'",
+            "'KILLED_BY_SLIPPAGE_FEES'",
+            "'FAILED_CPCV'",
+            "'FAILED_DSR_OR_PBO'",
+            "'FRAGILE_PARAM_CLIFF'",
+            "'EXCESS_DRAWDOWN'",
+            "'LOW_TRADE_COUNT'",
+            "'SYNTHETIC_SHOCK_FAIL'",
+            "'RETIRED_WITH_REASON'",
+            "CREATE INDEX IF NOT EXISTS idx_gauntlet_verdict_dsr",
+            "CREATE TABLE IF NOT EXISTS feature_ic_stats",
+            "PRIMARY KEY (feature_id, segment, regime_key, horizon_sec, dataset_snapshot_hash)",
+        ] {
+            assert!(
+                up_section.contains(required),
+                "missing m0014 C04 DDL: {required}"
+            );
+        }
+
+        let down_section = SRC.split("async fn down(").nth(1).unwrap_or("");
+        let ic_pos = down_section
+            .find("DROP TABLE IF EXISTS feature_ic_stats;")
+            .unwrap_or(usize::MAX);
+        let gr_pos = down_section
+            .find("DROP TABLE IF EXISTS gauntlet_reports;")
+            .unwrap_or(usize::MAX);
+        let sc_pos = down_section
+            .find("DROP TABLE IF EXISTS strategy_catalog;")
+            .unwrap_or(usize::MAX);
+        assert!(ic_pos < sc_pos && gr_pos < sc_pos);
+    }
+}

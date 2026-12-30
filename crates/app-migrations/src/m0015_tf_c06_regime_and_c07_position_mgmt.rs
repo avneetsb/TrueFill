@@ -119,3 +119,53 @@ DROP TABLE IF EXISTS regime_history;
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    const SRC: &str = include_str!("m0015_tf_c06_regime_and_c07_position_mgmt.rs");
+
+    #[test]
+    fn m0015_c07_tables() {
+        let up_section = SRC.split("async fn down(").next().unwrap_or("");
+        for required in [
+            "CREATE TABLE IF NOT EXISTS position_mgmt_specs",
+            "CHECK (octet_length(spec_hash) = 32)",
+            "allow_averaging_down BOOLEAN NOT NULL DEFAULT FALSE",
+            "CREATE TABLE IF NOT EXISTS managed_positions",
+            "REFERENCES position_mgmt_specs(spec_hash)",
+            "CHECK (state IN ('OPEN', 'SCALING_OUT', 'CONVERTED_FREE', 'CLOSED'))",
+            "CHECK (initial_1r_paise > 0)",
+            "CREATE TABLE IF NOT EXISTS position_adjustment_events",
+            "REFERENCES managed_positions(position_id)",
+            "'ADD_TRANCHE'",
+            "'SCALE_OUT'",
+            "'MOVE_STOP'",
+            "'ROLL_UNTESTED'",
+            "'ROLL_TESTED'",
+            "'ROLL_EXPIRY'",
+            "'CONVERT_FREE_SPREAD'",
+            "'DELTA_HEDGE'",
+            "'REJECTED'",
+            "CHECK (order_intent IN ('OPENING', 'SCALE_IN', 'RISK_REDUCING', 'EMERGENCY_FLATTEN'))",
+            "CHECK (outcome IN ('EXECUTED', 'BLOCKED_C03', 'BLOCKED_C16', 'BLOCKED_GUARD'))",
+            "CREATE INDEX IF NOT EXISTS idx_pos_adj_position_ts",
+        ] {
+            assert!(
+                up_section.contains(required),
+                "missing m0015 C07 DDL: {required}"
+            );
+        }
+
+        let down_section = SRC.split("async fn down(").nth(1).unwrap_or("");
+        let adj_pos = down_section
+            .find("DROP TABLE IF EXISTS position_adjustment_events;")
+            .unwrap_or(usize::MAX);
+        let pos_pos = down_section
+            .find("DROP TABLE IF EXISTS managed_positions;")
+            .unwrap_or(usize::MAX);
+        let spec_pos = down_section
+            .find("DROP TABLE IF EXISTS position_mgmt_specs;")
+            .unwrap_or(usize::MAX);
+        assert!(adj_pos < pos_pos && pos_pos < spec_pos);
+    }
+}

@@ -56,6 +56,14 @@ pub mod compute;
 #[path = "routes/registry.rs"]
 pub mod registry;
 
+/// C04 Strategy Discovery campaigns, StrategyIr, and 6-stage gauntlet routes (`tf-p3-f4-t4`, `tf-p3-f4-t5`).
+#[path = "routes/strategies.rs"]
+pub mod strategies;
+
+/// C07 Managed position tranches and adjustment P&L attribution routes (`tf-p3-f5-t5`).
+#[path = "routes/positions.rs"]
+pub mod positions;
+
 static TEST_SHM_SEQ: AtomicU64 = AtomicU64::new(1);
 
 /// Lightweight state composing Phase 2 sub-routers for integration tests.
@@ -77,6 +85,22 @@ pub struct Phase2GatewayState {
     pub compute: compute::ComputeGatewayState,
     /// C14 permutation search registry state.
     pub registry: registry::RegistryGatewayState,
+    /// C04 strategy discovery & gauntlet state.
+    pub strategies: strategies::StrategiesGatewayState,
+    /// C07 managed position tranches & attribution state.
+    pub positions: positions::PositionsGatewayState,
+}
+
+impl FromRef<Phase2GatewayState> for strategies::StrategiesGatewayState {
+    fn from_ref(input: &Phase2GatewayState) -> Self {
+        input.strategies.clone()
+    }
+}
+
+impl FromRef<Phase2GatewayState> for positions::PositionsGatewayState {
+    fn from_ref(input: &Phase2GatewayState) -> Self {
+        input.positions.clone()
+    }
 }
 
 impl FromRef<Phase2GatewayState> for compute::ComputeGatewayState {
@@ -215,6 +239,8 @@ pub fn build_phase2_test_gateway() -> Result<Phase2TestGateway, String> {
         Arc::clone(&cache),
         Arc::clone(&audit_dyn),
     );
+    let strategies_state = strategies::StrategiesGatewayState::new(Arc::clone(&audit_dyn));
+    let positions_state = positions::PositionsGatewayState::new();
     let oob_kill_state = oob_kill::OobKillGatewayState::new(
         Arc::clone(&config),
         Arc::clone(&cache),
@@ -239,6 +265,8 @@ pub fn build_phase2_test_gateway() -> Result<Phase2TestGateway, String> {
         chaos: chaos_state,
         compute: compute_state,
         registry: registry_state,
+        strategies: strategies_state,
+        positions: positions_state,
     };
 
     let auth_provider = Arc::new(SingleOwnerAuth::from_config(&config));
@@ -256,6 +284,8 @@ pub fn build_phase2_test_gateway() -> Result<Phase2TestGateway, String> {
         .merge(chaos::router::<Phase2GatewayState>())
         .merge(compute::router::<Phase2GatewayState>())
         .merge(registry::router::<Phase2GatewayState>())
+        .merge(strategies::router::<Phase2GatewayState>())
+        .merge(positions::router::<Phase2GatewayState>())
         .split_for_parts();
 
     let app = app_http::observe_router(

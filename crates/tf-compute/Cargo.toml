@@ -27,5 +27,9 @@ tokio.workspace = true
 tracing.workspace = true
 uuid.workspace = true
 
+[[bench]]
+name = "pcore_shard_scaling"
+harness = false
+
 [lints]
 workspace = true

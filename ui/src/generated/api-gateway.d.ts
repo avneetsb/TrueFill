@@ -389,6 +389,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/discovery/campaigns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["create_discovery_campaign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/governance/deployments/transition": {
         parameters: {
             query?: never;
@@ -839,6 +855,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/positions/{position_id}/attribution": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_position_attribution"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/positions/{position_id}/tranches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_position_tranches"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/registry/counters": {
         parameters: {
             query?: never;
@@ -1071,6 +1119,38 @@ export interface paths {
             cookie?: never;
         };
         get: operations["get_storage_tiering_breakdown"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/strategies/{strategy_id}/gauntlet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_strategy_gauntlet"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/strategies/{strategy_id}/ir": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_strategy_ir"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1333,6 +1413,26 @@ export interface components {
              * @description Active monotonic policy version.
              */
             version: number;
+        };
+        /** @description Per-action attribution bucket for C08/C07 performance diagnostics. */
+        AdjustmentAttributionBucketDto: {
+            /** @description C07 action tag (`ADD_TRANCHE`, `SCALE_OUT`, `MOVE_STOP`, `ROLL_EXPIRY`, `CONVERT_FREE_SPREAD`, `DELTA_HEDGE`). */
+            action_type: string;
+            /**
+             * Format: int64
+             * @description Cumulative delta P&L contribution in exact integer paise.
+             */
+            delta_pnl_paise: number;
+            /**
+             * Format: int64
+             * @description Cumulative C03 estimated/realized execution costs in exact integer paise.
+             */
+            est_cost_paise: number;
+            /**
+             * Format: int32
+             * @description Count of executed events of this type.
+             */
+            event_count: number;
         };
         AlertWebhookAckDto: {
             failed: number;
@@ -1736,6 +1836,25 @@ export interface components {
             /** Format: int32 */
             window_days: number;
         };
+        /** @description Request payload for `POST /api/v1/discovery/campaigns`. */
+        CreateDiscoveryCampaignReqDto: {
+            /** @description Whether optional local `$0` Ollama co-pilot is requested when host RAM `>= 64 GiB`. */
+            enable_ollama_copilot?: boolean;
+            /**
+             * Format: int32
+             * @description Maximum 32-candidate Lane 3 micro-batches to schedule (`1..=100`).
+             */
+            max_micro_batches?: number;
+            /** @description Target payoff template (`FUT_DIRECTIONAL`, `IRON_CONDOR`, etc.). */
+            payoff_template: string;
+            /**
+             * Format: int64
+             * @description Deterministic PRNG seed for reproducible C04 evolution.
+             */
+            seed?: number;
+            /** @description Target Indian market segment (`FNO`, `EQ`, `COM`). */
+            segment: string;
+        };
         /** @description Request body for `POST /api/v1/governance/dossiers`. */
         CreateDossierRequestDto: {
             /** @description Broker account string identifier. */
@@ -1896,6 +2015,62 @@ export interface components {
              * @description Stop trigger price (`1e-4` INR).
              */
             trigger_price_1e4: number;
+        };
+        /** @description Response payload for `POST /api/v1/discovery/campaigns`. */
+        DiscoveryCampaignAckDto: {
+            /**
+             * Format: uuid
+             * @description Enqueued C11 Lane 3 campaign UUID.
+             */
+            campaign_id: string;
+            /**
+             * Format: int32
+             * @description Max micro-batches scheduled.
+             */
+            max_micro_batches: number;
+            /**
+             * Format: int32
+             * @description Enforced micro-batch size (`32`).
+             */
+            micro_batch_size: number;
+            /** @description Target payoff template. */
+            payoff_template: string;
+            /** @description Enqueued timestamp (UTC RFC 3339). */
+            queued_at: string;
+            /** @description Target segment (`FNO`, `EQ`, `COM`). */
+            segment: string;
+            /** @description Initial lifecycle state (`QUEUED_LANE_3`). */
+            status: string;
+        };
+        /** @description Mandatory capital sizing metadata inside [`StrategyGauntletReportDto`]. */
+        DiscoveryCapitalSpecDto: {
+            /** @description Segment-locked broker (`DHAN`, `ZERODHA`, `FYERS`). */
+            broker: string;
+            /**
+             * Format: int64
+             * @description SEBI 50:50 cash-collateral floor in exact paise.
+             */
+            min_cash_component_paise: number;
+            /**
+             * Format: int64
+             * @description 1-lot SPAN + Exposure margin in exact paise.
+             */
+            min_lot_margin_paise: number;
+            /**
+             * Format: int64
+             * @description Total minimum broker capital required in exact paise.
+             */
+            min_required_broker_capital_paise: number;
+            /**
+             * Format: int64
+             * @description Recommended drawdown buffer (`>= 2.5 × max_dd_1_lot`) in exact paise.
+             */
+            recommended_drawdown_buffer_paise: number;
+            /**
+             * Format: int64
+             * @description Incremental scaling step margin in exact paise.
+             */
+            scaling_step_margin_paise: number;
         };
         /** @description Individual check result inside a compiled dossier response. */
         DossierCheckDto: {
@@ -2212,6 +2387,52 @@ export interface components {
             old_value: string;
             /** @description Scope label. */
             scope: string;
+        };
+        /** @description Response payload for `GET /api/v1/positions/{position_id}/tranches`. */
+        ManagedPositionTranchesDto: {
+            /**
+             * Format: int64
+             * @description Combined stop-loss price (`1e-4` INR).
+             */
+            combined_stop_1e4: number;
+            /**
+             * Format: int64
+             * @description Initial `1.0R` loss budget in exact integer paise (`> 0`).
+             */
+            initial_1r_paise: number;
+            /**
+             * Format: int64
+             * @description Current worst-case locked risk in exact paise (`<= initial_1r_paise`).
+             */
+            locked_risk_paise: number;
+            /**
+             * Format: uuid
+             * @description Managed position UUID.
+             */
+            position_id: string;
+            /**
+             * Format: int64
+             * @description Cumulative realized partial P&L in exact paise.
+             */
+            realized_partial_pnl_paise: number;
+            /**
+             * Format: int32
+             * @description Options roll count (`0..=3`).
+             */
+            roll_count: number;
+            /** @description Canonical C07 `PositionMgmtSpec` BLAKE3 hex digest. */
+            spec_hash_hex: string;
+            /** @description Lifecycle state (`OPEN`, `SCALING_OUT`, `CONVERTED_FREE`, `CLOSED`). */
+            state: string;
+            /** @description Exchange stop-lock confirmation status (`PRE-C07-06`). */
+            stop_lock_confirmed: boolean;
+            /**
+             * Format: uuid
+             * @description Owning strategy UUID.
+             */
+            strategy_id: string;
+            /** @description Active tranches. */
+            tranches: components["schemas"]["PositionTrancheDto"][];
         };
         /** @description Manual OAuth completion response. */
         ManualAuthAckDto: {
@@ -2617,6 +2838,51 @@ export interface components {
              * @description Rolling weekly loss in paise.
              */
             weekly_loss_paise: number;
+        };
+        /** @description Response payload for `GET /api/v1/positions/{position_id}/attribution`. */
+        PositionAdjustmentAttributionDto: {
+            /** @description Per-action attribution breakdown. */
+            buckets: components["schemas"]["AdjustmentAttributionBucketDto"][];
+            /**
+             * Format: uuid
+             * @description Managed position UUID.
+             */
+            position_id: string;
+            /**
+             * Format: int64
+             * @description Cumulative net P&L impact across all C07 adjustments in exact paise.
+             */
+            total_adjustment_delta_pnl_paise: number;
+            /**
+             * Format: int64
+             * @description Cumulative hedge-drag (`DELTA_HEDGE`) cost in exact paise.
+             */
+            total_hedge_drag_paise: number;
+        };
+        /** @description Single filled tranche DTO inside [`ManagedPositionTranchesDto`]. */
+        PositionTrancheDto: {
+            /**
+             * Format: int64
+             * @description Entry fill price (`1e-4` INR).
+             */
+            entry_price_1e4: number;
+            /** @description Whether this tranche was an opted-in grid add. */
+            is_grid_add: boolean;
+            /**
+             * Format: int32
+             * @description Units per lot.
+             */
+            lot_size: number;
+            /**
+             * Format: int32
+             * @description Integer lots held.
+             */
+            lots: number;
+            /**
+             * Format: int32
+             * @description Tranche sequence number (`1..=5`).
+             */
+            tranche_no: number;
         };
         /** @description Compiled promotion dossier DTO (`POST /api/v1/governance/dossiers`). */
         PromotionDossierDto: {
@@ -3224,6 +3490,104 @@ export interface components {
             target_annual_bytes: number;
             /** Format: int64 */
             total_annual_projected_bytes: number;
+        };
+        /** @description Response payload for `GET /api/v1/strategies/{strategy_id}/gauntlet`. */
+        StrategyGauntletReportDto: {
+            capital_spec?: components["schemas"]["DiscoveryCapitalSpecDto"] | null;
+            /**
+             * Format: double
+             * @description Stage-2 CPCV median Sharpe across 15 paths.
+             */
+            cpcv_median_sharpe: number;
+            /**
+             * Format: int32
+             * @description Stage-2 positive CPCV paths (`0..=15`).
+             */
+            cpcv_positive_paths: number;
+            /**
+             * Format: int64
+             * @description Monotonic C14 `cumulative_unique_trials_n` (`>= 1`).
+             */
+            cumulative_unique_trials_n: number;
+            /**
+             * Format: double
+             * @description Stage-4 Bailey–López de Prado DSR using C14 `global_n` (`>= 0.95`).
+             */
+            dsr: number;
+            /** @description Optional C14 9-variant fail reason. */
+            fail_reason?: string | null;
+            /**
+             * Format: double
+             * @description Stage-6c single-shot holdout Sharpe (`>= 0.80`).
+             */
+            holdout_sharpe?: number | null;
+            /** @description Development OOS trade count (`>= 100` to pass). */
+            oos_trade_count: number;
+            /**
+             * Format: double
+             * @description Stage-4 CSCV PBO (`<= 0.10`).
+             */
+            pbo: number;
+            /**
+             * Format: double
+             * @description Stage-5a parameter plateau retention (`>= 0.70`).
+             */
+            plateau_retention: number;
+            /**
+             * Format: double
+             * @description Stage-6a real-only provenance Sharpe (`>= 0.80`).
+             */
+            real_only_sharpe: number;
+            /**
+             * Format: uuid
+             * @description Report UUID.
+             */
+            report_id: string;
+            /**
+             * Format: uuid
+             * @description Strategy UUID.
+             */
+            strategy_id: string;
+            /**
+             * Format: double
+             * @description Stage-5b `2×` Budget 2026 cost/latency stress Sharpe (`>= 0.80`).
+             */
+            stress_2x_sharpe: number;
+            /**
+             * Format: double
+             * @description Stage-6b worst Black-76 synthetic shock drawdown (`<= 0.15`).
+             */
+            synth_shock_max_dd: number;
+            /** @description Verdict (`PASS` or `FAIL`). */
+            verdict: string;
+            /**
+             * Format: double
+             * @description Stage-3 Walk-Forward Efficiency (`>= 0.50`).
+             */
+            wfo_efficiency: number;
+        };
+        /** @description Response payload for `GET /api/v1/strategies/{strategy_id}/ir`. */
+        StrategyIrDetailDto: {
+            /** @description Semantic AST node count (`1..=40`). */
+            ast_node_count: number;
+            /** @description Canonical C14 AST hash (`64` hex chars). */
+            canonical_ast_hex: string;
+            /** @description Full canonical `StrategyIr` JSON document. */
+            ir_json: unknown;
+            /**
+             * Format: int32
+             * @description Schema version (`1`).
+             */
+            ir_version: number;
+            /** @description Origin (`EVOLUTION`, `LLM`, `MANUAL`). */
+            origin: string;
+            /** @description Payoff template (`FUT_DIRECTIONAL`, `IRON_CONDOR`, etc.). */
+            payoff_template: string;
+            /**
+             * Format: uuid
+             * @description Strategy UUID.
+             */
+            strategy_id: string;
         };
         /** @description Per-symbol coverage drilldown (`GET /api/v1/analytics/coverage/symbol/{instrument_key}`). */
         SymbolCoverageDto: {
@@ -4043,6 +4407,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChaosScorecardsListDto"];
+                };
+            };
+        };
+    };
+    create_discovery_campaign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateDiscoveryCampaignReqDto"];
+            };
+        };
+        responses: {
+            /** @description C04 Lane 3 discovery campaign queued */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscoveryCampaignAckDto"];
+                };
+            };
+            /** @description Invalid segment or payoff template */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };
@@ -5050,6 +5447,70 @@ export interface operations {
             };
         };
     };
+    get_position_attribution: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Managed position UUID */
+                position_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description C07 adjustment & hedge-drag P&L attribution */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PositionAdjustmentAttributionDto"];
+                };
+            };
+            /** @description Position attribution not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_position_tranches: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Managed position UUID */
+                position_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Managed position tranches & House-Money risk lock */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagedPositionTranchesDto"];
+                };
+            };
+            /** @description Managed position not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     get_registry_counters: {
         parameters: {
             query?: never;
@@ -5513,6 +5974,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StorageTieringBreakdownDto"];
+                };
+            };
+        };
+    };
+    get_strategy_gauntlet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Strategy UUID */
+                strategy_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Six-stage anti-overfitting gauntlet report */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrategyGauntletReportDto"];
+                };
+            };
+            /** @description Gauntlet report not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_strategy_ir: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Strategy UUID */
+                strategy_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Canonical StrategyIr AST and C14 digest */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrategyIrDetailDto"];
+                };
+            };
+            /** @description Strategy not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };
