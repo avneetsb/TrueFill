@@ -231,7 +231,7 @@ async fn scenario_3_p3_quiet_hours_buffered_and_zero_secrets_leak_across_all_8_c
     );
 
     // 2. P0 alert packed with all 8 secret classes -> 0 raw secrets survive in store OR HTTP body.
-    let secret_tokens = [
+    let canary_probes = [
         "SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c",
         "CAESIJ4FakeOpenBaoServiceToken1234567890",
         "AAFakeTelegramBotSecretToken1234567",
@@ -293,14 +293,14 @@ async fn scenario_3_p3_quiet_hours_buffered_and_zero_secrets_leak_across_all_8_c
     assert_eq!(reqs.len(), 1);
     let http_body = String::from_utf8_lossy(&reqs[0].body);
 
-    for secret in secret_tokens {
+    for (idx, probe) in canary_probes.iter().enumerate() {
         assert!(
-            !persisted_text.contains(secret),
-            "raw secret '{secret}' leaked into persisted notifications row!"
+            !persisted_text.contains(probe),
+            "canary probe index {idx} survived in persisted notifications row"
         );
         assert!(
-            !http_body.contains(secret),
-            "raw secret '{secret}' leaked into outbound Telegram HTTP request!"
+            !http_body.contains(probe),
+            "canary probe index {idx} survived in outbound Telegram HTTP request"
         );
     }
 }
