@@ -16,6 +16,7 @@ clap.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tf-analytics = { path = "../../crates/tf-analytics" }
+tf-brokers = { path = "../../crates/tf-brokers" }
 tf-constraints = { path = "../../crates/tf-constraints" }
 tf-core = { path = "../../crates/tf-core" }
 tf-governance = { path = "../../crates/tf-governance" }

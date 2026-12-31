@@ -66,6 +66,7 @@ uuid.workspace = true
 
 [dev-dependencies]
 tower = { version = "0.5", features = ["util"] }
+wiremock.workspace = true
 zip.workspace = true
 
 [lints]

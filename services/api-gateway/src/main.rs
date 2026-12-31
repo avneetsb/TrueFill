@@ -105,6 +105,9 @@ pub(crate) struct AppState {
     pub(crate) rl_closed_loop: api_gateway::rl_closed_loop::RlClosedLoopGatewayState,
     pub(crate) c27_auth: api_gateway::auth::AuthGatewayState,
     pub(crate) c25_vault: api_gateway::vault::VaultGatewayState,
+    pub(crate) c24_brokers: api_gateway::brokers::BrokersHubGatewayState,
+    pub(crate) c26_monitor: api_gateway::monitor::MonitorGatewayState,
+    pub(crate) search_and_webhooks: api_gateway::search_and_webhooks::SearchAndWebhooksGatewayState,
     metrics: PrometheusHandle,
 }
 
@@ -117,6 +120,26 @@ impl axum::extract::FromRef<AppState> for api_gateway::auth::AuthGatewayState {
 impl axum::extract::FromRef<AppState> for api_gateway::vault::VaultGatewayState {
     fn from_ref(input: &AppState) -> Self {
         input.c25_vault.clone()
+    }
+}
+
+impl axum::extract::FromRef<AppState> for api_gateway::brokers::BrokersHubGatewayState {
+    fn from_ref(input: &AppState) -> Self {
+        input.c24_brokers.clone()
+    }
+}
+
+impl axum::extract::FromRef<AppState> for api_gateway::monitor::MonitorGatewayState {
+    fn from_ref(input: &AppState) -> Self {
+        input.c26_monitor.clone()
+    }
+}
+
+impl axum::extract::FromRef<AppState>
+    for api_gateway::search_and_webhooks::SearchAndWebhooksGatewayState
+{
+    fn from_ref(input: &AppState) -> Self {
+        input.search_and_webhooks.clone()
     }
 }
 
@@ -783,6 +806,20 @@ struct AuthStatusDto {
         api_gateway::vault::RollbackSecretRequest,
         api_gateway::vault::CreateSnapshotRequest,
         api_gateway::vault::VerifySnapshotRequest,
+        api_gateway::brokers::TotpPreviewRequest,
+        api_gateway::brokers::PutBrokerCredentialsRequest,
+        api_gateway::brokers::CompleteManualOAuthRequest,
+        api_gateway::brokers::SetExecutionModeRequest,
+        api_gateway::monitor::SavedMonitorViewDto,
+        api_gateway::monitor::CreateSavedViewRequest,
+        api_gateway::monitor::IncidentBookmarkDto,
+        api_gateway::monitor::CreateBookmarkRequest,
+        api_gateway::monitor::SilenceAlertRequest,
+        api_gateway::monitor::ExportBundleRequest,
+        api_gateway::monitor::MonitorLogBatchFrame,
+        api_gateway::search_and_webhooks::GlobalSearchHitDto,
+        api_gateway::search_and_webhooks::InboundWebhookReceiptDto,
+        routes::analytics::ControlPlaneReadinessCheckDto,
         // FACTORY_ANCHOR:gateway_openapi_schemas
     ))
 )]
@@ -834,6 +871,9 @@ fn api_router() -> OpenApiRouter<AppState> {
         .merge(api_gateway::permutations::router())
         .merge(api_gateway::auth::router_main_supplement())
         .merge(api_gateway::vault::router())
+        .merge(api_gateway::brokers::router())
+        .merge(api_gateway::monitor::router())
+        .merge(api_gateway::search_and_webhooks::router())
     // FACTORY_ANCHOR:gateway_routes
 }
 
@@ -1022,6 +1062,21 @@ async fn main() -> anyhow::Result<()> {
         c27_auth_state.clone(),
         std::env::temp_dir().join("truefill_vault_snapshots"),
     );
+    let c24_brokers_state = api_gateway::brokers::BrokersHubGatewayState::new(
+        &config,
+        http.clone(),
+        Arc::clone(&cache),
+        Arc::clone(&events),
+        c27_auth_state.clone(),
+    );
+    let c26_monitor_state =
+        api_gateway::monitor::MonitorGatewayState::new(&config, http.clone(), Arc::clone(&cache));
+    let search_and_webhooks_state =
+        api_gateway::search_and_webhooks::SearchAndWebhooksGatewayState::new(
+            c24_brokers_state.clone(),
+            c25_vault_state.clone(),
+            c26_monitor_state.clone(),
+        );
     let state = AppState {
         config: Arc::clone(&config),
         auth: concrete_auth,
@@ -1064,6 +1119,9 @@ async fn main() -> anyhow::Result<()> {
         rl_closed_loop: rl_closed_loop_state,
         c27_auth: c27_auth_state,
         c25_vault: c25_vault_state,
+        c24_brokers: c24_brokers_state,
+        c26_monitor: c26_monitor_state,
+        search_and_webhooks: search_and_webhooks_state,
         metrics: _log_guard.metrics.clone(),
     };
 
@@ -2178,6 +2236,21 @@ mod tests {
             c27_auth_state.clone(),
             std::env::temp_dir().join(format!("tf_main_test_snaps_{}", Uuid::now_v7())),
         );
+        let c24_brokers_state = api_gateway::brokers::BrokersHubGatewayState::new(
+            &cfg,
+            http.clone(),
+            Arc::clone(&cache),
+            Arc::clone(&events),
+            c27_auth_state.clone(),
+        );
+        let c26_monitor_state =
+            api_gateway::monitor::MonitorGatewayState::new(&cfg, http.clone(), Arc::clone(&cache));
+        let search_and_webhooks_state =
+            api_gateway::search_and_webhooks::SearchAndWebhooksGatewayState::new(
+                c24_brokers_state.clone(),
+                c25_vault_state.clone(),
+                c26_monitor_state.clone(),
+            );
         let state = AppState {
             config: Arc::clone(&cfg),
             auth: concrete_auth,
@@ -2220,6 +2293,9 @@ mod tests {
             rl_closed_loop: rl_closed_loop_state,
             c27_auth: c27_auth_state,
             c25_vault: c25_vault_state,
+            c24_brokers: c24_brokers_state,
+            c26_monitor: c26_monitor_state,
+            search_and_webhooks: search_and_webhooks_state,
             metrics: recorder.handle(),
         };
         TestCtx {

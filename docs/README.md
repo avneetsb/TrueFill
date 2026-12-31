@@ -92,11 +92,11 @@ Rendered from the bundled [Paper UI Design Book](design/paper/README.md) (`102` 
 
 | Operator View | Live Screenshot Preview |
 |---|---|
-| **01 · Home (Live Money Cockpit)** | ![Home Full Page Live Money](design/paper/screens/01-home/01-1-home-full-page-live-money.png) |
-| **02 · Option Chain (NIFTY Live)** | ![Option Chain NIFTY Live](design/paper/screens/02-option-chain/02-1-option-chain-full-page-nifty-live.png) |
-| **07 · Trade Journal (Periods, Timing & RL)** | ![Trade Journal Periods Grouping Timing RL](design/paper/screens/07-trade-journal/07-1-trade-journal-full-page-periods-grouping-timing-rl.png) |
-| **13 · Data Analytics & 4-Stage Readiness** | ![Data Analytics Coverage Gaps Readiness](design/paper/screens/13-data-analytics-and-readiness/13-1-data-analytics-full-page-coverage-gaps-readiness.png) |
-| **14 · Emergency Stop & Resume Checklist** | ![Emergency Stop Resume Checklist](design/paper/screens/14-safety-modals-and-error-states/14-1-emergency-stop-resume-checklist.png) |
+| **01 · Home (Live Money Cockpit)** | ![Home Full Page Live Money](design/paper/screens/02/02-1-home-full-page-live-money.png) |
+| **02 · Option Chain (NIFTY Live)** | ![Option Chain NIFTY Live](design/paper/screens/03/03-1-option-chain-full-page-nifty-live.png) |
+| **07 · Trade Journal (Periods, Timing & RL)** | ![Trade Journal Periods Grouping Timing RL](design/paper/screens/08/08-1-trade-journal-full-page-monthly.png) |
+| **13 · Data Analytics & 4-Stage Readiness** | ![Data Analytics Coverage Gaps Readiness](design/paper/screens/13/13-1-data-analytics-full-page-coverage-gaps-and-4-stage-readiness.png) |
+| **14 · Emergency Stop & Resume Checklist** | ![Emergency Stop Resume Checklist](design/paper/screens/18/18-1-emergency-stop-and-resume-checklist.png) |
 
 ---
 

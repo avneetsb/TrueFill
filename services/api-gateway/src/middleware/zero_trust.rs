@@ -112,7 +112,7 @@ pub fn extract_cookie(headers: &HeaderMap, name: &str) -> Option<String> {
 /// Map a protected GET route path to its required read-only [`ApiKeyScope`].
 #[must_use]
 pub fn required_read_scope_for_path(path: &str) -> ApiKeyScope {
-    if path.starts_with("/api/v1/monitor/logs") {
+    if path.starts_with("/api/v1/monitor/logs") || path.starts_with("/ws/v1/monitor/logs") {
         ApiKeyScope::ReadLogs
     } else if path.starts_with("/api/v1/monitor/") {
         ApiKeyScope::ReadMetrics

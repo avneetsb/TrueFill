@@ -862,8 +862,8 @@ Aligned with the universal 8-gate contract in [Coding Practices & Repo Structure
 
 ### 05.5 · Daily Tasks — Autonomous 5-Year Historical Rules Ledger (2021–2026+)
 
-![05.5 · Daily Tasks — Autonomous 5-Year Historical Rules Ledger (2021–2026+)](../design/paper/screens/05-daily-tasks-and-storage/05-5-daily-tasks-5yr-historical-rules.png)
+![05.5 · Daily Tasks — Autonomous 5-Year Historical Rules Ledger (2021–2026+)](../design/paper/screens/06/06-5-daily-tasks-5-yr-rules-ledger.png)
 
 ### 05.6 · Daily Tasks — Job Run History, Logs & Resumable Checkpoints
 
-![05.6 · Daily Tasks — Job Run History, Logs & Resumable Checkpoints](../design/paper/screens/05-daily-tasks-and-storage/05-6-daily-tasks-job-history-checkpoints.png)
+![05.6 · Daily Tasks — Job Run History, Logs & Resumable Checkpoints](../design/paper/screens/06/06-6-daily-tasks-history-and-checkpoints.png)

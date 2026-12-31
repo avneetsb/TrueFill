@@ -627,22 +627,22 @@ flowchart TB
 Rendered full-page scrollable references bundled in [`design/paper/screens/`](../design/paper/screens/):
 
 #### `00 · Design System & Reusable Components`
-![Design System — Colors, Fonts & Safety States](../design/paper/screens/00-design-system/00-1-colors-fonts-safety-states.png)
-![Design System — Reusable UI Parts](../design/paper/screens/00-design-system/00-2-reusable-ui-parts.png)
-![Design System — Empty, Loading & Error States](../design/paper/screens/00-design-system/00-3-empty-loading-error-states.png)
-![Design System — Motion & Accessibility Guide](../design/paper/screens/00-design-system/00-4-motion-accessibility-guide.png)
+![Design System — Colors, Fonts & Safety States](../design/paper/screens/00/00-1-colors-fonts-ligatures-and-spacing-system.png)
+![Design System — Reusable UI Parts](../design/paper/screens/00/00-2-reusable-common-component-library-20-parts.png)
+![Design System — Empty, Loading & Error States](../design/paper/screens/00/00-3-states-catalog-empty-null-partial-and-error.png)
+![Design System — Motion & Accessibility Guide](../design/paper/screens/00/00-4-motion-charts-scrollbars-and-responsive-guide.png)
 
 #### `14 · Safety Modals & Error States`
-![Safety Modals — Emergency Stop & Resume Checklist](../design/paper/screens/14-safety-modals-and-error-states/14-1-emergency-stop-resume-checklist.png)
-![Safety Modals — Phone Code, Paper/Live & Quick Search](../design/paper/screens/14-safety-modals-and-error-states/14-2-phone-code-paper-live-quick-search.png)
-![Safety Modals — Error Screens & Offline Recovery Bar](../design/paper/screens/14-safety-modals-and-error-states/14-3-error-screens-offline-recovery-bar.png)
+![Safety Modals — Emergency Stop & Resume Checklist](../design/paper/screens/18/18-1-emergency-stop-and-resume-checklist.png)
+![Safety Modals — Phone Code, Paper/Live & Quick Search](../design/paper/screens/18/18-2-phone-code-paper-to-live-and-search.png)
+![Safety Modals — Error Screens & Offline Recovery Bar](../design/paper/screens/18/18-3-error-screens-offline-and-recovery-bar.png)
 
 #### `15 · Mobile App & Tablet Layouts`
-![Mobile — Home Full Scroll Live Money](../design/paper/screens/15-mobile-and-tablet/15-1-mobile-home-full-scroll-live-money.png)
-![Mobile — Approvals Phone-Code Sheet](../design/paper/screens/15-mobile-and-tablet/15-2-mobile-approvals-phone-code-sheet.png)
-![Mobile — Option Chain Paused Strike Drawer](../design/paper/screens/15-mobile-and-tablet/15-3-mobile-option-chain-paused-strike-drawer.png)
-![Mobile — Emergency Stop & 13-View Menu](../design/paper/screens/15-mobile-and-tablet/15-4-mobile-emergency-stop-13-view-menu.png)
-![Tablet — Home Side-by-Side Collapsible Rail](../design/paper/screens/15-mobile-and-tablet/15-5-tablet-home-side-by-side-collapsible-rail.png)
+![Mobile — Home Full Scroll Live Money](../design/paper/screens/19/19-1-mobile-home-live-money.png)
+![Mobile — Approvals Phone-Code Sheet](../design/paper/screens/19/19-2-mobile-approvals-and-phone-code-sheet.png)
+![Mobile — Option Chain Paused Strike Drawer](../design/paper/screens/19/19-3-mobile-option-chain-paused-and-drawer.png)
+![Mobile — Emergency Stop & 13-View Menu](../design/paper/screens/19/19-4-mobile-emergency-stop-and-17-view-menu.png)
+![Tablet — Home Side-by-Side Collapsible Rail](../design/paper/screens/19/19-5-tablet-home-side-by-side-and-rail.png)
 
 ---
 
@@ -659,27 +659,27 @@ Rendered full-page scrollable references bundled in [`design/paper/screens/`](..
 
 ### 01.5 · Home — Paper Mode (Virtual Money Simulation)
 
-![01.5 · Home — Paper Mode (Virtual Money Simulation)](../design/paper/screens/01-home/01-5-home-paper-mode-simulation.png)
+![01.5 · Home — Paper Mode (Virtual Money Simulation)](../design/paper/screens/02/02-5-home-practice-mode-paper.png)
 
 ### 01.6 · Home — Pre-Market Risk Ready & CAS Lockout (08:45–09:19 / 15:30–15:45)
 
-![01.6 · Home — Pre-Market Risk Ready & CAS Lockout (08:45–09:19 / 15:30–15:45)](../design/paper/screens/01-home/01-6-home-premarket-risk-and-cas-lockout.png)
+![01.6 · Home — Pre-Market Risk Ready & CAS Lockout (08:45–09:19 / 15:30–15:45)](../design/paper/screens/02/02-6-home-pre-market-and-cas-lockout.png)
 
 ### 01.7 · Home — Live Top-20 Conviction Allocation Matrix (3 Brokers)
 
-![01.7 · Home — Live Top-20 Conviction Allocation Matrix (3 Brokers)](../design/paper/screens/01-home/01-7-home-live-top20-conviction-matrix.png)
+![01.7 · Home — Live Top-20 Conviction Allocation Matrix (3 Brokers)](../design/paper/screens/02/02-7-home-top-20-conviction-matrix.png)
 
 ### 15.6 · Mobile — Trade Journal (Periods, Grouping & Timing Scorecard)
 
-![15.6 · Mobile — Trade Journal (Periods, Grouping & Timing Scorecard)](../design/paper/screens/15-mobile-and-tablet/15-6-mobile-trade-journal-periods-timing.png)
+![15.6 · Mobile — Trade Journal (Periods, Grouping & Timing Scorecard)](../design/paper/screens/19/19-6-mobile-trade-journal.png)
 
 ### 15.7 · Mobile — Pre-Market Risk, Contiguous Windows & Data Readiness
 
-![15.7 · Mobile — Pre-Market Risk, Contiguous Windows & Data Readiness](../design/paper/screens/15-mobile-and-tablet/15-7-mobile-premarket-risk-windows-readiness.png)
+![15.7 · Mobile — Pre-Market Risk, Contiguous Windows & Data Readiness](../design/paper/screens/19/19-7-mobile-risk-and-readiness.png)
 
 ### 15.8 · Tablet — Trade Journal & Live Top-20 Conviction Split View
 
-![15.8 · Tablet — Trade Journal & Live Top-20 Conviction Split View](../design/paper/screens/15-mobile-and-tablet/15-8-tablet-journal-top20-split-view.png)
+![15.8 · Tablet — Trade Journal & Live Top-20 Conviction Split View](../design/paper/screens/19/19-8-tablet-journal-and-top-20-split.png)
 
 ## Hierarchical 17-View Control Plane Expansion (`00`–`19`, 187 Screens)
 

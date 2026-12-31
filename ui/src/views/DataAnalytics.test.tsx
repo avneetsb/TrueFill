@@ -9,6 +9,7 @@ describe("DataAnalytics view (View 13)", () => {
     const data: DataAnalyticsInitialData = {
       readiness: {
         snapshot_hash: "snap-hash-01",
+        control_plane_checks: [],
         stages: [
           {
             stage: "BACKTESTING",

@@ -51,7 +51,9 @@ flowchart LR
 | `m0022` | C23 data coverage/gaps/option-chain health, readiness gates & journal rollups (8 tables) |
 | `m0023` | Segregated 4-lane WS failover, OMS disaster SL/OTR guards & RL feedback loop (8 tables) |
 | `m0024` | 5-yr historical rules/watchers, contiguous windows, pre-market risk, Top-20 & rate limits (8 tables) |
+| `m0025` | C24 Broker Integration Hub additive `broker_accounts` metadata + OAuth/probe/IP/audit tables (4 tables) |
 | `m0026` | C25 OpenBao Secret Vault Control Center non-secret metadata, audit events & USB snapshots (3 tables) |
+| `m0027` | C26 Unified Observability metadata views, incident bookmarks & `<= 1.28 GB` storage audits (3 tables) |
 | `m0028` | C27 Global Auth, rotating dual-cookie sessions, passkeys, recovery codes & scoped API keys (6 tables) |
 <!-- FACTORY_ANCHOR:migrations_table -->
 

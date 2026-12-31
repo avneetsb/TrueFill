@@ -173,6 +173,22 @@
   --ring: var(--color-border-focus);
 }
 
+/* 00.5 Okabe-Ito Colorblind-Safe Semantic Palette Override */
+[data-colorblind="okabe-ito"] {
+  --color-profit: #0072b2;
+  --color-profit-text: #7dd3fc;
+  --color-profit-tint: rgba(0, 114, 178, 0.16);
+  --color-profit-border: rgba(0, 114, 178, 0.5);
+  --color-loss: #d55e00;
+  --color-loss-text: #fdba74;
+  --color-loss-tint: rgba(213, 94, 0, 0.16);
+  --color-loss-border: rgba(213, 94, 0, 0.5);
+  --color-cb-pos: #0072b2;
+  --color-cb-neg: #d55e00;
+  --success: #0072b2;
+  --destructive: #d55e00;
+}
+
 @layer base {
   * {
     @apply border-border;

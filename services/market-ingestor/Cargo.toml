@@ -11,11 +11,15 @@ name = "tf-market-ingestor"
 path = "src/main.rs"
 
 [dependencies]
+app-config.workspace = true
 app-core.workspace = true
 app-events.workspace = true
 app-http.workspace = true
 app-pools.workspace = true
+app-secrets.workspace = true
 app-telemetry.workspace = true
+arc-swap.workspace = true
+async-trait.workspace = true
 axum.workspace = true
 chrono.workspace = true
 metrics.workspace = true
@@ -29,6 +33,7 @@ tf-rules = { path = "../../crates/tf-rules" }
 tokio.workspace = true
 tracing.workspace = true
 uuid.workspace = true
+zeroize.workspace = true
 
 [lints]
 workspace = true

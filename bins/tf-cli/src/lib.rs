@@ -13,10 +13,14 @@ pub mod analytics;
 pub mod archive;
 /// C27 zero-trust operator auth emergency CLI subcommands (`tf-p5-f1-t11`).
 pub mod auth;
+/// C24 Broker Integration Hub CLI subcommands (`tf-p5-f3-t09`).
+pub mod brokers;
 /// Incident WAL sanitizer CLI (`tf-p2-f12-t11`, zero `tf-chaos` dep per `ARCH-03`).
 pub mod chaos_sanitize;
 /// C19 triple-path emergency kill latch CLI (`trip`, `status`, `rearm`, `tf-p2-f5-t7`).
 pub mod kill;
+/// C26 Unified Observability & diagnostics CLI subcommands (`tf-p5-f4-t09`).
+pub mod monitor;
 /// Deterministic 6-step resumable portable host export/import (`tf-p1-f11-t5`).
 pub mod portable;
 /// C09 deterministic WAL replay & `RFC-C09-02` binary-search bisect (`tf-p2-f4-t7`).
@@ -105,6 +109,18 @@ pub enum TfCommand {
         /// Vault subcommand.
         #[command(subcommand)]
         sub: vault::VaultSubcommand,
+    },
+    /// C24 Broker Integration Hub headless CLI subcommands (`tf-p5-f3-t09`).
+    Brokers {
+        /// Brokers subcommand.
+        #[command(subcommand)]
+        sub: brokers::BrokersSubcommand,
+    },
+    /// C26 Unified Observability diagnostics CLI subcommands (`tf-p5-f4-t09`).
+    Monitor {
+        /// Monitor subcommand.
+        #[command(subcommand)]
+        sub: monitor::MonitorSubcommand,
     },
 }
 

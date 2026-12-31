@@ -609,10 +609,10 @@ stateDiagram-v2
 ### 10.0 Approved Paper UI References (This Machine, Backup & Storage Health)
 | Screen | Preview |
 |---|---|
-| `12-1` This Machine — Single-Host Storage & Health | ![12-1 This Machine Full Page](../design/paper/screens/12-this-machine-and-backup/12-1-this-machine-full-page-single-host-storage.png) |
-| `12-2` This Machine — Backup & Warning Edge Cases | ![12-2 This Machine Warnings](../design/paper/screens/12-this-machine-and-backup/12-2-this-machine-edge-cases-backup-warnings.png) |
-| `12-3` This Machine — Empty / Loading / Error | ![12-3 This Machine Empty](../design/paper/screens/12-this-machine-and-backup/12-3-this-machine-empty-first-time-loading-error.png) |
-| `12-4` This Machine — Popups / Drawers / Interactions | ![12-4 This Machine Drawers](../design/paper/screens/12-this-machine-and-backup/12-4-this-machine-popups-drawers-interactions.png) |
+| `12-1` This Machine — Single-Host Storage & Health | ![12-1 This Machine Full Page](../design/paper/screens/14/14-1-this-machine-full-page-single-host.png) |
+| `12-2` This Machine — Backup & Warning Edge Cases | ![12-2 This Machine Warnings](../design/paper/screens/14/14-2-this-machine-edge-and-backup-alerts.png) |
+| `12-3` This Machine — Empty / Loading / Error | ![12-3 This Machine Empty](../design/paper/screens/14/14-3-this-machine-empty-loading-and-errors.png) |
+| `12-4` This Machine — Popups / Drawers / Interactions | ![12-4 This Machine Drawers](../design/paper/screens/14/14-4-this-machine-modals-and-drawers.png) |
 
 ### 10.1 Unit & Property Tests
 - [ ] `LoopbackOnlyEndpoint` unit tests confirm `http://127.0.0.1:19101` and `ws://[::1]:19102` succeed, while `https://api.kite.trade:443`, `http://1.1.1.1:80`, `http://10.0.0.5:8080`, and non-loopback hostnames panic cleanly with `LOOPBACK_GUARD_VIOLATION`.

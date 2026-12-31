@@ -760,10 +760,10 @@ stateDiagram-v2
 ### 10.0 Approved Paper UI References (Daily Tasks & Storage View)
 | Screen | Preview |
 |---|---|
-| `05-1` Daily Tasks & Storage — Running Smoothly | ![05-1 Daily Tasks Healthy](../design/paper/screens/05-daily-tasks-and-storage/05-1-daily-tasks-full-page-running-smoothly.png) |
-| `05-2` Daily Tasks & Storage — Low-Disk Edge Cases & Alerts | ![05-2 Daily Tasks Low Disk](../design/paper/screens/05-daily-tasks-and-storage/05-2-daily-tasks-edge-cases-low-disk-alerts.png) |
-| `05-3` Daily Tasks & Storage — Empty / Loading / Error | ![05-3 Daily Tasks Empty](../design/paper/screens/05-daily-tasks-and-storage/05-3-daily-tasks-empty-loading-error-states.png) |
-| `05-4` Daily Tasks & Storage — Popups / Drawers / Interactions | ![05-4 Daily Tasks Drawers](../design/paper/screens/05-daily-tasks-and-storage/05-4-daily-tasks-popups-drawers-interactions.png) |
+| `05-1` Daily Tasks & Storage — Running Smoothly | ![05-1 Daily Tasks Healthy](../design/paper/screens/06/06-1-daily-tasks-full-page-running.png) |
+| `05-2` Daily Tasks & Storage — Low-Disk Edge Cases & Alerts | ![05-2 Daily Tasks Low Disk](../design/paper/screens/06/06-2-daily-tasks-edge-cases-and-low-disk.png) |
+| `05-3` Daily Tasks & Storage — Empty / Loading / Error | ![05-3 Daily Tasks Empty](../design/paper/screens/06/06-3-daily-tasks-empty-loading-and-errors.png) |
+| `05-4` Daily Tasks & Storage — Popups / Drawers / Interactions | ![05-4 Daily Tasks Drawers](../design/paper/screens/06/06-4-daily-tasks-modals-and-drawers.png) |
 
 ### 10.1 Unit & Property Tests
 - [ ] Resampler unit tests verify IST-anchored `15m` NSE bars produce exactly `25` bars (`[09:15, 09:30) .. [15:15, 15:30)`), exclude `FLAG_PRE_OPEN` ticks, and emit valid `is_empty_bar = true` carry-forward bars only inside active C10 sessions.

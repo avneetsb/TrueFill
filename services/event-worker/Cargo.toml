@@ -41,6 +41,7 @@ tf-screener = { path = "../../crates/tf-screener" }
 tokio.workspace = true
 tracing.workspace = true
 uuid.workspace = true
+zstd.workspace = true
 
 [lints]
 workspace = true

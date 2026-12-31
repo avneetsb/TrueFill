@@ -626,12 +626,12 @@ Aligned verbatim with [Pillar — Coding Practices & Repo Structure](../pillars/
 | **Gate 8** | **Solo-Ops & Chaos Ready** | Prometheus `tf_c05_*` latency/PSI/Brier/clamp counters scraped; C12 `P0`/`P1`/`P2` alerts wired; `RACE-13` `15 ms` timeout WAL replay drill, `+2.0σ` PSI drift drill, and C17 Stage-5 ablation lift (`>= +0.10` Sharpe) all pass. |
 
 ### 10.6 AI & Market Mood Paper UI Reference Screens (`64` Artboards / `16` Pages)
-Rendered full-page scrollable references bundled in [`design/paper/screens/08-ai-and-market-mood/`](../design/paper/screens/08-ai-and-market-mood/):
+Rendered full-page scrollable references bundled in [`design/paper/screens/09/`](../design/paper/screens/09/):
 
-![AI & Market Mood — Full-Page Active Models](../design/paper/screens/08-ai-and-market-mood/08-1-ai-market-mood-full-page-active-models.png)
-![AI & Market Mood — Edge Cases & Safety Fallbacks](../design/paper/screens/08-ai-and-market-mood/08-2-ai-market-mood-edge-cases-safety-fallbacks.png)
-![AI & Market Mood — Empty, Loading & Error States](../design/paper/screens/08-ai-and-market-mood/08-3-ai-market-mood-empty-loading-error-states.png)
-![AI & Market Mood — Popups, Drawers & Interactions](../design/paper/screens/08-ai-and-market-mood/08-4-ai-market-mood-popups-drawers-interactions.png)
+![AI & Market Mood — Full-Page Active Models](../design/paper/screens/09/09-1-ai-and-market-mood-full-page.png)
+![AI & Market Mood — Edge Cases & Safety Fallbacks](../design/paper/screens/09/09-2-ai-and-market-mood-edge-fallbacks.png)
+![AI & Market Mood — Empty, Loading & Error States](../design/paper/screens/09/09-3-ai-and-market-mood-empty-and-errors.png)
+![AI & Market Mood — Popups, Drawers & Interactions](../design/paper/screens/09/09-4-ai-and-market-mood-modals-and-drawers.png)
 
 ---
 
@@ -651,8 +651,8 @@ Rendered full-page scrollable references bundled in [`design/paper/screens/08-ai
 
 ### 08.5 · AI & Market Mood — Live Market Structure & Regime Weighting
 
-![08.5 · AI & Market Mood — Live Market Structure & Regime Weighting](../design/paper/screens/08-ai-and-market-mood/08-5-ai-market-structure-regime-weights.png)
+![08.5 · AI & Market Mood — Live Market Structure & Regime Weighting](../design/paper/screens/09/09-5-ai-and-market-mood-market-structure.png)
 
 ### 08.6 · AI & Market Mood — Model Training, Calibration & RL/OPE Gate
 
-![08.6 · AI & Market Mood — Model Training, Calibration & RL/OPE Gate](../design/paper/screens/08-ai-and-market-mood/08-6-ai-model-training-calibration-rl-ope.png)
+![08.6 · AI & Market Mood — Model Training, Calibration & RL/OPE Gate](../design/paper/screens/09/09-6-ai-and-market-mood-training-and-rl-gate.png)

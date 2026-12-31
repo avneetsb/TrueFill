@@ -231,6 +231,7 @@ dependencies = [
  "utoipa",
  "utoipa-axum",
  "uuid",
+ "wiremock",
  "zip",
 ]
 
@@ -544,17 +545,27 @@ dependencies = [
 name = "app-telemetry"
 version = "0.1.0"
 dependencies = [
+ "app-cache",
  "app-config",
  "app-core",
+ "app-notify",
+ "app-pools",
+ "blake3",
+ "chrono",
  "metrics",
  "metrics-exporter-prometheus",
  "opentelemetry",
  "opentelemetry-otlp",
  "opentelemetry_sdk",
+ "serde",
+ "serde_json",
+ "tokio",
  "tracing",
  "tracing-appender",
  "tracing-opentelemetry",
  "tracing-subscriber",
+ "uuid",
+ "wiremock",
 ]
 
 [[package]]
@@ -3425,6 +3436,7 @@ dependencies = [
  "tokio",
  "tracing",
  "uuid",
+ "zstd 0.13.6",
 ]
 
 [[package]]
@@ -7910,12 +7922,18 @@ dependencies = [
 name = "tf-brokers"
 version = "0.1.0"
 dependencies = [
+ "app-cache",
+ "app-config",
  "app-core",
+ "app-events",
  "app-notify",
  "app-pools",
+ "app-secrets",
  "arc-swap",
  "async-trait",
+ "base64 0.22.1",
  "blake3",
+ "chacha20poly1305",
  "chrono",
  "dhat",
  "flate2",
@@ -7924,9 +7942,12 @@ dependencies = [
  "prost",
  "quick-xml",
  "rand_chacha 0.10.1",
+ "rand_core 0.6.4",
+ "regex",
  "rtrb",
  "serde",
  "serde_json",
+ "sha2 0.11.3",
  "tf-black76",
  "tf-core",
  "tf-oms",
@@ -7937,6 +7958,7 @@ dependencies = [
  "tracing",
  "uuid",
  "wiremock",
+ "zeroize",
  "zip",
 ]
 
@@ -7995,6 +8017,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tf-analytics",
+ "tf-brokers",
  "tf-constraints",
  "tf-core",
  "tf-governance",
@@ -8171,11 +8194,15 @@ dependencies = [
 name = "tf-market-ingestor"
 version = "0.1.0"
 dependencies = [
+ "app-config",
  "app-core",
  "app-events",
  "app-http",
  "app-pools",
+ "app-secrets",
  "app-telemetry",
+ "arc-swap",
+ "async-trait",
  "axum",
  "chrono",
  "metrics",
@@ -8189,6 +8216,7 @@ dependencies = [
  "tokio",
  "tracing",
  "uuid",
+ "zeroize",
 ]
 
 [[package]]

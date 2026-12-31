@@ -733,12 +733,12 @@ Aligned verbatim with [Pillar — Coding Practices & Repo Structure](../pillars/
 | **Gate 8** | **Solo-Ops & Chaos Ready** | Prometheus `tf_c04_*` metrics scraped; `tf.alerts.emit.p1` wired for PIT breach (`PRE-C04-01`) and C14 disconnect; `RACE-14` `SIGKILL` preemption drill and Postgres-kill C11 resume drill pass with `0` corrupt Parquet files and `0` uncounted trials. |
 
 ### 10.6 Strategy Discovery Paper UI Reference Screens (`64` Artboards / `16` Pages)
-Rendered full-page scrollable references bundled in [`design/paper/screens/06-strategy-discovery/`](../design/paper/screens/06-strategy-discovery/):
+Rendered full-page scrollable references bundled in [`design/paper/screens/07/`](../design/paper/screens/07/):
 
-![Strategy Discovery — Full-Page Backtest Results](../design/paper/screens/06-strategy-discovery/06-1-strategy-discovery-full-page-backtest-results.png)
-![Strategy Discovery — Edge Cases & Zero Winners](../design/paper/screens/06-strategy-discovery/06-2-strategy-discovery-edge-cases-zero-winners.png)
-![Strategy Discovery — Empty, Loading & Error States](../design/paper/screens/06-strategy-discovery/06-3-strategy-discovery-empty-loading-error-states.png)
-![Strategy Discovery — Popups, Drawers & Interactions](../design/paper/screens/06-strategy-discovery/06-4-strategy-discovery-popups-drawers-interactions.png)
+![Strategy Discovery — Full-Page Backtest Results](../design/paper/screens/07/07-1-strategy-discovery-backtests.png)
+![Strategy Discovery — Edge Cases & Zero Winners](../design/paper/screens/07/07-2-strategy-discovery-zero-winners.png)
+![Strategy Discovery — Empty, Loading & Error States](../design/paper/screens/07/07-3-strategy-discovery-empty-and-errors.png)
+![Strategy Discovery — Popups, Drawers & Interactions](../design/paper/screens/07/07-4-strategy-discovery-modals-and-rail.png)
 
 ---
 
@@ -757,8 +757,8 @@ Rendered full-page scrollable references bundled in [`design/paper/screens/06-st
 
 ### 06.5 · Strategy Discovery — Top-20 Ranked Conviction Queue & Live Capital Fit
 
-![06.5 · Strategy Discovery — Top-20 Ranked Conviction Queue & Live Capital Fit](../design/paper/screens/06-strategy-discovery/06-5-strategy-top20-conviction-queue.png)
+![06.5 · Strategy Discovery — Top-20 Ranked Conviction Queue & Live Capital Fit](../design/paper/screens/07/07-5-strategy-discovery-top-20-queue.png)
 
 ### 06.6 · Strategy Discovery — 6-Pillar Gauntlet, Execution-Stress & Rate-Limit Matrix
 
-![06.6 · Strategy Discovery — 6-Pillar Gauntlet, Execution-Stress & Rate-Limit Matrix](../design/paper/screens/06-strategy-discovery/06-6-strategy-gauntlet-stress-ratelimits.png)
+![06.6 · Strategy Discovery — 6-Pillar Gauntlet, Execution-Stress & Rate-Limit Matrix](../design/paper/screens/07/07-6-strategy-discovery-6-pillar-matrix.png)

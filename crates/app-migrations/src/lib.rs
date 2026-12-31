@@ -26,7 +26,9 @@ mod m0021_tf_c22_screener_and_host_runtime;
 mod m0022_tf_c23_data_analytics_and_journal_rollups;
 mod m0023_tf_ws_lanes_exec_hardening_and_rl_loop;
 mod m0024_tf_historical_rules_premarket_risk_and_top20_allocator;
+mod m0025_tf_c24_broker_integration_hub;
 mod m0026_tf_c25_vault_manager;
+mod m0027_tf_c26_observability_console;
 mod m0028_tf_c27_global_auth_sessions;
 // FACTORY_ANCHOR:migration_mods
 
@@ -61,7 +63,9 @@ impl MigratorTrait for Migrator {
             Box::new(m0022_tf_c23_data_analytics_and_journal_rollups::Migration),
             Box::new(m0023_tf_ws_lanes_exec_hardening_and_rl_loop::Migration),
             Box::new(m0024_tf_historical_rules_premarket_risk_and_top20_allocator::Migration),
+            Box::new(m0025_tf_c24_broker_integration_hub::Migration),
             Box::new(m0026_tf_c25_vault_manager::Migration),
+            Box::new(m0027_tf_c26_observability_console::Migration),
             Box::new(m0028_tf_c27_global_auth_sessions::Migration),
             // FACTORY_ANCHOR:migration_list
         ]

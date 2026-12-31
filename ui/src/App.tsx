@@ -19,9 +19,11 @@ import {
   Palette,
   ReceiptIndianRupee,
   RefreshCw,
+  Search,
   ShieldAlert,
   SlidersHorizontal,
   Sun,
+  Terminal,
   Wand2,
   Wifi,
   X,
@@ -53,6 +55,10 @@ import { RiskTop20RulesView } from "@/views/RiskTop20RulesView";
 import { RmsPolicyView } from "@/views/RmsPolicyView";
 import { ScreenerUniverse } from "@/views/ScreenerUniverse";
 import { StrategyLab } from "@/views/StrategyLab";
+import { BrokerHubPage } from "@/pages/brokers/BrokerHubPage";
+import { LogsMonitorPage } from "@/pages/monitor/LogsMonitorPage";
+import { GlobalCommandPalette17 } from "@/pages/responsive/GlobalCommandPalette17";
+import { OperationalStateOverlays } from "@/pages/responsive/OperationalStateOverlays";
 import { SecuritySessionsPage } from "@/pages/security/SecuritySessionsPage";
 import { SecretVaultPage } from "@/pages/vault/SecretVaultPage";
 // FACTORY_ANCHOR:ui_imports
@@ -99,6 +105,15 @@ export function App() {
   const [isOnline, setIsOnline] = useState<boolean>(() =>
     typeof navigator === "undefined" ? true : navigator.onLine,
   );
+  const [colorblind, setColorblind] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem("colorblind") === "okabe-ito";
+    } catch {
+      return false;
+    }
+  });
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [showWebhookDrawer, setShowWebhookDrawer] = useState(false);
 
   // ML state
   const [mlTextA, setMlTextA] = useState("rust docker vector database");
@@ -142,21 +157,62 @@ export function App() {
     return () => window.removeEventListener("app:unauthorized", onUnauthorized);
   }, []);
 
-  // Two-key operator navigation chords (`g 6` Strategy Lab, `g 7` Journal, `g 8` AI & Market Mood, `g 0` Tax & ITR).
+  useEffect(() => {
+    try {
+      localStorage.setItem("colorblind", colorblind ? "okabe-ito" : "standard");
+    } catch {
+      // Ignore storage errors (private browsing / strict policies).
+    }
+  }, [colorblind]);
+
+  const mapNavViewToTab = useCallback((viewId: string) => {
+    const map: Record<string, string> = {
+      security: "security",
+      overview: "overview",
+      "option-chain": "chain",
+      approvals: "action-center",
+      risk: "rms",
+      tasks: "pipeline",
+      "strategy-lab": "strategy-lab",
+      journal: "journal",
+      ml: "ml",
+      promotions: "lifecycle",
+      tax: "tax",
+      screener: "screener",
+      analytics: "analytics",
+      machine: "storage",
+      brokers: "brokers",
+      vault: "vault",
+      monitor: "monitor",
+    };
+    setActiveTab(map[viewId] ?? "overview");
+  }, []);
+
+  // Global keyboard chords (`Cmd/Ctrl+K` 17-View Command Palette, plus `g *` shortcuts).
   useEffect(() => {
     let awaitingG = false;
     let timer: number | undefined;
     const onKeyDown = (ev: KeyboardEvent) => {
+      if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === "k") {
+        ev.preventDefault();
+        setPaletteOpen((open) => !open);
+        return;
+      }
+      if (ev.key === "Escape" && paletteOpen) {
+        setPaletteOpen(false);
+        return;
+      }
       const target = ev.target as HTMLElement | null;
       if (
         target &&
         (target.tagName === "INPUT" ||
           target.tagName === "TEXTAREA" ||
-          target.tagName === "SELECT")
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
       ) {
         return;
       }
-      if (!awaitingG && ev.key.toLowerCase() === "g" && !ev.metaKey && !ev.ctrlKey) {
+      if (!awaitingG && ev.key.toLowerCase() === "g" && !ev.metaKey && !ev.ctrlKey && !ev.altKey) {
         awaitingG = true;
         window.clearTimeout(timer);
         timer = window.setTimeout(() => {
@@ -167,12 +223,23 @@ export function App() {
       if (awaitingG) {
         awaitingG = false;
         window.clearTimeout(timer);
-        if (ev.key === "6") setActiveTab("strategy-lab");
-        else if (ev.key === "7") setActiveTab("journal");
-        else if (ev.key === "8") setActiveTab("ml");
-        else if (ev.key === "0") setActiveTab("tax");
-        else if (ev.key.toLowerCase() === "k") setActiveTab("security");
-        else if (ev.key.toLowerCase() === "v") setActiveTab("vault");
+        const k = ev.key.toLowerCase();
+        if (k === "6") setActiveTab("strategy-lab");
+        else if (k === "7") setActiveTab("journal");
+        else if (k === "8") setActiveTab("ml");
+        else if (k === "0") setActiveTab("tax");
+        else if (k === "k") setActiveTab("security");
+        else if (k === "v") setActiveTab("vault");
+        else if (k === "b") setActiveTab("brokers");
+        else if (k === "l") setActiveTab("monitor");
+        else if (k === "h") setActiveTab("overview");
+        else if (k === "c") setActiveTab("chain");
+        else if (k === "a") setActiveTab("action-center");
+        else if (k === "r") setActiveTab("rms");
+        else if (k === "d") setActiveTab("pipeline");
+        else if (k === "p") setActiveTab("lifecycle");
+        else if (k === "s") setActiveTab("screener");
+        else if (k === "n") setActiveTab("analytics");
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -180,7 +247,7 @@ export function App() {
       window.removeEventListener("keydown", onKeyDown);
       window.clearTimeout(timer);
     };
-  }, []);
+  }, [paletteOpen]);
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -265,41 +332,6 @@ export function App() {
     return () => {
       window.removeEventListener("online", onOnline);
       window.removeEventListener("offline", onOffline);
-    };
-  }, []);
-
-  useEffect(() => {
-    let awaitingTarget = false;
-    let resetTimer: number | undefined;
-    const onKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      if (
-        target &&
-        (target.tagName === "INPUT" ||
-          target.tagName === "TEXTAREA" ||
-          target.tagName === "SELECT" ||
-          target.isContentEditable)
-      ) {
-        return;
-      }
-      if (e.key === "g" && !e.metaKey && !e.ctrlKey && !e.altKey) {
-        awaitingTarget = true;
-        window.clearTimeout(resetTimer);
-        resetTimer = window.setTimeout(() => {
-          awaitingTarget = false;
-        }, 1000);
-        return;
-      }
-      if (awaitingTarget) {
-        awaitingTarget = false;
-        if (e.key === "6") setActiveTab("strategy-lab");
-        if (e.key === "7") setActiveTab("journal");
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      window.clearTimeout(resetTimer);
-      window.removeEventListener("keydown", onKeyDown);
     };
   }, []);
 
@@ -415,10 +447,20 @@ export function App() {
   }
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div
+      data-colorblind={colorblind ? "okabe-ito" : "standard"}
+      className="min-h-screen bg-background text-foreground"
+    >
       <SafetyHeaderErrorBoundary>
         <SafetyHeader />
       </SafetyHeaderErrorBoundary>
+      <GlobalCommandPalette17
+        open={paletteOpen}
+        colorblindPalette={colorblind}
+        onSelectView={mapNavViewToTab}
+        onToggleColorblind={() => setColorblind((c) => !c)}
+        onClose={() => setPaletteOpen(false)}
+      />
       <header className="sticky top-12 z-40 border-b bg-background/95 backdrop-blur">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:px-6">
           <div className="flex items-center gap-3">
@@ -430,6 +472,24 @@ export function App() {
             </Badge>
           </div>
           <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              aria-label="Open command search"
+              onClick={() => setPaletteOpen(true)}
+            >
+              <Search className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Search (⌘K)</span>
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              aria-label="Toggle colorblind palette"
+              onClick={() => setColorblind((c) => !c)}
+            >
+              <Palette className="h-3.5 w-3.5" />
+              <span className="hidden md:inline">{colorblind ? "Okabe-Ito" : "Standard"}</span>
+            </Button>
             <Button
               variant="outline"
               size="sm"
@@ -462,14 +522,11 @@ export function App() {
       </header>
 
       <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6">
-        {!isOnline && (
-          <Alert>
-            <AlertTitle>Offline Mode</AlertTitle>
-            <AlertDescription>
-              You are offline — showing cached UI shell; actions will resume once reconnected.
-            </AlertDescription>
-          </Alert>
-        )}
+        <OperationalStateOverlays
+          offline={!isOnline}
+          showWebhookAuditDrawer={showWebhookDrawer}
+          onCloseWebhookDrawer={() => setShowWebhookDrawer(false)}
+        />
         {toast && (
           <div
             role="status"
@@ -555,6 +612,9 @@ export function App() {
             </TabsTrigger>
             <TabsTrigger value="vault">
               <ShieldAlert className="h-4 w-4" /> Secret Vault
+            </TabsTrigger>
+            <TabsTrigger value="monitor">
+              <Terminal className="h-4 w-4" /> Logs &amp; Monitor
             </TabsTrigger>
             <TabsTrigger value="api">
               <FileCode2 className="h-4 w-4" /> API &amp; Metrics
@@ -649,7 +709,16 @@ export function App() {
             </div>
           </TabsContent>
 
-          <TabsContent value="action-center">
+          <TabsContent value="action-center" className="space-y-4">
+            <div className="flex justify-end">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setShowWebhookDrawer((open) => !open)}
+              >
+                {showWebhookDrawer ? "Hide Inbound Webhook Audit" : "Inbound Webhook Audit Log"}
+              </Button>
+            </div>
             <ActionCenterView onNotify={notify} />
           </TabsContent>
 
@@ -674,7 +743,8 @@ export function App() {
             <DecisionReplay onNotify={notify} />
           </TabsContent>
 
-          <TabsContent value="brokers">
+          <TabsContent value="brokers" className="space-y-6">
+            <BrokerHubPage onNotify={notify} />
             <BrokerFeedHealth onError={setError} onNotify={notify} />
           </TabsContent>
 
@@ -791,11 +861,18 @@ export function App() {
           </TabsContent>
 
           <TabsContent value="security">
-            <SecuritySessionsPage />
+            <SecuritySessionsPage
+              colorblindPalette={colorblind}
+              onToggleColorblind={() => setColorblind((c) => !c)}
+            />
           </TabsContent>
 
           <TabsContent value="vault">
             <SecretVaultPage />
+          </TabsContent>
+
+          <TabsContent value="monitor">
+            <LogsMonitorPage onNotify={notify} />
           </TabsContent>
 
           <TabsContent value="api" className="space-y-6">

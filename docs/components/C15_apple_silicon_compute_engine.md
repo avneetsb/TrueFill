@@ -696,8 +696,8 @@ Aligned with the 8-gate universal contract in [Coding Practices & Repo Structure
 
 ### 12.5 · This Machine — Cloud Linux VM / Unknown Host Auto-Detected Mode
 
-![12.5 · This Machine — Cloud Linux VM / Unknown Host Auto-Detected Mode](../design/paper/screens/12-this-machine-and-backup/12-5-this-machine-cloud-linux-auto-mode.png)
+![12.5 · This Machine — Cloud Linux VM / Unknown Host Auto-Detected Mode](../design/paper/screens/14/14-5-this-machine-cloud-linux-vm-mode.png)
 
 ### 12.6 · This Machine — Encrypted Backup Vault, Portable Transfer & Restore Drill
 
-![12.6 · This Machine — Encrypted Backup Vault, Portable Transfer & Restore Drill](../design/paper/screens/12-this-machine-and-backup/12-6-this-machine-vault-backup-restore-drill.png)
+![12.6 · This Machine — Encrypted Backup Vault, Portable Transfer & Restore Drill](../design/paper/screens/14/14-6-this-machine-encrypted-backup-vault.png)

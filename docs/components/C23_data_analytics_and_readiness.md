@@ -618,10 +618,10 @@ stateDiagram-v2
 ### 10.0 Approved Paper UI References (Data Analytics & Readiness View — `102` Paper Screens: `13.1..13.6`)
 | Screen | Preview |
 |---|---|
-| `13-1` Data Analytics — Coverage, Gaps & Readiness | ![13-1 Data Analytics Full Page](../design/paper/screens/13-data-analytics-and-readiness/13-1-data-analytics-full-page-coverage-gaps-readiness.png) |
-| `13-2` Data Analytics — Blocked Readiness Edge Cases | ![13-2 Data Analytics Blocked](../design/paper/screens/13-data-analytics-and-readiness/13-2-data-analytics-edge-cases-blocked-readiness.png) |
-| `13-3` Data Analytics — Empty / Loading / Error | ![13-3 Data Analytics Empty](../design/paper/screens/13-data-analytics-and-readiness/13-3-data-analytics-empty-first-time-loading-error.png) |
-| `13-4` Data Analytics — Popups / Drawers / Interactions | ![13-4 Data Analytics Drawers](../design/paper/screens/13-data-analytics-and-readiness/13-4-data-analytics-popups-drawers-collapsed-interactions.png) |
+| `13-1` Data Analytics — Coverage, Gaps & Readiness | ![13-1 Data Analytics Full Page](../design/paper/screens/13/13-1-data-analytics-full-page-coverage-gaps-and-4-stage-readiness.png) |
+| `13-2` Data Analytics — Blocked Readiness Edge Cases | ![13-2 Data Analytics Blocked](../design/paper/screens/13/13-2-data-analytics-edge-cases-and-blocked-readiness-alerts.png) |
+| `13-3` Data Analytics — Empty / Loading / Error | ![13-3 Data Analytics Empty](../design/paper/screens/13/13-3-data-analytics-empty-first-time-loading-and-error-states.png) |
+| `13-4` Data Analytics — Popups / Drawers / Interactions | ![13-4 Data Analytics Drawers](../design/paper/screens/13/13-4-data-analytics-popups-hidden-drawers-collapsed-rail-and-interact.png) |
 
 Aligned with the universal 8-gate contract in [Coding Practices & Repo Structure](../pillars/CODING_PRACTICES_AND_REPO_STRUCTURE.md), `C23` is complete when all 8 gates pass:
 1. **Gate 1 — Spec Parity:** All `FR-C23-01..08`, `[c23]` bounds, 5 `m0022` tables + RBAC grants, REST/WS/CLI contracts, and [SUB-C23](subspecs/C23_coverage_gap_and_readiness_gates_spec.md) formulas match 1:1.
@@ -646,8 +646,8 @@ Aligned with the universal 8-gate contract in [Coding Practices & Repo Structure
 
 ### 13.5 · Data Analytics — 5-Year Historical Coverage Matrix (2021–2026) & Rules
 
-![13.5 · Data Analytics — 5-Year Historical Coverage Matrix (2021–2026) & Rules](../design/paper/screens/13-data-analytics-and-readiness/13-5-data-analytics-5yr-coverage-matrix.png)
+![13.5 · Data Analytics — 5-Year Historical Coverage Matrix (2021–2026) & Rules](../design/paper/screens/13/13-5-data-analytics-5-year-historical-coverage-matrix-2021-2026-and-r.png)
 
 ### 13.6 · Data Analytics — 4-Lane WebSocket Health, Failover & Feed Quality
 
-![13.6 · Data Analytics — 4-Lane WebSocket Health, Failover & Feed Quality](../design/paper/screens/13-data-analytics-and-readiness/13-6-data-analytics-4lane-ws-health.png)
+![13.6 · Data Analytics — 4-Lane WebSocket Health, Failover & Feed Quality](../design/paper/screens/13/13-6-data-analytics-4-lane-websocket-health-failover-and-feed-quality.png)

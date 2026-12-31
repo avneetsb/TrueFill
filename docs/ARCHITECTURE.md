@@ -366,8 +366,8 @@ Rendered from the bundled [Paper UI Design Book](design/paper/README.md) (`102` 
 
 | Cockpit View | Live Screenshot Preview |
 |---|---|
-| **08 · AI & Market Mood (Active Models & Drift)** | ![AI Market Mood Full Page Active Models](design/paper/screens/08-ai-and-market-mood/08-1-ai-market-mood-full-page-active-models.png) |
-| **15 · Tablet Responsive Home (Collapsible Rail)** | ![Tablet Home Side-by-Side Collapsible Rail](design/paper/screens/15-mobile-and-tablet/15-5-tablet-home-side-by-side-collapsible-rail.png) |
+| **08 · AI & Market Mood (Active Models & Drift)** | ![AI Market Mood Full Page Active Models](design/paper/screens/09/09-1-ai-and-market-mood-full-page.png) |
+| **15 · Tablet Responsive Home (Collapsible Rail)** | ![Tablet Home Side-by-Side Collapsible Rail](design/paper/screens/19/19-5-tablet-home-side-by-side-and-rail.png) |
 
 ---
 

@@ -676,6 +676,9 @@ async fn main() -> anyhow::Result<()> {
             tracing::warn!(alert = %msg, "C25 vault hygiene P2 notice");
         })),
     ));
+    job_registry.register(Arc::new(jobs::log_archiver::LogArchiverJobHandler::new(
+        std::path::PathBuf::from(&config.tf_log_archive_dir),
+    )));
     job_registry.register(Arc::new(tf_screener::dag::ScreenerDagJobHandler::daily(
         Arc::clone(&cache),
         Arc::clone(&event_pub),

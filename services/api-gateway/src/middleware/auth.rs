@@ -62,7 +62,9 @@ fn is_csrf_exempt_path(path: &str) -> bool {
         || path == "/api/v1/auth/recovery-login"
         || path.starts_with("/api/v1/auth/passkey/login/")
         || path.starts_with("/api/v1/brokers/oauth/callback/")
-        || path.starts_with("/api/v1/webhooks/")
+        || path == "/api/v1/webhooks/telegram"
+        || path == "/api/v1/webhooks/verify"
+        || path.starts_with("/api/v1/webhooks/oms/")
         || path.starts_with("/webhooks/v1/")
         || path.starts_with("/oob-kill/")
 }
