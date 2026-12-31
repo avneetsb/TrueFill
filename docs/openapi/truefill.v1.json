@@ -1144,6 +1144,62 @@
         }
       }
     },
+    "/api/v1/brokers": {
+      "get": {
+        "tags": [
+          "Brokers"
+        ],
+        "summary": "`GET /api/v1/brokers`",
+        "operationId": "c24_list_brokers",
+        "responses": {
+          "200": {
+            "description": "Configured broker status cards (zero secrets)"
+          }
+        }
+      }
+    },
+    "/api/v1/brokers/audit-events": {
+      "get": {
+        "tags": [
+          "Brokers"
+        ],
+        "summary": "`GET /api/v1/brokers/audit-events`",
+        "operationId": "c24_audit_events",
+        "responses": {
+          "200": {
+            "description": "Paginated redacted broker auth lifecycle audit events"
+          }
+        }
+      }
+    },
+    "/api/v1/brokers/catalog": {
+      "get": {
+        "tags": [
+          "Brokers"
+        ],
+        "summary": "`GET /api/v1/brokers/catalog`",
+        "operationId": "c24_broker_catalog",
+        "responses": {
+          "200": {
+            "description": "Declarative BrokerDescriptor catalog (Dhan, Zerodha, Fyers)"
+          }
+        }
+      }
+    },
+    "/api/v1/brokers/egress-ip/verify": {
+      "get": {
+        "tags": [
+          "Brokers"
+        ],
+        "summary": "`GET /api/v1/brokers/egress-ip/verify`",
+        "operationId": "c24_verify_egress_ip",
+        "responses": {
+          "200": {
+            "description": "Dual-source Envoy SEBI static egress IPv4 verification"
+          }
+        }
+      }
+    },
     "/api/v1/brokers/health": {
       "get": {
         "operationId": "get_brokers_health",
@@ -1164,6 +1220,34 @@
         }
       }
     },
+    "/api/v1/brokers/oauth/callback/{slug}": {
+      "get": {
+        "tags": [
+          "Brokers"
+        ],
+        "summary": "`GET /api/v1/brokers/oauth/callback/{slug}` (public single-use state verified -> `302 /brokers?connected={slug}`)",
+        "operationId": "c24_oauth_callback",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "description": "Provider slug (dhan, zerodha, fyers)",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "Redirect back to /brokers?connected={slug}"
+          },
+          "400": {
+            "description": "State invalid, replayed, or expired"
+          }
+        }
+      }
+    },
     "/api/v1/brokers/reconciliation/diffs": {
       "get": {
         "operationId": "get_reconciliation_diffs",
@@ -1180,6 +1264,30 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/v1/brokers/totp-preview": {
+      "post": {
+        "tags": [
+          "Brokers"
+        ],
+        "summary": "`POST /api/v1/brokers/totp-preview`",
+        "operationId": "c24_totp_preview",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TotpPreviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Stateless 6-digit phone verification preview (seed zeroized)"
           }
         }
       }
@@ -1224,6 +1332,114 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/v1/brokers/{id}/credentials": {
+      "put": {
+        "tags": [
+          "Brokers"
+        ],
+        "summary": "`PUT /api/v1/brokers/{id}/credentials` (`X-TOTP-Code`)",
+        "operationId": "c24_put_credentials",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Broker UUID or provider slug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutBrokerCredentialsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Broker credentials saved write-only in OpenBao"
+          },
+          "403": {
+            "description": "Step-up X-TOTP-Code required"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Brokers"
+        ],
+        "summary": "`DELETE /api/v1/brokers/{id}/credentials` (`X-TOTP-Code` + `409 OPEN_POSITIONS_EXIST` guard)",
+        "operationId": "c24_delete_credentials",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Broker UUID or provider slug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Broker credentials wiped cleanly"
+          },
+          "403": {
+            "description": "Step-up X-TOTP-Code required"
+          },
+          "409": {
+            "description": "Blocked: open positions exist (OPEN_POSITIONS_EXIST)"
+          }
+        }
+      }
+    },
+    "/api/v1/brokers/{id}/execution-mode": {
+      "post": {
+        "tags": [
+          "Brokers"
+        ],
+        "summary": "`POST /api/v1/brokers/{id}/execution-mode` (`X-TOTP-Code` + `412 VAULT_DEV_MEMORY_ONLY` guard)",
+        "operationId": "c24_set_execution_mode",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Broker UUID or provider slug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetExecutionModeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Broker execution mode updated"
+          },
+          "403": {
+            "description": "Step-up X-TOTP-Code required"
+          },
+          "412": {
+            "description": "Blocked: VAULT_DEV_MEMORY_ONLY prevents LIVE_ARMED"
           }
         }
       }
@@ -1304,6 +1520,169 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/v1/brokers/{id}/oauth/complete-manual": {
+      "post": {
+        "tags": [
+          "Brokers"
+        ],
+        "summary": "`POST /api/v1/brokers/{id}/oauth/complete-manual`",
+        "operationId": "c24_oauth_complete_manual",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Broker UUID or provider slug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompleteManualOAuthRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "CAPTCHA manual paste completed and token rotated"
+          }
+        }
+      }
+    },
+    "/api/v1/brokers/{id}/oauth/initiate": {
+      "post": {
+        "tags": [
+          "Brokers"
+        ],
+        "summary": "`POST /api/v1/brokers/{id}/oauth/initiate`",
+        "operationId": "c24_oauth_initiate",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Broker UUID or provider slug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "300s single-use PKCE authorize URL generated"
+          },
+          "409": {
+            "description": "RACE-27 broker auth mutex already held"
+          }
+        }
+      }
+    },
+    "/api/v1/brokers/{id}/probe": {
+      "post": {
+        "tags": [
+          "Brokers"
+        ],
+        "summary": "`POST /api/v1/brokers/{id}/probe`",
+        "operationId": "c24_run_probe",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Broker UUID or provider slug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Strictly read-only 8-point capability probe report"
+          }
+        }
+      }
+    },
+    "/api/v1/brokers/{id}/probe-history": {
+      "get": {
+        "tags": [
+          "Brokers"
+        ],
+        "summary": "`GET /api/v1/brokers/{id}/probe-history`",
+        "operationId": "c24_probe_history",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Broker UUID or provider slug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated 8-point read-only probe snapshots"
+          }
+        }
+      }
+    },
+    "/api/v1/brokers/{id}/refresh-funds": {
+      "post": {
+        "tags": [
+          "Brokers"
+        ],
+        "summary": "`POST /api/v1/brokers/{id}/refresh-funds`",
+        "operationId": "c24_refresh_funds",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Broker UUID or provider slug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read-only integer Paise(i64) funds & margins refreshed"
+          }
+        }
+      }
+    },
+    "/api/v1/brokers/{id}/sync-symbols": {
+      "post": {
+        "tags": [
+          "Brokers"
+        ],
+        "summary": "`POST /api/v1/brokers/{id}/sync-symbols`",
+        "operationId": "c24_sync_symbols",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Broker UUID or provider slug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Broker scrip master symbol synchronization queued"
           }
         }
       }
@@ -3003,16 +3382,345 @@
         }
       }
     },
+    "/api/v1/monitor/alerts": {
+      "get": {
+        "tags": [
+          "Monitor"
+        ],
+        "summary": "`GET /api/v1/monitor/alerts`",
+        "operationId": "c26_alerts_list",
+        "responses": {
+          "200": {
+            "description": "Active Alertmanager & safety alerts"
+          }
+        }
+      }
+    },
+    "/api/v1/monitor/alerts/{id}/silence": {
+      "post": {
+        "tags": [
+          "Monitor"
+        ],
+        "summary": "`POST /api/v1/monitor/alerts/{id}/silence` (blocks `P0` with `403 P0_ALERT_CANNOT_BE_SILENCED`)",
+        "operationId": "c26_alert_silence",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Alert identifier",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SilenceAlertRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Non-P0 alert silenced"
+          },
+          "403": {
+            "description": "P0 alert cannot be silenced or read-only API key"
+          }
+        }
+      }
+    },
+    "/api/v1/monitor/bookmarks": {
+      "get": {
+        "tags": [
+          "Monitor"
+        ],
+        "summary": "`GET /api/v1/monitor/bookmarks`",
+        "operationId": "c26_bookmarks_list",
+        "responses": {
+          "200": {
+            "description": "Operator incident investigation bookmarks"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Monitor"
+        ],
+        "summary": "`POST /api/v1/monitor/bookmarks`",
+        "operationId": "c26_bookmarks_create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateBookmarkRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Bookmark created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncidentBookmarkDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/monitor/bookmarks/{id}": {
+      "delete": {
+        "tags": [
+          "Monitor"
+        ],
+        "summary": "`DELETE /api/v1/monitor/bookmarks/{id}`",
+        "operationId": "c26_bookmarks_delete",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Bookmark UUID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Bookmark deleted"
+          }
+        }
+      }
+    },
+    "/api/v1/monitor/export-bundle": {
+      "post": {
+        "tags": [
+          "Monitor"
+        ],
+        "summary": "`POST /api/v1/monitor/export-bundle` (`application/json` attachment + `X-Bundle-Blake3`)",
+        "operationId": "c26_export_bundle",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExportBundleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Dual-scrubbed <= 10 MiB support bundle with X-Bundle-Blake3 header"
+          }
+        }
+      }
+    },
+    "/api/v1/monitor/grafana-status": {
+      "get": {
+        "tags": [
+          "Monitor"
+        ],
+        "summary": "`GET /api/v1/monitor/grafana-status`",
+        "operationId": "c26_grafana_status",
+        "responses": {
+          "200": {
+            "description": "Grafana SSO health and deep-link metadata for 17.7"
+          }
+        }
+      }
+    },
     "/api/v1/monitor/health": {
       "get": {
         "tags": [
           "Monitor"
         ],
-        "summary": "`GET /api/v1/monitor/health` (read-only health probe gated by C27 / `read:metrics` API key)",
-        "operationId": "c27_monitor_health_probe",
+        "summary": "`GET /api/v1/monitor/health`",
+        "operationId": "c26_monitor_health",
         "responses": {
           "200": {
-            "description": "Read-only platform service health matrix"
+            "description": "Service health matrix across all TrueFill processes"
+          }
+        }
+      }
+    },
+    "/api/v1/monitor/logs": {
+      "get": {
+        "tags": [
+          "Monitor"
+        ],
+        "summary": "`GET /api/v1/monitor/logs`",
+        "operationId": "c26_monitor_logs",
+        "responses": {
+          "200": {
+            "description": "Scrubbed structured logs from RAM ring & rolling archive"
+          }
+        }
+      }
+    },
+    "/api/v1/monitor/metrics/query_range": {
+      "get": {
+        "tags": [
+          "Monitor"
+        ],
+        "summary": "`GET /api/v1/monitor/metrics/query_range`",
+        "operationId": "c26_metrics_query_range",
+        "responses": {
+          "200": {
+            "description": "Downsampled allowlisted metric range (<= 180 points, Valkey fallback)"
+          },
+          "400": {
+            "description": "Unsupported query_id or window"
+          }
+        }
+      }
+    },
+    "/api/v1/monitor/saved-views": {
+      "get": {
+        "tags": [
+          "Monitor"
+        ],
+        "summary": "`GET /api/v1/monitor/saved-views`",
+        "operationId": "c26_saved_views_list",
+        "responses": {
+          "200": {
+            "description": "Operator saved monitoring filter views"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Monitor"
+        ],
+        "summary": "`POST /api/v1/monitor/saved-views`",
+        "operationId": "c26_saved_views_create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSavedViewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Saved view created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedMonitorViewDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/monitor/saved-views/{id}": {
+      "delete": {
+        "tags": [
+          "Monitor"
+        ],
+        "summary": "`DELETE /api/v1/monitor/saved-views/{id}`",
+        "operationId": "c26_saved_views_delete",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Saved view UUID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Saved view deleted"
+          }
+        }
+      }
+    },
+    "/api/v1/monitor/storage": {
+      "get": {
+        "tags": [
+          "Monitor"
+        ],
+        "summary": "`GET /api/v1/monitor/storage`",
+        "operationId": "c26_storage_audit",
+        "responses": {
+          "200": {
+            "description": "Permanent <= 1.28 GB observability storage audit"
+          }
+        }
+      }
+    },
+    "/api/v1/monitor/storage/trim": {
+      "post": {
+        "tags": [
+          "Monitor"
+        ],
+        "summary": "`POST /api/v1/monitor/storage/trim` (idempotent Zstd-19 auto-trim for `17.7`)",
+        "operationId": "c26_storage_trim",
+        "responses": {
+          "200": {
+            "description": "Idempotent rolling archive trim completed"
+          },
+          "403": {
+            "description": "Read-only API key rejected"
+          }
+        }
+      }
+    },
+    "/api/v1/monitor/traces": {
+      "get": {
+        "tags": [
+          "Monitor"
+        ],
+        "summary": "`GET /api/v1/monitor/traces`",
+        "operationId": "c26_traces_search",
+        "responses": {
+          "200": {
+            "description": "Recent Tempo TraceQL traces (degraded empty when obs off)"
+          }
+        }
+      }
+    },
+    "/api/v1/monitor/traces/{trace_id}": {
+      "get": {
+        "tags": [
+          "Monitor"
+        ],
+        "summary": "`GET /api/v1/monitor/traces/{trace_id}`",
+        "operationId": "c26_trace_waterfall",
+        "parameters": [
+          {
+            "name": "trace_id",
+            "in": "path",
+            "description": "Distributed trace ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Normalized clamped & scrubbed span waterfall"
           }
         }
       }
@@ -4390,6 +5098,20 @@
         }
       }
     },
+    "/api/v1/search": {
+      "get": {
+        "tags": [
+          "Search"
+        ],
+        "summary": "`GET /api/v1/search` (17-view global command palette search; zero secret values)",
+        "operationId": "global_search_17_views",
+        "responses": {
+          "200": {
+            "description": "Typed search hits across all 17 hierarchical views"
+          }
+        }
+      }
+    },
     "/api/v1/storage/tiering-breakdown": {
       "get": {
         "operationId": "get_storage_tiering_breakdown",
@@ -5402,6 +6124,20 @@
         }
       }
     },
+    "/api/v1/webhooks/inbound-log": {
+      "get": {
+        "tags": [
+          "Webhooks"
+        ],
+        "summary": "`GET /api/v1/webhooks/inbound-log` (`04.7` Inbound Webhook Audit drawer backed by `app-webhooks`)",
+        "operationId": "list_inbound_webhook_log",
+        "responses": {
+          "200": {
+            "description": "Paginated HMAC-verified inbound webhook delivery receipts"
+          }
+        }
+      }
+    },
     "/api/v1/webhooks/oms/{source_id}": {
       "post": {
         "summary": "Handle `POST /api/v1/webhooks/oms/{source_id}` with constant-time HMAC-SHA256 verification,\n`±30 s` replay window, and `600 s` Valkey deduplication.",
@@ -5648,6 +6384,41 @@
         "responses": {
           "200": {
             "description": "Authenticated session-events stream status"
+          }
+        }
+      }
+    },
+    "/ws/v1/brokers/auth-events": {
+      "get": {
+        "tags": [
+          "Brokers"
+        ],
+        "summary": "`GET /ws/v1/brokers/auth-events` (live broker auth status stream descriptor)",
+        "operationId": "c24_auth_events_ws",
+        "responses": {
+          "200": {
+            "description": "Live broker auth status snapshot (zero raw tokens)"
+          }
+        }
+      }
+    },
+    "/ws/v1/monitor/logs": {
+      "get": {
+        "tags": [
+          "Monitor"
+        ],
+        "summary": "`GET /ws/v1/monitor/logs` (`150 ms` batched log frame stream)",
+        "operationId": "c26_monitor_logs_ws",
+        "responses": {
+          "200": {
+            "description": "150ms batched scrubbed log stream frame (max 200 lines/frame)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MonitorLogBatchFrame"
+                }
+              }
+            }
           }
         }
       }
@@ -7247,6 +8018,19 @@
           }
         }
       },
+      "CompleteManualOAuthRequest": {
+        "type": "object",
+        "description": "Request body for `POST /api/v1/brokers/{id}/oauth/complete-manual`.",
+        "required": [
+          "pasted_redirect_or_code"
+        ],
+        "properties": {
+          "pasted_redirect_or_code": {
+            "type": "string",
+            "description": "Pasted full broker redirect URL or raw session authorization code (CAPTCHA recovery)."
+          }
+        }
+      },
       "ComputeParityRunDto": {
         "type": "object",
         "description": "Serialized parity self-test summary matching `m0017` `compute_parity_runs`.",
@@ -7502,6 +8286,30 @@
           }
         }
       },
+      "ControlPlaneReadinessCheckDto": {
+        "type": "object",
+        "description": "C24–C27 control-plane Stage-4 readiness verdict DTO (`GET /api/v1/analytics/readiness`).",
+        "required": [
+          "check_key",
+          "label",
+          "verdict",
+          "detail"
+        ],
+        "properties": {
+          "check_key": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "verdict": {
+            "type": "string"
+          }
+        }
+      },
       "Coverage5YrRespDto": {
         "type": "object",
         "description": "Response payload for `GET /api/v1/analytics/coverage-5yr`.",
@@ -7693,6 +8501,31 @@
               "type": "string"
             },
             "description": "Read-only scopes."
+          }
+        }
+      },
+      "CreateBookmarkRequest": {
+        "type": "object",
+        "description": "Request body for `POST /api/v1/monitor/bookmarks`.",
+        "required": [
+          "kind",
+          "title"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "description": "Bookmark kind (`log_filter`, `trace_id`, `metric_window`)."
+          },
+          "note": {
+            "type": "string",
+            "description": "Operator note."
+          },
+          "query_json": {
+            "description": "Query JSON."
+          },
+          "title": {
+            "type": "string",
+            "description": "Short title."
           }
         }
       },
@@ -7895,6 +8728,22 @@
           "mode_filter": {
             "type": "string",
             "description": "Optional mode filter (`ALL`, `LIVE`, `PAPER`, `SHADOW`)."
+          }
+        }
+      },
+      "CreateSavedViewRequest": {
+        "type": "object",
+        "description": "Request body for `POST /api/v1/monitor/saved-views`.",
+        "required": [
+          "title"
+        ],
+        "properties": {
+          "filter_json": {
+            "description": "Saved filter criteria."
+          },
+          "title": {
+            "type": "string",
+            "description": "Title (`1..=120` chars)."
           }
         }
       },
@@ -8476,6 +9325,25 @@
           }
         }
       },
+      "ExportBundleRequest": {
+        "type": "object",
+        "description": "Request body for `POST /api/v1/monitor/export-bundle`.",
+        "properties": {
+          "services": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Optional subset of service names."
+          },
+          "window_mins": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Lookback window in minutes (`5..=180`, default `30`).",
+            "minimum": 0
+          }
+        }
+      },
       "ExportReportRequest": {
         "type": "object",
         "description": "Request body for `POST /api/v1/analytics/export-report`.",
@@ -8665,6 +9533,39 @@
           }
         }
       },
+      "GlobalSearchHitDto": {
+        "type": "object",
+        "description": "One typed search hit returned by `GET /api/v1/search` (`18.5` Global `⌘K` Command Palette).",
+        "required": [
+          "view_id",
+          "route",
+          "category",
+          "title",
+          "subtitle"
+        ],
+        "properties": {
+          "category": {
+            "type": "string",
+            "description": "Category (`broker`, `secret_catalog`, `monitor_view`, `security_key`, `view_shortcut`)."
+          },
+          "route": {
+            "type": "string",
+            "description": "Target route path (`/brokers`, `/vault`, `/monitor`, `/security`, ...)."
+          },
+          "subtitle": {
+            "type": "string",
+            "description": "Scrubbed subtitle / metadata."
+          },
+          "title": {
+            "type": "string",
+            "description": "Plain-English hit title (zero secret values)."
+          },
+          "view_id": {
+            "type": "string",
+            "description": "Target hierarchical view slug (`01`..`17`)."
+          }
+        }
+      },
       "GovernanceMatrixDto": {
         "type": "object",
         "description": "Matrix response DTO returned by `GET /api/v1/governance/matrix`.",
@@ -8845,6 +9746,92 @@
             "type": "integer",
             "description": "Duplicate rows skipped by `dedup_sha256`.",
             "minimum": 0
+          }
+        }
+      },
+      "InboundWebhookReceiptDto": {
+        "type": "object",
+        "description": "Paginated inbound webhook delivery receipt (`GET /api/v1/webhooks/inbound-log`, `04.7`).",
+        "required": [
+          "receipt_id",
+          "source",
+          "hmac_verified",
+          "http_status",
+          "payload_sha256",
+          "summary_redacted",
+          "received_at"
+        ],
+        "properties": {
+          "hmac_verified": {
+            "type": "boolean",
+            "description": "True iff constant-time HMAC-SHA256 verification via `app-webhooks` passed."
+          },
+          "http_status": {
+            "type": "integer",
+            "format": "int32",
+            "description": "HTTP status returned to sender (`200`, `401`, `409`).",
+            "minimum": 0
+          },
+          "payload_sha256": {
+            "type": "string",
+            "description": "SHA-256 hex digest of raw inbound payload."
+          },
+          "receipt_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Receipt UUID."
+          },
+          "received_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Delivery receipt timestamp (UTC)."
+          },
+          "source": {
+            "type": "string",
+            "description": "Webhook source (`dhan_oms`, `zerodha_oms`, `fyers_oms`, `telegram_bot`)."
+          },
+          "summary_redacted": {
+            "type": "string",
+            "description": "Redacted plain-English delivery summary (ZERO signing secrets or credentials)."
+          }
+        }
+      },
+      "IncidentBookmarkDto": {
+        "type": "object",
+        "description": "Incident bookmark (`monitor_incident_bookmarks`).",
+        "required": [
+          "bookmark_id",
+          "kind",
+          "title",
+          "query_json",
+          "note",
+          "created_at"
+        ],
+        "properties": {
+          "bookmark_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Bookmark UUID."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Creation timestamp (UTC)."
+          },
+          "kind": {
+            "type": "string",
+            "description": "Kind (`log_filter`, `trace_id`, `metric_window`)."
+          },
+          "note": {
+            "type": "string",
+            "description": "Operator investigation note."
+          },
+          "query_json": {
+            "description": "Query payload."
+          },
+          "title": {
+            "type": "string",
+            "description": "Short title."
           }
         }
       },
@@ -10119,6 +11106,40 @@
           }
         }
       },
+      "MonitorLogBatchFrame": {
+        "type": "object",
+        "description": "Batched WebSocket frame payload emitted every `150 ms` (`max 200` lines/frame).",
+        "required": [
+          "batch_interval_ms",
+          "max_lines_per_frame",
+          "dropped_total",
+          "lines"
+        ],
+        "properties": {
+          "batch_interval_ms": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Flush interval cadence (`150`).",
+            "minimum": 0
+          },
+          "dropped_total": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Total dropped lines since process start (`RACE-29`).",
+            "minimum": 0
+          },
+          "lines": {
+            "type": "array",
+            "items": {},
+            "description": "Scrubbed log lines in this batch."
+          },
+          "max_lines_per_frame": {
+            "type": "integer",
+            "description": "Max lines per frame (`200`).",
+            "minimum": 0
+          }
+        }
+      },
       "MppCollarConfigDto": {
         "type": "object",
         "description": "MPP collar configuration DTO.",
@@ -11344,6 +12365,38 @@
           }
         }
       },
+      "PutBrokerCredentialsRequest": {
+        "type": "object",
+        "description": "Request body for `PUT /api/v1/brokers/{id}/credentials` (`X-TOTP-Code`).",
+        "required": [
+          "fields"
+        ],
+        "properties": {
+          "cas_version": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Optional optimistic CAS KV version.",
+            "minimum": 0
+          },
+          "fields": {
+            "type": "object",
+            "description": "Write-only credential map (`client_id`, `api_key`, `api_secret`, `totp_seed`).",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "is_rotation": {
+            "type": "boolean",
+            "description": "True when partially rotating changed fields (blank fields preserve existing KV v2 keys)."
+          }
+        }
+      },
       "PutSecretRequest": {
         "type": "object",
         "description": "Write-only secret update payload.",
@@ -11389,9 +12442,16 @@
         "description": "4-stage pipeline readiness snapshot (`GET /api/v1/analytics/readiness`).",
         "required": [
           "snapshot_hash",
-          "stages"
+          "stages",
+          "control_plane_checks"
         ],
         "properties": {
+          "control_plane_checks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ControlPlaneReadinessCheckDto"
+            }
+          },
           "snapshot_hash": {
             "type": "string"
           },
@@ -12862,6 +13922,35 @@
           }
         }
       },
+      "SavedMonitorViewDto": {
+        "type": "object",
+        "description": "Saved log/metric filter view (`monitor_saved_views`).",
+        "required": [
+          "view_id",
+          "title",
+          "filter_json",
+          "created_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Creation timestamp (UTC)."
+          },
+          "filter_json": {
+            "description": "Filter JSON payload."
+          },
+          "title": {
+            "type": "string",
+            "description": "Operator-chosen title."
+          },
+          "view_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "View UUID."
+          }
+        }
+      },
       "ScreenerFactorsDto": {
         "type": "object",
         "description": "Seven-factor integer bps breakdown serialized without floating-point math.",
@@ -13229,6 +14318,19 @@
           }
         }
       },
+      "SetExecutionModeRequest": {
+        "type": "object",
+        "description": "Request body for `POST /api/v1/brokers/{id}/execution-mode` (`X-TOTP-Code`).",
+        "required": [
+          "execution_mode"
+        ],
+        "properties": {
+          "execution_mode": {
+            "type": "string",
+            "description": "Requested execution mode (`PAPER`, `LIVE_DISABLED`, `LIVE_ARMED`)."
+          }
+        }
+      },
       "ShadowSlotDto": {
         "type": "object",
         "description": "Single shadow slot row returned by `GET /api/v1/autofactory/shadow-slots`.",
@@ -13315,6 +14417,26 @@
           "shadowed_by": {
             "type": "string",
             "description": "Shadowing parent layer."
+          }
+        }
+      },
+      "SilenceAlertRequest": {
+        "type": "object",
+        "description": "Request body for `POST /api/v1/monitor/alerts/{id}/silence`.",
+        "properties": {
+          "comment": {
+            "type": "string",
+            "description": "Plain-English silence reason."
+          },
+          "duration_mins": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Duration in minutes (`1..=240`).",
+            "minimum": 0
+          },
+          "severity": {
+            "type": "string",
+            "description": "Alert severity (`P0`, `P1`, `P2`)."
           }
         }
       },
@@ -14610,6 +15732,19 @@
           "trading_date_ist": {
             "type": "string",
             "description": "Trading date (IST)."
+          }
+        }
+      },
+      "TotpPreviewRequest": {
+        "type": "object",
+        "description": "Request body for `POST /api/v1/brokers/totp-preview`.",
+        "required": [
+          "totp_seed"
+        ],
+        "properties": {
+          "totp_seed": {
+            "type": "string",
+            "description": "Base32 authenticator setup key (zeroized immediately; never persisted or logged)."
           }
         }
       },

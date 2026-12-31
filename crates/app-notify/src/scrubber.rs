@@ -91,14 +91,17 @@ static SCRUB_RULES: LazyLock<[ScrubRule; 8]> = LazyLock::new(|| {
         ScrubRule {
             id: "SCRUB-01",
             regex: Regex::new(
-                r"(?i)(?:bearer\s+[A-Za-z0-9\-_]+\.[A-Za-z0-9\-_]+\.[A-Za-z0-9\-_]+|\beyJ[A-Za-z0-9\-_]+\.[A-Za-z0-9\-_]+\.[A-Za-z0-9\-_]+)",
+                r"(?i)(?:bearer\s+[A-Za-z0-9\-_.]{8,}|\beyJ[A-Za-z0-9\-_]+\.[A-Za-z0-9\-_]+\.[A-Za-z0-9\-_]+)",
             )
             .ok(),
             replacement: "[REDACTED:JWT]",
         },
         ScrubRule {
             id: "SCRUB-02",
-            regex: Regex::new(r"\b(?:hvs|hvb|hvr|s)\.[A-Za-z0-9]{20,120}\b").ok(),
+            regex: Regex::new(
+                r"\b(?:(?:hvs|hvb|hvr|s)\.[A-Za-z0-9]{20,120}|(?:tf_ak_|sk_live_)[A-Za-z0-9_-]{8,})\b",
+            )
+            .ok(),
             replacement: "[REDACTED:OPENBAO_TOKEN]",
         },
         ScrubRule {
@@ -117,7 +120,7 @@ static SCRUB_RULES: LazyLock<[ScrubRule; 8]> = LazyLock::new(|| {
         ScrubRule {
             id: "SCRUB-04",
             regex: Regex::new(
-                r#"(?i)(api_key|api_secret|access_token|enctoken|client_secret|webhook_secret|hmac_secret)["']?\s*[:=]\s*["']?[^\s"',}]{8,}["']?"#,
+                r#"(?i)(api_key|api_secret|access_token|refresh_token|enctoken|client_secret|webhook_secret|hmac_secret|x-vault-token|token|secret)["']?\s*[:=]\s*["']?[^\s"',}]{8,}["']?"#,
             )
             .ok(),
             replacement: "$1=[REDACTED:SECRET]",

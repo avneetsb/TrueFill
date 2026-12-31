@@ -718,8 +718,8 @@ Aligned verbatim with the 8 mandatory gates in [Coding Practices & Repo Structur
 
 ### 03.5 · Approvals — Alert Feed & Notification Channels Tab
 
-![03.5 · Approvals — Alert Feed & Notification Channels Tab](../design/paper/screens/03-approvals-and-alerts/03-5-approvals-alert-feed-channels.png)
+![03.5 · Approvals — Alert Feed & Notification Channels Tab](../design/paper/screens/04/04-5-approvals-alert-feed-and-channels.png)
 
 ### 03.6 · Approvals — Decision Audit History Tab (Signed Log)
 
-![03.6 · Approvals — Decision Audit History Tab (Signed Log)](../design/paper/screens/03-approvals-and-alerts/03-6-approvals-decision-audit-history.png)
+![03.6 · Approvals — Decision Audit History Tab (Signed Log)](../design/paper/screens/04/04-6-approvals-decision-audit-log.png)

@@ -1073,12 +1073,12 @@ Aligned with the 8-gate universal contract in [Coding Practices & Repo Structure
 8. **Gate 8 — Solo-Ops Runbook, Metrics & Alert Wiring:** Prometheus metrics (`tf_c08_llm_hallucination_rejected_total`, WAL spill depth, counterfactual SLA), C12 `P1`/`P2`/`P3` alert envelopes, and [C20 Drill 10](C20_chaos_verification_harness.md) (`60 s` Postgres outage) pass `100%`.
 
 ### 10.6 Trade Journal Paper UI Reference Screens (`64` Artboards / `16` Pages)
-Rendered full-page scrollable references bundled in [`design/paper/screens/07-trade-journal/`](../design/paper/screens/07-trade-journal/):
+Rendered full-page scrollable references bundled in [`design/paper/screens/08/`](../design/paper/screens/08/):
 
-![Trade Journal — Full-Page Periods, Grouping, Timing & RL](../design/paper/screens/07-trade-journal/07-1-trade-journal-full-page-periods-grouping-timing-rl.png)
-![Trade Journal — Edge Cases, Timing Leaks & Reconciliation](../design/paper/screens/07-trade-journal/07-2-trade-journal-edge-cases-timing-leaks-reconciliation.png)
-![Trade Journal — Empty, First-Time, Loading & Error States](../design/paper/screens/07-trade-journal/07-3-trade-journal-empty-first-time-loading-error.png)
-![Trade Journal — Popups, Drawers & Collapsed Interactions](../design/paper/screens/07-trade-journal/07-4-trade-journal-popups-drawers-collapsed-interactions.png)
+![Trade Journal — Full-Page Periods, Grouping, Timing & RL](../design/paper/screens/08/08-1-trade-journal-full-page-monthly.png)
+![Trade Journal — Edge Cases, Timing Leaks & Reconciliation](../design/paper/screens/08/08-2-trade-journal-timing-leaks-and-reconcile.png)
+![Trade Journal — Empty, First-Time, Loading & Error States](../design/paper/screens/08/08-3-trade-journal-empty-loading-and-errors.png)
+![Trade Journal — Popups, Drawers & Collapsed Interactions](../design/paper/screens/08/08-4-trade-journal-modals-drawers-and-rail.png)
 
 ---
 
@@ -1097,36 +1097,36 @@ Rendered full-page scrollable references bundled in [`design/paper/screens/07-tr
 
 ### 07.5 · Trade Journal — Daily Period View (Intraday Timeline & Cost Waterfall)
 
-![07.5 · Trade Journal — Daily Period View (Intraday Timeline & Cost Waterfall)](../design/paper/screens/07-trade-journal/07-5-trade-journal-daily-period.png)
+![07.5 · Trade Journal — Daily Period View (Intraday Timeline & Cost Waterfall)](../design/paper/screens/08/08-5-trade-journal-daily-period-and-costs.png)
 
 ### 07.6 · Trade Journal — Weekly Period View (Mon–Fri & Expiry Isolation)
 
-![07.6 · Trade Journal — Weekly Period View (Mon–Fri & Expiry Isolation)](../design/paper/screens/07-trade-journal/07-6-trade-journal-weekly-period.png)
+![07.6 · Trade Journal — Weekly Period View (Mon–Fri & Expiry Isolation)](../design/paper/screens/08/08-6-trade-journal-weekly-period-view.png)
 
 ### 07.7 · Trade Journal — Yearly Period View (FY / Calendar 12-Month Matrix)
 
-![07.7 · Trade Journal — Yearly Period View (FY / Calendar 12-Month Matrix)](../design/paper/screens/07-trade-journal/07-7-trade-journal-yearly-period.png)
+![07.7 · Trade Journal — Yearly Period View (FY / Calendar 12-Month Matrix)](../design/paper/screens/08/08-7-trade-journal-yearly-12-month-matrix.png)
 
 ### 07.8 · Trade Journal — Grouped by Broker (Zerodha EQ vs Dhan F&O vs Fyers MCX)
 
-![07.8 · Trade Journal — Grouped by Broker (Zerodha EQ vs Dhan F&O vs Fyers MCX)](../design/paper/screens/07-trade-journal/07-8-trade-journal-grouped-by-broker.png)
+![07.8 · Trade Journal — Grouped by Broker (Zerodha EQ vs Dhan F&O vs Fyers MCX)](../design/paper/screens/08/08-8-trade-journal-grouped-by-broker.png)
 
 ### 07.9 · Trade Journal — Grouped by Strategy (Conviction vs Net Expectancy)
 
-![07.9 · Trade Journal — Grouped by Strategy (Conviction vs Net Expectancy)](../design/paper/screens/07-trade-journal/07-9-trade-journal-grouped-by-strategy.png)
+![07.9 · Trade Journal — Grouped by Strategy (Conviction vs Net Expectancy)](../design/paper/screens/08/08-9-trade-journal-grouped-by-strategy.png)
 
 ### 07.10 · Trade Journal — Grouped by Symbol / Instrument (Long vs Short MIS)
 
-![07.10 · Trade Journal — Grouped by Symbol / Instrument (Long vs Short MIS)](../design/paper/screens/07-trade-journal/07-10-trade-journal-grouped-by-symbol.png)
+![07.10 · Trade Journal — Grouped by Symbol / Instrument (Long vs Short MIS)](../design/paper/screens/08/08-10-trade-journal-grouped-by-symbol.png)
 
 ### 07.11 · Trade Journal — Per-Trade Deep Analytics (Entry/Exit Counterfactuals & Fees)
 
-![07.11 · Trade Journal — Per-Trade Deep Analytics (Entry/Exit Counterfactuals & Fees)](../design/paper/screens/07-trade-journal/07-11-trade-journal-per-trade-counterfactuals.png)
+![07.11 · Trade Journal — Per-Trade Deep Analytics (Entry/Exit Counterfactuals & Fees)](../design/paper/screens/08/08-11-trade-journal-per-trade-deep-dive.png)
 
 ### 07.12 · Trade Journal — Model vs Strategy Comparison & Statistics
 
-![07.12 · Trade Journal — Model vs Strategy Comparison & Statistics](../design/paper/screens/07-trade-journal/07-12-trade-journal-model-vs-strategy.png)
+![07.12 · Trade Journal — Model vs Strategy Comparison & Statistics](../design/paper/screens/08/08-12-trade-journal-model-vs-strategy.png)
 
 ### 07.13 · Trade Journal — RL Learnings & System Improvement Over Time
 
-![07.13 · Trade Journal — RL Learnings & System Improvement Over Time](../design/paper/screens/07-trade-journal/07-13-trade-journal-rl-learnings-timeline.png)
+![07.13 · Trade Journal — RL Learnings & System Improvement Over Time](../design/paper/screens/08/08-13-trade-journal-rl-evolution-timeline.png)

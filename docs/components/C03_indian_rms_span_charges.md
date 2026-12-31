@@ -738,10 +738,10 @@ C03's concurrency protections map verbatim to [Concurrency, Race Conditions & Op
 ### 10.0 Approved Paper UI References (Risk & Rules View)
 | Screen | Preview |
 |---|---|
-| `04-1` Risk & Rules — Healthy Live Capital | ![04-1 Risk Rules Healthy](../design/paper/screens/04-risk-and-rules/04-1-risk-rules-full-page-healthy-live-capital.png) |
-| `04-2` Risk & Rules — Edge Cases & Warning States | ![04-2 Risk Rules Warning](../design/paper/screens/04-risk-and-rules/04-2-risk-rules-edge-cases-warning-states.png) |
-| `04-3` Risk & Rules — Empty / Loading / Error | ![04-3 Risk Rules Empty](../design/paper/screens/04-risk-and-rules/04-3-risk-rules-empty-loading-error-states.png) |
-| `04-4` Risk & Rules — Popups / Drawers / Interactions | ![04-4 Risk Rules Drawers](../design/paper/screens/04-risk-and-rules/04-4-risk-rules-popups-drawers-interactions.png) |
+| `04-1` Risk & Rules — Healthy Live Capital | ![04-1 Risk Rules Healthy](../design/paper/screens/05/05-1-risk-and-rules-full-page-healthy.png) |
+| `04-2` Risk & Rules — Edge Cases & Warning States | ![04-2 Risk Rules Warning](../design/paper/screens/05/05-2-risk-and-rules-edge-cases-and-warnings.png) |
+| `04-3` Risk & Rules — Empty / Loading / Error | ![04-3 Risk Rules Empty](../design/paper/screens/05/05-3-risk-and-rules-empty-loading-and-errors.png) |
+| `04-4` Risk & Rules — Popups / Drawers / Interactions | ![04-4 Risk Rules Drawers](../design/paper/screens/05/05-4-risk-and-rules-modals-and-drawers.png) |
 
 ### 10.1 Unit & Property Tests
 - [ ] Golden contract-note suite: `>= 50` real anonymized contract notes across Dhan (`1`), Zerodha (`2`), and Fyers (`3`) covering EQ Delivery, EQ Intraday, Futures, Options, ITM Option Exercise (`0.125%`), and MCX match within `±5 paise` (`±₹0.05`).
@@ -796,8 +796,8 @@ C03 is accepted for Phase 2 exit only when all **8 mandatory gates** from [Codin
 
 ### 04.5 · Risk & Rules — Pre-Market Live Funds Derivation Sheet (08:45 IST)
 
-![04.5 · Risk & Rules — Pre-Market Live Funds Derivation Sheet (08:45 IST)](../design/paper/screens/04-risk-and-rules/04-5-risk-premarket-live-funds-sheet.png)
+![04.5 · Risk & Rules — Pre-Market Live Funds Derivation Sheet (08:45 IST)](../design/paper/screens/05/05-5-risk-and-rules-pre-market-funds-sheet.png)
 
 ### 04.6 · Risk & Rules — Contiguous Windows, CAS Blocklist & Rate-Limit Governor
 
-![04.6 · Risk & Rules — Contiguous Windows, CAS Blocklist & Rate-Limit Governor](../design/paper/screens/04-risk-and-rules/04-6-risk-contiguous-windows-cas-ratelimits.png)
+![04.6 · Risk & Rules — Contiguous Windows, CAS Blocklist & Rate-Limit Governor](../design/paper/screens/05/05-6-risk-and-rules-windows-cas-and-limits.png)

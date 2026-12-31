@@ -392,11 +392,11 @@ TrueFill specifies **`102` full-page scrollable Paper screens across `16` pages*
 
 | Home — Live Money Overview (`01-1`) | Complete Trade Journal & RL (`07-1`) |
 |---|---|
-| ![Home — Live Money Overview](../design/paper/screens/01-home/01-1-home-full-page-live-money.png) | ![Trade Journal — Periods, Grouping, Timing & RL](../design/paper/screens/07-trade-journal/07-1-trade-journal-full-page-periods-grouping-timing-rl.png) |
+| ![Home — Live Money Overview](../design/paper/screens/02/02-1-home-full-page-live-money.png) | ![Trade Journal — Periods, Grouping, Timing & RL](../design/paper/screens/08/08-1-trade-journal-full-page-monthly.png) |
 
 | Data Analytics, Coverage & Readiness (`13-1`) | Emergency Stop & Resume Checklist (`14-1`) |
 |---|---|
-| ![Data Analytics — Coverage, Gaps & Readiness](../design/paper/screens/13-data-analytics-and-readiness/13-1-data-analytics-full-page-coverage-gaps-readiness.png) | ![Emergency Stop & Resume Checklist](../design/paper/screens/14-safety-modals-and-error-states/14-1-emergency-stop-resume-checklist.png) |
+| ![Data Analytics — Coverage, Gaps & Readiness](../design/paper/screens/13/13-1-data-analytics-full-page-coverage-gaps-and-4-stage-readiness.png) | ![Emergency Stop & Resume Checklist](../design/paper/screens/18/18-1-emergency-stop-and-resume-checklist.png) |
 
 ---
 

@@ -703,12 +703,12 @@ Aligned with the universal 8-gate contract in [Coding Practices & Repo Structure
 8. **Gate 8 — Solo-Ops Drills & Alerts:** `RACE-20` pinned-demotion drill passes (`0` unsubscribes); `RACE-19` concurrent second-host drill triggers `KILLED_FAIL_CLOSED: STALE_HOST_SESSION_LOCK` (Drill `D13`); `EMERGENCY_DISK_SQUEEZE` drill shrinks Tier-B while protecting Tier-A (Drill `D14`); `Δ global_n == 0` verified after full DAG run.
 
 ### 9.1 Symbol Picker Paper UI Reference Screens (`64` Artboards / `16` Pages)
-Rendered full-page scrollable references bundled in [`design/paper/screens/11-symbol-picker/`](../design/paper/screens/11-symbol-picker/):
+Rendered full-page scrollable references bundled in [`design/paper/screens/12/`](../design/paper/screens/12/):
 
-![Symbol Picker — Full-Page Top 12 Picks](../design/paper/screens/11-symbol-picker/11-1-symbol-picker-full-page-top-12-picks.png)
-![Symbol Picker — Edge Cases & Review Warnings](../design/paper/screens/11-symbol-picker/11-2-symbol-picker-edge-cases-review-warnings.png)
-![Symbol Picker — Empty, First-Time, Loading & Error States](../design/paper/screens/11-symbol-picker/11-3-symbol-picker-empty-first-time-loading-error.png)
-![Symbol Picker — Popups, Drawers & Interactions](../design/paper/screens/11-symbol-picker/11-4-symbol-picker-popups-drawers-interactions.png)
+![Symbol Picker — Full-Page Top 12 Picks](../design/paper/screens/12/12-1-symbol-picker-full-page-top-picks.png)
+![Symbol Picker — Edge Cases & Review Warnings](../design/paper/screens/12/12-2-symbol-picker-edge-cases-and-warnings.png)
+![Symbol Picker — Empty, First-Time, Loading & Error States](../design/paper/screens/12/12-3-symbol-picker-empty-and-errors.png)
+![Symbol Picker — Popups, Drawers & Interactions](../design/paper/screens/12/12-4-symbol-picker-modals-and-drawers.png)
 
 ---
 
@@ -726,8 +726,8 @@ Rendered full-page scrollable references bundled in [`design/paper/screens/11-sy
 
 ### 11.5 · Symbol Picker — Excluded & Blocked Instruments (PCA / T2T / F&O Ban)
 
-![11.5 · Symbol Picker — Excluded & Blocked Instruments (PCA / T2T / F&O Ban)](../design/paper/screens/11-symbol-picker/11-5-symbol-picker-excluded-pca-t2t-ban.png)
+![11.5 · Symbol Picker — Excluded & Blocked Instruments (PCA / T2T / F&O Ban)](../design/paper/screens/12/12-5-symbol-picker-excluded-pca-t2t-ban.png)
 
 ### 11.6 · Symbol Picker — Historical F&O Additions, Removals & Lot Changes (2021–2026)
 
-![11.6 · Symbol Picker — Historical F&O Additions, Removals & Lot Changes (2021–2026)](../design/paper/screens/11-symbol-picker/11-6-symbol-picker-historical-fno-changes.png)
+![11.6 · Symbol Picker — Historical F&O Additions, Removals & Lot Changes (2021–2026)](../design/paper/screens/12/12-6-symbol-picker-5-yr-fando-history.png)

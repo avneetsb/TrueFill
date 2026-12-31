@@ -750,10 +750,10 @@ C02's concurrency defenses map verbatim to [Concurrency, Race Conditions & Opera
 ### 10.0 Approved Paper UI References (Approvals & Alerts View)
 | Screen | Preview |
 |---|---|
-| `03-1` Approvals & Alerts — Pending Items | ![03-1 Approvals Full Page](../design/paper/screens/03-approvals-and-alerts/03-1-approvals-full-page-pending-items.png) |
-| `03-2` Approvals & Alerts — Locked & Edge States | ![03-2 Approvals Edge Cases](../design/paper/screens/03-approvals-and-alerts/03-2-approvals-edge-cases-locked-states.png) |
-| `03-3` Approvals & Alerts — Empty / Loading / Error | ![03-3 Approvals Empty](../design/paper/screens/03-approvals-and-alerts/03-3-approvals-empty-loading-error-states.png) |
-| `03-4` Approvals & Alerts — Popups / Drawers / Interactions | ![03-4 Approvals Drawers](../design/paper/screens/03-approvals-and-alerts/03-4-approvals-popups-drawers-interactions.png) |
+| `03-1` Approvals & Alerts — Pending Items | ![03-1 Approvals Full Page](../design/paper/screens/04/04-1-approvals-full-page-pending-queue.png) |
+| `03-2` Approvals & Alerts — Locked & Edge States | ![03-2 Approvals Edge Cases](../design/paper/screens/04/04-2-approvals-edge-cases-and-locked-states.png) |
+| `03-3` Approvals & Alerts — Empty / Loading / Error | ![03-3 Approvals Empty](../design/paper/screens/04/04-3-approvals-empty-loading-and-errors.png) |
+| `03-4` Approvals & Alerts — Popups / Drawers / Interactions | ![03-4 Approvals Drawers](../design/paper/screens/04/04-4-approvals-modals-drawers-and-controls.png) |
 
 ### 10.1 Unit & Property Tests
 - [ ] `proptest` (10,000 shuffled event sequences): verifies 11-state FSM never transitions backward, never double-counts `broker_fill_id`, and maintains `0 <= filled_qty <= qty`.

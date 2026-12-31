@@ -722,8 +722,8 @@ Aligned with the 8-gate universal contract in [Coding Practices & Repo Structure
 ### 10.6 Strategy Discovery Paper UI Reference Screens (`64` Artboards / `16` Pages)
 Full gallery in [C04](C04_automated_strategy_discovery.md#106-strategy-discovery-paper-ui-reference-screens-64-artboards--16-pages); key AutoFactory funnel & empty/zero-winner views:
 
-![Strategy Discovery — Full-Page Backtest Results](../design/paper/screens/06-strategy-discovery/06-1-strategy-discovery-full-page-backtest-results.png)
-![Strategy Discovery — Edge Cases & Zero Winners](../design/paper/screens/06-strategy-discovery/06-2-strategy-discovery-edge-cases-zero-winners.png)
+![Strategy Discovery — Full-Page Backtest Results](../design/paper/screens/07/07-1-strategy-discovery-backtests.png)
+![Strategy Discovery — Edge Cases & Zero Winners](../design/paper/screens/07/07-2-strategy-discovery-zero-winners.png)
 
 ---
 

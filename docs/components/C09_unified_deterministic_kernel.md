@@ -662,8 +662,8 @@ C09's single-writer concurrency architecture maps verbatim to [Concurrency, Race
 ### 10.0 Approved Paper UI References (Replay-Parity Visual Anchors)
 | Screen | Replay-Parity Caption | Preview |
 |---|---|---|
-| `01-1` Home — Live Money | Operator surfaces live `seq_processed`, rolling BLAKE3 `state_hash` parity, active `EXEC_HOT`/`QUORUM_PEER` lane status, and P&L reconciled verbatim to `TFWL` replay (`0 paise` diff). | ![01-1 Home Replay Parity](../design/paper/screens/01-home/01-1-home-full-page-live-money.png) |
-| `02-1` Option Chain — NIFTY Live | Option-chain ladder, Greeks, and `Disaster SL-L` indicators mirror deterministic `TickL5` frames stamped with exact `monotonic_lane_epoch` (`RACE-23`). | ![02-1 Option Chain Replay Parity](../design/paper/screens/02-option-chain/02-1-option-chain-full-page-nifty-live.png) |
+| `01-1` Home — Live Money | Operator surfaces live `seq_processed`, rolling BLAKE3 `state_hash` parity, active `EXEC_HOT`/`QUORUM_PEER` lane status, and P&L reconciled verbatim to `TFWL` replay (`0 paise` diff). | ![01-1 Home Replay Parity](../design/paper/screens/02/02-1-home-full-page-live-money.png) |
+| `02-1` Option Chain — NIFTY Live | Option-chain ladder, Greeks, and `Disaster SL-L` indicators mirror deterministic `TickL5` frames stamped with exact `monotonic_lane_epoch` (`RACE-23`). | ![02-1 Option Chain Replay Parity](../design/paper/screens/03/03-1-option-chain-full-page-nifty-live.png) |
 
 ### 10.1 Unit & Property Tests
 - [ ] `crates/arch-tests` (`syn` AST test): proves `0` occurrences of `SystemTime`, `Instant`, `Utc::now`, `thread_rng`, `getrandom`, `HashMap`, `HashSet`, `std::net`, `std::fs`, `tokio`, `reqwest`, `sqlx`, `async_nats`, or `redis` across all pure domain crates.

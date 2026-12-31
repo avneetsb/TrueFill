@@ -35,6 +35,23 @@ pub mod auth;
 #[path = "routes/vault.rs"]
 pub mod vault;
 
+/// C24 Broker Integration Hub REST & auth-events routes (`tf-p5-f3-t07`).
+#[path = "routes/brokers.rs"]
+pub mod brokers;
+
+/// C26 Unified Observability Monitor REST & 150ms batched WS routes (`tf-p5-f4-t08`).
+#[path = "routes/monitor.rs"]
+pub mod monitor;
+
+/// 17-View Global Command Palette Search & Inbound Webhook Audit routes (`tf-p5-f5-t04`).
+#[path = "routes/search_and_webhooks.rs"]
+pub mod search_and_webhooks;
+
+/// Re-exported Phase 5 route namespace so `routes::<mod>::tests::` test paths match verbatim.
+pub mod routes {
+    pub use crate::{auth, brokers, monitor, search_and_webhooks, vault};
+}
+
 /// C02 OMS HMAC webhook ingress and Semi-Auto Action Center approval routes.
 #[path = "routes/oms.rs"]
 pub mod oms;
@@ -144,6 +161,12 @@ pub struct Phase2GatewayState {
     pub auth: auth::AuthGatewayState,
     /// C25 OpenBao Secret Vault Control Center state.
     pub vault: vault::VaultGatewayState,
+    /// C24 Broker Integration Hub state.
+    pub brokers: brokers::BrokersHubGatewayState,
+    /// C26 Unified Observability Monitor state.
+    pub monitor: monitor::MonitorGatewayState,
+    /// 17-View Search & Inbound Webhook Audit state.
+    pub search_and_webhooks: search_and_webhooks::SearchAndWebhooksGatewayState,
 }
 
 impl FromRef<Phase2GatewayState> for auth::AuthGatewayState {
@@ -155,6 +178,24 @@ impl FromRef<Phase2GatewayState> for auth::AuthGatewayState {
 impl FromRef<Phase2GatewayState> for vault::VaultGatewayState {
     fn from_ref(input: &Phase2GatewayState) -> Self {
         input.vault.clone()
+    }
+}
+
+impl FromRef<Phase2GatewayState> for brokers::BrokersHubGatewayState {
+    fn from_ref(input: &Phase2GatewayState) -> Self {
+        input.brokers.clone()
+    }
+}
+
+impl FromRef<Phase2GatewayState> for monitor::MonitorGatewayState {
+    fn from_ref(input: &Phase2GatewayState) -> Self {
+        input.monitor.clone()
+    }
+}
+
+impl FromRef<Phase2GatewayState> for search_and_webhooks::SearchAndWebhooksGatewayState {
+    fn from_ref(input: &Phase2GatewayState) -> Self {
+        input.search_and_webhooks.clone()
     }
 }
 
@@ -288,6 +329,12 @@ pub struct Phase2TestGateway {
     pub auth: auth::AuthGatewayState,
     /// Shared C25 OpenBao secret vault state.
     pub vault: vault::VaultGatewayState,
+    /// Shared C24 Broker Integration Hub state.
+    pub brokers: brokers::BrokersHubGatewayState,
+    /// Shared C26 Unified Observability Monitor state.
+    pub monitor: monitor::MonitorGatewayState,
+    /// Shared 17-View Search & Inbound Webhook Audit state.
+    pub search_and_webhooks: search_and_webhooks::SearchAndWebhooksGatewayState,
 }
 
 /// Build an isolated, zero-network Axum router serving all Phase 2–5 endpoints with C27 strict
@@ -367,7 +414,7 @@ fn build_test_gateway_inner(strict_session_only: bool) -> Result<Phase2TestGatew
     let http_pool = app_pools::HttpClientPool::build(&config)
         .map_err(|e| format!("test http pool failed: {e}"))?;
     let ai_engine_state =
-        ai_engine::AiEngineGatewayState::new(&config, http_pool, Arc::clone(&audit_dyn));
+        ai_engine::AiEngineGatewayState::new(&config, http_pool.clone(), Arc::clone(&audit_dyn));
     let ml_state = ml::MlGatewayState::new(
         Arc::clone(&config),
         Arc::clone(&cache),
@@ -383,6 +430,19 @@ fn build_test_gateway_inner(strict_session_only: bool) -> Result<Phase2TestGatew
     let snap_dir =
         std::env::temp_dir().join(format!("tf_gw_vault_snaps_{seq}_{}", std::process::id()));
     let vault_state = vault::VaultGatewayState::new(&config, auth_state.clone(), snap_dir);
+    let brokers_state = brokers::BrokersHubGatewayState::new(
+        &config,
+        http_pool.clone(),
+        Arc::clone(&cache),
+        Arc::clone(&event_pub),
+        auth_state.clone(),
+    );
+    let monitor_state = monitor::MonitorGatewayState::new(&config, http_pool, Arc::clone(&cache));
+    let search_and_webhooks_state = search_and_webhooks::SearchAndWebhooksGatewayState::new(
+        brokers_state.clone(),
+        vault_state.clone(),
+        monitor_state.clone(),
+    );
     let oob_kill_state = oob_kill::OobKillGatewayState::new(
         Arc::clone(&config),
         Arc::clone(&cache),
@@ -417,6 +477,9 @@ fn build_test_gateway_inner(strict_session_only: bool) -> Result<Phase2TestGatew
         rl_closed_loop: rl_closed_loop_state.clone(),
         auth: auth_state.clone(),
         vault: vault_state.clone(),
+        brokers: brokers_state.clone(),
+        monitor: monitor_state.clone(),
+        search_and_webhooks: search_and_webhooks_state.clone(),
     };
 
     let zt_state = zero_trust::ZeroTrustMiddlewareState {
@@ -428,6 +491,9 @@ fn build_test_gateway_inner(strict_session_only: bool) -> Result<Phase2TestGatew
     let (router, _) = OpenApiRouter::new()
         .merge(auth::router::<Phase2GatewayState>())
         .merge(vault::router::<Phase2GatewayState>())
+        .merge(brokers::router::<Phase2GatewayState>())
+        .merge(monitor::router::<Phase2GatewayState>())
+        .merge(search_and_webhooks::router::<Phase2GatewayState>())
         .merge(oms::router::<Phase2GatewayState>())
         .merge(policies::router::<Phase2GatewayState>())
         .merge(oob_kill::router::<Phase2GatewayState>())
@@ -474,5 +540,8 @@ fn build_test_gateway_inner(strict_session_only: bool) -> Result<Phase2TestGatew
         rl_closed_loop: rl_closed_loop_state,
         auth: auth_state,
         vault: vault_state,
+        brokers: brokers_state,
+        monitor: monitor_state,
+        search_and_webhooks: search_and_webhooks_state,
     })
 }

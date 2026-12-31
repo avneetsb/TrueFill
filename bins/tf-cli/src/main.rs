@@ -7,9 +7,11 @@ use clap::Parser;
 use tf_cli::{
     ArchiveSubcommand, HostSubcommand, PortableSubcommand, TfCli, TfCommand,
     analytics::execute_analytics_command, archive::run_migrate_off_gdrive,
-    auth::execute_auth_command, chaos_sanitize::execute_chaos_command, kill::execute_kill_command,
-    portable::run_portable_export, replay::execute_replay_command,
-    screener::execute_screener_command, vault::execute_vault_command,
+    auth::execute_auth_command, brokers::execute_brokers_command,
+    chaos_sanitize::execute_chaos_command, kill::execute_kill_command,
+    monitor::execute_monitor_command, portable::run_portable_export,
+    replay::execute_replay_command, screener::execute_screener_command,
+    vault::execute_vault_command,
 };
 use tf_lakehouse::host_probe::{compute_host_budget, probe_local_host, write_host_auto_env};
 
@@ -106,6 +108,14 @@ fn main() -> anyhow::Result<()> {
         }
         TfCommand::Vault { sub } => {
             let out = execute_vault_command(&sub).map_err(anyhow::Error::msg)?;
+            println!("{}", serde_json::to_string_pretty(&out)?);
+        }
+        TfCommand::Brokers { sub } => {
+            let out = execute_brokers_command(&sub).map_err(anyhow::Error::msg)?;
+            println!("{}", serde_json::to_string_pretty(&out)?);
+        }
+        TfCommand::Monitor { sub } => {
+            let out = execute_monitor_command(&sub).map_err(anyhow::Error::msg)?;
             println!("{}", serde_json::to_string_pretty(&out)?);
         }
     }

@@ -751,6 +751,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/brokers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** `GET /api/v1/brokers` */
+        get: operations["c24_list_brokers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/brokers/audit-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** `GET /api/v1/brokers/audit-events` */
+        get: operations["c24_audit_events"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/brokers/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** `GET /api/v1/brokers/catalog` */
+        get: operations["c24_broker_catalog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/brokers/egress-ip/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** `GET /api/v1/brokers/egress-ip/verify` */
+        get: operations["c24_verify_egress_ip"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/brokers/health": {
         parameters: {
             query?: never;
@@ -759,6 +827,23 @@ export interface paths {
             cookie?: never;
         };
         get: operations["get_brokers_health"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/brokers/oauth/callback/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** `GET /api/v1/brokers/oauth/callback/{slug}` (public single-use state verified -> `302 /brokers?connected={slug}`) */
+        get: operations["c24_oauth_callback"];
         put?: never;
         post?: never;
         delete?: never;
@@ -777,6 +862,23 @@ export interface paths {
         get: operations["get_reconciliation_diffs"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/brokers/totp-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** `POST /api/v1/brokers/totp-preview` */
+        post: operations["c24_totp_preview"];
         delete?: never;
         options?: never;
         head?: never;
@@ -815,6 +917,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/brokers/{id}/credentials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** `PUT /api/v1/brokers/{id}/credentials` (`X-TOTP-Code`) */
+        put: operations["c24_put_credentials"];
+        post?: never;
+        /** `DELETE /api/v1/brokers/{id}/credentials` (`X-TOTP-Code` + `409 OPEN_POSITIONS_EXIST` guard) */
+        delete: operations["c24_delete_credentials"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/brokers/{id}/execution-mode": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** `POST /api/v1/brokers/{id}/execution-mode` (`X-TOTP-Code` + `412 VAULT_DEV_MEMORY_ONLY` guard) */
+        post: operations["c24_set_execution_mode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/brokers/{id}/manual-auth": {
         parameters: {
             query?: never;
@@ -825,6 +962,108 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["complete_broker_manual_auth"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/brokers/{id}/oauth/complete-manual": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** `POST /api/v1/brokers/{id}/oauth/complete-manual` */
+        post: operations["c24_oauth_complete_manual"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/brokers/{id}/oauth/initiate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** `POST /api/v1/brokers/{id}/oauth/initiate` */
+        post: operations["c24_oauth_initiate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/brokers/{id}/probe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** `POST /api/v1/brokers/{id}/probe` */
+        post: operations["c24_run_probe"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/brokers/{id}/probe-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** `GET /api/v1/brokers/{id}/probe-history` */
+        get: operations["c24_probe_history"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/brokers/{id}/refresh-funds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** `POST /api/v1/brokers/{id}/refresh-funds` */
+        post: operations["c24_refresh_funds"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/brokers/{id}/sync-symbols": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** `POST /api/v1/brokers/{id}/sync-symbols` */
+        post: operations["c24_sync_symbols"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1465,6 +1704,109 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/monitor/alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** `GET /api/v1/monitor/alerts` */
+        get: operations["c26_alerts_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/monitor/alerts/{id}/silence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** `POST /api/v1/monitor/alerts/{id}/silence` (blocks `P0` with `403 P0_ALERT_CANNOT_BE_SILENCED`) */
+        post: operations["c26_alert_silence"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/monitor/bookmarks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** `GET /api/v1/monitor/bookmarks` */
+        get: operations["c26_bookmarks_list"];
+        put?: never;
+        /** `POST /api/v1/monitor/bookmarks` */
+        post: operations["c26_bookmarks_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/monitor/bookmarks/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** `DELETE /api/v1/monitor/bookmarks/{id}` */
+        delete: operations["c26_bookmarks_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/monitor/export-bundle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** `POST /api/v1/monitor/export-bundle` (`application/json` attachment + `X-Bundle-Blake3`) */
+        post: operations["c26_export_bundle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/monitor/grafana-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** `GET /api/v1/monitor/grafana-status` */
+        get: operations["c26_grafana_status"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/monitor/health": {
         parameters: {
             query?: never;
@@ -1472,8 +1814,145 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** `GET /api/v1/monitor/health` (read-only health probe gated by C27 / `read:metrics` API key) */
-        get: operations["c27_monitor_health_probe"];
+        /** `GET /api/v1/monitor/health` */
+        get: operations["c26_monitor_health"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/monitor/logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** `GET /api/v1/monitor/logs` */
+        get: operations["c26_monitor_logs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/monitor/metrics/query_range": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** `GET /api/v1/monitor/metrics/query_range` */
+        get: operations["c26_metrics_query_range"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/monitor/saved-views": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** `GET /api/v1/monitor/saved-views` */
+        get: operations["c26_saved_views_list"];
+        put?: never;
+        /** `POST /api/v1/monitor/saved-views` */
+        post: operations["c26_saved_views_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/monitor/saved-views/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** `DELETE /api/v1/monitor/saved-views/{id}` */
+        delete: operations["c26_saved_views_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/monitor/storage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** `GET /api/v1/monitor/storage` */
+        get: operations["c26_storage_audit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/monitor/storage/trim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** `POST /api/v1/monitor/storage/trim` (idempotent Zstd-19 auto-trim for `17.7`) */
+        post: operations["c26_storage_trim"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/monitor/traces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** `GET /api/v1/monitor/traces` */
+        get: operations["c26_traces_search"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/monitor/traces/{trace_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** `GET /api/v1/monitor/traces/{trace_id}` */
+        get: operations["c26_trace_waterfall"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2056,6 +2535,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** `GET /api/v1/search` (17-view global command palette search; zero secret values) */
+        get: operations["global_search_17_views"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/storage/tiering-breakdown": {
         parameters: {
             query?: never;
@@ -2604,6 +3100,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/webhooks/inbound-log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** `GET /api/v1/webhooks/inbound-log` (`04.7` Inbound Webhook Audit drawer backed by `app-webhooks`) */
+        get: operations["list_inbound_webhook_log"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/webhooks/oms/{source_id}": {
         parameters: {
             query?: never;
@@ -2734,6 +3247,40 @@ export interface paths {
         };
         /** `GET /ws/v1/auth/session-events` */
         get: operations["c27_session_events_ws"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ws/v1/brokers/auth-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** `GET /ws/v1/brokers/auth-events` (live broker auth status stream descriptor) */
+        get: operations["c24_auth_events_ws"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ws/v1/monitor/logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** `GET /ws/v1/monitor/logs` (`150 ms` batched log frame stream) */
+        get: operations["c26_monitor_logs_ws"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3478,6 +4025,11 @@ export interface components {
             /** @description Liveness status (`HEALTHY`, `DEGRADED_WARNING`, `BLACKOUT_ALERT_P0`). */
             liveness: string;
         };
+        /** @description Request body for `POST /api/v1/brokers/{id}/oauth/complete-manual`. */
+        CompleteManualOAuthRequest: {
+            /** @description Pasted full broker redirect URL or raw session authorization code (CAPTCHA recovery). */
+            pasted_redirect_or_code: string;
+        };
         /** @description Serialized parity self-test summary matching `m0017` `compute_parity_runs`. */
         ComputeParityRunDto: {
             /**
@@ -3592,6 +4144,13 @@ export interface components {
             /** @description Ordered contiguous rule windows. */
             windows: components["schemas"]["ContiguousRuleWindowDto"][];
         };
+        /** @description C24–C27 control-plane Stage-4 readiness verdict DTO (`GET /api/v1/analytics/readiness`). */
+        ControlPlaneReadinessCheckDto: {
+            check_key: string;
+            detail: string;
+            label: string;
+            verdict: string;
+        };
         /** @description Response payload for `GET /api/v1/analytics/coverage-5yr`. */
         Coverage5YrRespDto: {
             /**
@@ -3667,6 +4226,17 @@ export interface components {
             plaintext_token: string;
             /** @description Read-only scopes. */
             scopes: string[];
+        };
+        /** @description Request body for `POST /api/v1/monitor/bookmarks`. */
+        CreateBookmarkRequest: {
+            /** @description Bookmark kind (`log_filter`, `trace_id`, `metric_window`). */
+            kind: string;
+            /** @description Operator note. */
+            note?: string;
+            /** @description Query JSON. */
+            query_json?: unknown;
+            /** @description Short title. */
+            title: string;
         };
         /** @description Request payload for `POST /api/v1/discovery/campaigns`. */
         CreateDiscoveryCampaignReqDto: {
@@ -3765,6 +4335,13 @@ export interface components {
             format: string;
             /** @description Optional mode filter (`ALL`, `LIVE`, `PAPER`, `SHADOW`). */
             mode_filter?: string;
+        };
+        /** @description Request body for `POST /api/v1/monitor/saved-views`. */
+        CreateSavedViewRequest: {
+            /** @description Saved filter criteria. */
+            filter_json?: unknown;
+            /** @description Title (`1..=120` chars). */
+            title: string;
         };
         /** @description Create encrypted USB Raft snapshot request. */
         CreateSnapshotRequest: {
@@ -4042,6 +4619,16 @@ export interface components {
             /** @description Per-instrument slippage & consecutive-reject circuit breakers. */
             slippage_guards: components["schemas"]["SlippageGuardSnapshotDto"][];
         };
+        /** @description Request body for `POST /api/v1/monitor/export-bundle`. */
+        ExportBundleRequest: {
+            /** @description Optional subset of service names. */
+            services?: string[];
+            /**
+             * Format: int32
+             * @description Lookback window in minutes (`5..=180`, default `30`).
+             */
+            window_mins?: number;
+        };
         /** @description Request body for `POST /api/v1/analytics/export-report`. */
         ExportReportRequest: {
             /** @description Export format (`json` or `csv`). */
@@ -4120,6 +4707,19 @@ export interface components {
              */
             ts_ns: number;
         };
+        /** @description One typed search hit returned by `GET /api/v1/search` (`18.5` Global `⌘K` Command Palette). */
+        GlobalSearchHitDto: {
+            /** @description Category (`broker`, `secret_catalog`, `monitor_view`, `security_key`, `view_shortcut`). */
+            category: string;
+            /** @description Target route path (`/brokers`, `/vault`, `/monitor`, `/security`, ...). */
+            route: string;
+            /** @description Scrubbed subtitle / metadata. */
+            subtitle: string;
+            /** @description Plain-English hit title (zero secret values). */
+            title: string;
+            /** @description Target hierarchical view slug (`01`..`17`). */
+            view_id: string;
+        };
         /** @description Matrix response DTO returned by `GET /api/v1/governance/matrix`. */
         GovernanceMatrixDto: {
             /** @description Active `(Strategy × 3 Brokers)` deployment cells. */
@@ -4189,6 +4789,53 @@ export interface components {
             new_diffs: number;
             /** @description Duplicate rows skipped by `dedup_sha256`. */
             skipped_duplicates: number;
+        };
+        /** @description Paginated inbound webhook delivery receipt (`GET /api/v1/webhooks/inbound-log`, `04.7`). */
+        InboundWebhookReceiptDto: {
+            /** @description True iff constant-time HMAC-SHA256 verification via `app-webhooks` passed. */
+            hmac_verified: boolean;
+            /**
+             * Format: int32
+             * @description HTTP status returned to sender (`200`, `401`, `409`).
+             */
+            http_status: number;
+            /** @description SHA-256 hex digest of raw inbound payload. */
+            payload_sha256: string;
+            /**
+             * Format: uuid
+             * @description Receipt UUID.
+             */
+            receipt_id: string;
+            /**
+             * Format: date-time
+             * @description Delivery receipt timestamp (UTC).
+             */
+            received_at: string;
+            /** @description Webhook source (`dhan_oms`, `zerodha_oms`, `fyers_oms`, `telegram_bot`). */
+            source: string;
+            /** @description Redacted plain-English delivery summary (ZERO signing secrets or credentials). */
+            summary_redacted: string;
+        };
+        /** @description Incident bookmark (`monitor_incident_bookmarks`). */
+        IncidentBookmarkDto: {
+            /**
+             * Format: uuid
+             * @description Bookmark UUID.
+             */
+            bookmark_id: string;
+            /**
+             * Format: date-time
+             * @description Creation timestamp (UTC).
+             */
+            created_at: string;
+            /** @description Kind (`log_filter`, `trace_id`, `metric_window`). */
+            kind: string;
+            /** @description Operator investigation note. */
+            note: string;
+            /** @description Query payload. */
+            query_json: unknown;
+            /** @description Short title. */
+            title: string;
         };
         ItemDto: {
             /** Format: date-time */
@@ -4809,6 +5456,23 @@ export interface components {
              */
             win_rate_bps: number;
         };
+        /** @description Batched WebSocket frame payload emitted every `150 ms` (`max 200` lines/frame). */
+        MonitorLogBatchFrame: {
+            /**
+             * Format: int64
+             * @description Flush interval cadence (`150`).
+             */
+            batch_interval_ms: number;
+            /**
+             * Format: int64
+             * @description Total dropped lines since process start (`RACE-29`).
+             */
+            dropped_total: number;
+            /** @description Scrubbed log lines in this batch. */
+            lines: unknown[];
+            /** @description Max lines per frame (`200`). */
+            max_lines_per_frame: number;
+        };
         /** @description MPP collar configuration DTO. */
         MppCollarConfigDto: {
             /**
@@ -5412,6 +6076,20 @@ export interface components {
             content_base64: string;
             key: string;
         };
+        /** @description Request body for `PUT /api/v1/brokers/{id}/credentials` (`X-TOTP-Code`). */
+        PutBrokerCredentialsRequest: {
+            /**
+             * Format: int32
+             * @description Optional optimistic CAS KV version.
+             */
+            cas_version?: number | null;
+            /** @description Write-only credential map (`client_id`, `api_key`, `api_secret`, `totp_seed`). */
+            fields: {
+                [key: string]: string;
+            };
+            /** @description True when partially rotating changed fields (blank fields preserve existing KV v2 keys). */
+            is_rotation?: boolean;
+        };
         /** @description Write-only secret update payload. */
         PutSecretRequest: {
             /** @description Key-value map of secret fields (blank fields are skipped cleanly during partial rotation). */
@@ -5428,6 +6106,7 @@ export interface components {
         };
         /** @description 4-stage pipeline readiness snapshot (`GET /api/v1/analytics/readiness`). */
         ReadinessGatesResponseDto: {
+            control_plane_checks: components["schemas"]["ControlPlaneReadinessCheckDto"][];
             snapshot_hash: string;
             stages: components["schemas"]["ReadinessStageDto"][];
         };
@@ -6079,6 +6758,23 @@ export interface components {
             tick_size_1e4?: number | null;
             underlying: string;
         };
+        /** @description Saved log/metric filter view (`monitor_saved_views`). */
+        SavedMonitorViewDto: {
+            /**
+             * Format: date-time
+             * @description Creation timestamp (UTC).
+             */
+            created_at: string;
+            /** @description Filter JSON payload. */
+            filter_json: unknown;
+            /** @description Operator-chosen title. */
+            title: string;
+            /**
+             * Format: uuid
+             * @description View UUID.
+             */
+            view_id: string;
+        };
         /** @description Seven-factor integer bps breakdown serialized without floating-point math. */
         ScreenerFactorsDto: {
             /** Format: int32 */
@@ -6188,6 +6884,11 @@ export interface components {
             /** Format: int64 */
             ts_ns: number;
         };
+        /** @description Request body for `POST /api/v1/brokers/{id}/execution-mode` (`X-TOTP-Code`). */
+        SetExecutionModeRequest: {
+            /** @description Requested execution mode (`PAPER`, `LIVE_DISABLED`, `LIVE_ARMED`). */
+            execution_mode: string;
+        };
         /** @description Single shadow slot row returned by `GET /api/v1/autofactory/shadow-slots`. */
         ShadowSlotDto: {
             /**
@@ -6237,6 +6938,18 @@ export interface components {
             scope: string;
             /** @description Shadowing parent layer. */
             shadowed_by: string;
+        };
+        /** @description Request body for `POST /api/v1/monitor/alerts/{id}/silence`. */
+        SilenceAlertRequest: {
+            /** @description Plain-English silence reason. */
+            comment?: string;
+            /**
+             * Format: int32
+             * @description Duration in minutes (`1..=240`).
+             */
+            duration_mins?: number;
+            /** @description Alert severity (`P0`, `P1`, `P2`). */
+            severity?: string;
         };
         /** @description Request payload for `POST /api/v1/ledger/decisions/{decision_id}/similar`. */
         SimilarDecisionsReqDto: {
@@ -6909,6 +7622,11 @@ export interface components {
             queue: components["schemas"]["Top20CandidateDto"][];
             /** @description Trading date (IST). */
             trading_date_ist: string;
+        };
+        /** @description Request body for `POST /api/v1/brokers/totp-preview`. */
+        TotpPreviewRequest: {
+            /** @description Base32 authenticator setup key (zeroized immediately; never persisted or logged). */
+            totp_seed: string;
         };
         /** @description Single trade action inside replay timeline. */
         TradeActionReplayDto: {
@@ -8229,6 +8947,78 @@ export interface operations {
             };
         };
     };
+    c24_list_brokers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Configured broker status cards (zero secrets) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    c24_audit_events: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Paginated redacted broker auth lifecycle audit events */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    c24_broker_catalog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Declarative BrokerDescriptor catalog (Dhan, Zerodha, Fyers) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    c24_verify_egress_ip: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Dual-source Envoy SEBI static egress IPv4 verification */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     get_brokers_health: {
         parameters: {
             query?: never;
@@ -8249,6 +9039,34 @@ export interface operations {
             };
         };
     };
+    c24_oauth_callback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Provider slug (dhan, zerodha, fyers) */
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Redirect back to /brokers?connected={slug} */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description State invalid, replayed, or expired */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     get_reconciliation_diffs: {
         parameters: {
             query?: never;
@@ -8266,6 +9084,28 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ReconciliationDiffDto"][];
                 };
+            };
+        };
+    };
+    c24_totp_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TotpPreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Stateless 6-digit phone verification preview (seed zeroized) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -8310,6 +9150,112 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["RebalanceWsLanesAckDto"];
                 };
+            };
+        };
+    };
+    c24_put_credentials: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Broker UUID or provider slug */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PutBrokerCredentialsRequest"];
+            };
+        };
+        responses: {
+            /** @description Broker credentials saved write-only in OpenBao */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Step-up X-TOTP-Code required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    c24_delete_credentials: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Broker UUID or provider slug */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Broker credentials wiped cleanly */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Step-up X-TOTP-Code required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Blocked: open positions exist (OPEN_POSITIONS_EXIST) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    c24_set_execution_mode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Broker UUID or provider slug */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetExecutionModeRequest"];
+            };
+        };
+        responses: {
+            /** @description Broker execution mode updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Step-up X-TOTP-Code required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Blocked: VAULT_DEV_MEMORY_ONLY prevents LIVE_ARMED */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -8373,6 +9319,143 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
+            };
+        };
+    };
+    c24_oauth_complete_manual: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Broker UUID or provider slug */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompleteManualOAuthRequest"];
+            };
+        };
+        responses: {
+            /** @description CAPTCHA manual paste completed and token rotated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    c24_oauth_initiate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Broker UUID or provider slug */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 300s single-use PKCE authorize URL generated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description RACE-27 broker auth mutex already held */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    c24_run_probe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Broker UUID or provider slug */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Strictly read-only 8-point capability probe report */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    c24_probe_history: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Broker UUID or provider slug */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Paginated 8-point read-only probe snapshots */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    c24_refresh_funds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Broker UUID or provider slug */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read-only integer Paise(i64) funds & margins refreshed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    c24_sync_symbols: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Broker UUID or provider slug */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Broker scrip master symbol synchronization queued */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -9668,7 +10751,7 @@ export interface operations {
             };
         };
     };
-    c27_monitor_health_probe: {
+    c26_alerts_list: {
         parameters: {
             query?: never;
             header?: never;
@@ -9677,7 +10760,348 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Read-only platform service health matrix */
+            /** @description Active Alertmanager & safety alerts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    c26_alert_silence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Alert identifier */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SilenceAlertRequest"];
+            };
+        };
+        responses: {
+            /** @description Non-P0 alert silenced */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description P0 alert cannot be silenced or read-only API key */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    c26_bookmarks_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operator incident investigation bookmarks */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    c26_bookmarks_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateBookmarkRequest"];
+            };
+        };
+        responses: {
+            /** @description Bookmark created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IncidentBookmarkDto"];
+                };
+            };
+        };
+    };
+    c26_bookmarks_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Bookmark UUID */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bookmark deleted */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    c26_export_bundle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExportBundleRequest"];
+            };
+        };
+        responses: {
+            /** @description Dual-scrubbed <= 10 MiB support bundle with X-Bundle-Blake3 header */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    c26_grafana_status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Grafana SSO health and deep-link metadata for 17.7 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    c26_monitor_health: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Service health matrix across all TrueFill processes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    c26_monitor_logs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Scrubbed structured logs from RAM ring & rolling archive */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    c26_metrics_query_range: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Downsampled allowlisted metric range (<= 180 points, Valkey fallback) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unsupported query_id or window */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    c26_saved_views_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operator saved monitoring filter views */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    c26_saved_views_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateSavedViewRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved view created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedMonitorViewDto"];
+                };
+            };
+        };
+    };
+    c26_saved_views_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Saved view UUID */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Saved view deleted */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    c26_storage_audit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Permanent <= 1.28 GB observability storage audit */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    c26_storage_trim: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Idempotent rolling archive trim completed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Read-only API key rejected */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    c26_traces_search: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Recent Tempo TraceQL traces (degraded empty when obs off) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    c26_trace_waterfall: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Distributed trace ID */
+                trace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Normalized clamped & scrubbed span waterfall */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -10736,6 +12160,24 @@ export interface operations {
             };
         };
     };
+    global_search_17_views: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Typed search hits across all 17 hierarchical views */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     get_storage_tiering_breakdown: {
         parameters: {
             query?: never;
@@ -11623,6 +13065,24 @@ export interface operations {
             };
         };
     };
+    list_inbound_webhook_log: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Paginated HMAC-verified inbound webhook delivery receipts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     receive_oms_webhook: {
         parameters: {
             query?: never;
@@ -11848,6 +13308,44 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    c24_auth_events_ws: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Live broker auth status snapshot (zero raw tokens) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    c26_monitor_logs_ws: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 150ms batched scrubbed log stream frame (max 200 lines/frame) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonitorLogBatchFrame"];
+                };
             };
         };
     };

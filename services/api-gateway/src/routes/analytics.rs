@@ -143,11 +143,21 @@ pub(crate) struct ReadinessStageDto {
     pub expires_at: String,
 }
 
+/// C24–C27 control-plane Stage-4 readiness verdict DTO (`GET /api/v1/analytics/readiness`).
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub(crate) struct ControlPlaneReadinessCheckDto {
+    pub check_key: String,
+    pub label: String,
+    pub verdict: String,
+    pub detail: String,
+}
+
 /// 4-stage pipeline readiness snapshot (`GET /api/v1/analytics/readiness`).
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub(crate) struct ReadinessGatesResponseDto {
     pub snapshot_hash: String,
     pub stages: Vec<ReadinessStageDto>,
+    pub control_plane_checks: Vec<ControlPlaneReadinessCheckDto>,
 }
 
 /// Per-broker feed quality & `Float16` saturation row (`GET /api/v1/analytics/feed-quality`).
@@ -346,12 +356,40 @@ fn build_readiness_snapshot(gaps: &[AnalyticsGapDto]) -> ReadinessGatesResponseD
         })
         .collect();
 
+    let cp_report = tf_analytics::readiness::control_plane::evaluate_control_plane_readiness(
+        &tf_analytics::readiness::control_plane::ControlPlaneHealthInputs {
+            vault_unsealed: true,
+            vault_persistent_raft: false,
+            primary_brokers_authenticated: true,
+            static_egress_ip_verified: true,
+            vault_acl_policy_clean: true,
+            auth_lockout_clear: true,
+            observability_storage_bps: 1_510,
+        },
+    );
+    let control_plane_checks: Vec<ControlPlaneReadinessCheckDto> = cp_report
+        .checks
+        .into_iter()
+        .map(|c| ControlPlaneReadinessCheckDto {
+            check_key: c.check_key,
+            label: c.label,
+            verdict: match c.verdict {
+                tf_analytics::GateVerdict::Pass => "PASS",
+                tf_analytics::GateVerdict::Warn => "WARN",
+                tf_analytics::GateVerdict::Block => "BLOCK",
+            }
+            .to_string(),
+            detail: c.detail,
+        })
+        .collect();
+
     let mut hasher = blake3::Hasher::new();
     hasher.update(b"TF_READINESS_V1\0");
     hasher.update(&(open_gaps as u64).to_le_bytes());
     ReadinessGatesResponseDto {
         snapshot_hash: hasher.finalize().to_hex().to_string(),
         stages,
+        control_plane_checks,
     }
 }
 

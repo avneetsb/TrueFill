@@ -636,10 +636,10 @@ stateDiagram-v2
 ### 10.0 Approved Paper UI References (Safety Modals, Offline Recovery & Mobile Emergency Stop)
 | Screen | Preview |
 |---|---|
-| `14-1` Emergency Stop & Resume Checklist | ![14-1 Emergency Stop](../design/paper/screens/14-safety-modals-and-error-states/14-1-emergency-stop-resume-checklist.png) |
-| `14-2` Phone Code, Paper/Live & Quick Search | ![14-2 Phone Code Modal](../design/paper/screens/14-safety-modals-and-error-states/14-2-phone-code-paper-live-quick-search.png) |
-| `14-3` Error Screens & Offline Recovery Bar | ![14-3 Offline Recovery Bar](../design/paper/screens/14-safety-modals-and-error-states/14-3-error-screens-offline-recovery-bar.png) |
-| `15-4` Mobile Emergency Stop & 13-View Menu | ![15-4 Mobile Emergency Stop](../design/paper/screens/15-mobile-and-tablet/15-4-mobile-emergency-stop-13-view-menu.png) |
+| `14-1` Emergency Stop & Resume Checklist | ![14-1 Emergency Stop](../design/paper/screens/18/18-1-emergency-stop-and-resume-checklist.png) |
+| `14-2` Phone Code, Paper/Live & Quick Search | ![14-2 Phone Code Modal](../design/paper/screens/18/18-2-phone-code-paper-to-live-and-search.png) |
+| `14-3` Error Screens & Offline Recovery Bar | ![14-3 Offline Recovery Bar](../design/paper/screens/18/18-3-error-screens-offline-and-recovery-bar.png) |
+| `15-4` Mobile Emergency Stop & 13-View Menu | ![15-4 Mobile Emergency Stop](../design/paper/screens/19/19-4-mobile-emergency-stop-and-17-view-menu.png) |
 
 ### 10.1 Unit & Property Tests
 - [ ] `proptest` across `10,000` random `(Global, Broker, Segment, Strategy)` mode tuples confirms `effective_mode()` strictly equals `max(...)` with zero bit-overlap corruption across all 64 bits and 256 strategy slots.
@@ -689,4 +689,4 @@ Aligned to the 8 mandatory gates in [Coding Practices & Repo Structure](../pilla
 
 ### 14.4 · Safety Modals — Pre-Market Warning, CAS Lockout, Rate-Limit & Close-Only Flatten
 
-![14.4 · Safety Modals — Pre-Market Warning, CAS Lockout, Rate-Limit & Close-Only Flatten](../design/paper/screens/14-safety-modals-and-error-states/14-4-safety-modals-premarket-cas-ratelimit.png)
+![14.4 · Safety Modals — Pre-Market Warning, CAS Lockout, Rate-Limit & Close-Only Flatten](../design/paper/screens/18/18-4-pre-market-cas-and-close-only-flatten.png)

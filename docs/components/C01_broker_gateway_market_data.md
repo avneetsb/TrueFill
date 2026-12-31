@@ -850,14 +850,14 @@ stateDiagram-v2
 ### 10.0 Approved Paper UI References (Home & Option Chain Views)
 | Screen | Preview |
 |---|---|
-| `01-1` Home — Live Money | ![01-1 Home Live Money](../design/paper/screens/01-home/01-1-home-full-page-live-money.png) |
-| `01-2` Home — Degraded & Warnings | ![01-2 Home Degraded](../design/paper/screens/01-home/01-2-home-edge-cases-warnings-degraded.png) |
-| `01-3` Home — Empty / First-Time / Skeleton / Error | ![01-3 Home Empty](../design/paper/screens/01-home/01-3-home-empty-first-time-skeleton-error.png) |
-| `01-4` Home — Popups / Drawers / Interactions | ![01-4 Home Drawers](../design/paper/screens/01-home/01-4-home-popups-drawers-collapsed-interactions.png) |
-| `02-1` Option Chain — NIFTY Live | ![02-1 Option Chain Live](../design/paper/screens/02-option-chain/02-1-option-chain-full-page-nifty-live.png) |
-| `02-2` Option Chain — Degraded & Warnings | ![02-2 Option Chain Degraded](../design/paper/screens/02-option-chain/02-2-option-chain-edge-cases-warnings-degraded.png) |
-| `02-3` Option Chain — Empty / Skeleton / Error | ![02-3 Option Chain Empty](../design/paper/screens/02-option-chain/02-3-option-chain-empty-first-time-skeleton-error.png) |
-| `02-4` Option Chain — Popups / Drawers / Interactions | ![02-4 Option Chain Drawers](../design/paper/screens/02-option-chain/02-4-option-chain-popups-drawers-collapsed-interactions.png) |
+| `01-1` Home — Live Money | ![01-1 Home Live Money](../design/paper/screens/02/02-1-home-full-page-live-money.png) |
+| `01-2` Home — Degraded & Warnings | ![01-2 Home Degraded](../design/paper/screens/02/02-2-home-edge-cases-and-warnings.png) |
+| `01-3` Home — Empty / First-Time / Skeleton / Error | ![01-3 Home Empty](../design/paper/screens/02/02-3-home-empty-loading-and-errors.png) |
+| `01-4` Home — Popups / Drawers / Interactions | ![01-4 Home Drawers](../design/paper/screens/02/02-4-home-modals-drawers-and-rail.png) |
+| `02-1` Option Chain — NIFTY Live | ![02-1 Option Chain Live](../design/paper/screens/03/03-1-option-chain-full-page-nifty-live.png) |
+| `02-2` Option Chain — Degraded & Warnings | ![02-2 Option Chain Degraded](../design/paper/screens/03/03-2-option-chain-edge-cases-and-warnings.png) |
+| `02-3` Option Chain — Empty / Skeleton / Error | ![02-3 Option Chain Empty](../design/paper/screens/03/03-3-option-chain-empty-loading-and-errors.png) |
+| `02-4` Option Chain — Popups / Drawers / Interactions | ![02-4 Option Chain Drawers](../design/paper/screens/03/03-4-option-chain-modals-drawers-and-rail.png) |
 
 ### 10.1 Unit & Property Tests
 - [ ] Static compile-time assertions verify `size_of::<TickL5>() == 256`, `align_of::<TickL5>() == 128`, and `size_of::<DepthLevel>() == 16`.
@@ -914,8 +914,8 @@ Aligned with the universal 8-gate contract in [Coding Practices & Repo Structure
 
 ### 02.5 · Option Chain — Expiry Day Mode (+2% Short ELM & Spread Relief Off)
 
-![02.5 · Option Chain — Expiry Day Mode (+2% Short ELM & Spread Relief Off)](../design/paper/screens/02-option-chain/02-5-option-chain-expiry-day-elm.png)
+![02.5 · Option Chain — Expiry Day Mode (+2% Short ELM & Spread Relief Off)](../design/paper/screens/03/03-5-option-chain-expiry-day-2-elm.png)
 
 ### 02.6 · Option Chain — MCX Commodities (CRUDEOILM / GOLDM via Fyers MIS)
 
-![02.6 · Option Chain — MCX Commodities (CRUDEOILM / GOLDM via Fyers MIS)](../design/paper/screens/02-option-chain/02-6-option-chain-mcx-commodities.png)
+![02.6 · Option Chain — MCX Commodities (CRUDEOILM / GOLDM via Fyers MIS)](../design/paper/screens/03/03-6-option-chain-mcx-commodities-fyers.png)

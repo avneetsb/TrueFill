@@ -384,7 +384,6 @@ where
         .routes(routes!(c27_security_events))
         .routes(routes!(c27_session_events_ws))
         .routes(routes!(c27_portfolio_summary_probe))
-        .routes(routes!(c27_monitor_health_probe))
 }
 
 fn attach_session_cookies(
@@ -1623,26 +1622,6 @@ pub async fn c27_portfolio_summary_probe() -> Response {
         "mode": "PAPER",
         "open_positions": 0,
         "net_mtm_paise": 0,
-        "as_of": Utc::now(),
-    }))
-    .into_response()
-}
-
-/// `GET /api/v1/monitor/health` (read-only health probe gated by C27 / `read:metrics` API key)
-#[utoipa::path(
-    get,
-    path = "/api/v1/monitor/health",
-    tag = "Monitor",
-    responses((status = 200, description = "Read-only platform service health matrix"))
-)]
-pub async fn c27_monitor_health_probe() -> Response {
-    Json(serde_json::json!({
-        "status": "healthy",
-        "services": [
-            {"name": "api-gateway", "status": "healthy"},
-            {"name": "event-worker", "status": "healthy"},
-            {"name": "ml-service", "status": "healthy"}
-        ],
         "as_of": Utc::now(),
     }))
     .into_response()

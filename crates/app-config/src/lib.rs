@@ -152,6 +152,10 @@ pub struct AppConfig {
     pub telemetry_retention_days: u32,
     /// Local directory for `app-storage` blob files (backed by Docker volume).
     pub storage_local_dir: String,
+    /// Local directory for C26 hourly Zstd-19 rolling log archives (`<= 256 MiB` cap).
+    pub tf_log_archive_dir: String,
+    /// Optional configured SEBI static egress IPv4 for C24 dual-source verification (`HG-02`).
+    pub sebi_static_ipv4: Option<String>,
     /// Optional `ntfy` push topic URL (e.g. `https://ntfy.sh/my-private-topic`).
     pub notify_ntfy_url: Option<String>,
     /// Optional outbound webhook URL (Discord/Telegram/Slack/custom).
@@ -255,6 +259,8 @@ struct DefaultConfig<'a> {
     openbao_hydrate: bool,
     telemetry_retention_days: u32,
     storage_local_dir: &'a str,
+    tf_log_archive_dir: &'a str,
+    sebi_static_ipv4: Option<&'a str>,
     notify_ntfy_url: Option<&'a str>,
     notify_webhook_url: Option<&'a str>,
     notify_webhook_secret: Option<&'a str>,
@@ -341,6 +347,8 @@ impl Default for DefaultConfig<'static> {
             openbao_hydrate: false,
             telemetry_retention_days: 90,
             storage_local_dir: "/data/blobs",
+            tf_log_archive_dir: "/tmp/truefill-log-archive",
+            sebi_static_ipv4: None,
             notify_ntfy_url: None,
             notify_webhook_url: None,
             notify_webhook_secret: None,
@@ -468,6 +476,8 @@ impl AppConfig {
                 openbao_hydrate: false,
                 telemetry_retention_days: 90,
                 storage_local_dir: "/data/blobs".to_string(),
+                tf_log_archive_dir: "/tmp/truefill-log-archive".to_string(),
+                sebi_static_ipv4: None,
                 notify_ntfy_url: None,
                 notify_webhook_url: None,
                 notify_webhook_secret: None,

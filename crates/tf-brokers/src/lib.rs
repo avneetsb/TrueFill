@@ -14,6 +14,7 @@ pub mod auth;
 pub mod backfill_budget;
 pub mod dhan_depth20;
 pub mod fyers_general_ws;
+pub mod hub;
 pub mod proto_gen;
 pub mod quorum_failover;
 pub mod rate_limit_sim;

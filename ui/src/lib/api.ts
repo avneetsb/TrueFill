@@ -79,6 +79,180 @@ export type IncidentsResponse = StudioComponents["schemas"]["IncidentsResponse"]
 export type SelfHealResponse = StudioComponents["schemas"]["SelfHealResponse"];
 export type IntegrationsDto = StudioComponents["schemas"]["IntegrationsDto"];
 
+// Phase 5 Control Plane (C24 Broker Hub, C26 Logs & Monitor, Search & Webhooks)
+export type GlobalSearchHitDto = ApiComponents["schemas"]["GlobalSearchHitDto"];
+export type InboundWebhookReceiptDto = ApiComponents["schemas"]["InboundWebhookReceiptDto"];
+export type SavedMonitorViewDto = ApiComponents["schemas"]["SavedMonitorViewDto"];
+export type IncidentBookmarkDto = ApiComponents["schemas"]["IncidentBookmarkDto"];
+
+export interface BrokerHubCardDto {
+  broker_account_id: string;
+  provider_slug: "dhan" | "zerodha" | "fyers" | string;
+  display_name: string;
+  role_badge: string;
+  execution_mode: "PAPER" | "LIVE_DISABLED" | "LIVE_ARMED" | string;
+  vault_kv_version: number;
+  credentials_masked: Record<string, string>;
+  client_id_masked: string;
+  auth_state: string;
+  token_issued_at?: string | null;
+  token_expires_at?: string | null;
+  last_probe_status: string;
+  last_probe_at?: string | null;
+  static_ip_verified: boolean;
+  available_cash_paise: number;
+  collateral_margin_paise: number;
+}
+
+export interface BrokerFieldSpecDto {
+  key: string;
+  label: string;
+  is_secret: boolean;
+  regex_hint: string;
+  optional_on_rotate: boolean;
+}
+
+export interface BrokerDescriptorDto {
+  slug: string;
+  display_name: string;
+  role_badge: string;
+  segments: string[];
+  portal_setup_url: string;
+  redirect_uri_template: string;
+  required_fields: BrokerFieldSpecDto[];
+  oauth_flow_kind: string;
+  token_ttl_hours: number;
+  daily_cutoff_ist: string;
+  sebi_static_ip_required: boolean;
+}
+
+export interface BrokerCatalogResponseDto {
+  providers: BrokerDescriptorDto[];
+}
+
+export interface EgressIpCheckResponseDto {
+  check_id: string;
+  observed_ipv4: string;
+  expected_sebi_ipv4: string;
+  source_a_ip: string;
+  source_b_ip: string;
+  is_match: boolean;
+  checked_at: string;
+}
+
+export interface BrokerProbeCheckItemDto {
+  name: string;
+  passed: boolean;
+  detail: string;
+  latency_ms?: number;
+}
+
+export interface BrokerProbeReportResponseDto {
+  probe_id: string;
+  broker_account_id: string;
+  overall_status: string;
+  checks: BrokerProbeCheckItemDto[];
+  latency_ms: number;
+  available_cash_paise: number;
+  collateral_margin_paise: number;
+  created_at: string;
+}
+
+export interface BrokerAuditEventItemDto {
+  event_id: number;
+  broker_account_id: string;
+  action: string;
+  result_code: string;
+  detail_redacted: string;
+  created_at: string;
+}
+
+export interface TotpPreviewResponseDto {
+  code: string;
+  remaining_secs: number;
+}
+
+export interface MonitorServiceHealthDto {
+  service: string;
+  status: string;
+  latency_ms: number;
+  detail: string;
+}
+
+export interface MonitorLogEntryDto {
+  ts: string;
+  service: string;
+  level: string;
+  message: string;
+  trace_id?: string | null;
+  fields?: Record<string, unknown>;
+}
+
+export interface MonitorMetricPointDto {
+  ts: number;
+  value: number;
+}
+
+export interface MonitorMetricRangeResponseDto {
+  query_id: string;
+  window: string;
+  degraded: boolean;
+  source: string;
+  points: MonitorMetricPointDto[];
+}
+
+export interface MonitorTraceSpanRowDto {
+  span_id: string;
+  parent_span_id?: string | null;
+  service: string;
+  operation: string;
+  offset_pct: number;
+  width_pct: number;
+  duration_us: number;
+  status: string;
+  attributes: Record<string, string>;
+}
+
+export interface MonitorTraceSummaryDto {
+  trace_id: string;
+  root_service: string;
+  root_operation: string;
+  duration_ms: number;
+  status: string;
+  started_at: string;
+}
+
+export interface MonitorAlertItemDto {
+  alert_id: string;
+  severity: "P0" | "P1" | "P2" | string;
+  title: string;
+  service: string;
+  state: string;
+  summary: string;
+  started_at: string;
+  silenced_until?: string | null;
+}
+
+export interface MonitorStorageBudgetDto {
+  prometheus_bytes: number;
+  nats_tf_logs_bytes: number;
+  zstd_archive_bytes: number;
+  tempo_bytes: number;
+  total_bytes: number;
+  cap_bytes: number;
+  utilization_pct: number;
+  within_cap: boolean;
+  auto_trim_recommended: boolean;
+  audited_at: string;
+}
+
+export interface MonitorGrafanaStatusDto {
+  enabled: boolean;
+  sso_ready: boolean;
+  deep_link_path: string;
+  note: string;
+}
+
 // FACTORY_ANCHOR:api_types
 
 const API_VERSION_HEADER = "x-truefill-api-version";
@@ -587,5 +761,118 @@ export const api = {
     }),
   studioIntegrations: () =>
     requestJson<IntegrationsDto>("/studio-api/api/v1/studio/integrations"),
+
+  // Phase 5 Control Plane: Broker Hub
+  listBrokerCards: () => requestJson<BrokerHubCardDto[]>("/api/v1/brokers"),
+  brokerCatalog: () => requestJson<BrokerCatalogResponseDto>("/api/v1/brokers/catalog"),
+  verifyEgressIp: () => requestJson<EgressIpCheckResponseDto>("/api/v1/brokers/egress-ip/verify"),
+  brokerAuditEvents: (limit = 25) =>
+    requestJson<BrokerAuditEventItemDto[]>(`/api/v1/brokers/audit-events?limit=${limit}`),
+  brokerProbeHistory: (brokerId: string, limit = 10) =>
+    requestJson<BrokerProbeReportResponseDto[]>(
+      `/api/v1/brokers/${encodeURIComponent(brokerId)}/probe-history?limit=${limit}`,
+    ),
+  previewBrokerTotp: (totpSeed: string) =>
+    requestJson<TotpPreviewResponseDto>("/api/v1/brokers/totp-preview", {
+      method: "POST",
+      body: JSON.stringify({ totp_seed: totpSeed }),
+    }),
+  putBrokerCredentials: (
+    brokerId: string,
+    fields: Record<string, string>,
+    isRotation: boolean,
+    phoneCode: string,
+  ) =>
+    requestJson<BrokerHubCardDto>(
+      `/api/v1/brokers/${encodeURIComponent(brokerId)}/credentials`,
+      {
+        method: "PUT",
+        headers: { "x-totp-code": phoneCode },
+        body: JSON.stringify({ fields, is_rotation: isRotation }),
+      },
+    ),
+  deleteBrokerCredentials: (brokerId: string, phoneCode: string) =>
+    requestJson<void>(`/api/v1/brokers/${encodeURIComponent(brokerId)}/credentials`, {
+      method: "DELETE",
+      headers: { "x-totp-code": phoneCode },
+    }),
+  initiateBrokerSession: (brokerId: string) =>
+    requestJson<{ authorize_url: string; state_nonce: string }>(
+      `/api/v1/brokers/${encodeURIComponent(brokerId)}/oauth/initiate`,
+      { method: "POST" },
+    ),
+  completeManualBrokerSession: (brokerId: string, pastedRedirectOrCode: string) =>
+    requestJson<BrokerHubCardDto>(
+      `/api/v1/brokers/${encodeURIComponent(brokerId)}/oauth/complete-manual`,
+      {
+        method: "POST",
+        body: JSON.stringify({ pasted_redirect_or_code: pastedRedirectOrCode }),
+      },
+    ),
+  probeBroker: (brokerId: string) =>
+    requestJson<BrokerProbeReportResponseDto>(
+      `/api/v1/brokers/${encodeURIComponent(brokerId)}/probe`,
+      { method: "POST" },
+    ),
+  setBrokerExecutionMode: (brokerId: string, executionMode: string, phoneCode: string) =>
+    requestJson<BrokerHubCardDto>(
+      `/api/v1/brokers/${encodeURIComponent(brokerId)}/execution-mode`,
+      {
+        method: "POST",
+        headers: { "x-totp-code": phoneCode },
+        body: JSON.stringify({ execution_mode: executionMode }),
+      },
+    ),
+
+  // Phase 5 Control Plane: Logs & Monitor
+  monitorHealth: () => requestJson<MonitorServiceHealthDto[]>("/api/v1/monitor/health"),
+  monitorLogs: (params: { service?: string; level?: string; q?: string; limit?: number } = {}) => {
+    const q = new URLSearchParams();
+    if (params.service) q.set("service", params.service);
+    if (params.level) q.set("level", params.level);
+    if (params.q) q.set("q", params.q);
+    if (params.limit !== undefined) q.set("limit", String(params.limit));
+    const qs = q.toString();
+    return requestJson<MonitorLogEntryDto[]>(
+      qs ? `/api/v1/monitor/logs?${qs}` : "/api/v1/monitor/logs",
+    );
+  },
+  monitorMetricsRange: (queryId: string, window = "1h") =>
+    requestJson<MonitorMetricRangeResponseDto>(
+      `/api/v1/monitor/metrics/query_range?query_id=${encodeURIComponent(queryId)}&window=${encodeURIComponent(window)}`,
+    ),
+  monitorTraces: (limit = 25) =>
+    requestJson<MonitorTraceSummaryDto[]>(`/api/v1/monitor/traces?limit=${limit}`),
+  monitorTraceWaterfall: (traceId: string) =>
+    requestJson<MonitorTraceSpanRowDto[]>(
+      `/api/v1/monitor/traces/${encodeURIComponent(traceId)}`,
+    ),
+  monitorAlerts: () => requestJson<MonitorAlertItemDto[]>("/api/v1/monitor/alerts"),
+  silenceMonitorAlert: (alertId: string, severity: string, durationMins: number, comment: string) =>
+    requestJson<MonitorAlertItemDto>(
+      `/api/v1/monitor/alerts/${encodeURIComponent(alertId)}/silence`,
+      {
+        method: "POST",
+        body: JSON.stringify({ severity, duration_mins: durationMins, comment }),
+      },
+    ),
+  monitorStorage: () => requestJson<MonitorStorageBudgetDto>("/api/v1/monitor/storage"),
+  trimMonitorStorage: () =>
+    requestJson<MonitorStorageBudgetDto>("/api/v1/monitor/storage/trim", { method: "POST" }),
+  monitorGrafanaStatus: () =>
+    requestJson<MonitorGrafanaStatusDto>("/api/v1/monitor/grafana-status"),
+  exportMonitorBundle: (windowMins = 30) =>
+    requestJson<Record<string, unknown>>("/api/v1/monitor/export-bundle", {
+      method: "POST",
+      body: JSON.stringify({ window_mins: windowMins }),
+    }),
+
+  // Phase 5 Search & Inbound Webhook Delivery Audit
+  globalSearch: (q: string, limit = 20) =>
+    requestJson<GlobalSearchHitDto[]>(
+      `/api/v1/search?q=${encodeURIComponent(q)}&limit=${limit}`,
+    ),
+  inboundWebhookLog: (limit = 25) =>
+    requestJson<InboundWebhookReceiptDto[]>(`/api/v1/webhooks/inbound-log?limit=${limit}`),
   // FACTORY_ANCHOR:api_methods
 };

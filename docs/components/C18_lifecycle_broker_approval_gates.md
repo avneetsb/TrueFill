@@ -680,12 +680,12 @@ Aligned to the 8 mandatory gates in [Coding Practices & Repo Structure](../pilla
 - [ ] **Gate 8 (Solo-Ops & Chaos Readiness):** Prometheus `tf_c18_*` metrics and C12 `P0`/`P1`/`P2` alerts (`T-7d`/`T-1d` expiry, tamper P0, CUSUM probation, `75%`/`100%` drain escalation) are wired; `make chaos` passes Drill 07 + Wind-Down Drill (`exit code 0`), and `make release-gate` is green.
 
 ### 10.6 Live Promotions Paper UI Reference Screens (`64` Artboards / `16` Pages)
-Rendered full-page scrollable references bundled in [`design/paper/screens/09-live-promotions/`](../design/paper/screens/09-live-promotions/):
+Rendered full-page scrollable references bundled in [`design/paper/screens/10/`](../design/paper/screens/10/):
 
-![Live Promotions — Full-Page Funnel](../design/paper/screens/09-live-promotions/09-1-live-promotions-full-page-funnel.png)
-![Live Promotions — Edge Cases & Slowing Down](../design/paper/screens/09-live-promotions/09-2-live-promotions-edge-cases-slowing-down.png)
-![Live Promotions — Empty, First-Time, Loading & Error States](../design/paper/screens/09-live-promotions/09-3-live-promotions-empty-first-time-loading-error.png)
-![Live Promotions — Popups, Drawers & Interactions](../design/paper/screens/09-live-promotions/09-4-live-promotions-popups-drawers-interactions.png)
+![Live Promotions — Full-Page Funnel](../design/paper/screens/10/10-1-live-promotions-full-page-funnel.png)
+![Live Promotions — Edge Cases & Slowing Down](../design/paper/screens/10/10-2-live-promotions-winding-down-states.png)
+![Live Promotions — Empty, First-Time, Loading & Error States](../design/paper/screens/10/10-3-live-promotions-empty-and-errors.png)
+![Live Promotions — Popups, Drawers & Interactions](../design/paper/screens/10/10-4-live-promotions-modals-and-drawers.png)
 
 ---
 
@@ -704,8 +704,8 @@ Rendered full-page scrollable references bundled in [`design/paper/screens/09-li
 
 ### 09.5 · Live Promotions — Active Live Strategies & Capital Allocation Board
 
-![09.5 · Live Promotions — Active Live Strategies & Capital Allocation Board](../design/paper/screens/09-live-promotions/09-5-live-promotions-active-allocation-board.png)
+![09.5 · Live Promotions — Active Live Strategies & Capital Allocation Board](../design/paper/screens/10/10-5-live-promotions-active-live-board.png)
 
 ### 09.6 · Live Promotions — Retired & Decayed Strategies Archive
 
-![09.6 · Live Promotions — Retired & Decayed Strategies Archive](../design/paper/screens/09-live-promotions/09-6-live-promotions-retired-archive.png)
+![09.6 · Live Promotions — Retired & Decayed Strategies Archive](../design/paper/screens/10/10-6-live-promotions-retired-archive.png)

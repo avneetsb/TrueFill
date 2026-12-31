@@ -180,3 +180,103 @@ fn openbao_vault_admin_policy_enforces_write_only_and_autofactory_deny() {
     let bad_admin = "path \"secret/data/truefill/*\" { capabilities = [\"read\", \"update\"] }";
     assert!(!audit_vault_admin_hcl(bad_admin, &live, &autofactory).is_empty());
 }
+
+fn audit_broker_hub_hcl(broker_hcl: &str, live: &str, autofactory: &str) -> Vec<String> {
+    let mut errors = Vec::new();
+    if let Some(pos) = broker_hcl.find("path \"secret/data/truefill/brokers/*\"") {
+        let tail = &broker_hcl[pos..];
+        let end = tail.find('}').unwrap_or(tail.len());
+        let block = &tail[..end];
+        if block.contains("\"read\"") {
+            errors.push(
+                "broker-hub-writer.hcl must NOT grant read on secret/data/truefill/brokers/*"
+                    .to_string(),
+            );
+        }
+        for cap in ["\"create\"", "\"update\"", "\"patch\"", "\"delete\""] {
+            if !block.contains(cap) {
+                errors.push(format!("broker-hub-writer.hcl missing capability {cap}"));
+            }
+        }
+    } else {
+        errors
+            .push("broker-hub-writer.hcl missing secret/data/truefill/brokers/* block".to_string());
+    }
+    for forbidden in [
+        "path \"secret/data/truefill/alerting/*\"",
+        "path \"secret/data/truefill/backup/*\"",
+        "path \"secret/data/truefill/internal/*\"",
+        "path \"transit/*\"",
+    ] {
+        let Some(pos) = broker_hcl.find(forbidden) else {
+            errors.push(format!(
+                "broker-hub-writer.hcl missing explicit deny block {forbidden}"
+            ));
+            continue;
+        };
+        let tail = &broker_hcl[pos..];
+        let end = tail.find('}').unwrap_or(tail.len());
+        if !tail[..end].contains("\"deny\"") {
+            errors.push(format!(
+                "broker-hub-writer.hcl {forbidden} must use capabilities = [\"deny\"]"
+            ));
+        }
+    }
+    if live.contains("secret/data/truefill/brokers/*") && live.contains("\"delete\"") {
+        errors.push("live.hcl must remain strictly read-only for broker credentials".to_string());
+    }
+    if !autofactory.contains("\"deny\"") || autofactory.contains("\"read\"") {
+        errors.push("autofactory.hcl must strictly deny broker secret reads".to_string());
+    }
+    errors
+}
+
+#[test]
+fn openbao_broker_hub_policy_enforces_write_only_and_isolation() {
+    let root = common::workspace_root();
+    let dir = root.join("infra/openbao/policies");
+    let broker_hcl = fs::read_to_string(dir.join("broker-hub-writer.hcl")).unwrap();
+    let live = fs::read_to_string(dir.join("live.hcl")).unwrap();
+    let autofactory = fs::read_to_string(dir.join("autofactory.hcl")).unwrap();
+    let errs = audit_broker_hub_hcl(&broker_hcl, &live, &autofactory);
+    assert!(
+        errs.is_empty(),
+        "OpenBao broker-hub-writer policy violations:\n{}",
+        errs.join("\n")
+    );
+    // Negative fixture: granting read fails loudly
+    let bad = "path \"secret/data/truefill/brokers/*\" { capabilities = [\"read\", \"create\"] }";
+    assert!(!audit_broker_hub_hcl(bad, &live, &autofactory).is_empty());
+}
+
+#[test]
+fn observability_storage_caps_enforce_1_28gb_prometheus_tempo_and_grafana_sso() {
+    let root = common::workspace_root();
+    let compose = fs::read_to_string(root.join("compose.yaml")).unwrap();
+    let tempo = fs::read_to_string(root.join("infra/observability/tempo/tempo.yaml")).unwrap();
+
+    assert!(
+        compose.contains("--storage.tsdb.retention.time=14d"),
+        "compose.yaml Prometheus missing --storage.tsdb.retention.time=14d"
+    );
+    assert!(
+        compose.contains("--storage.tsdb.retention.size=512MB"),
+        "compose.yaml Prometheus missing --storage.tsdb.retention.size=512MB"
+    );
+    assert!(
+        compose.contains("GF_AUTH_PROXY_ENABLED: \"true\""),
+        "compose.yaml Grafana missing GF_AUTH_PROXY_ENABLED"
+    );
+    assert!(
+        compose.contains("GF_AUTH_PROXY_HEADER_NAME: \"X-TrueFill-Operator\""),
+        "compose.yaml Grafana missing GF_AUTH_PROXY_HEADER_NAME"
+    );
+    assert!(
+        compose.contains("GF_USERS_ALLOW_SIGN_UP: \"false\""),
+        "compose.yaml Grafana missing GF_USERS_ALLOW_SIGN_UP"
+    );
+    assert!(
+        tempo.contains("block_retention: 168h"),
+        "tempo.yaml missing compactor.compaction.block_retention: 168h"
+    );
+}

@@ -743,12 +743,12 @@ Aligned verbatim with the 8 mandatory gates in [Coding Practices & Repo Structur
 - [ ] **Gate 8 (Solo-Ops Runbook, Metrics & Chaos Drill):** `tf_c21_*` metrics + C12 `P0`/`P1` alerts (`C21_PAPER_CONTAMINATION_ATTEMPT`, `C21_SEC_44AB_THRESHOLD_80PCT`, `C21_ADVANCE_TAX_DUE_7D`, `C21_CONTRACT_NOTE_DIFF`) wired; `make chaos` passes **C20 Drill 12** `100%` green.
 
 ### 10.6 Tax & ITR Paper UI Reference Screens (`64` Artboards / `16` Pages)
-Rendered full-page scrollable references bundled in [`design/paper/screens/10-tax-and-itr/`](../design/paper/screens/10-tax-and-itr/):
+Rendered full-page scrollable references bundled in [`design/paper/screens/11/`](../design/paper/screens/11/):
 
-![Tax & ITR — Full-Page Yearly Profit & CA Pack](../design/paper/screens/10-tax-and-itr/10-1-tax-itr-full-page-yearly-profit-ca-pack.png)
-![Tax & ITR — Edge Cases & Reconciliation Alerts](../design/paper/screens/10-tax-and-itr/10-2-tax-itr-edge-cases-reconciliation-alerts.png)
-![Tax & ITR — Empty, First-Time, Loading & Error States](../design/paper/screens/10-tax-and-itr/10-3-tax-itr-empty-first-time-loading-error.png)
-![Tax & ITR — Popups, Drawers & Interactions](../design/paper/screens/10-tax-and-itr/10-4-tax-itr-popups-drawers-interactions.png)
+![Tax & ITR — Full-Page Yearly Profit & CA Pack](../design/paper/screens/11/11-1-tax-and-itr-full-page-fy-and-ca-pack.png)
+![Tax & ITR — Edge Cases & Reconciliation Alerts](../design/paper/screens/11/11-2-tax-and-itr-edge-cases-and-mismatches.png)
+![Tax & ITR — Empty, First-Time, Loading & Error States](../design/paper/screens/11/11-3-tax-and-itr-empty-loading-and-errors.png)
+![Tax & ITR — Popups, Drawers & Interactions](../design/paper/screens/11/11-4-tax-and-itr-modals-and-drawers.png)
 
 ---
 
@@ -767,8 +767,8 @@ Rendered full-page scrollable references bundled in [`design/paper/screens/10-ta
 
 ### 10.5 · Tax & ITR — Speculative (EQ MIS) vs Non-Speculative (F&O & MCX MIS)
 
-![10.5 · Tax & ITR — Speculative (EQ MIS) vs Non-Speculative (F&O & MCX MIS)](../design/paper/screens/10-tax-and-itr/10-5-tax-speculative-vs-non-speculative.png)
+![10.5 · Tax & ITR — Speculative (EQ MIS) vs Non-Speculative (F&O & MCX MIS)](../design/paper/screens/11/11-5-tax-and-itr-speculative-vs-fando-mcx.png)
 
 ### 10.6 · Tax & ITR — Contract-Note, AIS/TIS Reconciliation & Family PAN
 
-![10.6 · Tax & ITR — Contract-Note, AIS/TIS Reconciliation & Family PAN](../design/paper/screens/10-tax-and-itr/10-6-tax-ais-tis-reconciliation-family-pan.png)
+![10.6 · Tax & ITR — Contract-Note, AIS/TIS Reconciliation & Family PAN](../design/paper/screens/11/11-6-tax-and-itr-ais-tis-and-family-pan.png)

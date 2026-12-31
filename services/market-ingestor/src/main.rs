@@ -6,6 +6,7 @@
 //! - Exits cleanly with `ExitCode::from(78)` (`EX_CONFIG`) on fatal boot/lock errors without
 //!   calling `std::process::exit`.
 
+mod auth_reload;
 mod lane_scheduler;
 
 use app_core::{AppError, AppResult};

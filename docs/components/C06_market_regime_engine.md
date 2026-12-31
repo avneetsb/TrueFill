@@ -633,8 +633,8 @@ Aligned verbatim with [Pillar — Coding Practices & Repo Structure](../pillars/
 ### 10.6 Market Mood Paper UI Reference Screens (`64` Artboards / `16` Pages)
 Full gallery in [C05](C05_strategy_ml_runtime_management.md#106-ai--market-mood-paper-ui-reference-screens-64-artboards--16-pages); primary regime & fallback views:
 
-![AI & Market Mood — Active Models & Regime Vectors](../design/paper/screens/08-ai-and-market-mood/08-1-ai-market-mood-full-page-active-models.png)
-![AI & Market Mood — Edge Cases & Safety Fallbacks](../design/paper/screens/08-ai-and-market-mood/08-2-ai-market-mood-edge-cases-safety-fallbacks.png)
+![AI & Market Mood — Active Models & Regime Vectors](../design/paper/screens/09/09-1-ai-and-market-mood-full-page.png)
+![AI & Market Mood — Edge Cases & Safety Fallbacks](../design/paper/screens/09/09-2-ai-and-market-mood-edge-fallbacks.png)
 
 ---
 

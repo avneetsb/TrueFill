@@ -629,8 +629,8 @@ Aligned verbatim with [Pillar — Coding Practices & Repo Structure](../pillars/
 ### 10.6 Trade Journal Attribution Paper UI Reference Screens (`102` Artboards / `16` Pages)
 Full gallery in [C08](C08_decision_ledger_post_exit_rl.md#106-trade-journal-paper-ui-reference-screens-64-artboards--16-pages); key position-management attribution & edge-case views:
 
-![Trade Journal — Full-Page Periods, Grouping, Timing & RL](../design/paper/screens/07-trade-journal/07-1-trade-journal-full-page-periods-grouping-timing-rl.png)
-![Trade Journal — Edge Cases, Timing Leaks & Reconciliation](../design/paper/screens/07-trade-journal/07-2-trade-journal-edge-cases-timing-leaks-reconciliation.png)
+![Trade Journal — Full-Page Periods, Grouping, Timing & RL](../design/paper/screens/08/08-1-trade-journal-full-page-monthly.png)
+![Trade Journal — Edge Cases, Timing Leaks & Reconciliation](../design/paper/screens/08/08-2-trade-journal-timing-leaks-and-reconcile.png)
 
 ---
 

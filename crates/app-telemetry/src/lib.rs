@@ -1,5 +1,15 @@
 //! Non-blocking async structured logging pool, OpenTelemetry OTLP distributed tracing,
-//! and Prometheus metrics exporter.
+//! Prometheus metrics exporter, and C26 unified observability console engines
+//! (`log_layer`, `promql_proxy`, `tempo_client`, `support_bundle`).
+
+/// Bounded lock-free ring buffer & non-blocking scrubbed NATS `TF_LOGS` layer (`tf-p5-f4-t03`).
+pub mod log_layer;
+/// Allowlisted `PromQueryId` range proxy with 5-minute Valkey degraded fallback (`tf-p5-f4-t05`).
+pub mod promql_proxy;
+/// Dual-scrubbed `<= 10 MiB` BLAKE3 support bundle exporter & `<= 1.28 GB` auditor (`tf-p5-f4-t07`).
+pub mod support_bundle;
+/// Tempo TraceQL waterfall normalizer & Alertmanager non-P0 silence proxy (`tf-p5-f4-t06`).
+pub mod tempo_client;
 
 use app_config::AppConfig;
 use app_core::{AppError, AppResult};
