@@ -151,7 +151,9 @@ export function ItrTaxDesk({
             <select
               aria-label="Select PAN Entity"
               value={entityCode}
-              onChange={(e) => setEntityCode(e.target.value)}
+              onChange={(e) =>
+                setEntityCode(e.target.value === "HUF_FAMILY" ? "HUF_FAMILY" : "PRIMARY")
+              }
               className="rounded border bg-background px-2 py-1"
             >
               <option value="PRIMARY">Primary Individual (ABCDE****F)</option>
@@ -164,7 +166,9 @@ export function ItrTaxDesk({
             <select
               aria-label="Select Financial Year"
               value={fyLabel}
-              onChange={(e) => setFyLabel(e.target.value)}
+              onChange={(e) =>
+                setFyLabel(e.target.value === "FY2024-25" ? "FY2024-25" : "FY2025-26")
+              }
               className="rounded border bg-background px-2 py-1"
             >
               <option value="FY2025-26">FY2025-26</option>
@@ -173,7 +177,11 @@ export function ItrTaxDesk({
           </label>
 
           <a
-            href={`/api/v1/tax/fy/${fyLabel}/export-pack`}
+            href={
+              fyLabel === "FY2024-25"
+                ? "/api/v1/tax/fy/FY2024-25/export-pack"
+                : "/api/v1/tax/fy/FY2025-26/export-pack"
+            }
             className="inline-flex items-center gap-1.5 rounded bg-primary px-3 py-1.5 font-medium text-primary-foreground hover:opacity-90"
           >
             <Download className="h-3.5 w-3.5" /> Download 8-File CA ZIP
