@@ -119,6 +119,7 @@
 			uri /api/v1/auth/verify-forward
 			copy_headers X-TrueFill-Operator X-TrueFill-Session-Id
 		}
+		vars studio_proxy "1"
 		uri strip_prefix /studio-api
 		reverse_proxy factory-control:3099
 	}
@@ -189,5 +190,14 @@
 	# Priority 4: React 19 PWA static shell (/login, /setup, /locked, /assets/*)
 	handle {
 		reverse_proxy truefill-ui:8080
+	}
+
+	# Graceful offline JSON when optional `--profile studio` (`factory-control`) is not running
+	handle_errors 502 503 {
+		@studio_offline vars {http.vars.studio_proxy} "1"
+		handle @studio_offline {
+			header Content-Type "application/json"
+			respond `{"offline":true}` 200
+		}
 	}
 }

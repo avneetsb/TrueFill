@@ -77,6 +77,10 @@ pub struct AuthGatewayState {
     pub openbao_sealed_flag: Arc<AtomicBool>,
     /// Monotonic step override for tests needing back-to-back unique TOTP step-up codes within 30s.
     synthetic_totp_offset_secs: Arc<AtomicI64>,
+    /// Optional legacy single-owner auth bridge + revocation cache used by `main.rs` so Caddy
+    /// `forward_auth` accepts active `app_session` cookies and configured owner API keys alongside
+    /// C27 `tf_access` / `tf_ak_*` credentials (kept `None` in strict C27 perimeter harnesses).
+    legacy_auth: Option<(Arc<dyn app_auth::AuthProvider>, Arc<dyn CacheStore>)>,
 }
 
 impl AuthGatewayState {
@@ -122,7 +126,21 @@ impl AuthGatewayState {
             owner: Arc::new(RwLock::new(None)),
             openbao_sealed_flag: Arc::new(AtomicBool::new(true)),
             synthetic_totp_offset_secs: Arc::new(AtomicI64::new(0)),
+            legacy_auth: None,
         }
+    }
+
+    /// Attach the single-owner [`app_auth::AuthProvider`] and revocation cache so Caddy
+    /// `forward_auth` (`GET /api/v1/auth/verify-forward`) also validates unrevoked `app_session`
+    /// cookies and configured owner `x-api-key` headers issued by `api-gateway`.
+    #[must_use]
+    pub fn with_legacy_auth(
+        mut self,
+        auth: Arc<dyn app_auth::AuthProvider>,
+        revocation_cache: Arc<dyn CacheStore>,
+    ) -> Self {
+        self.legacy_auth = Some((auth, revocation_cache));
+        self
     }
 
     /// Verify a 6-digit `X-TOTP-Code` against the enrolled owner's AEAD-encrypted TOTP secret
@@ -982,6 +1000,39 @@ pub async fn c27_verify_forward(
         resp.headers_mut()
             .insert("x-truefill-operator", HeaderValue::from_static("api_key"));
         return resp;
+    }
+
+    if let Some((legacy_auth, rev_cache)) = &state.legacy_auth {
+        if let Some(cookie_tok) = extract_cookie(&headers, app_auth::SESSION_COOKIE_NAME) {
+            let rev_key = app_auth::revoked_session_cache_key(&cookie_tok);
+            let is_revoked = match rev_cache.get_raw(&rev_key).await {
+                Ok(Some(_)) => true,
+                Ok(None) => false,
+                Err(err) => {
+                    tracing::warn!(error = %err, "forward_auth session revocation cache lookup failed");
+                    false
+                }
+            };
+            if !is_revoked && let Ok(principal) = legacy_auth.verify_session(&cookie_tok) {
+                let mut resp = StatusCode::OK.into_response();
+                if let Ok(op) = HeaderValue::from_str(&principal.subject) {
+                    resp.headers_mut().insert("x-truefill-operator", op);
+                }
+                return resp;
+            }
+        } else if let Some(api_key) = headers
+            .get("x-api-key")
+            .and_then(|v| v.to_str().ok())
+            .map(str::trim)
+            .filter(|k| !k.is_empty() && !k.starts_with(app_auth::api_keys::API_KEY_PREFIX))
+            && let Ok(principal) = legacy_auth.verify_api_key(api_key)
+        {
+            let mut resp = StatusCode::OK.into_response();
+            if let Ok(op) = HeaderValue::from_str(&principal.subject) {
+                resp.headers_mut().insert("x-truefill-operator", op);
+            }
+            return resp;
+        }
     }
 
     ErrorBody::new(

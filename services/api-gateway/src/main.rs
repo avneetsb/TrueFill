@@ -1056,7 +1056,11 @@ async fn main() -> anyhow::Result<()> {
         Arc::clone(&audit),
         Arc::clone(&events),
     );
-    let c27_auth_state = api_gateway::auth::AuthGatewayState::new(&config, Arc::clone(&cache));
+    let c27_auth_state = api_gateway::auth::AuthGatewayState::new(&config, Arc::clone(&cache))
+        .with_legacy_auth(
+            Arc::clone(&concrete_auth) as Arc<dyn AuthProvider>,
+            Arc::clone(&cache),
+        );
     let c25_vault_state = api_gateway::vault::VaultGatewayState::new(
         &config,
         c27_auth_state.clone(),
@@ -1301,7 +1305,14 @@ async fn logout(State(state): State<AppState>, req_headers: HeaderMap) -> impl I
     let clear =
         format!("{SESSION_COOKIE_NAME}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0{secure}");
     if let Ok(val) = HeaderValue::from_str(&clear) {
-        headers.insert(SET_COOKIE, val);
+        headers.append(SET_COOKIE, val);
+    }
+    let clear_csrf = format!(
+        "{}=; Path=/; SameSite=Strict; Max-Age=0{secure}",
+        crate::middleware::auth::CSRF_COOKIE_NAME
+    );
+    if let Ok(val) = HeaderValue::from_str(&clear_csrf) {
+        headers.append(SET_COOKIE, val);
     }
     (StatusCode::NO_CONTENT, headers)
 }
@@ -2230,7 +2241,11 @@ mod tests {
             Arc::clone(&audit_dyn),
             Arc::clone(&events),
         );
-        let c27_auth_state = api_gateway::auth::AuthGatewayState::new(&cfg, Arc::clone(&cache));
+        let c27_auth_state = api_gateway::auth::AuthGatewayState::new(&cfg, Arc::clone(&cache))
+            .with_legacy_auth(
+                Arc::clone(&concrete_auth) as Arc<dyn AuthProvider>,
+                Arc::clone(&cache),
+            );
         let c25_vault_state = api_gateway::vault::VaultGatewayState::new(
             &cfg,
             c27_auth_state.clone(),
@@ -2950,5 +2965,91 @@ mod tests {
             .expect("resp");
         assert_eq!(stale_resp.status(), StatusCode::OK);
         assert_eq!(read_json(stale_resp).await["valid"], false);
+    }
+
+    #[tokio::test]
+    async fn verify_forward_bridges_single_owner_session_and_honors_logout_revocation() {
+        let ctx = test_app();
+        let login_body = serde_json::json!({
+            "username": ctx.cfg.owner_username,
+            "password": ctx.cfg.owner_password.expose(),
+        })
+        .to_string();
+        let login_resp = ctx
+            .app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/v1/auth/login")
+                    .header("content-type", "application/json")
+                    .body(Body::from(login_body))
+                    .expect("req"),
+            )
+            .await
+            .expect("resp");
+        assert_eq!(login_resp.status(), StatusCode::OK);
+        let set_cookie = login_resp
+            .headers()
+            .get(SET_COOKIE)
+            .and_then(|v| v.to_str().ok())
+            .expect("Set-Cookie header")
+            .to_string();
+        let cookie_pair = set_cookie.split(';').next().expect("cookie kv").to_string();
+        let token = cookie_pair
+            .strip_prefix(&format!("{SESSION_COOKIE_NAME}="))
+            .expect("session cookie token")
+            .to_string();
+
+        // Valid app_session cookie -> 200 OK + X-TrueFill-Operator header for Caddy forward_auth
+        let vf_ok = ctx
+            .app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri("/api/v1/auth/verify-forward")
+                    .header("cookie", &cookie_pair)
+                    .body(Body::empty())
+                    .expect("req"),
+            )
+            .await
+            .expect("resp");
+        assert_eq!(vf_ok.status(), StatusCode::OK);
+        assert_eq!(
+            vf_ok
+                .headers()
+                .get("x-truefill-operator")
+                .and_then(|v| v.to_str().ok()),
+            Some(ctx.cfg.owner_username.as_str())
+        );
+
+        // Logout revokes the token server-side -> verify-forward must fail closed with 401
+        let logout_resp = ctx
+            .app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/v1/auth/logout")
+                    .header("authorization", format!("Bearer {token}"))
+                    .body(Body::empty())
+                    .expect("req"),
+            )
+            .await
+            .expect("resp");
+        assert_eq!(logout_resp.status(), StatusCode::NO_CONTENT);
+
+        let vf_revoked = ctx
+            .app
+            .oneshot(
+                Request::builder()
+                    .uri("/api/v1/auth/verify-forward")
+                    .header("cookie", &cookie_pair)
+                    .body(Body::empty())
+                    .expect("req"),
+            )
+            .await
+            .expect("resp");
+        assert_eq!(vf_revoked.status(), StatusCode::UNAUTHORIZED);
     }
 }

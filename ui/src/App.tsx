@@ -80,6 +80,11 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { api, type EmbedResponse, type HealthStatus, type PlatformMeta } from "@/lib/api";
 
+function hasSessionHintCookie(): boolean {
+  if (typeof document === "undefined") return false;
+  return /(?:^|;\s*)(?:app_csrf|tf_csrf)=[^;]+/.test(document.cookie);
+}
+
 export function App() {
   const [dark, setDark] = useState<boolean>(() => {
     try {
@@ -249,7 +254,13 @@ export function App() {
     };
   }, [paletteOpen]);
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (forceAuthProbe = false) => {
+    if (!forceAuthProbe && !hasSessionHintCookie()) {
+      setAuthedUser(null);
+      setAuthChecked(true);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -307,7 +318,7 @@ export function App() {
       const res = await api.login(loginUser, loginPass);
       setAuthedUser(res.subject);
       setLoginPass("");
-      await refresh();
+      await refresh(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Invalid credentials");
     } finally {
@@ -494,7 +505,7 @@ export function App() {
               variant="outline"
               size="sm"
               aria-label="Refresh console data"
-              onClick={() => void refresh()}
+              onClick={() => void refresh(true)}
               disabled={loading}
             >
               <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />

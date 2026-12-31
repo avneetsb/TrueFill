@@ -143,9 +143,10 @@ docker run --rm --ipc=host \
   -e "QA_URL=${URL}" \
   -e "OWNER_USERNAME=${OWNER_USERNAME:-}" \
   -e "OWNER_PASSWORD=${OWNER_PASSWORD:-}" \
+  -e "PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1" \
   -v "${OUT_DIR}:/out" \
   mcr.microsoft.com/playwright:v1.50.0-noble \
-  node /out/_qa.mjs
+  sh -c 'cd /tmp && npm init -y >/dev/null 2>&1 && npm install --no-save --no-audit --no-fund playwright@1.50.0 >/dev/null 2>&1 && cp -f /out/_qa.mjs /tmp/_qa.mjs && node /tmp/_qa.mjs'
 
 rm -f "${OUT_DIR}/_qa.mjs"
 echo "[VISUAL QA OK] Screenshots + qa-report.json saved to ${OUT_DIR}/"
