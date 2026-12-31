@@ -27,6 +27,7 @@ tf-rms = { path = "../tf-rms" }
 tf-rules = { path = "../tf-rules" }
 tf-screener = { path = "../tf-screener" }
 tf-shm = { path = "../tf-shm" }
+tf-tax = { path = "../tf-tax" }
 thiserror.workspace = true
 tokio.workspace = true
 uuid.workspace = true

@@ -3155,6 +3155,184 @@
         }
       }
     },
+    "/api/v1/rl/closed-loop/status": {
+      "get": {
+        "tags": [
+          "ML"
+        ],
+        "operationId": "get_closed_loop_status",
+        "responses": {
+          "200": {
+            "description": "Closed-loop RL runtime status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClosedLoopStatusRespDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/rl/feedback-directives": {
+      "get": {
+        "tags": [
+          "ML"
+        ],
+        "operationId": "get_feedback_directives",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Page size (`1..=100`, default `25`).",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Offset (`>= 0`, default `0`).",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated weekly JournalLearningBrief directives",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RlFeedbackDirectivesRespDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/rl/ope-evaluations": {
+      "get": {
+        "tags": [
+          "ML"
+        ],
+        "operationId": "get_ope_evaluations",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Page size (`1..=100`, default `25`).",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Offset (`>= 0`, default `0`).",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated DR-OPE evaluations",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RlOpeEvaluationsRespDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/rl/rollback/{policy_id}": {
+      "post": {
+        "tags": [
+          "ML"
+        ],
+        "operationId": "rollback_rl_policy",
+        "parameters": [
+          {
+            "name": "policy_id",
+            "in": "path",
+            "description": "Target prior certified / safe baseline policy UUID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RlRollbackReqDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Instant rollback applied to new-entry routing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RlRollbackRespDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing X-CSRF-Token header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Target policy not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/rules/as-of": {
       "get": {
         "operationId": "get_rules_as_of",
@@ -3879,6 +4057,250 @@
         }
       }
     },
+    "/api/v1/tax/fy/{fy_label}/expenses": {
+      "post": {
+        "tags": [
+          "Tax"
+        ],
+        "operationId": "add_tax_expense",
+        "parameters": [
+          {
+            "name": "fy_label",
+            "in": "path",
+            "description": "Financial year label",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddTaxExpenseReqDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Business expense recorded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddTaxExpenseRespDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid expense fields",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tax/fy/{fy_label}/export-pack": {
+      "get": {
+        "tags": [
+          "Tax"
+        ],
+        "operationId": "export_ca_pack",
+        "parameters": [
+          {
+            "name": "fy_label",
+            "in": "path",
+            "description": "Financial year label",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Signed 8-file CA ZIP pack",
+            "content": {
+              "application/zip": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tax/fy/{fy_label}/import-csv": {
+      "post": {
+        "tags": [
+          "Tax"
+        ],
+        "operationId": "import_csv",
+        "parameters": [
+          {
+            "name": "fy_label",
+            "in": "path",
+            "description": "Financial year label (e.g. FY2024-25)",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "description": "Broker tradebook format (`DHAN`, `ZERODHA`, `FYERS`, or `NORMALIZED`).",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Normalized or broker tradebook CSV payload (max 50 MiB)",
+          "content": {
+            "text/csv": {
+              "schema": {
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "CSV tradebook imported & reconciled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportCsvRespDto"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload exceeded 50 MiB limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid CSV schema or ISIN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tax/fy/{fy_label}/lock": {
+      "post": {
+        "tags": [
+          "Tax"
+        ],
+        "operationId": "lock_fy",
+        "parameters": [
+          {
+            "name": "fy_label",
+            "in": "path",
+            "description": "Financial year label",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LockFyReqDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "FY locked and SHA-256 manifest sealed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LockFyRespDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid X-TOTP-Code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Unresolved reconciliation diffs block FY lock",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tax/fy/{fy_label}/summary": {
+      "get": {
+        "tags": [
+          "Tax"
+        ],
+        "operationId": "get_tax_summary",
+        "parameters": [
+          {
+            "name": "fy_label",
+            "in": "path",
+            "description": "Financial year label",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "FY Indian tax summary",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaxFySummaryRespDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/trash": {
       "get": {
         "operationId": "list_trash_entries",
@@ -4311,6 +4733,65 @@
             "format": "int64",
             "description": "Active monotonic policy version.",
             "minimum": 0
+          }
+        }
+      },
+      "AddTaxExpenseReqDto": {
+        "type": "object",
+        "description": "Request payload for `POST /api/v1/tax/fy/{fy_label}/expenses`.",
+        "required": [
+          "category",
+          "amount_paise",
+          "incurred_date_ist",
+          "receipt_sha256",
+          "notes"
+        ],
+        "properties": {
+          "amount_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Amount in exact integer paise (`> 0`)."
+          },
+          "category": {
+            "type": "string",
+            "description": "Category (`DATA_FEED`, `VPS_INTERNET`, `HARDWARE_DEPR`, `ADVISORY_CA`, `SOFTWARE`, `OTHER`)."
+          },
+          "incurred_date_ist": {
+            "type": "string",
+            "description": "Date incurred (`YYYY-MM-DD`)."
+          },
+          "notes": {
+            "type": "string",
+            "description": "Audit notes."
+          },
+          "receipt_sha256": {
+            "type": "string",
+            "description": "Receipt SHA-256 hex digest."
+          }
+        }
+      },
+      "AddTaxExpenseRespDto": {
+        "type": "object",
+        "description": "Response payload for `POST /api/v1/tax/fy/{fy_label}/expenses`.",
+        "required": [
+          "expense_id",
+          "fy_label",
+          "amount_paise"
+        ],
+        "properties": {
+          "amount_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Recorded amount in paise."
+          },
+          "expense_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Assigned expense UUID."
+          },
+          "fy_label": {
+            "type": "string",
+            "description": "Target FY label."
           }
         }
       },
@@ -5374,6 +5855,62 @@
           "reason": {
             "type": "string",
             "description": "Operator audit justification (`>= 8` chars)."
+          }
+        }
+      },
+      "ClosedLoopStatusRespDto": {
+        "type": "object",
+        "description": "Response payload for `GET /api/v1/rl/closed-loop/status`.",
+        "required": [
+          "loop1_calibration_age_hours",
+          "active_replay_manifest",
+          "active_policy_id",
+          "active_policy_label",
+          "paper_probation_trading_days",
+          "required_probation_days",
+          "c18_gate1_eligible",
+          "draining_open_campaigns"
+        ],
+        "properties": {
+          "active_policy_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Currently active pinned RL policy UUID for newly opened campaigns."
+          },
+          "active_policy_label": {
+            "type": "string",
+            "description": "Active policy human label."
+          },
+          "active_replay_manifest": {
+            "$ref": "#/components/schemas/ReplayManifestMixDto",
+            "description": "Active weighted offline RL replay manifest mix."
+          },
+          "c18_gate1_eligible": {
+            "type": "boolean",
+            "description": "True iff active/candidate policy satisfies 20-day zero-P0 probation for C18 Gate-1."
+          },
+          "draining_open_campaigns": {
+            "type": "integer",
+            "description": "Count of currently open campaigns draining on prior pinned policies (`RACE-24`).",
+            "minimum": 0
+          },
+          "loop1_calibration_age_hours": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Loop 1 calibration age in hours.",
+            "minimum": 0
+          },
+          "paper_probation_trading_days": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Completed clean C10 trading days in Paper probation for active/candidate policy.",
+            "minimum": 0
+          },
+          "required_probation_days": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Required clean C10 trading days (`20`).",
+            "minimum": 0
           }
         }
       },
@@ -6771,6 +7308,37 @@
           }
         }
       },
+      "ImportCsvRespDto": {
+        "type": "object",
+        "description": "Response returned by `POST /api/v1/tax/fy/{fy_label}/import-csv`.",
+        "required": [
+          "fy_label",
+          "inserted",
+          "skipped_duplicates",
+          "new_diffs"
+        ],
+        "properties": {
+          "fy_label": {
+            "type": "string",
+            "description": "Financial year label (`\"FY2024-25\"`)."
+          },
+          "inserted": {
+            "type": "integer",
+            "description": "Newly inserted unique fills.",
+            "minimum": 0
+          },
+          "new_diffs": {
+            "type": "integer",
+            "description": "Newly detected discrepancies (`abs(delta_paise) > 100`).",
+            "minimum": 0
+          },
+          "skipped_duplicates": {
+            "type": "integer",
+            "description": "Duplicate rows skipped by `dedup_sha256`.",
+            "minimum": 0
+          }
+        }
+      },
       "ItemDto": {
         "type": "object",
         "required": [
@@ -7568,6 +8136,60 @@
           "strip_thinking": {
             "type": "boolean",
             "description": "Strip `<think>...</think>` blocks deterministically prior to JSON Schema parsing."
+          }
+        }
+      },
+      "LockFyReqDto": {
+        "type": "object",
+        "description": "Request payload for TOTP-gated `POST /api/v1/tax/fy/{fy_label}/lock`.",
+        "required": [
+          "reason"
+        ],
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "Operator audit justification."
+          }
+        }
+      },
+      "LockFyRespDto": {
+        "type": "object",
+        "description": "Response payload for `POST /api/v1/tax/fy/{fy_label}/lock`.",
+        "required": [
+          "snapshot_id",
+          "fy_label",
+          "version_num",
+          "state",
+          "export_manifest_sha256",
+          "archive_filename"
+        ],
+        "properties": {
+          "archive_filename": {
+            "type": "string",
+            "description": "Canonical downloadable archive filename."
+          },
+          "export_manifest_sha256": {
+            "type": "string",
+            "description": "Export manifest SHA-256 hex digest."
+          },
+          "fy_label": {
+            "type": "string",
+            "description": "Financial year label."
+          },
+          "snapshot_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Sealed snapshot UUID."
+          },
+          "state": {
+            "type": "string",
+            "description": "Snapshot state (`LOCKED`)."
+          },
+          "version_num": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Monotonic snapshot version (`>= 1`).",
+            "minimum": 0
           }
         }
       },
@@ -9891,6 +10513,50 @@
           }
         }
       },
+      "ReplayManifestMixDto": {
+        "type": "object",
+        "description": "Active replay manifest provenance breakdown.",
+        "required": [
+          "manifest_id",
+          "live_rows",
+          "paper_rows",
+          "counterfactual_rows",
+          "skipped_rows",
+          "skipped_fraction_bps"
+        ],
+        "properties": {
+          "counterfactual_rows": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Count of `JOURNAL_CF` counterfactual transitions (`4_000 bps` weight)."
+          },
+          "live_rows": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Count of `LIVE` transitions (`10_000 bps` weight)."
+          },
+          "manifest_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Manifest UUID."
+          },
+          "paper_rows": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Count of `PAPER` transitions (`6_500 bps` weight)."
+          },
+          "skipped_fraction_bps": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Skipped fraction in bps (`>= 500` floor)."
+          },
+          "skipped_rows": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Count of skipped-signal transitions."
+          }
+        }
+      },
       "RestoreTrashResponse": {
         "type": "object",
         "required": [
@@ -10017,6 +10683,224 @@
             "type": "integer",
             "format": "int32",
             "description": "Win rate (`0..=10_000` bps)."
+          }
+        }
+      },
+      "RlFeedbackDirectiveDto": {
+        "type": "object",
+        "description": "One weekly `JournalLearningBrief` directive returned by `GET /api/v1/rl/feedback-directives`.",
+        "required": [
+          "directive_id",
+          "source_eval_id",
+          "trading_week_end",
+          "target_component",
+          "global_n_before",
+          "global_n_after",
+          "brief_blake3_hex",
+          "discovery_priors_bps"
+        ],
+        "properties": {
+          "brief_blake3_hex": {
+            "type": "string",
+            "description": "Deterministic BLAKE3 digest of structured brief payload."
+          },
+          "directive_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Directive UUID."
+          },
+          "discovery_priors_bps": {
+            "type": "object",
+            "description": "Top prior adjustments (`motif -> weight_delta_bps`).",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "global_n_after": {
+            "type": "integer",
+            "format": "int64",
+            "description": "C14 `global_n` after directive application (`>= global_n_before`)."
+          },
+          "global_n_before": {
+            "type": "integer",
+            "format": "int64",
+            "description": "C14 `global_n` before directive application."
+          },
+          "source_eval_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Source verified OPE evaluation UUID."
+          },
+          "target_component": {
+            "type": "string",
+            "description": "Target component (`C04_DISCOVERY`, `C05_ML`, `C02_SIM_CAL`)."
+          },
+          "trading_week_end": {
+            "type": "string",
+            "description": "Trading week ending date (`YYYY-MM-DD`)."
+          }
+        }
+      },
+      "RlFeedbackDirectivesRespDto": {
+        "type": "object",
+        "description": "Paginated response for `GET /api/v1/rl/feedback-directives`.",
+        "required": [
+          "total",
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RlFeedbackDirectiveDto"
+            },
+            "description": "Returned page of directives."
+          },
+          "total": {
+            "type": "integer",
+            "description": "Total directives available.",
+            "minimum": 0
+          }
+        }
+      },
+      "RlOpeEvaluationDto": {
+        "type": "object",
+        "description": "One DR-OPE evaluation record returned by `GET /api/v1/rl/ope-evaluations`.",
+        "required": [
+          "eval_id",
+          "algorithm",
+          "dr_ope_estimate_bps",
+          "dr_ope_lcb95_bps",
+          "incumbent_ope_bps",
+          "ece_score",
+          "regime_deltas_pct",
+          "min_regime_delta_pct",
+          "passed_all_gates"
+        ],
+        "properties": {
+          "algorithm": {
+            "type": "string",
+            "description": "Algorithm (`CQL`, `IQL`, `LINUCB`, `THOMPSON`)."
+          },
+          "dr_ope_estimate_bps": {
+            "type": "number",
+            "format": "double",
+            "description": "Point DR-OPE estimate (bps)."
+          },
+          "dr_ope_lcb95_bps": {
+            "type": "number",
+            "format": "double",
+            "description": "95% bootstrap Lower Confidence Bound (bps)."
+          },
+          "ece_score": {
+            "type": "number",
+            "format": "double",
+            "description": "Expected Calibration Error (`<= 0.04`)."
+          },
+          "eval_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Evaluation UUID."
+          },
+          "incumbent_ope_bps": {
+            "type": "number",
+            "format": "double",
+            "description": "Incumbent baseline OPE (bps)."
+          },
+          "min_regime_delta_pct": {
+            "type": "number",
+            "format": "double",
+            "description": "Worst per-regime delta percentage."
+          },
+          "passed_all_gates": {
+            "type": "boolean",
+            "description": "Final fail-closed gate verdict."
+          },
+          "regime_deltas_pct": {
+            "type": "object",
+            "description": "Per-regime delta percentages across all 5 canonical regimes.",
+            "additionalProperties": {
+              "type": "number",
+              "format": "double"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "RlOpeEvaluationsRespDto": {
+        "type": "object",
+        "description": "Paginated response for `GET /api/v1/rl/ope-evaluations`.",
+        "required": [
+          "total",
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RlOpeEvaluationDto"
+            },
+            "description": "Returned page of evaluations."
+          },
+          "total": {
+            "type": "integer",
+            "description": "Total evaluations available.",
+            "minimum": 0
+          }
+        }
+      },
+      "RlRollbackReqDto": {
+        "type": "object",
+        "description": "Request payload for `POST /api/v1/rl/rollback/{policy_id}`.",
+        "required": [
+          "reason"
+        ],
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "Operator audit justification."
+          }
+        }
+      },
+      "RlRollbackRespDto": {
+        "type": "object",
+        "description": "Response payload for `POST /api/v1/rl/rollback/{policy_id}`.",
+        "required": [
+          "from_policy_id",
+          "to_policy_id",
+          "to_policy_hash_hex",
+          "draining_open_campaigns",
+          "c12_p1_alert_code"
+        ],
+        "properties": {
+          "c12_p1_alert_code": {
+            "type": "string",
+            "description": "C12 P1 alert code emitted."
+          },
+          "draining_open_campaigns": {
+            "type": "integer",
+            "description": "Count of open campaigns safely draining on prior pinned policies (`RACE-24`).",
+            "minimum": 0
+          },
+          "from_policy_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Prior active policy UUID."
+          },
+          "to_policy_hash_hex": {
+            "type": "string",
+            "description": "Newly active policy hash (64-char hex)."
+          },
+          "to_policy_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Newly active rollback target policy UUID."
           }
         }
       },
@@ -11467,6 +12351,95 @@
           },
           "tier": {
             "type": "string"
+          }
+        }
+      },
+      "TaxFySummaryRespDto": {
+        "type": "object",
+        "description": "Response payload for `GET /api/v1/tax/fy/{fy_label}/summary`.",
+        "required": [
+          "fy_label",
+          "pan_masked",
+          "stcg_pre_budget_paise",
+          "stcg_post_budget_paise",
+          "ltcg_pre_budget_paise",
+          "ltcg_post_budget_paise",
+          "total_cg_tax_paise",
+          "total_icai_turnover_paise",
+          "tax_audit_required",
+          "sec_44ab_alert",
+          "total_expenses_paise",
+          "total_advance_tax_interest_paise",
+          "blocking_unresolved_diffs",
+          "locked_version"
+        ],
+        "properties": {
+          "blocking_unresolved_diffs": {
+            "type": "integer",
+            "description": "Count of unresolved blocking reconciliation diffs.",
+            "minimum": 0
+          },
+          "fy_label": {
+            "type": "string",
+            "description": "Target FY label."
+          },
+          "locked_version": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Current lock version (`0` if unlocked).",
+            "minimum": 0
+          },
+          "ltcg_post_budget_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Net LTCG post-Budget (paise)."
+          },
+          "ltcg_pre_budget_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Net LTCG pre-Budget (paise)."
+          },
+          "pan_masked": {
+            "type": "string",
+            "description": "Masked PAN label (zero raw PAN)."
+          },
+          "sec_44ab_alert": {
+            "type": "string",
+            "description": "Sec 44AB alert tier (`CLEAR`, `WARN_80_PCT`, `WARN_95_PCT`, `MANDATORY_AUDIT_100_PCT`)."
+          },
+          "stcg_post_budget_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Net STCG post-Budget (`>= 2024-07-23`, paise)."
+          },
+          "stcg_pre_budget_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Net STCG pre-Budget (`<= 2024-07-22`, paise)."
+          },
+          "tax_audit_required": {
+            "type": "boolean",
+            "description": "True iff Sec 44AB CA Tax Audit is triggered."
+          },
+          "total_advance_tax_interest_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Total Sec 234B + 234C estimated interest (paise)."
+          },
+          "total_cg_tax_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Total Schedule CG tax incl. surcharge & 4% cess (paise)."
+          },
+          "total_expenses_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Total recorded deductible business expenses (paise)."
+          },
+          "total_icai_turnover_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Total ICAI business turnover (paise)."
           }
         }
       },

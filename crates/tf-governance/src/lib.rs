@@ -29,6 +29,8 @@ pub mod migration;
 pub mod quorum;
 /// C19 2-step live-reconciliation + TOTP re-arm challenge state machine (`tf-p2-f5-t6`).
 pub mod rearm;
+/// `RACE-24` campaign-scoped RL policy pinning, 20d Paper probation & instant rollback (`tf-p4-f10-t6`).
+pub mod rl_policy_pin;
 
 /// Returns the canonical crate identifier.
 #[must_use]

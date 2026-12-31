@@ -101,7 +101,21 @@ pub(crate) struct AppState {
     pub(crate) journal: api_gateway::journal::JournalGatewayState,
     pub(crate) ai_engine: api_gateway::ai_engine::AiEngineGatewayState,
     pub(crate) ml: api_gateway::ml::MlGatewayState,
+    pub(crate) tax: api_gateway::tax::TaxGatewayState,
+    pub(crate) rl_closed_loop: api_gateway::rl_closed_loop::RlClosedLoopGatewayState,
     metrics: PrometheusHandle,
+}
+
+impl axum::extract::FromRef<AppState> for api_gateway::tax::TaxGatewayState {
+    fn from_ref(input: &AppState) -> Self {
+        input.tax.clone()
+    }
+}
+
+impl axum::extract::FromRef<AppState> for api_gateway::rl_closed_loop::RlClosedLoopGatewayState {
+    fn from_ref(input: &AppState) -> Self {
+        input.rl_closed_loop.clone()
+    }
 }
 
 impl axum::extract::FromRef<AppState> for api_gateway::ml::MlGatewayState {
@@ -706,6 +720,20 @@ struct AuthStatusDto {
         api_gateway::ml::AutoFactoryFunnelRespDto,
         api_gateway::ml::AutoFactoryToggleReqDto,
         api_gateway::ml::AutoFactoryToggleRespDto,
+        api_gateway::tax::ImportCsvRespDto,
+        api_gateway::tax::AddTaxExpenseReqDto,
+        api_gateway::tax::AddTaxExpenseRespDto,
+        api_gateway::tax::LockFyReqDto,
+        api_gateway::tax::LockFyRespDto,
+        api_gateway::tax::TaxFySummaryRespDto,
+        api_gateway::rl_closed_loop::RlRollbackReqDto,
+        api_gateway::rl_closed_loop::RlRollbackRespDto,
+        api_gateway::rl_closed_loop::ReplayManifestMixDto,
+        api_gateway::rl_closed_loop::ClosedLoopStatusRespDto,
+        api_gateway::rl_closed_loop::RlOpeEvaluationDto,
+        api_gateway::rl_closed_loop::RlOpeEvaluationsRespDto,
+        api_gateway::rl_closed_loop::RlFeedbackDirectiveDto,
+        api_gateway::rl_closed_loop::RlFeedbackDirectivesRespDto,
         // FACTORY_ANCHOR:gateway_openapi_schemas
     ))
 )]
@@ -752,6 +780,8 @@ fn api_router() -> OpenApiRouter<AppState> {
         .merge(api_gateway::journal::router())
         .merge(api_gateway::ai_engine::router())
         .merge(api_gateway::ml::router())
+        .merge(api_gateway::tax::router())
+        .merge(api_gateway::rl_closed_loop::router())
     // FACTORY_ANCHOR:gateway_routes
 }
 
@@ -920,6 +950,11 @@ async fn main() -> anyhow::Result<()> {
         Arc::clone(&events),
         Arc::clone(&audit),
     );
+    let tax_state = api_gateway::tax::TaxGatewayState::new(Arc::clone(&config), Arc::clone(&audit));
+    let rl_closed_loop_state = api_gateway::rl_closed_loop::RlClosedLoopGatewayState::new(
+        Arc::clone(&audit),
+        Arc::clone(&events),
+    );
     let state = AppState {
         config: Arc::clone(&config),
         auth: concrete_auth,
@@ -958,6 +993,8 @@ async fn main() -> anyhow::Result<()> {
         journal: journal_state,
         ai_engine: ai_engine_state,
         ml: ml_state,
+        tax: tax_state,
+        rl_closed_loop: rl_closed_loop_state,
         metrics: _log_guard.metrics.clone(),
     };
 
@@ -2060,6 +2097,12 @@ mod tests {
             Arc::clone(&events),
             Arc::clone(&audit_dyn),
         );
+        let tax_state =
+            api_gateway::tax::TaxGatewayState::new(Arc::clone(&cfg), Arc::clone(&audit_dyn));
+        let rl_closed_loop_state = api_gateway::rl_closed_loop::RlClosedLoopGatewayState::new(
+            Arc::clone(&audit_dyn),
+            Arc::clone(&events),
+        );
         let state = AppState {
             config: Arc::clone(&cfg),
             auth: concrete_auth,
@@ -2098,6 +2141,8 @@ mod tests {
             journal: journal_state,
             ai_engine: ai_engine_state,
             ml: ml_state,
+            tax: tax_state,
+            rl_closed_loop: rl_closed_loop_state,
             metrics: recorder.handle(),
         };
         TestCtx {

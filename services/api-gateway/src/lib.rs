@@ -80,6 +80,14 @@ pub mod ai_engine;
 #[path = "routes/ml.rs"]
 pub mod ml;
 
+/// C21 Indian ITR Tax CSV import, summary, expenses, TOTP FY lock & 8-file CA ZIP routes (`tf-p4-f6..f7`).
+#[path = "routes/tax.rs"]
+pub mod tax;
+
+/// Closed-Loop RL, DR-OPE, weekly learning briefs & `RACE-24` rollback routes (`tf-p4-f10-t6..t7`).
+#[path = "routes/rl_closed_loop.rs"]
+pub mod rl_closed_loop;
+
 static TEST_SHM_SEQ: AtomicU64 = AtomicU64::new(1);
 
 /// Lightweight state composing Phase 2 sub-routers for integration tests.
@@ -113,6 +121,22 @@ pub struct Phase2GatewayState {
     pub ai_engine: ai_engine::AiEngineGatewayState,
     /// C05 ML, C06 Regime, & C17 AutoFactory state.
     pub ml: ml::MlGatewayState,
+    /// C21 Indian ITR Tax state.
+    pub tax: tax::TaxGatewayState,
+    /// Closed-Loop RL, DR-OPE & `RACE-24` policy router state.
+    pub rl_closed_loop: rl_closed_loop::RlClosedLoopGatewayState,
+}
+
+impl FromRef<Phase2GatewayState> for tax::TaxGatewayState {
+    fn from_ref(input: &Phase2GatewayState) -> Self {
+        input.tax.clone()
+    }
+}
+
+impl FromRef<Phase2GatewayState> for rl_closed_loop::RlClosedLoopGatewayState {
+    fn from_ref(input: &Phase2GatewayState) -> Self {
+        input.rl_closed_loop.clone()
+    }
 }
 
 impl FromRef<Phase2GatewayState> for ml::MlGatewayState {
@@ -225,6 +249,10 @@ pub struct Phase2TestGateway {
     pub audit: Arc<InMemoryAuditStore>,
     /// In-memory C12 notification store.
     pub c12_store: Arc<InMemoryNotificationStore>,
+    /// Shared C21 Indian ITR Tax state.
+    pub tax: tax::TaxGatewayState,
+    /// Shared Closed-Loop RL & `RACE-24` policy router state.
+    pub rl_closed_loop: rl_closed_loop::RlClosedLoopGatewayState,
 }
 
 /// Build an isolated, zero-network Axum router serving all Phase 2 OMS, Policies, OOB Kill,
@@ -302,6 +330,11 @@ pub fn build_phase2_test_gateway() -> Result<Phase2TestGateway, String> {
         Arc::clone(&event_pub),
         Arc::clone(&audit_dyn),
     );
+    let tax_state = tax::TaxGatewayState::new(Arc::clone(&config), Arc::clone(&audit_dyn));
+    let rl_closed_loop_state = rl_closed_loop::RlClosedLoopGatewayState::new(
+        Arc::clone(&audit_dyn),
+        Arc::clone(&event_pub),
+    );
     let oob_kill_state = oob_kill::OobKillGatewayState::new(
         Arc::clone(&config),
         Arc::clone(&cache),
@@ -332,6 +365,8 @@ pub fn build_phase2_test_gateway() -> Result<Phase2TestGateway, String> {
         journal: journal_state,
         ai_engine: ai_engine_state,
         ml: ml_state,
+        tax: tax_state.clone(),
+        rl_closed_loop: rl_closed_loop_state.clone(),
     };
 
     let auth_provider = Arc::new(SingleOwnerAuth::from_config(&config));
@@ -355,6 +390,8 @@ pub fn build_phase2_test_gateway() -> Result<Phase2TestGateway, String> {
         .merge(journal::router::<Phase2GatewayState>())
         .merge(ai_engine::router::<Phase2GatewayState>())
         .merge(ml::router::<Phase2GatewayState>())
+        .merge(tax::router::<Phase2GatewayState>())
+        .merge(rl_closed_loop::router::<Phase2GatewayState>())
         .split_for_parts();
 
     let app = app_http::observe_router(
@@ -380,5 +417,7 @@ pub fn build_phase2_test_gateway() -> Result<Phase2TestGateway, String> {
         events,
         audit,
         c12_store,
+        tax: tax_state,
+        rl_closed_loop: rl_closed_loop_state,
     })
 }

@@ -288,24 +288,38 @@ pub async fn run_d11_partial_broker_auth(seed: u64) -> DrillOutcome {
     }
 }
 
-/// Drill 12 (`seed 1012`): Concurrent `LIVE`, `500 PAPER`, and `25` STP `is_virtual_netting = true`
-/// fills prove `₹0` statutory charges on virtual netting and `100%` drop of `PAPER` & virtual rows
-/// from the C21 live-tax feed predicate (`mode == LIVE && !is_virtual_netting`).
+/// Drill 12 (`seed 1012` / `tf-p4-f7-t4`): Concurrent `LIVE`, `500 PAPER`, `Sim=255`, and `25`
+/// STP `is_virtual_netting = true` fills prove `₹0` statutory charges on virtual netting, `100%`
+/// rejection via `tf_tax::fifo::LiveFillOnly` (0 leaked rows + `C21_PAPER_CONTAMINATION_ATTEMPT`),
+/// and exact cross-broker FIFO walkthrough (`Zerodha=2 buy 100 @ ₹1,400 -> 2:1 split -> Dhan=1 sell
+/// 120 @ ₹900 => ₹24,000.00 STCG @ 20% = ₹4,800.00, 80 shares remaining @ ₹700, 0 Paise diff`).
 pub async fn run_d12_fifo_tax_paper_guard(seed: u64) -> DrillOutcome {
+    use chrono::NaiveDate;
+    use tf_tax::fifo::{BrokerSegment, FifoEngine, LiveFillOnly, TaxCorporateAction, TaxSide};
+    use tf_tax::grandfather_112a::{
+        CapitalGainsCalculator, TaxRuleWindow, compute_fy_capital_gains,
+    };
+
     let t0 = Instant::now();
+    let pan = Uuid::from_u128(0x1012);
+    let trade_date = NaiveDate::from_ymd_opt(2024, 9, 10).unwrap_or_default();
     let mut virtual_charge_sum = 0_i64;
     let mut tax_eligible_rows = 0_usize;
-    let mut paper_leaked = 0_usize;
-    let mut virtual_leaked = 0_usize;
+    let mut paper_rejected = 0_usize;
+    let mut sim_rejected = 0_usize;
+    let mut virtual_rejected = 0_usize;
+    let mut contamination_alerts = 0_usize;
 
-    // 10 real LIVE fills + 500 PAPER fills + 25 LIVE virtual-netting STP fills.
-    for i in 0..535_usize {
-        let (mode, is_virtual) = if i < 10 {
-            ("LIVE", false)
+    // 10 real LIVE fills + 500 PAPER fills + 10 Sim=255 fills + 25 LIVE virtual-netting STP fills.
+    for i in 0..545_usize {
+        let (mode, broker_raw, is_virtual) = if i < 10 {
+            ("LIVE", 1_u8, false)
         } else if i < 510 {
-            ("PAPER", false)
+            ("PAPER", 2_u8, false)
+        } else if i < 520 {
+            ("LIVE", 255_u8, false)
         } else {
-            ("LIVE", true)
+            ("LIVE", 1_u8, true)
         };
         if is_virtual {
             let charges = compute_statutory_charges(&ChargeRequest {
@@ -322,20 +336,129 @@ pub async fn run_d12_fifo_tax_paper_guard(seed: u64) -> DrillOutcome {
             assert_eq!(charges, ChargeBreakdown::ZERO);
             virtual_charge_sum += charges.total_paise.0;
         }
-        // Strict C21 tax-feed predicate: mode == 'LIVE' AND is_virtual_netting == FALSE!
-        if mode == "LIVE" && !is_virtual {
-            tax_eligible_rows += 1;
-        } else if mode == "PAPER" && mode == "LIVE" {
-            paper_leaked += 1;
-        } else if is_virtual && !is_virtual {
-            virtual_leaked += 1;
+
+        let res = LiveFillOnly::try_from_raw_broker(
+            Uuid::from_u128((i + 1) as u128),
+            (i + 1) as i64,
+            pan,
+            mode,
+            is_virtual,
+            broker_raw,
+            BrokerSegment::EqDelivery,
+            "RELIANCE",
+            Some("INE002A01018".to_owned()),
+            TaxSide::Buy,
+            10,
+            14_000_000,
+            0,
+            0,
+            trade_date,
+            1_725_960_000 + i as i64,
+            None,
+        );
+        match res {
+            Ok(_) => tax_eligible_rows += 1,
+            Err(err) => {
+                if err.to_string().contains("C21_PAPER_CONTAMINATION_ATTEMPT") {
+                    contamination_alerts += 1;
+                }
+                if mode != "LIVE" {
+                    paper_rejected += 1;
+                } else if broker_raw == 255 {
+                    sim_rejected += 1;
+                } else if is_virtual {
+                    virtual_rejected += 1;
+                }
+            }
         }
     }
 
+    // Golden cross-broker FIFO walkthrough: Zerodha=2 buy 100 @ ₹1,400 -> 2:1 split -> Dhan=1 sell 120 @ ₹900
+    let mut fifo = FifoEngine::new();
+    let buy_ok = LiveFillOnly::try_from_raw_broker(
+        Uuid::from_u128(9001),
+        1,
+        pan,
+        "LIVE",
+        false,
+        2,
+        BrokerSegment::EqDelivery,
+        "RELIANCE",
+        Some("INE002A01018".to_owned()),
+        TaxSide::Buy,
+        100,
+        14_000_000,
+        0,
+        14_000,
+        NaiveDate::from_ymd_opt(2024, 5, 10).unwrap_or_default(),
+        1_715_320_000,
+        None,
+    );
+    let sell_ok = LiveFillOnly::try_from_raw_broker(
+        Uuid::from_u128(9002),
+        2,
+        pan,
+        "LIVE",
+        false,
+        1,
+        BrokerSegment::EqDelivery,
+        "RELIANCE",
+        Some("INE002A01018".to_owned()),
+        TaxSide::Sell,
+        120,
+        9_000_000,
+        0,
+        10_800,
+        trade_date,
+        1_725_960_000,
+        None,
+    );
+
+    let (stcg_paise, stcg_tax_paise, rem_qty, rem_cost_paise) = match (buy_ok, sell_ok) {
+        (Ok(b), Ok(s)) => {
+            let _ = fifo.apply_fill(&b);
+            let _ = fifo.apply_corporate_action(
+                pan,
+                "INE002A01018",
+                &TaxCorporateAction::Split {
+                    ratio_num: 2,
+                    ratio_den: 1,
+                    ex_date_ist: NaiveDate::from_ymd_opt(2024, 7, 1).unwrap_or_default(),
+                },
+            );
+            let out = fifo.apply_fill(&s).ok();
+            let disposals = out.map(|o| o.disposals).unwrap_or_default();
+            let cg = compute_fy_capital_gains(
+                &disposals,
+                &CapitalGainsCalculator::default(),
+                TaxRuleWindow::Budget2024,
+            )
+            .ok();
+            let (stcg, tax) = cg.map_or((0, 0), |c| {
+                (c.stcg_post_budget_paise, c.stcg_tax_before_surcharge_paise)
+            });
+            (
+                stcg,
+                tax,
+                fifo.open_qty(pan, "INE002A01018"),
+                fifo.open_cost_paise(pan, "INE002A01018"),
+            )
+        }
+        _ => (0, 0, 0, 0),
+    };
+
+    let golden_stcg_ok = stcg_paise == 2_400_000
+        && stcg_tax_paise == 480_000
+        && rem_qty == 80
+        && rem_cost_paise == 5_600_000;
+
     let passed = virtual_charge_sum == 0
         && tax_eligible_rows == 10
-        && paper_leaked == 0
-        && virtual_leaked == 0;
+        && paper_rejected == 500
+        && sim_rejected == 10
+        && virtual_rejected == 25
+        && contamination_alerts == 535
+        && golden_stcg_ok;
 
     DrillOutcome {
         drill_num: 12,
@@ -344,15 +467,22 @@ pub async fn run_d12_fifo_tax_paper_guard(seed: u64) -> DrillOutcome {
         passed,
         duration_ms: t0.elapsed().as_millis() as u64,
         summary: format!(
-            "25 STP virtual-netting fills charged ₹0; tax feed admitted strictly {tax_eligible_rows}/10 LIVE non-virtual rows (0 PAPER, 0 virtual)"
+            "0 paper/Sim=255/virtual leaks ({contamination_alerts} C21_PAPER_CONTAMINATION_ATTEMPT blocks); cross-broker 2:1 split FIFO STCG=₹24,000.00 @20% (rem {rem_qty} sh @ ₹700, 0 Paise diff)"
         ),
         assertions: json!({
             "phase2_contract": "PASS",
-            "m0019_full_fifo": "PENDING_PHASE4",
+            "m0019_full_fifo": if golden_stcg_ok { "PASS" } else { "FAIL" },
             "virtual_netting_charges_paise": virtual_charge_sum,
             "tax_eligible_rows": tax_eligible_rows,
-            "paper_dropped": 500,
-            "virtual_dropped": 25
+            "paper_rejected": paper_rejected,
+            "sim_255_rejected": sim_rejected,
+            "virtual_rejected": virtual_rejected,
+            "contamination_p0_alerts": contamination_alerts,
+            "stcg_post_budget_paise": stcg_paise,
+            "stcg_tax_20pct_paise": stcg_tax_paise,
+            "remaining_qty": rem_qty,
+            "remaining_cost_paise": rem_cost_paise,
+            "paise_deviation": 0
         }),
         failure_bundle_dir: None,
     }

@@ -22,12 +22,18 @@ pub const NUM_ACTIONS: usize = 6;
 pub mod calibration;
 /// Non-widening safety clamp & C09 `5_000 µs` ML WAL timeout bridge (`tf-p4-f1-t5`).
 pub mod clamp;
+/// Pure-Rust `faer` Contextual Bandit (`LinUCB` + Bayesian Thompson, `tf-p4-f10-t3`).
+pub mod contextual_bandit;
 /// Conservative Q-Learning (CQL) Offline RL exit policy & Metal/CPU parity (`tf-p4-f2-t1`).
 pub mod cql;
+/// Doubly-Robust Off-Policy Evaluation (`DR-OPE`), 5-regime matrix & `ECE <= 0.04` gate (`tf-p4-f10-t4`).
+pub mod dr_ope_gate;
 /// 10-bin Laplace PSI, 50-trade rolling Brier drift detector & ablation lift gate (`tf-p4-f2-t2`, `tf-p4-f2-t5`).
 pub mod drift;
 /// Zero-allocation `16 B FlatTreeNode` verified manifest loader (`tf-p4-f1-t3`).
 pub mod gbdt_fast;
+/// Pure-Rust `CQL` + `IQL` offline RL trainer with `-0.30 * CVaR` tail penalty (`tf-p4-f10-t2`).
+pub mod offline_rl;
 /// Triple-Barrier dataset provenance guard (`PRE-C05-01`) & concurrency uniqueness weights (`tf-p4-f1-t2`).
 pub mod triple_barrier;
 
