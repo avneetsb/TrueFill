@@ -85,3 +85,9 @@ docker compose -f compose.yaml -f compose.prod.yaml restart openbao
 
 > [!CAUTION]
 > Back up `infra/openbao/unseal-keys.json` in your password manager immediately after `--init`. Never commit `infra/openbao/certs/` or `unseal-keys.json` (both are gitignored and blocked by `policy-proxy.sh` and `pr-hygiene.yml`).
+
+
+## Phase 5 Zero-Trust Perimeter & Secret Vault Control Plane (`C27` & `C25`)
+
+- **C27 Global Auth & Zero-Trust Perimeter (`ARCH-15`):** Vault-independent Argon2id (`m=65536 KiB, t=3, p=4`) + `XChaCha20-Poly1305` TOTP (`ADR-C27-02`), pure-Rust WebAuthn COSE ES256/EdDSA passkeys (`p256 0.14` + `ed25519-dalek`, `0` `openssl-sys`), rotating `tf_access`/`tf_refresh`/`tf_csrf` dual cookies with `RACE-30` `5 s` grace, progressive lockout (`5 -> 15m`, `10 -> 1h + P0`), strictly read-only `tf_ak_*` API keys (`ADR-C27-04`), and `14` Caddy `forward_auth` ingress gates. See [C27 Global Auth & Zero-Trust Perimeter](components/C27_global_auth_sessions_and_zero_trust_perimeter.md).
+- **C25 OpenBao Secret Vault Control Center:** Least-privilege write-only `infra/openbao/policies/vault-admin.hcl` (zero `read` on `secret/data/truefill/*`, denies `transit/export/*`), `OpenBaoAdminClient` (`HttpClientPool`), 5-domain write-only catalog, live `ARCH-04` policy drift auditor + 1-click repair (`RACE-28` mutex), fail-closed `409 OPEN_POSITIONS_EXIST` seal protection, and `TFVS01` encrypted USB Raft snapshots (`zstd(9) + Argon2id + XChaCha20-Poly1305 + BLAKE3`, `RACE-32` atomic rename, `<= 14` files). See [C25 OpenBao Secret Vault Control Center](components/C25_openbao_secret_vault_control_center.md).

@@ -4,6 +4,17 @@
 //!
 //! Designed behind the [`AuthProvider`] port so multi-user OIDC can be swapped in cleanly later.
 
+/// Scoped read-only `tf_ak_*` API key authenticator (`tf-p5-f1-t07`, `ADR-C27-04`).
+pub mod api_keys;
+/// Progressive brute-force lockout governor (`tf-p5-f1-t06`).
+pub mod lockout;
+/// Rotating dual-cookie `SessionStore` with `RACE-30` 5s grace (`tf-p5-f1-t03`).
+pub mod session_store;
+/// Vault-independent Argon2id + `XChaCha20-Poly1305` TOTP & recovery codes (`tf-p5-f1-t04`).
+pub mod totp_mfa;
+/// Pure-Rust WebAuthn / FIDO2 passkey ceremony handler (`tf-p5-f1-t05`).
+pub mod webauthn;
+
 use app_cache::CacheStore;
 use app_config::AppConfig;
 use app_core::{AppError, AppResult, SecretString};
@@ -375,6 +386,13 @@ pub async fn require_auth_with_revocation(
     let path = req.uri().path();
     if !path.starts_with("/api/")
         || path == "/api/v1/auth/login"
+        || path == "/api/v1/auth/bootstrap-state"
+        || path == "/api/v1/auth/setup"
+        || path == "/api/v1/auth/refresh"
+        || path == "/api/v1/auth/recovery-login"
+        || path == "/api/v1/auth/verify-forward"
+        || path.starts_with("/api/v1/auth/passkey/login/")
+        || path.starts_with("/api/v1/brokers/oauth/callback/")
         || path == "/api/v1/webhooks/telegram"
         || path.starts_with("/api/v1/webhooks/oms/")
     {
@@ -442,6 +460,13 @@ pub async fn require_auth(
     let path = req.uri().path();
     if !path.starts_with("/api/")
         || path == "/api/v1/auth/login"
+        || path == "/api/v1/auth/bootstrap-state"
+        || path == "/api/v1/auth/setup"
+        || path == "/api/v1/auth/refresh"
+        || path == "/api/v1/auth/recovery-login"
+        || path == "/api/v1/auth/verify-forward"
+        || path.starts_with("/api/v1/auth/passkey/login/")
+        || path.starts_with("/api/v1/brokers/oauth/callback/")
         || path == "/api/v1/webhooks/telegram"
         || path.starts_with("/api/v1/webhooks/oms/")
     {

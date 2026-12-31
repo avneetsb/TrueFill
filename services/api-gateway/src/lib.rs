@@ -9,7 +9,6 @@ use std::sync::{
 };
 
 use app_audit::{AuditStore, InMemoryAuditStore};
-use app_auth::{AuthMiddlewareState, AuthProvider, SingleOwnerAuth, require_auth_with_revocation};
 use app_cache::{CacheStore, InMemoryCache};
 use app_config::AppConfig;
 use app_core::SecretString;
@@ -23,6 +22,18 @@ use utoipa_axum::router::OpenApiRouter;
 
 /// External control-plane client adapters (OpenBao Transit Ed25519 signer).
 pub mod clients;
+
+/// C27 global deny-by-default zero-trust authentication middleware (`tf-p5-f1-t09`, `ARCH-15`).
+#[path = "middleware/zero_trust.rs"]
+pub mod zero_trust;
+
+/// C27 global auth, rotating dual-cookie sessions, passkeys, lockout & API keys (`tf-p5-f1-t09`).
+#[path = "routes/auth.rs"]
+pub mod auth;
+
+/// C25 OpenBao Secret Vault Control Center REST & status WS routes (`tf-p5-f2-t07`).
+#[path = "routes/vault.rs"]
+pub mod vault;
 
 /// C02 OMS HMAC webhook ingress and Semi-Auto Action Center approval routes.
 #[path = "routes/oms.rs"]
@@ -129,6 +140,22 @@ pub struct Phase2GatewayState {
     pub tax: tax::TaxGatewayState,
     /// Closed-Loop RL, DR-OPE & `RACE-24` policy router state.
     pub rl_closed_loop: rl_closed_loop::RlClosedLoopGatewayState,
+    /// C27 Global Auth & Zero-Trust perimeter state.
+    pub auth: auth::AuthGatewayState,
+    /// C25 OpenBao Secret Vault Control Center state.
+    pub vault: vault::VaultGatewayState,
+}
+
+impl FromRef<Phase2GatewayState> for auth::AuthGatewayState {
+    fn from_ref(input: &Phase2GatewayState) -> Self {
+        input.auth.clone()
+    }
+}
+
+impl FromRef<Phase2GatewayState> for vault::VaultGatewayState {
+    fn from_ref(input: &Phase2GatewayState) -> Self {
+        input.vault.clone()
+    }
 }
 
 impl FromRef<Phase2GatewayState> for tax::TaxGatewayState {
@@ -257,14 +284,27 @@ pub struct Phase2TestGateway {
     pub tax: tax::TaxGatewayState,
     /// Shared Closed-Loop RL & `RACE-24` policy router state.
     pub rl_closed_loop: rl_closed_loop::RlClosedLoopGatewayState,
+    /// Shared C27 global auth & session state.
+    pub auth: auth::AuthGatewayState,
+    /// Shared C25 OpenBao secret vault state.
+    pub vault: vault::VaultGatewayState,
 }
 
-/// Build an isolated, zero-network Axum router serving all Phase 2 OMS, Policies, OOB Kill,
-/// and C18 Governance endpoints.
+/// Build an isolated, zero-network Axum router serving all Phase 2–5 endpoints with C27 strict
+/// cookie + `tf_ak_*` enforcement (`strict_session_only = true`, zero static owner API key bypass).
+pub fn build_c27_strict_test_gateway() -> Result<Phase2TestGateway, String> {
+    build_test_gateway_inner(true)
+}
+
+/// Build an isolated, zero-network Axum router serving all Phase 2–5 endpoints.
 ///
 /// # Panics
 /// Does not panic; returns an error only if the seeded C10 rules snapshot or test SHM fails to initialize.
 pub fn build_phase2_test_gateway() -> Result<Phase2TestGateway, String> {
+    build_test_gateway_inner(false)
+}
+
+fn build_test_gateway_inner(strict_session_only: bool) -> Result<Phase2TestGateway, String> {
     let mut cfg = AppConfig::for_tests();
     cfg.service_name = "api-gateway".to_string();
     cfg.webhook_signing_secret = Some(SecretString::new("whsec-phase2-oms-test-secret-01"));
@@ -339,6 +379,10 @@ pub fn build_phase2_test_gateway() -> Result<Phase2TestGateway, String> {
         Arc::clone(&audit_dyn),
         Arc::clone(&event_pub),
     );
+    let auth_state = auth::AuthGatewayState::new(&config, Arc::clone(&cache));
+    let snap_dir =
+        std::env::temp_dir().join(format!("tf_gw_vault_snaps_{seq}_{}", std::process::id()));
+    let vault_state = vault::VaultGatewayState::new(&config, auth_state.clone(), snap_dir);
     let oob_kill_state = oob_kill::OobKillGatewayState::new(
         Arc::clone(&config),
         Arc::clone(&cache),
@@ -371,15 +415,19 @@ pub fn build_phase2_test_gateway() -> Result<Phase2TestGateway, String> {
         ml: ml_state,
         tax: tax_state.clone(),
         rl_closed_loop: rl_closed_loop_state.clone(),
+        auth: auth_state.clone(),
+        vault: vault_state.clone(),
     };
 
-    let auth_provider = Arc::new(SingleOwnerAuth::from_config(&config));
-    let auth_mw_state = AuthMiddlewareState {
-        auth: auth_provider as Arc<dyn AuthProvider>,
-        revocation_cache: Some(cache),
+    let zt_state = zero_trust::ZeroTrustMiddlewareState {
+        auth: auth_state.clone(),
+        config: Arc::clone(&config),
+        strict_session_only,
     };
 
     let (router, _) = OpenApiRouter::new()
+        .merge(auth::router::<Phase2GatewayState>())
+        .merge(vault::router::<Phase2GatewayState>())
         .merge(oms::router::<Phase2GatewayState>())
         .merge(policies::router::<Phase2GatewayState>())
         .merge(oob_kill::router::<Phase2GatewayState>())
@@ -402,8 +450,8 @@ pub fn build_phase2_test_gateway() -> Result<Phase2TestGateway, String> {
     let app = app_http::observe_router(
         router
             .layer(axum_middleware::from_fn_with_state(
-                auth_mw_state,
-                require_auth_with_revocation,
+                zt_state,
+                zero_trust::zero_trust_middleware,
             ))
             .with_state(state),
         "api-gateway",
@@ -424,5 +472,7 @@ pub fn build_phase2_test_gateway() -> Result<Phase2TestGateway, String> {
         c12_store,
         tax: tax_state,
         rl_closed_loop: rl_closed_loop_state,
+        auth: auth_state,
+        vault: vault_state,
     })
 }

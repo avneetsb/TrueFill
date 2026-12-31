@@ -530,3 +530,4 @@ Once the operator approves this documentation suite and runs Phase 0 `bd init`, 
 - [Phase 2 — Deterministic Core, Safety, Hardening & 20 Chaos Drills](phase2/README.md)
 - [Phase 3 — Research, Discovery, Ledger & Apple Silicon](phase3/README.md)
 - [Phase 4 — ML, Regime, Autonomy, ITR Tax & Cockpit](phase4/README.md)
+- [Phase 5 — Control Plane (`C24`–`C27`: 60 Beads, `370 -> 430+` Total)](phase5/P5_c24_c27_control_plane_beads_plan.md)

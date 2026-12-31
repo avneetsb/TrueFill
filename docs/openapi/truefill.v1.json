@@ -399,6 +399,110 @@
         }
       }
     },
+    "/api/v1/auth/api-keys": {
+      "get": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "`GET /api/v1/auth/api-keys`",
+        "operationId": "c27_list_api_keys",
+        "responses": {
+          "200": {
+            "description": "Read-only scoped API key metadata"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "`POST /api/v1/auth/api-keys` (`X-TOTP-Code`)",
+        "operationId": "c27_create_api_key",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateApiKeyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "One-time read-only API key created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateApiKeyResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/api-keys/{id}": {
+      "delete": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "`DELETE /api/v1/auth/api-keys/{id}` (`X-TOTP-Code`)",
+        "operationId": "c27_revoke_api_key",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "API key UUID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "API key revoked"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/bootstrap-state": {
+      "get": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "`GET /api/v1/auth/bootstrap-state` (public)",
+        "operationId": "c27_bootstrap_state",
+        "responses": {
+          "200": {
+            "description": "First-run setup & sealed-vault status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BootstrapStateResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/lock": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "`POST /api/v1/auth/lock`",
+        "operationId": "c27_lock",
+        "responses": {
+          "200": {
+            "description": "Current session idle-locked (Emergency Stop stays active)"
+          }
+        }
+      }
+    },
     "/api/v1/auth/login": {
       "post": {
         "operationId": "login",
@@ -469,6 +573,326 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/passkey/login/finish": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "`POST /api/v1/auth/passkey/login/finish`",
+        "operationId": "c27_passkey_login_finish",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Passkey authenticated session issued"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/passkey/login/start": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "`POST /api/v1/auth/passkey/login/start`",
+        "operationId": "c27_passkey_login_start",
+        "responses": {
+          "200": {
+            "description": "120s single-use WebAuthn authentication challenge"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/passkey/register/finish": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "`POST /api/v1/auth/passkey/register/finish` (`X-TOTP-Code`)",
+        "operationId": "c27_passkey_register_finish",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Passkey registered"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/passkey/register/start": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "`POST /api/v1/auth/passkey/register/start` (`X-TOTP-Code`)",
+        "operationId": "c27_passkey_register_start",
+        "responses": {
+          "200": {
+            "description": "120s single-use passkey registration challenge"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/password": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "`POST /api/v1/auth/password` (`X-TOTP-Code`)",
+        "operationId": "c27_change_password",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Password rotated via Argon2id"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/recovery-codes/regenerate": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "`POST /api/v1/auth/recovery-codes/regenerate` (`X-TOTP-Code`, one-time reveal for `01.6`)",
+        "operationId": "c27_regenerate_recovery_codes",
+        "responses": {
+          "200": {
+            "description": "Ten fresh one-time recovery codes"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/recovery-login": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "`POST /api/v1/auth/recovery-login` (single-use recovery code login)",
+        "operationId": "c27_recovery_login",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecoveryLoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Authenticated with single-use recovery code"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/refresh": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "`POST /api/v1/auth/refresh` (`RACE-30` 5s grace vs family revocation)",
+        "operationId": "c27_refresh",
+        "responses": {
+          "200": {
+            "description": "Rotated dual-cookie session"
+          },
+          "401": {
+            "description": "Refresh invalid or reuse family revoked"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/security-events": {
+      "get": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "`GET /api/v1/auth/security-events` (supports `?format=csv|json` for `01.7`)",
+        "operationId": "c27_security_events",
+        "responses": {
+          "200": {
+            "description": "Redacted append-only security event audit log"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/sessions": {
+      "get": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "`GET /api/v1/auth/sessions`",
+        "operationId": "c27_list_sessions",
+        "responses": {
+          "200": {
+            "description": "Active operator sessions across devices"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/sessions/revoke-others": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "`POST /api/v1/auth/sessions/revoke-others`",
+        "operationId": "c27_revoke_other_sessions",
+        "responses": {
+          "200": {
+            "description": "Revoked all other device sessions"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/sessions/{id}": {
+      "delete": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "`DELETE /api/v1/auth/sessions/{id}`",
+        "operationId": "c27_revoke_session",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Session UUID to revoke",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Session revoked"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/sessions/{id}/lock": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "`POST /api/v1/auth/sessions/{id}/lock` (remote-lock another device for `01.7`)",
+        "operationId": "c27_remote_lock_session",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Session UUID to remote-lock",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Remote session locked"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/setup": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "`POST /api/v1/auth/setup` (public once; `403` once singleton owner exists, `RACE-31`)",
+        "operationId": "c27_setup",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OwnerSetupRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Singleton owner account enrolled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerSetupResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Owner already exists (RACE-31 singleton)"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/unlock": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "`POST /api/v1/auth/unlock`",
+        "operationId": "c27_unlock",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UnlockSessionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Session unlocked"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/verify-forward": {
+      "get": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "`GET /api/v1/auth/verify-forward` (Caddy `forward_auth` internal verification returning `200`/`401` + `X-TrueFill-Operator`)",
+        "operationId": "c27_verify_forward",
+        "responses": {
+          "200": {
+            "description": "Valid operator session or scoped read key for Caddy forward_auth"
+          },
+          "401": {
+            "description": "Unauthenticated"
           }
         }
       }
@@ -2579,6 +3003,20 @@
         }
       }
     },
+    "/api/v1/monitor/health": {
+      "get": {
+        "tags": [
+          "Monitor"
+        ],
+        "summary": "`GET /api/v1/monitor/health` (read-only health probe gated by C27 / `read:metrics` API key)",
+        "operationId": "c27_monitor_health_probe",
+        "responses": {
+          "200": {
+            "description": "Read-only platform service health matrix"
+          }
+        }
+      }
+    },
     "/api/v1/oms/execution-protection": {
       "get": {
         "tags": [
@@ -2937,6 +3375,20 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/v1/portfolio": {
+      "get": {
+        "tags": [
+          "Portfolio"
+        ],
+        "summary": "`GET /api/v1/portfolio` (read-only portfolio probe gated by C27 zero-trust + idle-lock `423`)",
+        "operationId": "c27_portfolio_summary_probe",
+        "responses": {
+          "200": {
+            "description": "Read-only portfolio overview"
           }
         }
       }
@@ -4566,6 +5018,390 @@
         }
       }
     },
+    "/api/v1/vault/audit-events": {
+      "get": {
+        "tags": [
+          "Vault"
+        ],
+        "summary": "`GET /api/v1/vault/audit-events`",
+        "operationId": "vault_audit_events",
+        "responses": {
+          "200": {
+            "description": "Redacted Vault lifecycle audit log"
+          }
+        }
+      }
+    },
+    "/api/v1/vault/health": {
+      "get": {
+        "tags": [
+          "Vault"
+        ],
+        "summary": "`GET /api/v1/vault/health`",
+        "operationId": "vault_health",
+        "responses": {
+          "200": {
+            "description": "Current OpenBao seal state and storage mode"
+          }
+        }
+      }
+    },
+    "/api/v1/vault/initialize": {
+      "post": {
+        "tags": [
+          "Vault"
+        ],
+        "summary": "`POST /api/v1/vault/initialize` (`Cache-Control: no-store`, `X-TOTP-Code`, `RACE-28`)",
+        "operationId": "vault_initialize",
+        "responses": {
+          "200": {
+            "description": "One-time Shamir Recovery Kit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VaultInitializeResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Step-up TOTP required"
+          },
+          "409": {
+            "description": "Already initialized or RACE-28 operation in progress"
+          }
+        }
+      }
+    },
+    "/api/v1/vault/policies": {
+      "get": {
+        "tags": [
+          "Vault"
+        ],
+        "summary": "`GET /api/v1/vault/policies`",
+        "operationId": "vault_list_policies",
+        "responses": {
+          "200": {
+            "description": "Live OpenBao ACL policy audit report (ARCH-04)"
+          }
+        }
+      }
+    },
+    "/api/v1/vault/policies/repair": {
+      "post": {
+        "tags": [
+          "Vault"
+        ],
+        "summary": "`POST /api/v1/vault/policies/repair` (`X-TOTP-Code` ACL drift repair for `16.6`)",
+        "operationId": "vault_repair_policies",
+        "responses": {
+          "200": {
+            "description": "Repaired OpenBao ACL policies to canonical HCL"
+          }
+        }
+      }
+    },
+    "/api/v1/vault/seal": {
+      "post": {
+        "tags": [
+          "Vault"
+        ],
+        "summary": "`POST /api/v1/vault/seal` (`X-TOTP-Code`, fail-closed `409 OPEN_POSITIONS_EXIST`)",
+        "operationId": "vault_seal",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VaultSealRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Vault sealed cleanly"
+          },
+          "403": {
+            "description": "Step-up TOTP required"
+          },
+          "409": {
+            "description": "OPEN_POSITIONS_EXIST or RACE-28 operation in progress"
+          }
+        }
+      }
+    },
+    "/api/v1/vault/secrets": {
+      "get": {
+        "tags": [
+          "Vault"
+        ],
+        "summary": "`GET /api/v1/vault/secrets`",
+        "operationId": "vault_list_secrets",
+        "responses": {
+          "200": {
+            "description": "5-domain write-only secret inventory (masked only)"
+          }
+        }
+      }
+    },
+    "/api/v1/vault/secrets/test-all": {
+      "post": {
+        "tags": [
+          "Vault"
+        ],
+        "summary": "`POST /api/v1/vault/secrets/test-all` (`16.6` bulk health sweep)",
+        "operationId": "vault_test_all_secrets",
+        "responses": {
+          "200": {
+            "description": "Bulk 5-domain read-only secret test results"
+          }
+        }
+      }
+    },
+    "/api/v1/vault/secrets/{id}": {
+      "put": {
+        "tags": [
+          "Vault"
+        ],
+        "summary": "`PUT /api/v1/vault/secrets/{id}` (`X-TOTP-Code`)",
+        "operationId": "vault_put_secret",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Secret catalog identifier",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutSecretRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Masked catalog item updated"
+          },
+          "403": {
+            "description": "Step-up TOTP required"
+          }
+        }
+      }
+    },
+    "/api/v1/vault/secrets/{id}/rollback": {
+      "post": {
+        "tags": [
+          "Vault"
+        ],
+        "summary": "`POST /api/v1/vault/secrets/{id}/rollback` (`X-TOTP-Code`)",
+        "operationId": "vault_rollback_secret",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Secret catalog identifier",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RollbackSecretRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Rolled back KV v2 secret version"
+          }
+        }
+      }
+    },
+    "/api/v1/vault/secrets/{id}/test": {
+      "post": {
+        "tags": [
+          "Vault"
+        ],
+        "summary": "`POST /api/v1/vault/secrets/{id}/test`",
+        "operationId": "vault_test_secret",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Secret catalog identifier",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read-only secret connectivity check result"
+          }
+        }
+      }
+    },
+    "/api/v1/vault/secrets/{id}/versions": {
+      "get": {
+        "tags": [
+          "Vault"
+        ],
+        "summary": "`GET /api/v1/vault/secrets/{id}/versions`",
+        "operationId": "vault_secret_versions",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Secret catalog identifier",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "KV v2 version metadata list (zero values)"
+          }
+        }
+      }
+    },
+    "/api/v1/vault/snapshots": {
+      "get": {
+        "tags": [
+          "Vault"
+        ],
+        "summary": "`GET /api/v1/vault/snapshots`",
+        "operationId": "vault_list_snapshots",
+        "responses": {
+          "200": {
+            "description": "Encrypted USB Raft snapshot history"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Vault"
+        ],
+        "summary": "`POST /api/v1/vault/snapshots` (`X-TOTP-Code`, `RACE-28`)",
+        "operationId": "vault_create_snapshot",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSnapshotRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Encrypted TFVS01 Raft snapshot created and verified"
+          }
+        }
+      }
+    },
+    "/api/v1/vault/snapshots/{id}/verify": {
+      "post": {
+        "tags": [
+          "Vault"
+        ],
+        "summary": "`POST /api/v1/vault/snapshots/{id}/verify`",
+        "operationId": "vault_verify_snapshot",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Snapshot UUID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifySnapshotRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Snapshot BLAKE3 and AEAD tag verified"
+          }
+        }
+      }
+    },
+    "/api/v1/vault/unseal": {
+      "post": {
+        "tags": [
+          "Vault"
+        ],
+        "summary": "`POST /api/v1/vault/unseal`",
+        "operationId": "vault_unseal",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VaultUnsealRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Updated unseal progress"
+          }
+        }
+      }
+    },
+    "/api/v1/vault/unseal-usb": {
+      "post": {
+        "tags": [
+          "Vault"
+        ],
+        "summary": "`POST /api/v1/vault/unseal-usb`",
+        "operationId": "vault_unseal_usb",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VaultUnsealUsbRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Unsealed via encrypted USB keyfile in RAM"
+          }
+        }
+      }
+    },
     "/api/v1/webhooks/oms/{source_id}": {
       "post": {
         "summary": "Handle `POST /api/v1/webhooks/oms/{source_id}` with constant-time HMAC-SHA256 verification,\n`±30 s` replay window, and `600 s` Valkey deduplication.",
@@ -4798,6 +5634,34 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/ws/v1/auth/session-events": {
+      "get": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "`GET /ws/v1/auth/session-events`",
+        "operationId": "c27_session_events_ws",
+        "responses": {
+          "200": {
+            "description": "Authenticated session-events stream status"
+          }
+        }
+      }
+    },
+    "/ws/v1/vault/status": {
+      "get": {
+        "tags": [
+          "Vault"
+        ],
+        "summary": "`GET /ws/v1/vault/status` (live status frame / handshake metadata for `16 · Secret Vault`)",
+        "operationId": "vault_status_ws",
+        "responses": {
+          "200": {
+            "description": "Current Vault status event payload"
           }
         }
       }
@@ -5896,6 +6760,29 @@
           }
         }
       },
+      "BootstrapStateResponse": {
+        "type": "object",
+        "description": "`GET /api/v1/auth/bootstrap-state` response.",
+        "required": [
+          "setup_required",
+          "vault_sealed",
+          "webauthn_rp_id"
+        ],
+        "properties": {
+          "setup_required": {
+            "type": "boolean",
+            "description": "Whether the singleton owner account has completed `/setup`."
+          },
+          "vault_sealed": {
+            "type": "boolean",
+            "description": "True if OpenBao is currently sealed (`ADR-C27-02` login still succeeds!)."
+          },
+          "webauthn_rp_id": {
+            "type": "string",
+            "description": "Relying Party ID for optional Touch ID / WebAuthn passkeys."
+          }
+        }
+      },
       "BrokerHealthDto": {
         "type": "object",
         "description": "Live broker connectivity and cash/collateral snapshot (`i64` exact paise, zero secrets).",
@@ -6017,6 +6904,35 @@
           }
         }
       },
+      "C27LoginRequest": {
+        "type": "object",
+        "description": "`POST /api/v1/auth/login` request.",
+        "required": [
+          "username",
+          "password"
+        ],
+        "properties": {
+          "device_label": {
+            "type": "string",
+            "description": "Friendly device label."
+          },
+          "password": {
+            "type": "string",
+            "description": "Owner password."
+          },
+          "totp_code": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Optional 6-digit TOTP code (validated when provided or enrolled)."
+          },
+          "username": {
+            "type": "string",
+            "description": "Owner username."
+          }
+        }
+      },
       "ChainDepthLevelDto": {
         "type": "object",
         "description": "Single L5 orderbook level (`Price(i64)` in `1e-4` INR).",
@@ -6039,6 +6955,24 @@
             "type": "integer",
             "format": "int32",
             "minimum": 0
+          }
+        }
+      },
+      "ChangePasswordRequest": {
+        "type": "object",
+        "description": "`POST /api/v1/auth/password` request (`X-TOTP-Code`).",
+        "required": [
+          "current_password",
+          "new_password"
+        ],
+        "properties": {
+          "current_password": {
+            "type": "string",
+            "description": "Current password."
+          },
+          "new_password": {
+            "type": "string",
+            "description": "New strong password (`>= 12` chars)."
           }
         }
       },
@@ -6695,6 +7629,73 @@
           }
         }
       },
+      "CreateApiKeyRequest": {
+        "type": "object",
+        "description": "`POST /api/v1/auth/api-keys` request (`X-TOTP-Code`).",
+        "required": [
+          "label",
+          "scopes"
+        ],
+        "properties": {
+          "expires_in_days": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Optional lifetime in days.",
+            "minimum": 0
+          },
+          "label": {
+            "type": "string",
+            "description": "Key display label."
+          },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Strict read-only scope strings (`read:overview`, `read:logs`, `read:metrics`, `read:portfolio`, `read:tax`)."
+          }
+        }
+      },
+      "CreateApiKeyResponse": {
+        "type": "object",
+        "description": "`POST /api/v1/auth/api-keys` response (plaintext token shown ONCE).",
+        "required": [
+          "key_id",
+          "label",
+          "key_prefix",
+          "scopes",
+          "plaintext_token"
+        ],
+        "properties": {
+          "key_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Key UUID."
+          },
+          "key_prefix": {
+            "type": "string",
+            "description": "Short non-secret prefix."
+          },
+          "label": {
+            "type": "string",
+            "description": "Friendly label."
+          },
+          "plaintext_token": {
+            "type": "string",
+            "description": "One-time plaintext `tf_ak_*` token (`Cache-Control: no-store`)."
+          },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Read-only scopes."
+          }
+        }
+      },
       "CreateDiscoveryCampaignReqDto": {
         "type": "object",
         "description": "Request payload for `POST /api/v1/discovery/campaigns`.",
@@ -6894,6 +7895,23 @@
           "mode_filter": {
             "type": "string",
             "description": "Optional mode filter (`ALL`, `LIVE`, `PAPER`, `SHADOW`)."
+          }
+        }
+      },
+      "CreateSnapshotRequest": {
+        "type": "object",
+        "description": "Create encrypted USB Raft snapshot request.",
+        "required": [
+          "passphrase"
+        ],
+        "properties": {
+          "passphrase": {
+            "type": "string",
+            "description": "Passphrase used strictly in RAM for Argon2id + XChaCha20-Poly1305."
+          },
+          "storage_target": {
+            "type": "string",
+            "description": "Storage target (`usb_vault` or `local_staging`)."
           }
         }
       },
@@ -9496,6 +10514,67 @@
           }
         }
       },
+      "OwnerSetupRequest": {
+        "type": "object",
+        "description": "`POST /api/v1/auth/setup` request (`RACE-31` single-owner setup).",
+        "required": [
+          "username",
+          "password"
+        ],
+        "properties": {
+          "idle_lock_minutes": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Optional idle lock duration in minutes (`1..=240`, default `15`).",
+            "minimum": 0
+          },
+          "password": {
+            "type": "string",
+            "description": "Owner master password (`>= 12` chars, upper, lower, digit)."
+          },
+          "username": {
+            "type": "string",
+            "description": "Owner username (`3..=64` chars)."
+          }
+        }
+      },
+      "OwnerSetupResponse": {
+        "type": "object",
+        "description": "`POST /api/v1/auth/setup` response (one-time TOTP URI + 10 recovery codes, `Cache-Control: no-store`).",
+        "required": [
+          "operator_id",
+          "username",
+          "totp_base32",
+          "totp_otpauth_uri",
+          "recovery_codes"
+        ],
+        "properties": {
+          "operator_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Singleton operator UUID."
+          },
+          "recovery_codes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Ten one-time recovery codes (`ABCD-EFGH-JKLM`) shown ONCE."
+          },
+          "totp_base32": {
+            "type": "string",
+            "description": "One-time Base32 TOTP secret for authenticator app enrollment."
+          },
+          "totp_otpauth_uri": {
+            "type": "string",
+            "description": "One-time `otpauth://` QR provisioning URI."
+          },
+          "username": {
+            "type": "string",
+            "description": "Owner username."
+          }
+        }
+      },
       "PatchJournalTradeTagsReqDto": {
         "type": "object",
         "description": "Request payload for `PATCH /api/v1/journal/trades/{decision_id}/tags`.",
@@ -10265,6 +11344,25 @@
           }
         }
       },
+      "PutSecretRequest": {
+        "type": "object",
+        "description": "Write-only secret update payload.",
+        "required": [
+          "fields"
+        ],
+        "properties": {
+          "fields": {
+            "type": "object",
+            "description": "Key-value map of secret fields (blank fields are skipped cleanly during partial rotation).",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "RateGovernorAuditRespDto": {
         "type": "object",
         "description": "Response payload for `GET /api/v1/rates/governor-audit`.",
@@ -10572,6 +11670,29 @@
           },
           "symbol": {
             "type": "string"
+          }
+        }
+      },
+      "RecoveryLoginRequest": {
+        "type": "object",
+        "description": "`POST /api/v1/auth/recovery-login` request.",
+        "required": [
+          "username",
+          "password",
+          "recovery_code"
+        ],
+        "properties": {
+          "password": {
+            "type": "string",
+            "description": "Owner password."
+          },
+          "recovery_code": {
+            "type": "string",
+            "description": "Single-use recovery code (`ABCD-EFGH-JKLM`)."
+          },
+          "username": {
+            "type": "string",
+            "description": "Owner username."
           }
         }
       },
@@ -11512,6 +12633,21 @@
             "type": "string",
             "format": "uuid",
             "description": "Newly active rollback target policy UUID."
+          }
+        }
+      },
+      "RollbackSecretRequest": {
+        "type": "object",
+        "description": "Rollback request payload.",
+        "required": [
+          "target_version"
+        ],
+        "properties": {
+          "target_version": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Target KV v2 version to restore.",
+            "minimum": 0
           }
         }
       },
@@ -13577,6 +14713,19 @@
           "snapshot": {}
         }
       },
+      "UnlockSessionRequest": {
+        "type": "object",
+        "description": "`POST /api/v1/auth/unlock` request.",
+        "required": [
+          "password"
+        ],
+        "properties": {
+          "password": {
+            "type": "string",
+            "description": "Owner password (or 6-digit TOTP code)."
+          }
+        }
+      },
       "UpdateAiEngineReqDto": {
         "type": "object",
         "description": "Request payload for `PUT /api/v1/system/ai-engine`.",
@@ -13636,6 +14785,93 @@
             ],
             "format": "int64",
             "description": "Prohibited statutory charge override — rejected with HTTP `403` (`EC-C08-16`)."
+          }
+        }
+      },
+      "VaultInitializeResponse": {
+        "type": "object",
+        "description": "One-time Recovery Kit response (`Cache-Control: no-store`).",
+        "required": [
+          "initialized",
+          "threshold",
+          "shares",
+          "root_token"
+        ],
+        "properties": {
+          "initialized": {
+            "type": "boolean",
+            "description": "Whether initialization succeeded."
+          },
+          "root_token": {
+            "type": "string",
+            "description": "One-time root token (never persisted)."
+          },
+          "shares": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Three one-time Shamir shares (never persisted)."
+          },
+          "threshold": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Shamir threshold (`2`).",
+            "minimum": 0
+          }
+        }
+      },
+      "VaultSealRequest": {
+        "type": "object",
+        "description": "Seal request payload.",
+        "properties": {
+          "force_after_emergency_stop": {
+            "type": "boolean",
+            "description": "Override open-position seal block ONLY after C19 Emergency Stop has been tripped."
+          }
+        }
+      },
+      "VaultUnsealRequest": {
+        "type": "object",
+        "description": "Unseal share submission payload.",
+        "required": [
+          "share"
+        ],
+        "properties": {
+          "share": {
+            "type": "string",
+            "description": "One Shamir unseal share."
+          }
+        }
+      },
+      "VaultUnsealUsbRequest": {
+        "type": "object",
+        "description": "USB encrypted keyfile unseal payload.",
+        "required": [
+          "keyfile_b64",
+          "passphrase"
+        ],
+        "properties": {
+          "keyfile_b64": {
+            "type": "string",
+            "description": "Base64-encoded encrypted `TFVS01` keyfile bytes."
+          },
+          "passphrase": {
+            "type": "string",
+            "description": "Passphrase used strictly in RAM to decrypt the keyfile."
+          }
+        }
+      },
+      "VerifySnapshotRequest": {
+        "type": "object",
+        "description": "Verify snapshot request.",
+        "required": [
+          "passphrase"
+        ],
+        "properties": {
+          "passphrase": {
+            "type": "string",
+            "description": "Passphrase to authenticate AEAD + BLAKE3 without writing plaintext to disk."
           }
         }
       },

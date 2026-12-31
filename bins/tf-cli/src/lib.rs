@@ -11,6 +11,8 @@
 pub mod analytics;
 /// Offsite storage remote migration & offboarding drill CLI (`tf-p1-f11-t6`).
 pub mod archive;
+/// C27 zero-trust operator auth emergency CLI subcommands (`tf-p5-f1-t11`).
+pub mod auth;
 /// Incident WAL sanitizer CLI (`tf-p2-f12-t11`, zero `tf-chaos` dep per `ARCH-03`).
 pub mod chaos_sanitize;
 /// C19 triple-path emergency kill latch CLI (`trip`, `status`, `rearm`, `tf-p2-f5-t7`).
@@ -21,6 +23,8 @@ pub mod portable;
 pub mod replay;
 /// C22 dynamic universe screener CLI subcommands (`tf-p1-f10-t6`).
 pub mod screener;
+/// C25 OpenBao Secret Vault lifecycle CLI subcommands (`tf-p5-f2-t09`).
+pub mod vault;
 
 use std::path::PathBuf;
 
@@ -89,6 +93,18 @@ pub enum TfCommand {
         /// Chaos subcommand.
         #[command(subcommand)]
         sub: chaos_sanitize::ChaosSubcommand,
+    },
+    /// C27 operator auth emergency recovery subcommands (`tf-p5-f1-t11`).
+    Auth {
+        /// Auth subcommand.
+        #[command(subcommand)]
+        sub: auth::AuthSubcommand,
+    },
+    /// C25 OpenBao secret vault disaster recovery subcommands (`tf-p5-f2-t09`).
+    Vault {
+        /// Vault subcommand.
+        #[command(subcommand)]
+        sub: vault::VaultSubcommand,
     },
 }
 

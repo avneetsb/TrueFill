@@ -57,6 +57,11 @@ fn extract_cookie_value(headers: &HeaderMap, name: &str) -> Option<String> {
 fn is_csrf_exempt_path(path: &str) -> bool {
     !path.starts_with("/api/")
         || path == "/api/v1/auth/login"
+        || path == "/api/v1/auth/setup"
+        || path == "/api/v1/auth/refresh"
+        || path == "/api/v1/auth/recovery-login"
+        || path.starts_with("/api/v1/auth/passkey/login/")
+        || path.starts_with("/api/v1/brokers/oauth/callback/")
         || path.starts_with("/api/v1/webhooks/")
         || path.starts_with("/webhooks/v1/")
         || path.starts_with("/oob-kill/")

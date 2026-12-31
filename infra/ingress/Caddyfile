@@ -1,15 +1,17 @@
-# Dedicated Ingress Proxy (Caddy 2.11.9-alpine, Apache-2.0)
+# Dedicated Ingress Proxy (Caddy 2.11.9-alpine, Apache-2.0) — C27 Zero-Trust Perimeter (ARCH-15)
 :80 {
 	encode gzip zstd
 
 	header {
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ws: wss:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
 		X-Content-Type-Options "nosniff"
 		X-Frame-Options "DENY"
 		Referrer-Policy "strict-origin-when-cross-origin"
+		Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
 		-Server
 	}
 
-	# Priority 1: Zero-rate-limit Out-of-Band Kill Switch route
+	# Priority 1: Zero-rate-limit Out-of-Band Kill Switch route (HMAC/session-lock bypass < 100ms)
 	handle /oob-kill/trip {
 		header Cache-Control "no-store"
 		reverse_proxy truefill-api-gateway:3000 {
@@ -32,23 +34,46 @@
 		}
 	}
 
-	# Priority 2: Server-conflated 150ms WebSocket stream (ADR-UI-01)
-	handle /ws/v1/stream {
-		header Cache-Control "no-store"
-		reverse_proxy truefill-api-gateway:3000 {
-			flush_interval -1
-		}
+	# Minimal explicit public auth/health/callback allowlist (ARCH-15)
+	handle /healthz {
+		reverse_proxy truefill-api-gateway:3000
 	}
 
-	handle /ws/v1/* {
-		header Cache-Control "no-store"
-		reverse_proxy truefill-api-gateway:3000 {
-			flush_interval -1
-		}
+	handle /readyz {
+		reverse_proxy truefill-api-gateway:3000
 	}
 
-	# Priority 3: Core OpenAPI REST, Inbound Webhooks & ML Service
-	handle /api/v1/* {
+	handle /api/v1/auth/bootstrap-state {
+		header Cache-Control "no-store"
+		reverse_proxy truefill-api-gateway:3000
+	}
+
+	handle /api/v1/auth/setup {
+		header Cache-Control "no-store"
+		reverse_proxy truefill-api-gateway:3000
+	}
+
+	handle /api/v1/auth/login {
+		header Cache-Control "no-store"
+		reverse_proxy truefill-api-gateway:3000
+	}
+
+	handle /api/v1/auth/refresh {
+		header Cache-Control "no-store"
+		reverse_proxy truefill-api-gateway:3000
+	}
+
+	handle /api/v1/auth/recovery-login {
+		header Cache-Control "no-store"
+		reverse_proxy truefill-api-gateway:3000
+	}
+
+	handle /api/v1/auth/passkey/* {
+		header Cache-Control "no-store"
+		reverse_proxy truefill-api-gateway:3000
+	}
+
+	handle /api/v1/brokers/oauth/callback/* {
 		header Cache-Control "no-store"
 		reverse_proxy truefill-api-gateway:3000
 	}
@@ -58,30 +83,87 @@
 		reverse_proxy truefill-api-gateway:3000
 	}
 
+	# Priority 2: Server-conflated WebSocket streams (C27 forward_auth gated)
+	handle /ws/v1/* {
+		forward_auth truefill-api-gateway:3000 {
+			uri /api/v1/auth/verify-forward
+			copy_headers X-TrueFill-Operator X-TrueFill-Session-Id
+		}
+		header Cache-Control "no-store"
+		reverse_proxy truefill-api-gateway:3000 {
+			flush_interval -1
+		}
+	}
+
+	# Priority 3: Core OpenAPI REST, ML Service & Studio (ALL C27 forward_auth gated)
+	handle /api/* {
+		forward_auth truefill-api-gateway:3000 {
+			uri /api/v1/auth/verify-forward
+			copy_headers X-TrueFill-Operator X-TrueFill-Session-Id
+		}
+		header Cache-Control "no-store"
+		reverse_proxy truefill-api-gateway:3000
+	}
+
 	handle /ml/* {
+		forward_auth truefill-api-gateway:3000 {
+			uri /api/v1/auth/verify-forward
+			copy_headers X-TrueFill-Operator X-TrueFill-Session-Id
+		}
 		uri strip_prefix /ml
 		reverse_proxy ml-service:3001
 	}
 
 	handle /studio-api/* {
+		forward_auth truefill-api-gateway:3000 {
+			uri /api/v1/auth/verify-forward
+			copy_headers X-TrueFill-Operator X-TrueFill-Session-Id
+		}
 		uri strip_prefix /studio-api
 		reverse_proxy factory-control:3099
 	}
 
 	handle /openapi/studio.json {
+		forward_auth truefill-api-gateway:3000 {
+			uri /api/v1/auth/verify-forward
+			copy_headers X-TrueFill-Operator X-TrueFill-Session-Id
+		}
 		rewrite * /openapi.json
 		reverse_proxy factory-control:3099
 	}
 
+	handle /openapi/ml.json {
+		forward_auth truefill-api-gateway:3000 {
+			uri /api/v1/auth/verify-forward
+			copy_headers X-TrueFill-Operator X-TrueFill-Session-Id
+		}
+		rewrite * /openapi.json
+		reverse_proxy ml-service:3001
+	}
+
+	handle /openapi.json {
+		forward_auth truefill-api-gateway:3000 {
+			uri /api/v1/auth/verify-forward
+			copy_headers X-TrueFill-Operator X-TrueFill-Session-Id
+		}
+		reverse_proxy truefill-api-gateway:3000
+	}
+
 	# FACTORY_ANCHOR:caddy_routes
 
+	# Observability UIs & metrics (ALL C27 forward_auth gated + Grafana auth-proxy header forwarding)
 	handle /grafana* {
+		forward_auth truefill-api-gateway:3000 {
+			uri /api/v1/auth/verify-forward
+			copy_headers X-TrueFill-Operator X-TrueFill-Session-Id
+		}
 		reverse_proxy grafana:3000
 	}
 
 	handle /prometheus/* {
 		forward_auth truefill-api-gateway:3000 {
-			uri /api/v1/auth/me
+			uri /api/v1/auth/verify-forward
+			copy_headers X-TrueFill-Operator X-TrueFill-Session-Id
 		}
 		uri strip_prefix /prometheus
 		reverse_proxy prometheus:9090
@@ -89,42 +171,22 @@
 
 	handle /alerts/* {
 		forward_auth truefill-api-gateway:3000 {
-			uri /api/v1/auth/me
+			uri /api/v1/auth/verify-forward
+			copy_headers X-TrueFill-Operator X-TrueFill-Session-Id
 		}
 		uri strip_prefix /alerts
 		reverse_proxy alertmanager:9093
 	}
 
-	handle /openapi/ml.json {
-		rewrite * /openapi.json
-		reverse_proxy ml-service:3001
-	}
-
-	handle /api/* {
-		header Cache-Control "no-store"
-		reverse_proxy truefill-api-gateway:3000
-	}
-
-	handle /openapi.json {
-		reverse_proxy truefill-api-gateway:3000
-	}
-
-	handle /healthz {
-		reverse_proxy truefill-api-gateway:3000
-	}
-
-	handle /readyz {
-		reverse_proxy truefill-api-gateway:3000
-	}
-
 	handle /metrics {
 		forward_auth truefill-api-gateway:3000 {
-			uri /api/v1/auth/me
+			uri /api/v1/auth/verify-forward
+			copy_headers X-TrueFill-Operator X-TrueFill-Session-Id
 		}
 		reverse_proxy truefill-api-gateway:3000
 	}
 
-	# Priority 4: React 19 PWA static shell (unprivileged nginx:8080)
+	# Priority 4: React 19 PWA static shell (/login, /setup, /locked, /assets/*)
 	handle {
 		reverse_proxy truefill-ui:8080
 	}

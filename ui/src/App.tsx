@@ -53,6 +53,8 @@ import { RiskTop20RulesView } from "@/views/RiskTop20RulesView";
 import { RmsPolicyView } from "@/views/RmsPolicyView";
 import { ScreenerUniverse } from "@/views/ScreenerUniverse";
 import { StrategyLab } from "@/views/StrategyLab";
+import { SecuritySessionsPage } from "@/pages/security/SecuritySessionsPage";
+import { SecretVaultPage } from "@/pages/vault/SecretVaultPage";
 // FACTORY_ANCHOR:ui_imports
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -169,6 +171,8 @@ export function App() {
         else if (ev.key === "7") setActiveTab("journal");
         else if (ev.key === "8") setActiveTab("ml");
         else if (ev.key === "0") setActiveTab("tax");
+        else if (ev.key.toLowerCase() === "k") setActiveTab("security");
+        else if (ev.key.toLowerCase() === "v") setActiveTab("vault");
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -546,6 +550,12 @@ export function App() {
             <TabsTrigger value="local-ai">
               <Brain className="h-4 w-4" /> Local AI Engine
             </TabsTrigger>
+            <TabsTrigger value="security">
+              <Lock className="h-4 w-4" /> Auth &amp; Security
+            </TabsTrigger>
+            <TabsTrigger value="vault">
+              <ShieldAlert className="h-4 w-4" /> Secret Vault
+            </TabsTrigger>
             <TabsTrigger value="api">
               <FileCode2 className="h-4 w-4" /> API &amp; Metrics
             </TabsTrigger>
@@ -778,6 +788,14 @@ export function App() {
 
           <TabsContent value="local-ai">
             <LocalAiEnginePanel onNotify={notify} />
+          </TabsContent>
+
+          <TabsContent value="security">
+            <SecuritySessionsPage />
+          </TabsContent>
+
+          <TabsContent value="vault">
+            <SecretVaultPage />
           </TabsContent>
 
           <TabsContent value="api" className="space-y-6">

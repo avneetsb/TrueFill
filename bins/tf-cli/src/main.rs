@@ -7,9 +7,9 @@ use clap::Parser;
 use tf_cli::{
     ArchiveSubcommand, HostSubcommand, PortableSubcommand, TfCli, TfCommand,
     analytics::execute_analytics_command, archive::run_migrate_off_gdrive,
-    chaos_sanitize::execute_chaos_command, kill::execute_kill_command,
+    auth::execute_auth_command, chaos_sanitize::execute_chaos_command, kill::execute_kill_command,
     portable::run_portable_export, replay::execute_replay_command,
-    screener::execute_screener_command,
+    screener::execute_screener_command, vault::execute_vault_command,
 };
 use tf_lakehouse::host_probe::{compute_host_budget, probe_local_host, write_host_auto_env};
 
@@ -98,6 +98,14 @@ fn main() -> anyhow::Result<()> {
         }
         TfCommand::Chaos { sub } => {
             let out = execute_chaos_command(&sub).map_err(anyhow::Error::msg)?;
+            println!("{}", serde_json::to_string_pretty(&out)?);
+        }
+        TfCommand::Auth { sub } => {
+            let out = execute_auth_command(&sub).map_err(anyhow::Error::msg)?;
+            println!("{}", serde_json::to_string_pretty(&out)?);
+        }
+        TfCommand::Vault { sub } => {
+            let out = execute_vault_command(&sub).map_err(anyhow::Error::msg)?;
             println!("{}", serde_json::to_string_pretty(&out)?);
         }
     }

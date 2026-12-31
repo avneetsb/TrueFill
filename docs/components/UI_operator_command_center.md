@@ -680,3 +680,7 @@ Rendered full-page scrollable references bundled in [`design/paper/screens/`](..
 ### 15.8 · Tablet — Trade Journal & Live Top-20 Conviction Split View
 
 ![15.8 · Tablet — Trade Journal & Live Top-20 Conviction Split View](../design/paper/screens/15-mobile-and-tablet/15-8-tablet-journal-top20-split-view.png)
+
+## Hierarchical 17-View Control Plane Expansion (`00`–`19`, 187 Screens)
+
+The operator command center spans 20 hierarchically ordered pages (`00 · Design System & Components` through `19 · Mobile & Tablet App Shell`) delivering all 17 operator views — adding `01 · Login, Auth & Security` (`g k`), `15 · Broker Hub` (`g b`), `16 · Secret Vault` (`g v`), `17 · Logs & Monitor` (`g l`), and `14.10 · Local AI Engine` — with Okabe-Ito colorblind tokens (`00.5`), Step-Up 6-Digit Phone Code confirmation (`18.5`), and full `390px` Mobile / `768px` Tablet responsive drawers (`19.9`–`19.10`). See [CP_04 187-Screen Paper-to-Backend Parity Matrix](subspecs/CP_04_186_screen_paper_to_backend_parity_matrix.md).

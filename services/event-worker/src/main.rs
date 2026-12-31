@@ -655,6 +655,27 @@ async fn main() -> anyhow::Result<()> {
     job_registry.register(Arc::new(
         jobs::premarket_risk_plan::PremarketRiskPlanJobHandler::default(),
     ));
+    let vault_op_lock = app_secrets::policy_audit::VaultOpLock::default();
+    let vault_usb_dir = std::path::PathBuf::from(&config.storage_local_dir).join("usb_vault");
+    job_registry.register(Arc::new(
+        jobs::vault_backup::VaultBackupJob::new(
+            vault_op_lock,
+            vault_usb_dir,
+            app_secrets::snapshot::SnapshotKdfParams::default(),
+        )
+        .with_p2_alert_hook(Arc::new(|msg| {
+            tracing::warn!(alert = %msg, "C25 vault backup P2 notice");
+        })),
+    ));
+    job_registry.register(Arc::new(
+        jobs::vault_backup::VaultHygieneAuditJob::new(
+            app_secrets::policy_audit::VaultPolicyAuditor::default_truefill(None),
+            app_secrets::catalog::SecretCatalogService::new(&config.owner_api_key, None),
+        )
+        .with_p2_alert_hook(Arc::new(|msg| {
+            tracing::warn!(alert = %msg, "C25 vault hygiene P2 notice");
+        })),
+    ));
     job_registry.register(Arc::new(tf_screener::dag::ScreenerDagJobHandler::daily(
         Arc::clone(&cache),
         Arc::clone(&event_pub),
