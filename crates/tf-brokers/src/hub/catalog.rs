@@ -159,6 +159,17 @@ pub fn find_descriptor(slug: &str) -> Option<BrokerDescriptor> {
         .find(|d| d.slug == norm)
 }
 
+/// Map a broker provider slug to its compile-time static OpenBao KV v2 relative path.
+#[must_use]
+pub fn static_vault_rel_path(slug: &str) -> Option<&'static str> {
+    match slug.trim().to_ascii_lowercase().as_str() {
+        "dhan" => Some("truefill/brokers/dhan"),
+        "zerodha" => Some("truefill/brokers/zerodha"),
+        "fyers" => Some("truefill/brokers/fyers"),
+        _ => None,
+    }
+}
+
 /// Validate submitted credential fields against [`BrokerDescriptor`] regex rules and return
 /// non-secret masked previews (`••••last4`) for non-empty fields.
 ///

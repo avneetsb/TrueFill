@@ -10,7 +10,7 @@ use totp_rs::{Algorithm as TotpAlgo, Builder as TotpBuilder, Secret as TotpSecre
 use uuid::Uuid;
 
 use crate::hub::audit::BrokerAuditLog;
-use crate::hub::catalog::{find_descriptor, validate_and_mask_fields};
+use crate::hub::catalog::{find_descriptor, static_vault_rel_path, validate_and_mask_fields};
 use crate::hub::types::{BrokerExecutionMode, TotpPreviewDto};
 
 /// Error code string returned when `LIVE_ARMED` is blocked on an ephemeral dev Vault (`HTTP 412`).
@@ -63,11 +63,13 @@ impl BrokerVaultOnboarding {
             AppError::Validation(format!("unsupported broker slug '{provider_slug}'"))
         })?;
         let (cleaned, updated_masks) = validate_and_mask_fields(&desc, fields, is_rotation)?;
-        let openbao_path = format!("truefill/brokers/{}", desc.slug);
+        let openbao_path = static_vault_rel_path(&desc.slug).ok_or_else(|| {
+            AppError::Validation(format!("unsupported broker slug '{provider_slug}'"))
+        })?;
 
         let new_ver = self
             .openbao
-            .kv2_write_or_patch(&openbao_path, cleaned, cas_version)
+            .kv2_write_or_patch(openbao_path, cleaned, cas_version)
             .await?;
 
         self.audit.record(
@@ -90,7 +92,7 @@ impl BrokerVaultOnboarding {
         Ok(CredentialSaveOutcome {
             vault_kv_version: new_ver,
             updated_masks,
-            openbao_path,
+            openbao_path: openbao_path.to_string(),
         })
     }
 

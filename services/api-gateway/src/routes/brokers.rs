@@ -148,7 +148,7 @@ impl BrokerAccountRecord {
 pub struct BrokersHubGatewayState {
     auth: AuthGatewayState,
     onboarding: BrokerVaultOnboarding,
-    oauth: BrokerOAuthManager,
+    handshake: BrokerOAuthManager,
     probe: BrokerProbeService,
     audit: BrokerAuditLog,
     accounts: Arc<RwLock<Vec<BrokerAccountRecord>>>,
@@ -197,7 +197,7 @@ impl BrokersHubGatewayState {
     ) -> Self {
         let audit = BrokerAuditLog::default();
         let onboarding = BrokerVaultOnboarding::new(openbao.clone(), audit.clone());
-        let oauth = BrokerOAuthManager::new(
+        let handshake = BrokerOAuthManager::new(
             onboarding.clone(),
             cache,
             events,
@@ -287,7 +287,7 @@ impl BrokersHubGatewayState {
         Self {
             auth,
             onboarding,
-            oauth,
+            handshake,
             probe,
             audit,
             accounts: Arc::new(RwLock::new(seeded)),
@@ -752,7 +752,7 @@ pub async fn c24_delete_credentials(
         }
     } else {
         state
-            .oauth
+            .handshake
             .wipe_credentials(acct_id, &slug, open_pos, sess_id, now)
             .await
     };
@@ -816,7 +816,7 @@ pub async fn c24_oauth_initiate(
         .into_response();
     };
     match state
-        .oauth
+        .handshake
         .initiate_oauth(
             acct_id,
             &slug,
@@ -885,7 +885,7 @@ pub async fn c24_oauth_callback(
         // Still validate single-use state via oauth manager by testing callback when live,
         // or consume in sim mode cleanly
         state
-            .oauth
+            .handshake
             .complete_callback(&slug, &state_nonce, SecretString::new(code_raw), now)
             .await
             .or_else(|e| {
@@ -904,7 +904,7 @@ pub async fn c24_oauth_callback(
             })
     } else {
         state
-            .oauth
+            .handshake
             .complete_callback(&slug, &state_nonce, SecretString::new(code_raw), now)
             .await
     };
@@ -982,7 +982,7 @@ pub async fn c24_oauth_complete_manual(
         )
     } else {
         state
-            .oauth
+            .handshake
             .complete_manual_paste(
                 acct_id,
                 &slug,

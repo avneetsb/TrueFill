@@ -18,7 +18,7 @@ use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
 use crate::hub::audit::BrokerAuditLog;
-use crate::hub::catalog::find_descriptor;
+use crate::hub::catalog::{find_descriptor, static_vault_rel_path};
 use crate::hub::vault_onboarding::BrokerVaultOnboarding;
 
 /// OAuth state TTL in seconds (`300 s`).
@@ -180,7 +180,8 @@ impl BrokerOAuthManager {
 
         let nonce_raw: [u8; 32] = std::array::from_fn(|_| (OsRng.next_u32() & 0xff) as u8);
         let state_nonce = URL_SAFE_NO_PAD.encode(nonce_raw);
-        let state_sha256: [u8; 32] = Sha256::digest(state_nonce.as_bytes()).into();
+        let state_sha256: [u8; 32] =
+            *blake3::keyed_hash(&self.aead_key, state_nonce.as_bytes()).as_bytes();
 
         let verifier_raw: [u8; 32] = std::array::from_fn(|_| (OsRng.next_u32() & 0xff) as u8);
         let code_verifier = URL_SAFE_NO_PAD.encode(verifier_raw);
@@ -291,7 +292,8 @@ impl BrokerOAuthManager {
         code_or_token: SecretString,
         now: DateTime<Utc>,
     ) -> AppResult<OAuthCompletionDto> {
-        let state_sha256: [u8; 32] = Sha256::digest(state_nonce.as_bytes()).into();
+        let state_sha256: [u8; 32] =
+            *blake3::keyed_hash(&self.aead_key, state_nonce.as_bytes()).as_bytes();
         let (account_id, session_id) = {
             let mut guard = self
                 .states
@@ -349,13 +351,15 @@ impl BrokerOAuthManager {
         actor_session_id: Option<Uuid>,
         now: DateTime<Utc>,
     ) -> AppResult<OAuthCompletionDto> {
-        let openbao_path = format!("truefill/brokers/{provider_slug}");
+        let openbao_path = static_vault_rel_path(provider_slug).ok_or_else(|| {
+            AppError::Validation(format!("unsupported broker slug '{provider_slug}'"))
+        })?;
         let mut fields = BTreeMap::new();
         fields.insert("access_token".to_string(), token);
         let kv_version = self
             .onboarding
             .openbao()
-            .kv2_write_or_patch(&openbao_path, fields, None)
+            .kv2_write_or_patch(openbao_path, fields, None)
             .await?;
 
         let expires_at = now + Duration::hours(24);
@@ -413,10 +417,12 @@ impl BrokerOAuthManager {
             )));
         }
 
-        let openbao_path = format!("truefill/brokers/{provider_slug}");
+        let openbao_path = static_vault_rel_path(provider_slug).ok_or_else(|| {
+            AppError::Validation(format!("unsupported broker slug '{provider_slug}'"))
+        })?;
         self.onboarding
             .openbao()
-            .kv2_delete_metadata(&openbao_path)
+            .kv2_delete_metadata(openbao_path)
             .await?;
 
         let ev = BrokerAuthWipedEvent {
