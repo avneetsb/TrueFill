@@ -21,6 +21,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/allocation/top20-queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_top20_queue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analytics/coverage-5yr": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_coverage_5yr"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/analytics/coverage/summary": {
         parameters: {
             query?: never;
@@ -1264,6 +1296,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/rates/governor-audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_governor_audit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/regime/state": {
         parameters: {
             query?: never;
@@ -1361,6 +1409,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/risk/premarket-plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_premarket_risk_plan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/rl/closed-loop/status": {
         parameters: {
             query?: never;
@@ -1441,6 +1505,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/rules/autonomous-ledger": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_autonomous_ledger"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rules/contiguous-windows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_contiguous_windows"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/rules/overrides": {
         parameters: {
             query?: never;
@@ -1481,6 +1577,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["get_rules_upcoming"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/screener/exclusions-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_exclusions_history"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1700,6 +1812,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tax/ais-tis-reconciliation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_ais_tis_reconciliation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tax/fy/{fy_label}/expenses": {
         parameters: {
             query?: never;
@@ -1772,6 +1900,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["get_tax_summary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tax/speculative-breakdown": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_speculative_breakdown"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2037,6 +2181,39 @@ export interface components {
              * @description Count of executed events of this type.
              */
             event_count: number;
+        };
+        /** @description Response payload for `GET /api/v1/tax/ais-tis-reconciliation`. */
+        AisTisReconciliationRespDto: {
+            /** @description Active entity code. */
+            active_entity: string;
+            /** @description Financial year label. */
+            fy_label: string;
+            /** @description True iff zero categories exceed `±₹1.00`. */
+            reconciled_clean: boolean;
+            /** @description Per-category variance breakdown. */
+            rows: components["schemas"]["AisTisVarianceRowDto"][];
+        };
+        /** @description One offline AIS/TIS variance row (`GET /api/v1/tax/ais-tis-reconciliation`). */
+        AisTisVarianceRowDto: {
+            /**
+             * Format: int64
+             * @description Reported AIS/TIS amount in paise.
+             */
+            ais_reported_paise: number;
+            /** @description Reconciled category (`DIVIDENDS`, `STCG_EQUITY`, `LTCG_EQUITY`, `TDS_CREDITS`, `FNO_TURNOVER`). */
+            category: string;
+            /**
+             * Format: int64
+             * @description Signed difference in paise (`> 100` paise highlights variance).
+             */
+            delta_paise: number;
+            /** @description True iff `abs(delta_paise) > 100` (`> ₹1.00`). */
+            exceeds_1_inr: boolean;
+            /**
+             * Format: int64
+             * @description TrueFill booked amount in paise.
+             */
+            truefill_booked_paise: number;
         };
         AlertWebhookAckDto: {
             failed: number;
@@ -2362,6 +2539,33 @@ export interface components {
             /** @description Updated campaign state (`RUNNING_CAMPAIGN` or `PAUSED_OPERATOR`). */
             state: string;
         };
+        /** @description One chronological autonomous rule watcher entry (`GET /api/v1/rules/autonomous-ledger`). */
+        AutonomousRuleLedgerEntryDto: {
+            /** @description Regulatory change category (`LOT_SIZE`, `EXPIRY_SHIFT`, `STT_CTT`, `TRUE_TO_LABEL`, `COEXISTENCE`). */
+            category: string;
+            /** @description SHA-256 hex digest of staged circular diff. */
+            diff_sha256_hex: string;
+            /** @description Effective date (IST). */
+            effective_date_ist: string;
+            /** @description Approval state (`ACTIVE` or `STAGED_REVIEW`). */
+            review_state: string;
+            /** @description Watcher source (`NSE`, `BSE`, `MCX`, `SEBI`, `CBDT`, ...). */
+            source_watcher: string;
+            /** @description Plain-English change summary. */
+            title: string;
+        };
+        /** @description Response payload for `GET /api/v1/rules/autonomous-ledger`. */
+        AutonomousRulesLedgerRespDto: {
+            /** @description Chronological 5-year rule ledger entries. */
+            entries: components["schemas"]["AutonomousRuleLedgerEntryDto"][];
+            /** @description Count of staged diffs awaiting operator 6-digit phone code approval. */
+            staged_review_count: number;
+            /**
+             * Format: int32
+             * @description Total active automated circular watchers (`18`).
+             */
+            total_watchers: number;
+        };
         BlobListDto: {
             keys: string[];
         };
@@ -2391,6 +2595,38 @@ export interface components {
             updated_at: string;
             /** Format: int64 */
             utilized_margin_paise: number;
+        };
+        /** @description Per-broker rate-limit & OTR governor telemetry (`GET /api/v1/rates/governor-audit`). */
+        BrokerRateGovernorDto: {
+            /** @description Broker name (`Dhan`, `Zerodha`, `Fyers`). */
+            broker_name: string;
+            /**
+             * Format: double
+             * @description Current Order-to-Trade Ratio (`<= 35.0`).
+             */
+            current_otr: number;
+            /**
+             * Format: double
+             * @description Current requests per second (`< 10.0`).
+             */
+            current_rps: number;
+            /**
+             * Format: double
+             * @description Hard ceiling requests per second (`10.0`).
+             */
+            max_rps: number;
+            /** @description Mode parity confirmation (`Backtest/ML/Paper/Live`). */
+            modes_enforced: string[];
+            /**
+             * Format: double
+             * @description OTR brake ceiling (`35.0`).
+             */
+            otr_limit: number;
+            /**
+             * Format: int32
+             * @description 80% 3-strike warning counter (`0..=3`).
+             */
+            strike_count_80pct: number;
         };
         /** @description Single L5 orderbook level (`Price(i64)` in `1e-4` INR). */
         ChainDepthLevelDto: {
@@ -2603,6 +2839,19 @@ export interface components {
              */
             unified_mem_cap_pct: number;
         };
+        /** @description One gap-free contiguous historical rule regime (`GET /api/v1/rules/contiguous-windows`). */
+        ContiguousRuleWindowDto: {
+            /** @description Effective end date (IST `YYYY-MM-DD`, `"OPEN"` if current). */
+            end_date_ist: string;
+            /** @description True iff contiguous with zero gap days against adjacent windows. */
+            gap_free: boolean;
+            /** @description Effective start date (IST `YYYY-MM-DD`). */
+            start_date_ist: string;
+            /** @description Key regulatory milestone summary. */
+            summary: string;
+            /** @description Regime identifier. */
+            window_id: string;
+        };
         /** @description Contiguous safe intraday MIS trading window (`m0024` `contiguous_trading_windows`). */
         ContiguousWindowDto: {
             allows_new_mis_entry: boolean;
@@ -2621,6 +2870,40 @@ export interface components {
             /** Format: int32 */
             trading_date_yyyymmdd: number;
             us_dst_active: boolean;
+        };
+        /** @description Response payload for `GET /api/v1/rules/contiguous-windows`. */
+        ContiguousWindowsRespDto: {
+            /** @description Coverage horizon (`2021-01-01` .. present). */
+            horizon_label: string;
+            /**
+             * Format: int32
+             * @description Total gap days detected (`0` required).
+             */
+            total_gap_days: number;
+            /** @description Ordered contiguous rule windows. */
+            windows: components["schemas"]["ContiguousRuleWindowDto"][];
+        };
+        /** @description Response payload for `GET /api/v1/analytics/coverage-5yr`. */
+        Coverage5YrRespDto: {
+            /**
+             * Format: double
+             * @description Total 5-year bootstrap storage footprint in GB (`~29 GB`).
+             */
+            bootstrap_5yr_gb: number;
+            /**
+             * Format: double
+             * @description Estimated live annual storage growth in GB (`~15 GB/yr`).
+             */
+            live_annual_gb: number;
+            /**
+             * Format: double
+             * @description Hard storage cap in GB (`45 GB`).
+             */
+            storage_cap_gb: number;
+            /** @description 4-lane WebSocket segregation health cards. */
+            ws_lanes: components["schemas"]["WsLaneHealthCardDto"][];
+            /** @description Yearly 2021–2026 coverage rows. */
+            years: components["schemas"]["YearlyCoverageRowDto"][];
         };
         /** @description Daily calendar heatmap cell (`0..=10_000` integer bps). */
         CoverageDayCellDto: {
@@ -2947,6 +3230,13 @@ export interface components {
             title: string;
             /** @description Stable problem-type URI (RFC 7807 `type`). */
             type: string;
+        };
+        /** @description Response payload for `GET /api/v1/screener/exclusions-history`. */
+        ExclusionsHistoryRespDto: {
+            /** @description Exclusion audit rows. */
+            items: components["schemas"]["SymbolExclusionRowDto"][];
+            /** @description Total tracked exclusions. */
+            total: number;
         };
         /** @description Redacted execution incident row DTO (`oms_execution_incident_log`). */
         ExecutionIncidentDto: {
@@ -4239,6 +4529,58 @@ export interface components {
             /** @description Truncation flag (`NONE`, `TRUNCATED_AT_EXPIRY`, `PERP_5D_CAP`, `SESSION_CLOSE_CAP`). */
             truncation_flag: string;
         };
+        /** @description Per-broker 08:45 IST pre-market derived risk headroom (`GET /api/v1/risk/premarket-plan`). */
+        PremarketBrokerRiskDto: {
+            /** @description Broker display name (`Dhan`, `Zerodha`, `Fyers`). */
+            broker_name: string;
+            /**
+             * Format: int64
+             * @description Available cash margin in exact integer paise.
+             */
+            cash_paise: number;
+            /**
+             * Format: int32
+             * @description Cash share in basis points (`>= 5200` healthy, `< 5200` crimson warning).
+             */
+            cash_ratio_bps: number;
+            /**
+             * Format: int64
+             * @description Available collateral margin in exact integer paise.
+             */
+            collateral_paise: number;
+            /**
+             * Format: int64
+             * @description Derived daily loss cap in paise.
+             */
+            daily_loss_cap_paise: number;
+            /**
+             * Format: int64
+             * @description Deployable intraday margin cap in paise.
+             */
+            deployable_margin_paise: number;
+            /** @description Derivation state (`DERIVED` or `STALE_FAIL_CLOSED`). */
+            derivation_state: string;
+            /**
+             * Format: int64
+             * @description Remaining daily loss headroom in paise.
+             */
+            remaining_loss_headroom_paise: number;
+        };
+        /** @description Response payload for `GET /api/v1/risk/premarket-plan`. */
+        PremarketPlanRespDto: {
+            /** @description Upcoming mandatory intraday auto-flat times (IST). */
+            auto_flat_cutoffs_ist: string[];
+            /** @description Per-broker derived risk sheets. */
+            brokers: components["schemas"]["PremarketBrokerRiskDto"][];
+            /** @description Plain-English CAS lockout / auto-flat banner message. */
+            cas_banner_message: string;
+            /** @description True iff exchange Call/Closing Auction lockout is currently active. */
+            cas_lockout_active: boolean;
+            /** @description Derivation timestamp (IST `08:45:00`). */
+            derived_at_ist: string;
+            /** @description Trading date (IST `YYYY-MM-DD`). */
+            trading_date_ist: string;
+        };
         /** @description Request payload for `POST /api/v1/system/ai-engine/probe`. */
         ProbeAiEngineReqDto: {
             /** @description Optional loopback/host-gateway base URL override. */
@@ -4297,6 +4639,13 @@ export interface components {
         PutBlobRequest: {
             content_base64: string;
             key: string;
+        };
+        /** @description Response payload for `GET /api/v1/rates/governor-audit`. */
+        RateGovernorAuditRespDto: {
+            /** @description Per-broker governor metrics. */
+            brokers: components["schemas"]["BrokerRateGovernorDto"][];
+            /** @description Global rate-limit status (`HEALTHY` or `THROTTLED`). */
+            status: string;
         };
         /** @description 4-stage pipeline readiness snapshot (`GET /api/v1/analytics/readiness`). */
         ReadinessGatesResponseDto: {
@@ -5219,6 +5568,40 @@ export interface components {
              */
             median_slippage_bps: number;
         };
+        /** @description Response payload for `GET /api/v1/tax/speculative-breakdown`. */
+        SpeculativeBreakdownRespDto: {
+            /** @description Active entity code. */
+            active_entity: string;
+            /** @description Available masked PAN entities (`PRIMARY`, `HUF_FAMILY`, ...). */
+            entities: string[];
+            /** @description Financial year label. */
+            fy_label: string;
+            /**
+             * Format: int64
+             * @description Non-speculative F&O + MCX net P&L in paise.
+             */
+            non_speculative_fno_mcx_net_paise: number;
+            /**
+             * Format: int64
+             * @description Non-speculative ICAI turnover in paise.
+             */
+            non_speculative_icai_turnover_paise: number;
+            /**
+             * Format: int64
+             * @description Speculative ICAI turnover in paise.
+             */
+            speculative_icai_turnover_paise: number;
+            /**
+             * Format: int64
+             * @description Speculative intraday equity net P&L in paise.
+             */
+            speculative_intraday_net_paise: number;
+            /**
+             * Format: int64
+             * @description Total STT/CTT deducted under Section 36(1)(xv) in paise.
+             */
+            stt_deducted_36_1_xv_paise: number;
+        };
         /** @description Response returned after starting a Zero-Overlap Broker Migration (`used(Old) + cap(New) <= C_global`). */
         StartBrokerMigrationAckDto: {
             /**
@@ -5509,6 +5892,17 @@ export interface components {
             live_real_rows: number;
             tier: string;
         };
+        /** @description One symbol exclusion or F&O eligibility history row (`GET /api/v1/screener/exclusions-history`). */
+        SymbolExclusionRowDto: {
+            /** @description Effective timestamp (IST ISO-8601). */
+            effective_at_ist: string;
+            /** @description Reason flag (`PCA`, `T2T`, `ASM`, `GSM`, `FO_BAN`, `AUG_2024_FO_ELIGIBILITY`). */
+            exclusion_flag: string;
+            /** @description Plain-English explanation for why the symbol was excluded or gated. */
+            plain_english_reason: string;
+            /** @description Exchange ticker symbol. */
+            symbol: string;
+        };
         /** @description Response payload for `GET /api/v1/tax/fy/{fy_label}/summary`. */
         TaxFySummaryRespDto: {
             /** @description Count of unresolved blocking reconciliation diffs. */
@@ -5680,6 +6074,46 @@ export interface components {
             /** @description True if forward exit simulation halted at original stop-loss or MIS EOD. */
             stopped_out: boolean;
         };
+        /** @description One ranked candidate in the Top-20 conviction allocator queue (`GET /api/v1/allocation/top20-queue`). */
+        Top20CandidateDto: {
+            /**
+             * Format: int64
+             * @description Allocated margin in exact integer paise.
+             */
+            allocated_margin_paise: number;
+            /** @description Target broker (`Dhan`, `Zerodha`, `Fyers`). */
+            broker_name: string;
+            /**
+             * Format: int32
+             * @description Conviction score (`0..=10_000` bps).
+             */
+            conviction_bps: number;
+            /** @description Plain-English market mood tag. */
+            market_mood: string;
+            /**
+             * Format: int32
+             * @description Decreasing conviction rank (`1..=20`).
+             */
+            rank: number;
+            /** @description Short-margin statutory rule badge (`+2% Expiry ELM`, `0 Calendar Benefit`, `20% EQ Floor`, `MCX Tender Buffer`). */
+            short_margin_badge: string;
+            /** @description Allocation outcome (`ALLOCATED`, `SKIPPED_MARGIN`, `SKIPPED_RULE`). */
+            status: string;
+            /** @description Instrument symbol. */
+            symbol: string;
+        };
+        /** @description Response payload for `GET /api/v1/allocation/top20-queue`. */
+        Top20QueueRespDto: {
+            /**
+             * Format: int32
+             * @description Hard Top-20 ceiling enforced (`RACE-26`).
+             */
+            max_rank_cap: number;
+            /** @description Ranked candidate queue. */
+            queue: components["schemas"]["Top20CandidateDto"][];
+            /** @description Trading date (IST). */
+            trading_date_ist: string;
+        };
         /** @description Single trade action inside replay timeline. */
         TradeActionReplayDto: {
             /** @description Action kind (`ENTRY_FILL`, `ADD_TRANCHE`, `SCALE_OUT`, `FINAL_EXIT_FILL`, etc.). */
@@ -5774,6 +6208,25 @@ export interface components {
             /** Format: int64 */
             timestamp_secs: number;
         };
+        /** @description One 4-lane WebSocket health summary card (`GET /api/v1/analytics/coverage-5yr`). */
+        WsLaneHealthCardDto: {
+            /** @description Active broker owner. */
+            broker_name: string;
+            /**
+             * Format: int64
+             * @description Dropped tick count (`0` target).
+             */
+            dropped_ticks: number;
+            /**
+             * Format: int32
+             * @description Measured failover switchover latency in milliseconds (`< 50 ms`).
+             */
+            failover_latency_ms: number;
+            /** @description Lane name (`EXEC_HOT`, `QUORUM_PEER`, `ARCHIVE_BULK`, `HIST_BACKFILL`). */
+            lane_kind: string;
+            /** @description Current status (`HEALTHY` or `FAILOVER_ACTIVE`). */
+            status: string;
+        };
         /** @description Rolling WS lane health daily metrics (`GET /api/v1/analytics/ws-lane-health`). */
         WsLaneHealthRowDto: {
             broker_name: string;
@@ -5807,6 +6260,26 @@ export interface components {
             total_assigned_symbols: number;
             /** Format: int64 */
             version: number;
+        };
+        /** @description Per-year 5-year coverage & storage breakdown (`GET /api/v1/analytics/coverage-5yr`). */
+        YearlyCoverageRowDto: {
+            /**
+             * Format: double
+             * @description Coverage percentage (`0.0..=100.0`).
+             */
+            coverage_pct: number;
+            /** @description Dominant provenance tier (`COLD_1M_SYNTH`, `HIST_REAL`, `LIVE_REAL`). */
+            provenance_tier: string;
+            /**
+             * Format: int32
+             * @description Disk footprint in megabytes.
+             */
+            storage_mb: number;
+            /**
+             * Format: int32
+             * @description Calendar year (`2021..=2026`).
+             */
+            year: number;
         };
     };
     responses: never;
@@ -5846,6 +6319,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_top20_queue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Decreasing-conviction Top-20 capital allocation queue */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Top20QueueRespDto"];
+                };
+            };
+        };
+    };
+    get_coverage_5yr: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 5-year market data coverage, storage budget & 4-lane WS health */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Coverage5YrRespDto"];
                 };
             };
         };
@@ -8226,6 +8739,26 @@ export interface operations {
             };
         };
     };
+    get_governor_audit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Broker rate-limit and OTR 35:1 headroom telemetry */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RateGovernorAuditRespDto"];
+                };
+            };
+        };
+    };
     get_regime_state: {
         parameters: {
             query?: never;
@@ -8376,6 +8909,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_premarket_risk_plan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 08:45 IST pre-market derived risk sheet & CAS status */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PremarketPlanRespDto"];
                 };
             };
         };
@@ -8537,6 +9090,46 @@ export interface operations {
             };
         };
     };
+    get_autonomous_ledger: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Autonomous 5-year rules ledger & 18 circular watchers */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutonomousRulesLedgerRespDto"];
+                };
+            };
+        };
+    };
+    get_contiguous_windows: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Gap-free 2021-2026 contiguous historical rule windows */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContiguousWindowsRespDto"];
+                };
+            };
+        };
+    };
     create_rule_override: {
         parameters: {
             query?: never;
@@ -8658,6 +9251,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CircularImpactReportDto"][];
+                };
+            };
+        };
+    };
+    get_exclusions_history: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Surveillance exclusions and Aug 2024 F&O eligibility timeline */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExclusionsHistoryRespDto"];
                 };
             };
         };
@@ -9038,6 +9651,26 @@ export interface operations {
             };
         };
     };
+    get_ais_tis_reconciliation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Offline AIS/TIS JSON reconciliation variances (±₹1.00 highlight) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AisTisReconciliationRespDto"];
+                };
+            };
+        };
+    };
     add_tax_expense: {
         parameters: {
             query?: never;
@@ -9210,6 +9843,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TaxFySummaryRespDto"];
+                };
+            };
+        };
+    };
+    get_speculative_breakdown: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Speculative intraday vs Non-Speculative F&O/MCX tax segregation & family PAN list */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpeculativeBreakdownRespDto"];
                 };
             };
         };

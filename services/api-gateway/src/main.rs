@@ -734,6 +734,24 @@ struct AuthStatusDto {
         api_gateway::rl_closed_loop::RlOpeEvaluationsRespDto,
         api_gateway::rl_closed_loop::RlFeedbackDirectiveDto,
         api_gateway::rl_closed_loop::RlFeedbackDirectivesRespDto,
+        api_gateway::permutations::PremarketBrokerRiskDto,
+        api_gateway::permutations::PremarketPlanRespDto,
+        api_gateway::permutations::Top20CandidateDto,
+        api_gateway::permutations::Top20QueueRespDto,
+        api_gateway::permutations::ContiguousRuleWindowDto,
+        api_gateway::permutations::ContiguousWindowsRespDto,
+        api_gateway::permutations::BrokerRateGovernorDto,
+        api_gateway::permutations::RateGovernorAuditRespDto,
+        api_gateway::permutations::AutonomousRuleLedgerEntryDto,
+        api_gateway::permutations::AutonomousRulesLedgerRespDto,
+        api_gateway::permutations::YearlyCoverageRowDto,
+        api_gateway::permutations::WsLaneHealthCardDto,
+        api_gateway::permutations::Coverage5YrRespDto,
+        api_gateway::permutations::SymbolExclusionRowDto,
+        api_gateway::permutations::ExclusionsHistoryRespDto,
+        api_gateway::permutations::SpeculativeBreakdownRespDto,
+        api_gateway::permutations::AisTisVarianceRowDto,
+        api_gateway::permutations::AisTisReconciliationRespDto,
         // FACTORY_ANCHOR:gateway_openapi_schemas
     ))
 )]
@@ -782,6 +800,7 @@ fn api_router() -> OpenApiRouter<AppState> {
         .merge(api_gateway::ml::router())
         .merge(api_gateway::tax::router())
         .merge(api_gateway::rl_closed_loop::router())
+        .merge(api_gateway::permutations::router())
     // FACTORY_ANCHOR:gateway_routes
 }
 
