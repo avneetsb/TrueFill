@@ -103,7 +103,21 @@ pub(crate) struct AppState {
     pub(crate) ml: api_gateway::ml::MlGatewayState,
     pub(crate) tax: api_gateway::tax::TaxGatewayState,
     pub(crate) rl_closed_loop: api_gateway::rl_closed_loop::RlClosedLoopGatewayState,
+    pub(crate) c27_auth: api_gateway::auth::AuthGatewayState,
+    pub(crate) c25_vault: api_gateway::vault::VaultGatewayState,
     metrics: PrometheusHandle,
+}
+
+impl axum::extract::FromRef<AppState> for api_gateway::auth::AuthGatewayState {
+    fn from_ref(input: &AppState) -> Self {
+        input.c27_auth.clone()
+    }
+}
+
+impl axum::extract::FromRef<AppState> for api_gateway::vault::VaultGatewayState {
+    fn from_ref(input: &AppState) -> Self {
+        input.c25_vault.clone()
+    }
 }
 
 impl axum::extract::FromRef<AppState> for api_gateway::tax::TaxGatewayState {
@@ -752,6 +766,23 @@ struct AuthStatusDto {
         api_gateway::permutations::SpeculativeBreakdownRespDto,
         api_gateway::permutations::AisTisVarianceRowDto,
         api_gateway::permutations::AisTisReconciliationRespDto,
+        api_gateway::auth::BootstrapStateResponse,
+        api_gateway::auth::OwnerSetupRequest,
+        api_gateway::auth::OwnerSetupResponse,
+        api_gateway::auth::C27LoginRequest,
+        api_gateway::auth::RecoveryLoginRequest,
+        api_gateway::auth::UnlockSessionRequest,
+        api_gateway::auth::ChangePasswordRequest,
+        api_gateway::auth::CreateApiKeyRequest,
+        api_gateway::auth::CreateApiKeyResponse,
+        api_gateway::vault::VaultInitializeResponse,
+        api_gateway::vault::VaultUnsealRequest,
+        api_gateway::vault::VaultUnsealUsbRequest,
+        api_gateway::vault::VaultSealRequest,
+        api_gateway::vault::PutSecretRequest,
+        api_gateway::vault::RollbackSecretRequest,
+        api_gateway::vault::CreateSnapshotRequest,
+        api_gateway::vault::VerifySnapshotRequest,
         // FACTORY_ANCHOR:gateway_openapi_schemas
     ))
 )]
@@ -801,6 +832,8 @@ fn api_router() -> OpenApiRouter<AppState> {
         .merge(api_gateway::tax::router())
         .merge(api_gateway::rl_closed_loop::router())
         .merge(api_gateway::permutations::router())
+        .merge(api_gateway::auth::router_main_supplement())
+        .merge(api_gateway::vault::router())
     // FACTORY_ANCHOR:gateway_routes
 }
 
@@ -812,6 +845,11 @@ fn build_app(state: AppState, auth_mw_state: AuthMiddlewareState) -> Router {
     api.info.title = format!("{project_name} — {service_name}");
 
     let openapi_json = Arc::new(api);
+    let zt_bridge_state = api_gateway::zero_trust::ZeroTrustMiddlewareState {
+        auth: state.c27_auth.clone(),
+        config: Arc::clone(&state.config),
+        strict_session_only: false,
+    };
     let app: Router = router
         .route("/healthz", get(healthz))
         .route("/readyz", get(readyz))
@@ -842,6 +880,10 @@ fn build_app(state: AppState, auth_mw_state: AuthMiddlewareState) -> Router {
         .layer(axum_middleware::from_fn_with_state(
             auth_mw_state,
             require_auth_with_revocation,
+        ))
+        .layer(axum_middleware::from_fn_with_state(
+            zt_bridge_state,
+            api_gateway::zero_trust::zero_trust_bridge_middleware,
         ))
         .with_state(state);
     app_http::observe_router_with_timeout(app, service_name, timeout)
@@ -974,6 +1016,12 @@ async fn main() -> anyhow::Result<()> {
         Arc::clone(&audit),
         Arc::clone(&events),
     );
+    let c27_auth_state = api_gateway::auth::AuthGatewayState::new(&config, Arc::clone(&cache));
+    let c25_vault_state = api_gateway::vault::VaultGatewayState::new(
+        &config,
+        c27_auth_state.clone(),
+        std::env::temp_dir().join("truefill_vault_snapshots"),
+    );
     let state = AppState {
         config: Arc::clone(&config),
         auth: concrete_auth,
@@ -1014,6 +1062,8 @@ async fn main() -> anyhow::Result<()> {
         ml: ml_state,
         tax: tax_state,
         rl_closed_loop: rl_closed_loop_state,
+        c27_auth: c27_auth_state,
+        c25_vault: c25_vault_state,
         metrics: _log_guard.metrics.clone(),
     };
 
@@ -2122,6 +2172,12 @@ mod tests {
             Arc::clone(&audit_dyn),
             Arc::clone(&events),
         );
+        let c27_auth_state = api_gateway::auth::AuthGatewayState::new(&cfg, Arc::clone(&cache));
+        let c25_vault_state = api_gateway::vault::VaultGatewayState::new(
+            &cfg,
+            c27_auth_state.clone(),
+            std::env::temp_dir().join(format!("tf_main_test_snaps_{}", Uuid::now_v7())),
+        );
         let state = AppState {
             config: Arc::clone(&cfg),
             auth: concrete_auth,
@@ -2162,6 +2218,8 @@ mod tests {
             ml: ml_state,
             tax: tax_state,
             rl_closed_loop: rl_closed_loop_state,
+            c27_auth: c27_auth_state,
+            c25_vault: c25_vault_state,
             metrics: recorder.handle(),
         };
         TestCtx {

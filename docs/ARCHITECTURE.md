@@ -423,7 +423,7 @@ Rendered from the bundled [Paper UI Design Book](design/paper/README.md) (`102` 
 - **Zero Plaintext Secrets:** OpenBao KV v2 (`secret/truefill/...`) + compile-time `SecretString` / `RedactedText` scrubbers (`C01`, `C12`).
 - **Triple-Wall Isolation:** `PAPER` mode and [C17 AutoFactory](components/C17_autonomous_alpha_loop.md) are isolated from live execution by `ARCH-04` Cargo bans, PostgreSQL `tf_autofactory_role` `REVOKE`, OpenBao policy denial, and NATS ACLs.
 - **SEBI Retail Algo Readiness:** Static whitelisted egress IP via `truefill-egress` (Envoy 1.40), per-broker OPS buckets (`20%` emergency reserve), `AlgoID` + 18-char `broker_tag`, pre-trade STP, 50:50 collateral checks, and immutable `app-audit` logs.
-- **Hardened Solo Access:** Private Tailscale HTTPS (`compose.prod.yaml --profile tailnet`), CSRF protection, and RFC 6238 TOTP confirmation on all risk-increasing mutations.
+- **Hardened Solo Access:** Private Tailscale HTTPS (`compose.prod.yaml --profile tailnet`), CSRF protection, RFC 6238 TOTP confirmation on all risk-increasing mutations, and Phase 5 Control Plane (`C24`–`C27`, `RACE-27..32`, `ARCH-15` zero-trust Caddy `forward_auth` + gateway deny-by-default perimeter). See [C24–C27 Harmonized Pack](components/C24_C27_harmonized_architecture_storage_and_ecosystem_pack.md).
 
 ---
 

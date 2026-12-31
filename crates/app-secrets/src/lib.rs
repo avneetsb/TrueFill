@@ -1,5 +1,14 @@
 //! Dedicated OpenBao (Vault-API OSS, MPL-2.0) secret manager client with TTL caching.
 
+/// C25 OpenBao lifecycle, KV v2 write/patch/rollback, and Raft snapshot HTTP client (`tf-p5-f2-t03`).
+pub mod admin_client;
+/// C25 5-domain write-only secret catalog, masking, fingerprinting & connectivity checks (`tf-p5-f2-t04`).
+pub mod catalog;
+/// C25 live OpenBao ACL policy auditor (`ARCH-04`) and `RACE-28` operation mutex (`tf-p5-f2-t05`).
+pub mod policy_audit;
+/// C25 encrypted USB Raft snapshot codec (`TFVS01`, `zstd(9) + Argon2id + XChaCha20-Poly1305`, `RACE-32`) (`tf-p5-f2-t06`).
+pub mod snapshot;
+
 use app_config::AppConfig;
 use app_core::{AppError, AppResult, SecretString};
 use app_pools::HttpClientPool;

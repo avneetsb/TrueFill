@@ -77,3 +77,7 @@ Defined in `infra/observability/prometheus/alerts.yml`:
 - `ProvisionalDemoHeartbeat` (informational pipeline verification)
 
 Optional personal push alerts (ntfy or HMAC-signed webhook) are provided by `crates/app-notify`. For zero-SPOF delivery even when `api-gateway` is down, set `ALERTMANAGER_FALLBACK_WEBHOOK_URL` in `.env` so Alertmanager sends directly via Envoy (`EGRESS_PROXY_URL`).
+
+## Phase 5 Bounded Observability Control Plane (`C26`, `<= 1.28 GB`)
+
+TrueFill enforces a permanent `<= 1.28 GB` (`1,374,389,534 B`) combined monitoring cap (`Prometheus <= 512 MB / 14d`, `NATS TF_LOGS <= 256 MiB / 7d`, `Zstd-19 rolling archive <= 256 MiB / 14d`, `Tempo <= 168h`) with non-blocking `ScrubbedNatsLogLayer` (`RACE-29`), allowlisted `PromQueryId` range queries + Valkey fallback when `--profile obs` is stopped, and dual-scrubbed diagnostic bundles. See [C26 Unified Observability, Live Logs & System Monitor](components/C26_unified_observability_logs_and_monitoring.md).

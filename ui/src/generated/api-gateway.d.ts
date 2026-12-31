@@ -245,6 +245,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/api-keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** `GET /api/v1/auth/api-keys` */
+        get: operations["c27_list_api_keys"];
+        put?: never;
+        /** `POST /api/v1/auth/api-keys` (`X-TOTP-Code`) */
+        post: operations["c27_create_api_key"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/api-keys/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** `DELETE /api/v1/auth/api-keys/{id}` (`X-TOTP-Code`) */
+        delete: operations["c27_revoke_api_key"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/bootstrap-state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** `GET /api/v1/auth/bootstrap-state` (public) */
+        get: operations["c27_bootstrap_state"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/lock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** `POST /api/v1/auth/lock` */
+        post: operations["c27_lock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/login": {
         parameters: {
             query?: never;
@@ -285,6 +354,278 @@ export interface paths {
             cookie?: never;
         };
         get: operations["me"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/passkey/login/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** `POST /api/v1/auth/passkey/login/finish` */
+        post: operations["c27_passkey_login_finish"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/passkey/login/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** `POST /api/v1/auth/passkey/login/start` */
+        post: operations["c27_passkey_login_start"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/passkey/register/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** `POST /api/v1/auth/passkey/register/finish` (`X-TOTP-Code`) */
+        post: operations["c27_passkey_register_finish"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/passkey/register/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** `POST /api/v1/auth/passkey/register/start` (`X-TOTP-Code`) */
+        post: operations["c27_passkey_register_start"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** `POST /api/v1/auth/password` (`X-TOTP-Code`) */
+        post: operations["c27_change_password"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/recovery-codes/regenerate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** `POST /api/v1/auth/recovery-codes/regenerate` (`X-TOTP-Code`, one-time reveal for `01.6`) */
+        post: operations["c27_regenerate_recovery_codes"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/recovery-login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** `POST /api/v1/auth/recovery-login` (single-use recovery code login) */
+        post: operations["c27_recovery_login"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** `POST /api/v1/auth/refresh` (`RACE-30` 5s grace vs family revocation) */
+        post: operations["c27_refresh"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/security-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** `GET /api/v1/auth/security-events` (supports `?format=csv|json` for `01.7`) */
+        get: operations["c27_security_events"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** `GET /api/v1/auth/sessions` */
+        get: operations["c27_list_sessions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/sessions/revoke-others": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** `POST /api/v1/auth/sessions/revoke-others` */
+        post: operations["c27_revoke_other_sessions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/sessions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** `DELETE /api/v1/auth/sessions/{id}` */
+        delete: operations["c27_revoke_session"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/sessions/{id}/lock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** `POST /api/v1/auth/sessions/{id}/lock` (remote-lock another device for `01.7`) */
+        post: operations["c27_remote_lock_session"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** `POST /api/v1/auth/setup` (public once; `403` once singleton owner exists, `RACE-31`) */
+        post: operations["c27_setup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/unlock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** `POST /api/v1/auth/unlock` */
+        post: operations["c27_unlock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/verify-forward": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** `GET /api/v1/auth/verify-forward` (Caddy `forward_auth` internal verification returning `200`/`401` + `X-TrueFill-Operator`) */
+        get: operations["c27_verify_forward"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1124,6 +1465,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/monitor/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** `GET /api/v1/monitor/health` (read-only health probe gated by C27 / `read:metrics` API key) */
+        get: operations["c27_monitor_health_probe"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/oms/execution-protection": {
         parameters: {
             query?: never;
@@ -1256,6 +1614,23 @@ export interface paths {
         };
         /** Handle `GET /api/v1/policies/runtime-state` returning live intraday/weekly/monthly counters. */
         get: operations["get_policy_runtime_state"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portfolio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** `GET /api/v1/portfolio` (read-only portfolio probe gated by C27 zero-trust + idle-lock `423`) */
+        get: operations["c27_portfolio_summary_probe"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1956,6 +2331,279 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/vault/audit-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** `GET /api/v1/vault/audit-events` */
+        get: operations["vault_audit_events"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vault/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** `GET /api/v1/vault/health` */
+        get: operations["vault_health"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vault/initialize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** `POST /api/v1/vault/initialize` (`Cache-Control: no-store`, `X-TOTP-Code`, `RACE-28`) */
+        post: operations["vault_initialize"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vault/policies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** `GET /api/v1/vault/policies` */
+        get: operations["vault_list_policies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vault/policies/repair": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** `POST /api/v1/vault/policies/repair` (`X-TOTP-Code` ACL drift repair for `16.6`) */
+        post: operations["vault_repair_policies"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vault/seal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** `POST /api/v1/vault/seal` (`X-TOTP-Code`, fail-closed `409 OPEN_POSITIONS_EXIST`) */
+        post: operations["vault_seal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vault/secrets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** `GET /api/v1/vault/secrets` */
+        get: operations["vault_list_secrets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vault/secrets/test-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** `POST /api/v1/vault/secrets/test-all` (`16.6` bulk health sweep) */
+        post: operations["vault_test_all_secrets"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vault/secrets/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** `PUT /api/v1/vault/secrets/{id}` (`X-TOTP-Code`) */
+        put: operations["vault_put_secret"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vault/secrets/{id}/rollback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** `POST /api/v1/vault/secrets/{id}/rollback` (`X-TOTP-Code`) */
+        post: operations["vault_rollback_secret"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vault/secrets/{id}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** `POST /api/v1/vault/secrets/{id}/test` */
+        post: operations["vault_test_secret"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vault/secrets/{id}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** `GET /api/v1/vault/secrets/{id}/versions` */
+        get: operations["vault_secret_versions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vault/snapshots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** `GET /api/v1/vault/snapshots` */
+        get: operations["vault_list_snapshots"];
+        put?: never;
+        /** `POST /api/v1/vault/snapshots` (`X-TOTP-Code`, `RACE-28`) */
+        post: operations["vault_create_snapshot"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vault/snapshots/{id}/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** `POST /api/v1/vault/snapshots/{id}/verify` */
+        post: operations["vault_verify_snapshot"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vault/unseal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** `POST /api/v1/vault/unseal` */
+        post: operations["vault_unseal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vault/unseal-usb": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** `POST /api/v1/vault/unseal-usb` */
+        post: operations["vault_unseal_usb"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/webhooks/oms/{source_id}": {
         parameters: {
             query?: never;
@@ -2071,6 +2719,40 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["receive_telegram_webhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ws/v1/auth/session-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** `GET /ws/v1/auth/session-events` */
+        get: operations["c27_session_events_ws"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ws/v1/vault/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** `GET /ws/v1/vault/status` (live status frame / handshake metadata for `16 · Secret Vault`) */
+        get: operations["vault_status_ws"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2574,6 +3256,15 @@ export interface components {
             key: string;
             size_bytes: number;
         };
+        /** @description `GET /api/v1/auth/bootstrap-state` response. */
+        BootstrapStateResponse: {
+            /** @description Whether the singleton owner account has completed `/setup`. */
+            setup_required: boolean;
+            /** @description True if OpenBao is currently sealed (`ADR-C27-02` login still succeeds!). */
+            vault_sealed: boolean;
+            /** @description Relying Party ID for optional Touch ID / WebAuthn passkeys. */
+            webauthn_rp_id: string;
+        };
         /** @description Live broker connectivity and cash/collateral snapshot (`i64` exact paise, zero secrets). */
         BrokerHealthDto: {
             /** Format: int32 */
@@ -2628,6 +3319,17 @@ export interface components {
              */
             strike_count_80pct: number;
         };
+        /** @description `POST /api/v1/auth/login` request. */
+        C27LoginRequest: {
+            /** @description Friendly device label. */
+            device_label?: string;
+            /** @description Owner password. */
+            password: string;
+            /** @description Optional 6-digit TOTP code (validated when provided or enrolled). */
+            totp_code?: string | null;
+            /** @description Owner username. */
+            username: string;
+        };
         /** @description Single L5 orderbook level (`Price(i64)` in `1e-4` INR). */
         ChainDepthLevelDto: {
             /** Format: int32 */
@@ -2636,6 +3338,13 @@ export interface components {
             price_1e4: number;
             /** Format: int32 */
             qty: number;
+        };
+        /** @description `POST /api/v1/auth/password` request (`X-TOTP-Code`). */
+        ChangePasswordRequest: {
+            /** @description Current password. */
+            current_password: string;
+            /** @description New strong password (`>= 12` chars). */
+            new_password: string;
         };
         /** @description Read-only CI chaos scorecard summary matching `m0020` `chaos_scorecards`. */
         ChaosScorecardRowDto: {
@@ -2931,6 +3640,34 @@ export interface components {
             /** Format: int32 */
             window_days: number;
         };
+        /** @description `POST /api/v1/auth/api-keys` request (`X-TOTP-Code`). */
+        CreateApiKeyRequest: {
+            /**
+             * Format: int32
+             * @description Optional lifetime in days.
+             */
+            expires_in_days?: number | null;
+            /** @description Key display label. */
+            label: string;
+            /** @description Strict read-only scope strings (`read:overview`, `read:logs`, `read:metrics`, `read:portfolio`, `read:tax`). */
+            scopes: string[];
+        };
+        /** @description `POST /api/v1/auth/api-keys` response (plaintext token shown ONCE). */
+        CreateApiKeyResponse: {
+            /**
+             * Format: uuid
+             * @description Key UUID.
+             */
+            key_id: string;
+            /** @description Short non-secret prefix. */
+            key_prefix: string;
+            /** @description Friendly label. */
+            label: string;
+            /** @description One-time plaintext `tf_ak_*` token (`Cache-Control: no-store`). */
+            plaintext_token: string;
+            /** @description Read-only scopes. */
+            scopes: string[];
+        };
         /** @description Request payload for `POST /api/v1/discovery/campaigns`. */
         CreateDiscoveryCampaignReqDto: {
             /** @description Whether optional local `$0` Ollama co-pilot is requested when host RAM `>= 64 GiB`. */
@@ -3028,6 +3765,13 @@ export interface components {
             format: string;
             /** @description Optional mode filter (`ALL`, `LIVE`, `PAPER`, `SHADOW`). */
             mode_filter?: string;
+        };
+        /** @description Create encrypted USB Raft snapshot request. */
+        CreateSnapshotRequest: {
+            /** @description Passphrase used strictly in RAM for Argon2id + XChaCha20-Poly1305. */
+            passphrase: string;
+            /** @description Storage target (`usb_vault` or `local_staging`). */
+            storage_target?: string;
         };
         /** @description Response payload for `GET /api/v1/ledger/decisions/{decision_id}/replay`. */
         DecisionReplayDto: {
@@ -4234,6 +4978,34 @@ export interface components {
             /** @description Guard state (`NORMAL`, `WARN_P2`, `HALTED`). */
             status: string;
         };
+        /** @description `POST /api/v1/auth/setup` request (`RACE-31` single-owner setup). */
+        OwnerSetupRequest: {
+            /**
+             * Format: int32
+             * @description Optional idle lock duration in minutes (`1..=240`, default `15`).
+             */
+            idle_lock_minutes?: number;
+            /** @description Owner master password (`>= 12` chars, upper, lower, digit). */
+            password: string;
+            /** @description Owner username (`3..=64` chars). */
+            username: string;
+        };
+        /** @description `POST /api/v1/auth/setup` response (one-time TOTP URI + 10 recovery codes, `Cache-Control: no-store`). */
+        OwnerSetupResponse: {
+            /**
+             * Format: uuid
+             * @description Singleton operator UUID.
+             */
+            operator_id: string;
+            /** @description Ten one-time recovery codes (`ABCD-EFGH-JKLM`) shown ONCE. */
+            recovery_codes: string[];
+            /** @description One-time Base32 TOTP secret for authenticator app enrollment. */
+            totp_base32: string;
+            /** @description One-time `otpauth://` QR provisioning URI. */
+            totp_otpauth_uri: string;
+            /** @description Owner username. */
+            username: string;
+        };
         /** @description Request payload for `PATCH /api/v1/journal/trades/{decision_id}/tags`. */
         PatchJournalTradeTagsReqDto: {
             /** @description Mistake tags (`["CHAGED_ENTRY"]`). */
@@ -4640,6 +5412,13 @@ export interface components {
             content_base64: string;
             key: string;
         };
+        /** @description Write-only secret update payload. */
+        PutSecretRequest: {
+            /** @description Key-value map of secret fields (blank fields are skipped cleanly during partial rotation). */
+            fields: {
+                [key: string]: string;
+            };
+        };
         /** @description Response payload for `GET /api/v1/rates/governor-audit`. */
         RateGovernorAuditRespDto: {
             /** @description Per-broker governor metrics. */
@@ -4762,6 +5541,15 @@ export interface components {
             severity: string;
             status: string;
             symbol: string;
+        };
+        /** @description `POST /api/v1/auth/recovery-login` request. */
+        RecoveryLoginRequest: {
+            /** @description Owner password. */
+            password: string;
+            /** @description Single-use recovery code (`ABCD-EFGH-JKLM`). */
+            recovery_code: string;
+            /** @description Owner username. */
+            username: string;
         };
         /** @description Regime affinity heatmap cell exposed on `GET /api/v1/regime/state`. */
         RegimeAffinityCellDto: {
@@ -5221,6 +6009,14 @@ export interface components {
              * @description Newly active rollback target policy UUID.
              */
             to_policy_id: string;
+        };
+        /** @description Rollback request payload. */
+        RollbackSecretRequest: {
+            /**
+             * Format: int32
+             * @description Target KV v2 version to restore.
+             */
+            target_version: number;
         };
         /** @description Response returned after atomically applying a C10 rule override and hot-reloading the snapshot. */
         RuleOverrideAckDto: {
@@ -6168,6 +6964,11 @@ export interface components {
             restored_at?: string | null;
             snapshot: unknown;
         };
+        /** @description `POST /api/v1/auth/unlock` request. */
+        UnlockSessionRequest: {
+            /** @description Owner password (or 6-digit TOTP code). */
+            password: string;
+        };
         /** @description Request payload for `PUT /api/v1/system/ai-engine`. */
         UpdateAiEngineReqDto: {
             /** @description Loopback/host-gateway base URL (ignored when `preset == "disabled"`). */
@@ -6197,6 +6998,42 @@ export interface components {
              * @description Prohibited statutory charge override — rejected with HTTP `403` (`EC-C08-16`).
              */
             statutory_charges_paise?: number | null;
+        };
+        /** @description One-time Recovery Kit response (`Cache-Control: no-store`). */
+        VaultInitializeResponse: {
+            /** @description Whether initialization succeeded. */
+            initialized: boolean;
+            /** @description One-time root token (never persisted). */
+            root_token: string;
+            /** @description Three one-time Shamir shares (never persisted). */
+            shares: string[];
+            /**
+             * Format: int32
+             * @description Shamir threshold (`2`).
+             */
+            threshold: number;
+        };
+        /** @description Seal request payload. */
+        VaultSealRequest: {
+            /** @description Override open-position seal block ONLY after C19 Emergency Stop has been tripped. */
+            force_after_emergency_stop?: boolean;
+        };
+        /** @description Unseal share submission payload. */
+        VaultUnsealRequest: {
+            /** @description One Shamir unseal share. */
+            share: string;
+        };
+        /** @description USB encrypted keyfile unseal payload. */
+        VaultUnsealUsbRequest: {
+            /** @description Base64-encoded encrypted `TFVS01` keyfile bytes. */
+            keyfile_b64: string;
+            /** @description Passphrase used strictly in RAM to decrypt the keyfile. */
+            passphrase: string;
+        };
+        /** @description Verify snapshot request. */
+        VerifySnapshotRequest: {
+            /** @description Passphrase to authenticate AEAD + BLAKE3 without writing plaintext to disk. */
+            passphrase: string;
         };
         WebhookVerifyDto: {
             detail: string;
@@ -6637,6 +7474,107 @@ export interface operations {
             };
         };
     };
+    c27_list_api_keys: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read-only scoped API key metadata */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    c27_create_api_key: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateApiKeyRequest"];
+            };
+        };
+        responses: {
+            /** @description One-time read-only API key created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreateApiKeyResponse"];
+                };
+            };
+        };
+    };
+    c27_revoke_api_key: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description API key UUID */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description API key revoked */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    c27_bootstrap_state: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description First-run setup & sealed-vault status */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BootstrapStateResponse"];
+                };
+            };
+        };
+    };
+    c27_lock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current session idle-locked (Emergency Stop stays active) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     login: {
         parameters: {
             query?: never;
@@ -6714,6 +7652,347 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AuthStatusDto"];
                 };
+            };
+        };
+    };
+    c27_passkey_login_finish: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": unknown;
+            };
+        };
+        responses: {
+            /** @description Passkey authenticated session issued */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    c27_passkey_login_start: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 120s single-use WebAuthn authentication challenge */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    c27_passkey_register_finish: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": unknown;
+            };
+        };
+        responses: {
+            /** @description Passkey registered */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    c27_passkey_register_start: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 120s single-use passkey registration challenge */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    c27_change_password: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangePasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description Password rotated via Argon2id */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    c27_regenerate_recovery_codes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ten fresh one-time recovery codes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    c27_recovery_login: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecoveryLoginRequest"];
+            };
+        };
+        responses: {
+            /** @description Authenticated with single-use recovery code */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    c27_refresh: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Rotated dual-cookie session */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refresh invalid or reuse family revoked */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    c27_security_events: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Redacted append-only security event audit log */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    c27_list_sessions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Active operator sessions across devices */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    c27_revoke_other_sessions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Revoked all other device sessions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    c27_revoke_session: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Session UUID to revoke */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Session revoked */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    c27_remote_lock_session: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Session UUID to remote-lock */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Remote session locked */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    c27_setup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OwnerSetupRequest"];
+            };
+        };
+        responses: {
+            /** @description Singleton owner account enrolled */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnerSetupResponse"];
+                };
+            };
+            /** @description Owner already exists (RACE-31 singleton) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    c27_unlock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UnlockSessionRequest"];
+            };
+        };
+        responses: {
+            /** @description Session unlocked */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    c27_verify_forward: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Valid operator session or scoped read key for Caddy forward_auth */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -8389,6 +9668,24 @@ export interface operations {
             };
         };
     };
+    c27_monitor_health_probe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read-only platform service health matrix */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     get_execution_protection: {
         parameters: {
             query?: never;
@@ -8672,6 +9969,24 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PolicyRuntimeStateDto"];
                 };
+            };
+        };
+    };
+    c27_portfolio_summary_probe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read-only portfolio overview */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -9922,6 +11237,392 @@ export interface operations {
             };
         };
     };
+    vault_audit_events: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Redacted Vault lifecycle audit log */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    vault_health: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current OpenBao seal state and storage mode */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    vault_initialize: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One-time Shamir Recovery Kit */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VaultInitializeResponse"];
+                };
+            };
+            /** @description Step-up TOTP required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Already initialized or RACE-28 operation in progress */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    vault_list_policies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Live OpenBao ACL policy audit report (ARCH-04) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    vault_repair_policies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Repaired OpenBao ACL policies to canonical HCL */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    vault_seal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VaultSealRequest"];
+            };
+        };
+        responses: {
+            /** @description Vault sealed cleanly */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Step-up TOTP required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description OPEN_POSITIONS_EXIST or RACE-28 operation in progress */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    vault_list_secrets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 5-domain write-only secret inventory (masked only) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    vault_test_all_secrets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bulk 5-domain read-only secret test results */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    vault_put_secret: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Secret catalog identifier */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PutSecretRequest"];
+            };
+        };
+        responses: {
+            /** @description Masked catalog item updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Step-up TOTP required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    vault_rollback_secret: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Secret catalog identifier */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RollbackSecretRequest"];
+            };
+        };
+        responses: {
+            /** @description Rolled back KV v2 secret version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    vault_test_secret: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Secret catalog identifier */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read-only secret connectivity check result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    vault_secret_versions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Secret catalog identifier */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description KV v2 version metadata list (zero values) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    vault_list_snapshots: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Encrypted USB Raft snapshot history */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    vault_create_snapshot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateSnapshotRequest"];
+            };
+        };
+        responses: {
+            /** @description Encrypted TFVS01 Raft snapshot created and verified */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    vault_verify_snapshot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Snapshot UUID */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VerifySnapshotRequest"];
+            };
+        };
+        responses: {
+            /** @description Snapshot BLAKE3 and AEAD tag verified */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    vault_unseal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VaultUnsealRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated unseal progress */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    vault_unseal_usb: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VaultUnsealUsbRequest"];
+            };
+        };
+        responses: {
+            /** @description Unsealed via encrypted USB keyfile in RAM */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     receive_oms_webhook: {
         parameters: {
             query?: never;
@@ -10129,6 +11830,42 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["TelegramWebhookReplyDto"];
                 };
+            };
+        };
+    };
+    c27_session_events_ws: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authenticated session-events stream status */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    vault_status_ws: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current Vault status event payload */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
