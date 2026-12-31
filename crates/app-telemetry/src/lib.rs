@@ -38,10 +38,23 @@ pub struct LogPoolGuard {
 
 impl Drop for LogPoolGuard {
     fn drop(&mut self) {
-        if let Some(provider) = self.tracer_provider.take()
-            && let Err(err) = provider.shutdown()
-        {
-            tracing::warn!(error = ?err, "opentelemetry tracer shutdown returned error");
+        if let Some(provider) = self.tracer_provider.take() {
+            let shutdown_res = match tokio::runtime::Handle::try_current() {
+                Ok(handle)
+                    if handle.runtime_flavor() == tokio::runtime::RuntimeFlavor::MultiThread =>
+                {
+                    tokio::task::block_in_place(|| provider.shutdown())
+                }
+                Ok(_) => {
+                    // On a single-threaded Tokio runtime, blocking synchronously in Drop would
+                    // starve the spawned async batch processor task on the same thread.
+                    return;
+                }
+                Err(_) => provider.shutdown(),
+            };
+            if let Err(err) = shutdown_res {
+                tracing::warn!(error = ?err, "opentelemetry tracer shutdown returned error");
+            }
         }
     }
 }
@@ -159,6 +172,12 @@ fn build_otlp_provider(
     env: &str,
     endpoint: &str,
 ) -> AppResult<SdkTracerProvider> {
+    if tokio::runtime::Handle::try_current().is_err() {
+        return Err(AppError::Config(
+            "OTLP async span exporter requires an active Tokio runtime".to_string(),
+        ));
+    }
+
     let exporter = opentelemetry_otlp::SpanExporter::builder()
         .with_http()
         .with_endpoint(endpoint)
@@ -173,8 +192,15 @@ fn build_otlp_provider(
         ])
         .build();
 
+    let batch_processor =
+        opentelemetry_sdk::trace::span_processor_with_async_runtime::BatchSpanProcessor::builder(
+            exporter,
+            opentelemetry_sdk::runtime::Tokio,
+        )
+        .build();
+
     Ok(SdkTracerProvider::builder()
-        .with_batch_exporter(exporter)
+        .with_span_processor(batch_processor)
         .with_resource(resource)
         .build())
 }
@@ -196,8 +222,12 @@ pub fn record_event(metric: &'static str, label_key: &'static str, label_val: St
 }
 
 #[cfg(test)]
+#[allow(clippy::expect_used, clippy::unwrap_used)]
 mod tests {
     use super::*;
+    use opentelemetry::trace::Tracer as _;
+    use wiremock::matchers::{method, path};
+    use wiremock::{Mock, MockServer, ResponseTemplate};
 
     #[test]
     fn build_prometheus_builder_configures_duration_histogram_buckets() {
@@ -212,6 +242,37 @@ mod tests {
         assert!(
             rendered.contains("http_request_duration_seconds_bucket"),
             "expected histogram _bucket series in Prometheus output:\n{rendered}"
+        );
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn otlp_batch_exporter_flushes_spans_on_tokio_runtime_without_panic() {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/v1/traces"))
+            .respond_with(ResponseTemplate::new(200))
+            .mount(&server)
+            .await;
+
+        let endpoint = format!("{}/v1/traces", server.uri());
+        let provider = build_otlp_provider("test-gateway", "truefill", "test", &endpoint)
+            .expect("otlp provider built inside tokio runtime");
+
+        let tracer = provider.tracer("app-telemetry-test");
+        tracer.in_span("healthz-probe", |_cx| {});
+
+        tokio::task::block_in_place(|| provider.force_flush())
+            .expect("otlp force_flush succeeds on tokio runtime");
+        tokio::task::block_in_place(|| provider.shutdown())
+            .expect("otlp shutdown succeeds on tokio runtime");
+
+        let requests = server
+            .received_requests()
+            .await
+            .expect("wiremock request log");
+        assert!(
+            !requests.is_empty(),
+            "expected at least one OTLP POST /v1/traces export request"
         );
     }
 }

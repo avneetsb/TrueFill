@@ -239,6 +239,16 @@ export function FactoryStudioView({ health }: { health: HealthStatus | null }) {
     setRefreshing(true);
     try {
       const status = await api.studioStatus();
+      if (
+        !status ||
+        (status as { offline?: boolean }).offline ||
+        typeof status.allow_write !== "boolean"
+      ) {
+        setStudioOnline(false);
+        setStudioStatus(null);
+        setDoctor(null);
+        return;
+      }
       setStudioStatus(status);
       setStudioOnline(true);
 
@@ -800,6 +810,7 @@ export function FactoryStudioView({ health }: { health: HealthStatus | null }) {
               <div className="flex items-center gap-2">
                 <Switch
                   id="studio-job"
+                  aria-label="Nightly job"
                   checked={includeJob}
                   onCheckedChange={(v) => {
                     setYamlSource("builder");
@@ -811,6 +822,7 @@ export function FactoryStudioView({ health }: { health: HealthStatus | null }) {
               <div className="flex items-center gap-2">
                 <Switch
                   id="studio-search"
+                  aria-label="Full-text search"
                   checked={includeSearch}
                   onCheckedChange={(v) => {
                     setYamlSource("builder");
@@ -822,6 +834,7 @@ export function FactoryStudioView({ health }: { health: HealthStatus | null }) {
               <div className="flex items-center gap-2">
                 <Switch
                   id="studio-wf"
+                  aria-label="Workflow states"
                   checked={includeWorkflow}
                   onCheckedChange={(v) => {
                     setYamlSource("builder");
@@ -873,6 +886,7 @@ export function FactoryStudioView({ health }: { health: HealthStatus | null }) {
                     <label className="inline-flex items-center gap-1">
                       <input
                         type="checkbox"
+                        aria-label={`${field.name} nullable`}
                         checked={field.nullable}
                         onChange={(e) => updateField(field.id, { nullable: e.target.checked })}
                       />
@@ -881,6 +895,7 @@ export function FactoryStudioView({ health }: { health: HealthStatus | null }) {
                     <label className="inline-flex items-center gap-1">
                       <input
                         type="checkbox"
+                        aria-label={`${field.name} indexed`}
                         checked={field.indexed}
                         onChange={(e) => updateField(field.id, { indexed: e.target.checked })}
                       />
@@ -889,6 +904,7 @@ export function FactoryStudioView({ health }: { health: HealthStatus | null }) {
                     <label className="inline-flex items-center gap-1">
                       <input
                         type="checkbox"
+                        aria-label={`${field.name} unique`}
                         checked={field.unique}
                         onChange={(e) => updateField(field.id, { unique: e.target.checked })}
                       />
