@@ -47,6 +47,46 @@
         }
       }
     },
+    "/api/v1/allocation/top20-queue": {
+      "get": {
+        "tags": [
+          "Allocation"
+        ],
+        "operationId": "get_top20_queue",
+        "responses": {
+          "200": {
+            "description": "Decreasing-conviction Top-20 capital allocation queue",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Top20QueueRespDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/analytics/coverage-5yr": {
+      "get": {
+        "tags": [
+          "Analytics"
+        ],
+        "operationId": "get_coverage_5yr",
+        "responses": {
+          "200": {
+            "description": "5-year market data coverage, storage budget & 4-lane WS health",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Coverage5YrRespDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/analytics/coverage/summary": {
       "get": {
         "operationId": "get_coverage_summary",
@@ -2985,6 +3025,26 @@
         }
       }
     },
+    "/api/v1/rates/governor-audit": {
+      "get": {
+        "tags": [
+          "Rates"
+        ],
+        "operationId": "get_governor_audit",
+        "responses": {
+          "200": {
+            "description": "Broker rate-limit and OTR 35:1 headroom telemetry",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateGovernorAuditRespDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/regime/state": {
       "get": {
         "summary": "Handle `GET /api/v1/regime/state` returning dual-horizon probabilities & affinity heatmap.",
@@ -3148,6 +3208,26 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/risk/premarket-plan": {
+      "get": {
+        "tags": [
+          "Risk"
+        ],
+        "operationId": "get_premarket_risk_plan",
+        "responses": {
+          "200": {
+            "description": "08:45 IST pre-market derived risk sheet & CAS status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PremarketPlanRespDto"
                 }
               }
             }
@@ -3429,6 +3509,46 @@
         }
       }
     },
+    "/api/v1/rules/autonomous-ledger": {
+      "get": {
+        "tags": [
+          "Rules"
+        ],
+        "operationId": "get_autonomous_ledger",
+        "responses": {
+          "200": {
+            "description": "Autonomous 5-year rules ledger & 18 circular watchers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutonomousRulesLedgerRespDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/rules/contiguous-windows": {
+      "get": {
+        "tags": [
+          "Rules"
+        ],
+        "operationId": "get_contiguous_windows",
+        "responses": {
+          "200": {
+            "description": "Gap-free 2021-2026 contiguous historical rule windows",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContiguousWindowsRespDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/rules/overrides": {
       "post": {
         "operationId": "create_rule_override",
@@ -3630,6 +3750,26 @@
                   "items": {
                     "$ref": "#/components/schemas/CircularImpactReportDto"
                   }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/screener/exclusions-history": {
+      "get": {
+        "tags": [
+          "Screener"
+        ],
+        "operationId": "get_exclusions_history",
+        "responses": {
+          "200": {
+            "description": "Surveillance exclusions and Aug 2024 F&O eligibility timeline",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExclusionsHistoryRespDto"
                 }
               }
             }
@@ -4057,6 +4197,26 @@
         }
       }
     },
+    "/api/v1/tax/ais-tis-reconciliation": {
+      "get": {
+        "tags": [
+          "Tax"
+        ],
+        "operationId": "get_ais_tis_reconciliation",
+        "responses": {
+          "200": {
+            "description": "Offline AIS/TIS JSON reconciliation variances (±₹1.00 highlight)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AisTisReconciliationRespDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/tax/fy/{fy_label}/expenses": {
       "post": {
         "tags": [
@@ -4294,6 +4454,26 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TaxFySummaryRespDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tax/speculative-breakdown": {
+      "get": {
+        "tags": [
+          "Tax"
+        ],
+        "operationId": "get_speculative_breakdown",
+        "responses": {
+          "200": {
+            "description": "Speculative intraday vs Non-Speculative F&O/MCX tax segregation & family PAN list",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpeculativeBreakdownRespDto"
                 }
               }
             }
@@ -4824,6 +5004,73 @@
             "format": "int32",
             "description": "Count of executed events of this type.",
             "minimum": 0
+          }
+        }
+      },
+      "AisTisReconciliationRespDto": {
+        "type": "object",
+        "description": "Response payload for `GET /api/v1/tax/ais-tis-reconciliation`.",
+        "required": [
+          "fy_label",
+          "active_entity",
+          "reconciled_clean",
+          "rows"
+        ],
+        "properties": {
+          "active_entity": {
+            "type": "string",
+            "description": "Active entity code."
+          },
+          "fy_label": {
+            "type": "string",
+            "description": "Financial year label."
+          },
+          "reconciled_clean": {
+            "type": "boolean",
+            "description": "True iff zero categories exceed `±₹1.00`."
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AisTisVarianceRowDto"
+            },
+            "description": "Per-category variance breakdown."
+          }
+        }
+      },
+      "AisTisVarianceRowDto": {
+        "type": "object",
+        "description": "One offline AIS/TIS variance row (`GET /api/v1/tax/ais-tis-reconciliation`).",
+        "required": [
+          "category",
+          "ais_reported_paise",
+          "truefill_booked_paise",
+          "delta_paise",
+          "exceeds_1_inr"
+        ],
+        "properties": {
+          "ais_reported_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Reported AIS/TIS amount in paise."
+          },
+          "category": {
+            "type": "string",
+            "description": "Reconciled category (`DIVIDENDS`, `STCG_EQUITY`, `LTCG_EQUITY`, `TDS_CREDITS`, `FNO_TURNOVER`)."
+          },
+          "delta_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Signed difference in paise (`> 100` paise highlights variance)."
+          },
+          "exceeds_1_inr": {
+            "type": "boolean",
+            "description": "True iff `abs(delta_paise) > 100` (`> ₹1.00`)."
+          },
+          "truefill_booked_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "TrueFill booked amount in paise."
           }
         }
       },
@@ -5546,6 +5793,73 @@
           }
         }
       },
+      "AutonomousRuleLedgerEntryDto": {
+        "type": "object",
+        "description": "One chronological autonomous rule watcher entry (`GET /api/v1/rules/autonomous-ledger`).",
+        "required": [
+          "effective_date_ist",
+          "source_watcher",
+          "category",
+          "title",
+          "diff_sha256_hex",
+          "review_state"
+        ],
+        "properties": {
+          "category": {
+            "type": "string",
+            "description": "Regulatory change category (`LOT_SIZE`, `EXPIRY_SHIFT`, `STT_CTT`, `TRUE_TO_LABEL`, `COEXISTENCE`)."
+          },
+          "diff_sha256_hex": {
+            "type": "string",
+            "description": "SHA-256 hex digest of staged circular diff."
+          },
+          "effective_date_ist": {
+            "type": "string",
+            "description": "Effective date (IST)."
+          },
+          "review_state": {
+            "type": "string",
+            "description": "Approval state (`ACTIVE` or `STAGED_REVIEW`)."
+          },
+          "source_watcher": {
+            "type": "string",
+            "description": "Watcher source (`NSE`, `BSE`, `MCX`, `SEBI`, `CBDT`, ...)."
+          },
+          "title": {
+            "type": "string",
+            "description": "Plain-English change summary."
+          }
+        }
+      },
+      "AutonomousRulesLedgerRespDto": {
+        "type": "object",
+        "description": "Response payload for `GET /api/v1/rules/autonomous-ledger`.",
+        "required": [
+          "total_watchers",
+          "staged_review_count",
+          "entries"
+        ],
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AutonomousRuleLedgerEntryDto"
+            },
+            "description": "Chronological 5-year rule ledger entries."
+          },
+          "staged_review_count": {
+            "type": "integer",
+            "description": "Count of staged diffs awaiting operator 6-digit phone code approval.",
+            "minimum": 0
+          },
+          "total_watchers": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Total active automated circular watchers (`18`).",
+            "minimum": 0
+          }
+        }
+      },
       "BlobListDto": {
         "type": "object",
         "required": [
@@ -5648,6 +5962,58 @@
           "utilized_margin_paise": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "BrokerRateGovernorDto": {
+        "type": "object",
+        "description": "Per-broker rate-limit & OTR governor telemetry (`GET /api/v1/rates/governor-audit`).",
+        "required": [
+          "broker_name",
+          "current_rps",
+          "max_rps",
+          "strike_count_80pct",
+          "current_otr",
+          "otr_limit",
+          "modes_enforced"
+        ],
+        "properties": {
+          "broker_name": {
+            "type": "string",
+            "description": "Broker name (`Dhan`, `Zerodha`, `Fyers`)."
+          },
+          "current_otr": {
+            "type": "number",
+            "format": "double",
+            "description": "Current Order-to-Trade Ratio (`<= 35.0`)."
+          },
+          "current_rps": {
+            "type": "number",
+            "format": "double",
+            "description": "Current requests per second (`< 10.0`)."
+          },
+          "max_rps": {
+            "type": "number",
+            "format": "double",
+            "description": "Hard ceiling requests per second (`10.0`)."
+          },
+          "modes_enforced": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Mode parity confirmation (`Backtest/ML/Paper/Live`)."
+          },
+          "otr_limit": {
+            "type": "number",
+            "format": "double",
+            "description": "OTR brake ceiling (`35.0`)."
+          },
+          "strike_count_80pct": {
+            "type": "integer",
+            "format": "int32",
+            "description": "80% 3-strike warning counter (`0..=3`).",
+            "minimum": 0
           }
         }
       },
@@ -6079,6 +6445,39 @@
           }
         }
       },
+      "ContiguousRuleWindowDto": {
+        "type": "object",
+        "description": "One gap-free contiguous historical rule regime (`GET /api/v1/rules/contiguous-windows`).",
+        "required": [
+          "window_id",
+          "start_date_ist",
+          "end_date_ist",
+          "summary",
+          "gap_free"
+        ],
+        "properties": {
+          "end_date_ist": {
+            "type": "string",
+            "description": "Effective end date (IST `YYYY-MM-DD`, `\"OPEN\"` if current)."
+          },
+          "gap_free": {
+            "type": "boolean",
+            "description": "True iff contiguous with zero gap days against adjacent windows."
+          },
+          "start_date_ist": {
+            "type": "string",
+            "description": "Effective start date (IST `YYYY-MM-DD`)."
+          },
+          "summary": {
+            "type": "string",
+            "description": "Key regulatory milestone summary."
+          },
+          "window_id": {
+            "type": "string",
+            "description": "Regime identifier."
+          }
+        }
+      },
       "ContiguousWindowDto": {
         "type": "object",
         "description": "Contiguous safe intraday MIS trading window (`m0024` `contiguous_trading_windows`).",
@@ -6138,6 +6537,76 @@
           },
           "us_dst_active": {
             "type": "boolean"
+          }
+        }
+      },
+      "ContiguousWindowsRespDto": {
+        "type": "object",
+        "description": "Response payload for `GET /api/v1/rules/contiguous-windows`.",
+        "required": [
+          "horizon_label",
+          "total_gap_days",
+          "windows"
+        ],
+        "properties": {
+          "horizon_label": {
+            "type": "string",
+            "description": "Coverage horizon (`2021-01-01` .. present)."
+          },
+          "total_gap_days": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Total gap days detected (`0` required).",
+            "minimum": 0
+          },
+          "windows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContiguousRuleWindowDto"
+            },
+            "description": "Ordered contiguous rule windows."
+          }
+        }
+      },
+      "Coverage5YrRespDto": {
+        "type": "object",
+        "description": "Response payload for `GET /api/v1/analytics/coverage-5yr`.",
+        "required": [
+          "live_annual_gb",
+          "bootstrap_5yr_gb",
+          "storage_cap_gb",
+          "years",
+          "ws_lanes"
+        ],
+        "properties": {
+          "bootstrap_5yr_gb": {
+            "type": "number",
+            "format": "double",
+            "description": "Total 5-year bootstrap storage footprint in GB (`~29 GB`)."
+          },
+          "live_annual_gb": {
+            "type": "number",
+            "format": "double",
+            "description": "Estimated live annual storage growth in GB (`~15 GB/yr`)."
+          },
+          "storage_cap_gb": {
+            "type": "number",
+            "format": "double",
+            "description": "Hard storage cap in GB (`45 GB`)."
+          },
+          "ws_lanes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WsLaneHealthCardDto"
+            },
+            "description": "4-lane WebSocket segregation health cards."
+          },
+          "years": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/YearlyCoverageRowDto"
+            },
+            "description": "Yearly 2021–2026 coverage rows."
           }
         }
       },
@@ -6823,6 +7292,28 @@
           "type": {
             "type": "string",
             "description": "Stable problem-type URI (RFC 7807 `type`)."
+          }
+        }
+      },
+      "ExclusionsHistoryRespDto": {
+        "type": "object",
+        "description": "Response payload for `GET /api/v1/screener/exclusions-history`.",
+        "required": [
+          "total",
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SymbolExclusionRowDto"
+            },
+            "description": "Exclusion audit rows."
+          },
+          "total": {
+            "type": "integer",
+            "description": "Total tracked exclusions.",
+            "minimum": 0
           }
         }
       },
@@ -9529,6 +10020,105 @@
           }
         }
       },
+      "PremarketBrokerRiskDto": {
+        "type": "object",
+        "description": "Per-broker 08:45 IST pre-market derived risk headroom (`GET /api/v1/risk/premarket-plan`).",
+        "required": [
+          "broker_name",
+          "derivation_state",
+          "cash_paise",
+          "collateral_paise",
+          "cash_ratio_bps",
+          "deployable_margin_paise",
+          "daily_loss_cap_paise",
+          "remaining_loss_headroom_paise"
+        ],
+        "properties": {
+          "broker_name": {
+            "type": "string",
+            "description": "Broker display name (`Dhan`, `Zerodha`, `Fyers`)."
+          },
+          "cash_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Available cash margin in exact integer paise."
+          },
+          "cash_ratio_bps": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Cash share in basis points (`>= 5200` healthy, `< 5200` crimson warning).",
+            "minimum": 0
+          },
+          "collateral_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Available collateral margin in exact integer paise."
+          },
+          "daily_loss_cap_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Derived daily loss cap in paise."
+          },
+          "deployable_margin_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Deployable intraday margin cap in paise."
+          },
+          "derivation_state": {
+            "type": "string",
+            "description": "Derivation state (`DERIVED` or `STALE_FAIL_CLOSED`)."
+          },
+          "remaining_loss_headroom_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Remaining daily loss headroom in paise."
+          }
+        }
+      },
+      "PremarketPlanRespDto": {
+        "type": "object",
+        "description": "Response payload for `GET /api/v1/risk/premarket-plan`.",
+        "required": [
+          "trading_date_ist",
+          "derived_at_ist",
+          "cas_lockout_active",
+          "cas_banner_message",
+          "auto_flat_cutoffs_ist",
+          "brokers"
+        ],
+        "properties": {
+          "auto_flat_cutoffs_ist": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Upcoming mandatory intraday auto-flat times (IST)."
+          },
+          "brokers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PremarketBrokerRiskDto"
+            },
+            "description": "Per-broker derived risk sheets."
+          },
+          "cas_banner_message": {
+            "type": "string",
+            "description": "Plain-English CAS lockout / auto-flat banner message."
+          },
+          "cas_lockout_active": {
+            "type": "boolean",
+            "description": "True iff exchange Call/Closing Auction lockout is currently active."
+          },
+          "derived_at_ist": {
+            "type": "string",
+            "description": "Derivation timestamp (IST `08:45:00`)."
+          },
+          "trading_date_ist": {
+            "type": "string",
+            "description": "Trading date (IST `YYYY-MM-DD`)."
+          }
+        }
+      },
       "ProbeAiEngineReqDto": {
         "type": "object",
         "description": "Request payload for `POST /api/v1/system/ai-engine/probe`.",
@@ -9672,6 +10262,27 @@
           },
           "key": {
             "type": "string"
+          }
+        }
+      },
+      "RateGovernorAuditRespDto": {
+        "type": "object",
+        "description": "Response payload for `GET /api/v1/rates/governor-audit`.",
+        "required": [
+          "status",
+          "brokers"
+        ],
+        "properties": {
+          "brokers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BrokerRateGovernorDto"
+            },
+            "description": "Per-broker governor metrics."
+          },
+          "status": {
+            "type": "string",
+            "description": "Global rate-limit status (`HEALTHY` or `THROTTLED`)."
           }
         }
       },
@@ -11764,6 +12375,62 @@
           }
         }
       },
+      "SpeculativeBreakdownRespDto": {
+        "type": "object",
+        "description": "Response payload for `GET /api/v1/tax/speculative-breakdown`.",
+        "required": [
+          "fy_label",
+          "entities",
+          "active_entity",
+          "speculative_intraday_net_paise",
+          "speculative_icai_turnover_paise",
+          "non_speculative_fno_mcx_net_paise",
+          "non_speculative_icai_turnover_paise",
+          "stt_deducted_36_1_xv_paise"
+        ],
+        "properties": {
+          "active_entity": {
+            "type": "string",
+            "description": "Active entity code."
+          },
+          "entities": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Available masked PAN entities (`PRIMARY`, `HUF_FAMILY`, ...)."
+          },
+          "fy_label": {
+            "type": "string",
+            "description": "Financial year label."
+          },
+          "non_speculative_fno_mcx_net_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Non-speculative F&O + MCX net P&L in paise."
+          },
+          "non_speculative_icai_turnover_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Non-speculative ICAI turnover in paise."
+          },
+          "speculative_icai_turnover_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Speculative ICAI turnover in paise."
+          },
+          "speculative_intraday_net_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Speculative intraday equity net P&L in paise."
+          },
+          "stt_deducted_36_1_xv_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Total STT/CTT deducted under Section 36(1)(xv) in paise."
+          }
+        }
+      },
       "StartBrokerMigrationAckDto": {
         "type": "object",
         "description": "Response returned after starting a Zero-Overlap Broker Migration (`used(Old) + cap(New) <= C_global`).",
@@ -12354,6 +13021,34 @@
           }
         }
       },
+      "SymbolExclusionRowDto": {
+        "type": "object",
+        "description": "One symbol exclusion or F&O eligibility history row (`GET /api/v1/screener/exclusions-history`).",
+        "required": [
+          "symbol",
+          "exclusion_flag",
+          "effective_at_ist",
+          "plain_english_reason"
+        ],
+        "properties": {
+          "effective_at_ist": {
+            "type": "string",
+            "description": "Effective timestamp (IST ISO-8601)."
+          },
+          "exclusion_flag": {
+            "type": "string",
+            "description": "Reason flag (`PCA`, `T2T`, `ASM`, `GSM`, `FO_BAN`, `AUG_2024_FO_ELIGIBILITY`)."
+          },
+          "plain_english_reason": {
+            "type": "string",
+            "description": "Plain-English explanation for why the symbol was excluded or gated."
+          },
+          "symbol": {
+            "type": "string",
+            "description": "Exchange ticker symbol."
+          }
+        }
+      },
       "TaxFySummaryRespDto": {
         "type": "object",
         "description": "Response payload for `GET /api/v1/tax/fy/{fy_label}/summary`.",
@@ -12701,6 +13396,87 @@
           }
         }
       },
+      "Top20CandidateDto": {
+        "type": "object",
+        "description": "One ranked candidate in the Top-20 conviction allocator queue (`GET /api/v1/allocation/top20-queue`).",
+        "required": [
+          "rank",
+          "broker_name",
+          "symbol",
+          "market_mood",
+          "conviction_bps",
+          "allocated_margin_paise",
+          "short_margin_badge",
+          "status"
+        ],
+        "properties": {
+          "allocated_margin_paise": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Allocated margin in exact integer paise."
+          },
+          "broker_name": {
+            "type": "string",
+            "description": "Target broker (`Dhan`, `Zerodha`, `Fyers`)."
+          },
+          "conviction_bps": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Conviction score (`0..=10_000` bps).",
+            "minimum": 0
+          },
+          "market_mood": {
+            "type": "string",
+            "description": "Plain-English market mood tag."
+          },
+          "rank": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Decreasing conviction rank (`1..=20`).",
+            "minimum": 0
+          },
+          "short_margin_badge": {
+            "type": "string",
+            "description": "Short-margin statutory rule badge (`+2% Expiry ELM`, `0 Calendar Benefit`, `20% EQ Floor`, `MCX Tender Buffer`)."
+          },
+          "status": {
+            "type": "string",
+            "description": "Allocation outcome (`ALLOCATED`, `SKIPPED_MARGIN`, `SKIPPED_RULE`)."
+          },
+          "symbol": {
+            "type": "string",
+            "description": "Instrument symbol."
+          }
+        }
+      },
+      "Top20QueueRespDto": {
+        "type": "object",
+        "description": "Response payload for `GET /api/v1/allocation/top20-queue`.",
+        "required": [
+          "trading_date_ist",
+          "max_rank_cap",
+          "queue"
+        ],
+        "properties": {
+          "max_rank_cap": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Hard Top-20 ceiling enforced (`RACE-26`).",
+            "minimum": 0
+          },
+          "queue": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Top20CandidateDto"
+            },
+            "description": "Ranked candidate queue."
+          },
+          "trading_date_ist": {
+            "type": "string",
+            "description": "Trading date (IST)."
+          }
+        }
+      },
       "TradeActionReplayDto": {
         "type": "object",
         "description": "Single trade action inside replay timeline.",
@@ -12898,6 +13674,43 @@
           }
         }
       },
+      "WsLaneHealthCardDto": {
+        "type": "object",
+        "description": "One 4-lane WebSocket health summary card (`GET /api/v1/analytics/coverage-5yr`).",
+        "required": [
+          "lane_kind",
+          "broker_name",
+          "dropped_ticks",
+          "failover_latency_ms",
+          "status"
+        ],
+        "properties": {
+          "broker_name": {
+            "type": "string",
+            "description": "Active broker owner."
+          },
+          "dropped_ticks": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Dropped tick count (`0` target).",
+            "minimum": 0
+          },
+          "failover_latency_ms": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Measured failover switchover latency in milliseconds (`< 50 ms`).",
+            "minimum": 0
+          },
+          "lane_kind": {
+            "type": "string",
+            "description": "Lane name (`EXEC_HOT`, `QUORUM_PEER`, `ARCHIVE_BULK`, `HIST_BACKFILL`)."
+          },
+          "status": {
+            "type": "string",
+            "description": "Current status (`HEALTHY` or `FAILOVER_ACTIVE`)."
+          }
+        }
+      },
       "WsLaneHealthRowDto": {
         "type": "object",
         "description": "Rolling WS lane health daily metrics (`GET /api/v1/analytics/ws-lane-health`).",
@@ -13014,6 +13827,39 @@
           "version": {
             "type": "integer",
             "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "YearlyCoverageRowDto": {
+        "type": "object",
+        "description": "Per-year 5-year coverage & storage breakdown (`GET /api/v1/analytics/coverage-5yr`).",
+        "required": [
+          "year",
+          "coverage_pct",
+          "provenance_tier",
+          "storage_mb"
+        ],
+        "properties": {
+          "coverage_pct": {
+            "type": "number",
+            "format": "double",
+            "description": "Coverage percentage (`0.0..=100.0`)."
+          },
+          "provenance_tier": {
+            "type": "string",
+            "description": "Dominant provenance tier (`COLD_1M_SYNTH`, `HIST_REAL`, `LIVE_REAL`)."
+          },
+          "storage_mb": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Disk footprint in megabytes.",
+            "minimum": 0
+          },
+          "year": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Calendar year (`2021..=2026`).",
             "minimum": 0
           }
         }

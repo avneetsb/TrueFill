@@ -253,7 +253,7 @@ host-detect:
 native-build:
 	RUSTFLAGS="-C target-cpu=native" cargo build --release \
 	  -p tf-market-ingestor -p tf-trading-engine -p tf-watchdog \
-	  -p tf-research-worker -p tf-ml-service -p tf-cli
+	  -p tf-research-worker -p ml-service -p tf-cli
 
 native-up: host-detect
 	docker compose --env-file infra/.env.host-auto -f compose.yaml -f compose.native.yaml up -d

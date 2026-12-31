@@ -24,6 +24,10 @@ export interface SafetyHeaderMetrics {
   unackedAlerts: number;
   feedAgeMs: number; // > 3000 displays STALE DATA / DATA PAUSED ribbon
   killedReason?: string | null;
+  premarketRiskStatus?: "DERIVED" | "STALE_FAIL_CLOSED";
+  premarketRemainingLossPaise?: number;
+  casLockoutActive?: boolean;
+  casLockoutMessage?: string;
 }
 
 export interface SafetyHeaderProps {
@@ -52,6 +56,11 @@ export const DEFAULT_SAFETY_HEADER_STATE: SafetyHeaderMetrics = {
   unackedAlerts: 0,
   feedAgeMs: 120,
   killedReason: null,
+  premarketRiskStatus: "DERIVED",
+  premarketRemainingLossPaise: 10_770_000,
+  casLockoutActive: false,
+  casLockoutMessage:
+    "Auto-flat armed: 15:00 IST (Equity) · 15:05 IST (F&O) · 22:55 IST (Commodities)",
 };
 
 /**
@@ -194,6 +203,13 @@ export function SafetyHeader({
 
           <span className="rounded bg-black/20 px-2 py-0.5">Regime: {state.regimeLabel}</span>
 
+          <span
+            data-testid="automated-only-badge"
+            className="rounded border border-white/30 bg-black/25 px-2 py-0.5 font-semibold"
+          >
+            Automated Only — Intraday MIS
+          </span>
+
           <span className="flex items-center gap-2" aria-label="Broker latency indicators">
             <Wifi className="h-3.5 w-3.5" />
             {state.brokers.map((b) => (
@@ -230,6 +246,43 @@ export function SafetyHeader({
             KILL SWITCH
           </button>
         </div>
+      </div>
+
+      <div
+        data-testid="premarket-cas-strip"
+        className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 bg-muted/90 px-4 py-1 text-[11px] text-foreground backdrop-blur"
+      >
+        <span data-testid="premarket-risk-banner" className="font-medium">
+          08:45 IST Pre-Market Risk:{" "}
+          <strong
+            className={
+              state.premarketRiskStatus === "STALE_FAIL_CLOSED"
+                ? "text-rose-600"
+                : "text-emerald-600"
+            }
+          >
+            {state.premarketRiskStatus === "STALE_FAIL_CLOSED"
+              ? "STALE — NEW ENTRIES LOCKED"
+              : "DERIVED (Zerodha · Dhan · Fyers)"}
+          </strong>{" "}
+          · Remaining Daily Loss Headroom{" "}
+          <span className="font-mono">
+            {formatPaiseInr(state.premarketRemainingLossPaise ?? 10_770_000)}
+          </span>
+        </span>
+        <span
+          data-testid="cas-lockout-banner"
+          className={
+            state.casLockoutActive
+              ? "rounded bg-amber-600 px-2 py-0.5 font-bold text-white"
+              : "text-muted-foreground"
+          }
+        >
+          {state.casLockoutActive
+            ? "CAS Window Lockout Active — New Entries Paused"
+            : (state.casLockoutMessage ??
+              "Auto-flat armed: 15:00 IST (Equity) · 15:05 IST (F&O) · 22:55 IST (Commodities)")}
+        </span>
       </div>
 
       {isStale && (

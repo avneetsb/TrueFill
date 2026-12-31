@@ -17,6 +17,7 @@ import {
   LogOut,
   Moon,
   Palette,
+  ReceiptIndianRupee,
   RefreshCw,
   ShieldAlert,
   SlidersHorizontal,
@@ -30,16 +31,25 @@ import { FactoryStudioView } from "@/components/FactoryStudioView";
 import { ItemsView } from "@/components/ItemsView";
 import { JobsView } from "@/components/JobsView";
 import { StorageView } from "@/components/StorageView";
+import { MobileBottomNav } from "@/responsive/MobileBottomNav";
 import { SafetyHeaderErrorBoundary } from "@/shell/ErrorBoundaries";
 import { SafetyHeader } from "@/shell/SafetyHeader";
 import { ActionCenterView } from "@/views/ActionCenterView";
+import {
+  Coverage5YrAndWsLanesPanel,
+  ScreenerExclusionsPanel,
+} from "@/views/AnalyticsExclusionsTaxPanels";
 import { BrokerFeedHealth } from "@/views/BrokerFeedHealth";
 import { DataAnalytics } from "@/views/DataAnalytics";
 import { DecisionReplay } from "@/views/DecisionReplay";
+import { ItrTaxDesk } from "@/views/ItrTaxDesk";
 import { JobsPipeline } from "@/views/JobsPipeline";
+import { JournalPermutationsPanel } from "@/views/JournalPermutationsPanel";
 import { L5OptionChain } from "@/views/L5OptionChain";
 import { LifecycleMatrixView } from "@/views/LifecycleMatrixView";
-import { ActiveLocalAiCallout, LocalAiEnginePanel } from "@/views/LocalAiEnginePanel";
+import { LocalAiEnginePanel } from "@/views/LocalAiEnginePanel";
+import { MlRegimeAutoFactory } from "@/views/MlRegimeAutoFactory";
+import { RiskTop20RulesView } from "@/views/RiskTop20RulesView";
 import { RmsPolicyView } from "@/views/RmsPolicyView";
 import { ScreenerUniverse } from "@/views/ScreenerUniverse";
 import { StrategyLab } from "@/views/StrategyLab";
@@ -128,6 +138,44 @@ export function App() {
     };
     window.addEventListener("app:unauthorized", onUnauthorized);
     return () => window.removeEventListener("app:unauthorized", onUnauthorized);
+  }, []);
+
+  // Two-key operator navigation chords (`g 6` Strategy Lab, `g 7` Journal, `g 8` AI & Market Mood, `g 0` Tax & ITR).
+  useEffect(() => {
+    let awaitingG = false;
+    let timer: number | undefined;
+    const onKeyDown = (ev: KeyboardEvent) => {
+      const target = ev.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT")
+      ) {
+        return;
+      }
+      if (!awaitingG && ev.key.toLowerCase() === "g" && !ev.metaKey && !ev.ctrlKey) {
+        awaitingG = true;
+        window.clearTimeout(timer);
+        timer = window.setTimeout(() => {
+          awaitingG = false;
+        }, 1000);
+        return;
+      }
+      if (awaitingG) {
+        awaitingG = false;
+        window.clearTimeout(timer);
+        if (ev.key === "6") setActiveTab("strategy-lab");
+        else if (ev.key === "7") setActiveTab("journal");
+        else if (ev.key === "8") setActiveTab("ml");
+        else if (ev.key === "0") setActiveTab("tax");
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.clearTimeout(timer);
+    };
   }, []);
 
   const refresh = useCallback(async () => {
@@ -453,6 +501,9 @@ export function App() {
             <TabsTrigger value="rms">
               <SlidersHorizontal className="h-4 w-4" /> Risk &amp; Rules
             </TabsTrigger>
+            <TabsTrigger value="risk-top20">
+              <SlidersHorizontal className="h-4 w-4" /> Top-20 &amp; Pre-Market
+            </TabsTrigger>
             <TabsTrigger value="lifecycle">
               <Award className="h-4 w-4" /> Live Promotions
             </TabsTrigger>
@@ -488,6 +539,9 @@ export function App() {
             </TabsTrigger>
             <TabsTrigger value="ml">
               <Brain className="h-4 w-4" /> AI &amp; Market Mood
+            </TabsTrigger>
+            <TabsTrigger value="tax">
+              <ReceiptIndianRupee className="h-4 w-4" /> Tax &amp; ITR
             </TabsTrigger>
             <TabsTrigger value="local-ai">
               <Brain className="h-4 w-4" /> Local AI Engine
@@ -593,6 +647,10 @@ export function App() {
             <RmsPolicyView onNotify={notify} />
           </TabsContent>
 
+          <TabsContent value="risk-top20">
+            <RiskTop20RulesView />
+          </TabsContent>
+
           <TabsContent value="lifecycle">
             <LifecycleMatrixView onNotify={notify} />
           </TabsContent>
@@ -601,7 +659,8 @@ export function App() {
             <StrategyLab onNotify={notify} />
           </TabsContent>
 
-          <TabsContent value="journal">
+          <TabsContent value="journal" className="space-y-6">
+            <JournalPermutationsPanel />
             <DecisionReplay onNotify={notify} />
           </TabsContent>
 
@@ -617,11 +676,13 @@ export function App() {
             <JobsPipeline onError={setError} onNotify={notify} />
           </TabsContent>
 
-          <TabsContent value="screener">
+          <TabsContent value="screener" className="space-y-6">
             <ScreenerUniverse onError={setError} onNotify={notify} />
+            <ScreenerExclusionsPanel />
           </TabsContent>
 
-          <TabsContent value="analytics">
+          <TabsContent value="analytics" className="space-y-6">
+            <Coverage5YrAndWsLanesPanel />
             <DataAnalytics onError={setError} onNotify={notify} />
           </TabsContent>
 
@@ -643,11 +704,7 @@ export function App() {
           </TabsContent>
 
           <TabsContent value="ml" className="space-y-6">
-            <ActiveLocalAiCallout
-              preset="splash"
-              model="mlx-community/Qwen3.6-35B-A3B-6bit"
-              reachable={false}
-            />
+            <MlRegimeAutoFactory onNotify={notify} />
             <Card>
               <CardHeader>
                 <CardTitle>Embeddings &amp; Cosine Similarity</CardTitle>
@@ -715,6 +772,10 @@ export function App() {
             </Card>
           </TabsContent>
 
+          <TabsContent value="tax">
+            <ItrTaxDesk onNotify={notify} />
+          </TabsContent>
+
           <TabsContent value="local-ai">
             <LocalAiEnginePanel onNotify={notify} />
           </TabsContent>
@@ -767,6 +828,7 @@ export function App() {
           {/* FACTORY_ANCHOR:ui_tab_contents */}
         </Tabs>
       </main>
+      <MobileBottomNav activeTab={activeTab} onSelectTab={setActiveTab} />
     </div>
   );
 }

@@ -88,6 +88,10 @@ pub mod tax;
 #[path = "routes/rl_closed_loop.rs"]
 pub mod rl_closed_loop;
 
+/// Typed OpenAPI 3.1 read-only endpoints backing the 38 UI permutations (`tf-p4-f11-t1`).
+#[path = "routes/permutations.rs"]
+pub mod permutations;
+
 static TEST_SHM_SEQ: AtomicU64 = AtomicU64::new(1);
 
 /// Lightweight state composing Phase 2 sub-routers for integration tests.
@@ -392,6 +396,7 @@ pub fn build_phase2_test_gateway() -> Result<Phase2TestGateway, String> {
         .merge(ml::router::<Phase2GatewayState>())
         .merge(tax::router::<Phase2GatewayState>())
         .merge(rl_closed_loop::router::<Phase2GatewayState>())
+        .merge(permutations::router::<Phase2GatewayState>())
         .split_for_parts();
 
     let app = app_http::observe_router(
