@@ -628,7 +628,7 @@ pub mod tests {
         let now = Utc::now();
 
         assert_eq!(
-            SecretCatalogService::mask_value("sk_live_abc1237a2f"),
+            SecretCatalogService::mask_value("tf_demo_abc1237a2f"),
             "••••7a2f"
         );
         assert_eq!(SecretCatalogService::mask_value("short"), "••••");

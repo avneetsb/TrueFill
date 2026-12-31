@@ -7,7 +7,7 @@ use argon2::{
     Algorithm, Argon2, Params, Version,
     password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString, rand_core::OsRng},
 };
-use chacha20poly1305::aead::{Aead, KeyInit as _};
+use chacha20poly1305::aead::{Aead, AeadCore, KeyInit as _, OsRng as AeadOsRng};
 use chacha20poly1305::{XChaCha20Poly1305, XNonce};
 use chrono::{DateTime, Utc};
 use rand_core::RngCore as _;
@@ -141,15 +141,13 @@ pub fn encrypt_totp_secret(
     }
     let key = derive_totp_aead_key(auth_signing_key);
     let cipher = XChaCha20Poly1305::new(key.as_ref().into());
-    let mut nonce_bytes = [0_u8; XCHACHA_NONCE_BYTES];
-    OsRng.fill_bytes(&mut nonce_bytes);
-    let nonce = XNonce::from_slice(&nonce_bytes);
+    let nonce = XChaCha20Poly1305::generate_nonce(&mut AeadOsRng);
     let ct = cipher
-        .encrypt(nonce, plaintext_secret)
+        .encrypt(&nonce, plaintext_secret)
         .map_err(|_| AppError::Internal("TOTP AEAD encryption failed".to_string()))?;
     let mut out = Vec::with_capacity(ENVELOPE_MAGIC.len() + XCHACHA_NONCE_BYTES + ct.len());
     out.extend_from_slice(ENVELOPE_MAGIC);
-    out.extend_from_slice(&nonce_bytes);
+    out.extend_from_slice(nonce.as_slice());
     out.extend_from_slice(&ct);
     Ok(out)
 }

@@ -885,20 +885,8 @@ pub async fn c27_passkey_login_start(State(state): State<AuthGatewayState>) -> R
 )]
 pub async fn c27_passkey_login_finish(
     State(state): State<AuthGatewayState>,
-    Json(raw): Json<serde_json::Value>,
+    Json(req): Json<FinishAuthenticationRequest>,
 ) -> Response {
-    let req: FinishAuthenticationRequest = match serde_json::from_value(raw) {
-        Ok(r) => r,
-        Err(e) => {
-            return ErrorBody::new(
-                StatusCode::BAD_REQUEST,
-                "ERR_PASSKEY_PAYLOAD",
-                e.to_string(),
-                None,
-            )
-            .into_response();
-        }
-    };
     let now = Utc::now();
     let op_id = match state.webauthn.finish_authentication(&req, now).await {
         Ok(id) => id,
@@ -1408,23 +1396,11 @@ pub async fn c27_passkey_register_start(
 pub async fn c27_passkey_register_finish(
     State(state): State<AuthGatewayState>,
     headers: HeaderMap,
-    Json(raw): Json<serde_json::Value>,
+    Json(req): Json<FinishRegistrationRequest>,
 ) -> Response {
     if let Err(resp) = require_totp_header(&state, &headers) {
         return resp;
     }
-    let req: FinishRegistrationRequest = match serde_json::from_value(raw) {
-        Ok(r) => r,
-        Err(e) => {
-            return ErrorBody::new(
-                StatusCode::BAD_REQUEST,
-                "ERR_PASSKEY_PAYLOAD",
-                e.to_string(),
-                None,
-            )
-            .into_response();
-        }
-    };
     let op_id = state
         .owner
         .read()
@@ -1480,7 +1456,16 @@ pub async fn c27_create_api_key(
     if let Err(resp) = require_totp_header(&state, &headers) {
         return resp;
     }
-    let mut parsed_scopes = Vec::with_capacity(req.scopes.len());
+    if req.scopes.is_empty() || req.scopes.len() > 8 {
+        return ErrorBody::new(
+            StatusCode::BAD_REQUEST,
+            "ERR_INVALID_SCOPE",
+            "between 1 and 8 read-only scopes are required",
+            None,
+        )
+        .into_response();
+    }
+    let mut parsed_scopes = Vec::new();
     for s in &req.scopes {
         match ApiKeyScope::parse_strict(s) {
             Ok(sc) => parsed_scopes.push(sc),

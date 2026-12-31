@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 
 use app_core::{AppError, AppResult, SecretString};
 use argon2::{Algorithm, Argon2, Params, Version};
-use chacha20poly1305::aead::{Aead, KeyInit as _};
+use chacha20poly1305::aead::{Aead, AeadCore, KeyInit as _, OsRng as AeadOsRng};
 use chacha20poly1305::{XChaCha20Poly1305, XNonce};
 use chrono::{DateTime, Utc};
 use rand_core::{OsRng, RngCore as _};
@@ -112,15 +112,14 @@ pub fn encrypt_envelope_in_ram(
 ) -> AppResult<(Vec<u8>, String)> {
     let compressed = zstd::bulk::compress(plaintext, SNAPSHOT_ZSTD_LEVEL)
         .map_err(|e| AppError::Internal(format!("zstd compress failed: {e}")))?;
-    let mut kdf_nonce = [0_u8; SNAPSHOT_SALT_BYTES];
-    let mut aead_nonce = [0_u8; SNAPSHOT_NONCE_BYTES];
-    OsRng.fill_bytes(&mut kdf_nonce);
-    OsRng.fill_bytes(&mut aead_nonce);
+    let kdf_nonce: [u8; SNAPSHOT_SALT_BYTES] =
+        std::array::from_fn(|_| (OsRng.next_u32() & 0xff) as u8);
+    let aead_nonce = XChaCha20Poly1305::generate_nonce(&mut AeadOsRng);
 
     let key = kdf.derive_key(passphrase, &kdf_nonce)?;
     let cipher = XChaCha20Poly1305::new(key.as_ref().into());
     let ciphertext = cipher
-        .encrypt(XNonce::from_slice(&aead_nonce), compressed.as_slice())
+        .encrypt(&aead_nonce, compressed.as_slice())
         .map_err(|_| AppError::Internal("snapshot AEAD encryption failed".to_string()))?;
 
     let mut body = Vec::with_capacity(
@@ -132,7 +131,7 @@ pub fn encrypt_envelope_in_ram(
     );
     body.extend_from_slice(SNAPSHOT_MAGIC);
     body.extend_from_slice(&kdf_nonce);
-    body.extend_from_slice(&aead_nonce);
+    body.extend_from_slice(aead_nonce.as_slice());
     body.extend_from_slice(&ciphertext);
 
     let digest = blake3::hash(&body);
