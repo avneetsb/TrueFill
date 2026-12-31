@@ -35,11 +35,13 @@ use tf_governance::cert::{
     ArtifactHashes, CERT_SCHEMA_VERSION_V1, PromotionCert, hash_broker_account_id, hash_utf8_field,
 };
 use tf_governance::cert_cache::CertCache;
+use tf_governance::decay::{C14_ZOMBIE_COOLDOWN_DAYS, seal_retirement_postmortem};
 use tf_governance::dossier::{
     ApprovalMarginVerdict, CompiledDossier, DossierMetricsInput, compile_promotion_dossier,
     evaluate_approval_margin_guard,
 };
 use tf_governance::lifecycle::{DeploymentStage, can_transition};
+use tf_governance::migration::ZeroOverlapMigration;
 use totp_rs::{Algorithm, Builder as TotpBuilder, Secret as TotpSecret, Totp};
 use utoipa::ToSchema;
 use utoipa_axum::{router::OpenApiRouter, routes};
@@ -451,6 +453,50 @@ async fn verify_gov_totp(
     Ok(())
 }
 
+/// Request body for TOTP-gated `POST /api/v1/governance/migrations` (`tf-p4-f5-t3`).
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct StartBrokerMigrationReqDto {
+    /// Strategy UUID being migrated across brokers.
+    pub strategy_id: Uuid,
+    /// Source broker ID (`1..=3`).
+    pub old_broker_id: u8,
+    /// Source broker account ID transitioned to `DRAIN_ONLY`.
+    pub old_broker_account_id: String,
+    /// Destination broker ID (`1..=3`).
+    pub new_broker_id: u8,
+    /// Destination broker account ID initialized at `cap(New) = 0`.
+    pub new_broker_account_id: String,
+    /// 64-char hex canonical Strategy IR hash (must match both certs).
+    pub strategy_ir_hash_hex: String,
+    /// 64-char hex ML model hash.
+    pub ml_model_hash_hex: String,
+    /// 64-char hex position management hash.
+    pub position_mgmt_hash_hex: String,
+    /// 64-char hex policy hash.
+    pub policy_hash_hex: String,
+    /// Global C16 capital cap (`C_global`, paise).
+    pub c_global_paise: i64,
+    /// Current verified exposure on `Broker Old` (`used(Old)`, paise).
+    pub initial_old_used_paise: i64,
+    /// Optional 6-digit TOTP code (header `X-TOTP-Code` preferred).
+    pub totp_code: Option<String>,
+}
+
+/// Response returned after starting a Zero-Overlap Broker Migration (`used(Old) + cap(New) <= C_global`).
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct StartBrokerMigrationAckDto {
+    /// Newly created migration UUID.
+    pub migration_id: Uuid,
+    /// Source broker transitioned to `DRAIN_ONLY`.
+    pub old_stage: String,
+    /// Destination broker initialized strictly at `0` paise headroom until verified exits release.
+    pub new_cap_paise: i64,
+    /// Global C16 capital ceiling (`C_global`, paise).
+    pub c_global_paise: i64,
+    /// Monotonic `tf:c18:rev_epoch` after broadcasting `MIGRATION_HEADROOM`.
+    pub rev_epoch: u64,
+}
+
 /// Build the generic C18 Governance OpenAPI sub-router.
 pub fn router<S>() -> OpenApiRouter<S>
 where
@@ -463,6 +509,7 @@ where
         .routes(routes!(approve_promotion_dossier))
         .routes(routes!(reject_promotion_dossier))
         .routes(routes!(transition_deployment_stage))
+        .routes(routes!(start_broker_migration))
 }
 
 /// Handle `GET /api/v1/governance/matrix` returning the `(Strategy × 3 Brokers)` deployment matrix.
@@ -1035,6 +1082,31 @@ pub async fn transition_deployment_stage(
         .set_raw(CACHE_KEY_REV_EPOCH, &new_rev_epoch.to_string(), 86_400)
         .await;
 
+    // On RETIRED: seal postmortem & stamp 180-day C14 anti-zombie Valkey key (`tf-p4-f5-t2`).
+    if target == DeploymentStage::Retired {
+        let ast_hash = *blake3::hash(req.strategy_id.as_bytes()).as_bytes();
+        let today_days = Utc::now().timestamp() / 86_400;
+        let postmortem = seal_retirement_postmortem(
+            Uuid::now_v7(),
+            req.strategy_id,
+            ast_hash,
+            &req.broker_account_id,
+            "OPERATOR_MANUAL",
+            Paise(0),
+            0,
+            today_days,
+        );
+        let ttl_secs = u64::try_from(C14_ZOMBIE_COOLDOWN_DAYS * 86_400).unwrap_or(15_552_000);
+        let _ = gov
+            .cache
+            .set_raw(
+                &postmortem.c14_zombie_cache_key,
+                "RETIRED_WITH_REASON",
+                ttl_secs,
+            )
+            .await;
+    }
+
     let _ = gov
         .audit
         .append_audit(NewAuditEntry {
@@ -1073,5 +1145,139 @@ pub async fn transition_deployment_stage(
         to_stage: target.as_sql().to_string(),
         rev_epoch: new_rev_epoch,
         cert_revoked: revoked_cert_id.is_some(),
+    }))
+}
+
+/// Handle TOTP-gated `POST /api/v1/governance/migrations` initiating Zero-Overlap Broker Migration
+/// (`used(Old) + cap(New) <= C_global`, initializing `Broker New` strictly at `0` paise — `tf-p4-f5-t3`).
+#[utoipa::path(
+    post,
+    path = "/api/v1/governance/migrations",
+    request_body = StartBrokerMigrationReqDto,
+    responses(
+        (status = 200, description = "Zero-Overlap Broker Migration initiated", body = StartBrokerMigrationAckDto),
+        (status = 400, description = "Invalid broker ID, artifact hashes, or global cap", body = ErrorBody),
+        (status = 401, description = "Missing or invalid X-TOTP-Code", body = ErrorBody)
+    )
+)]
+pub async fn start_broker_migration(
+    State(gov): State<GovernanceGatewayState>,
+    headers: HeaderMap,
+    Json(req): Json<StartBrokerMigrationReqDto>,
+) -> Result<Json<StartBrokerMigrationAckDto>, Response> {
+    let instance = "/api/v1/governance/migrations";
+    verify_gov_totp(&gov, &headers, req.totp_code.as_deref(), instance).await?;
+
+    let old_broker = BrokerId::try_from(req.old_broker_id).map_err(|_| {
+        ErrorBody::new(
+            StatusCode::BAD_REQUEST,
+            ERR_VALIDATION_FAILED,
+            format!("invalid old_broker_id {}", req.old_broker_id),
+            None,
+        )
+        .with_instance(instance)
+        .into_response()
+    })?;
+    let new_broker = BrokerId::try_from(req.new_broker_id).map_err(|_| {
+        ErrorBody::new(
+            StatusCode::BAD_REQUEST,
+            ERR_VALIDATION_FAILED,
+            format!("invalid new_broker_id {}", req.new_broker_id),
+            None,
+        )
+        .with_instance(instance)
+        .into_response()
+    })?;
+    let (Some(ir), Some(ml), Some(pm), Some(ph)) = (
+        parse_hex_32(&req.strategy_ir_hash_hex),
+        parse_hex_32(&req.ml_model_hash_hex),
+        parse_hex_32(&req.position_mgmt_hash_hex),
+        parse_hex_32(&req.policy_hash_hex),
+    ) else {
+        return Err(ErrorBody::new(
+            StatusCode::BAD_REQUEST,
+            ERR_VALIDATION_FAILED,
+            "all 4 artifact hash fields must be 64-char hex strings",
+            None,
+        )
+        .with_instance(instance)
+        .into_response());
+    };
+
+    let hashes = ArtifactHashes {
+        strategy_ir_hash: ir,
+        ml_model_hash: ml,
+        position_mgmt_hash: pm,
+        kernel_version_hash: ph,
+    };
+    let migration = ZeroOverlapMigration::start(
+        Uuid::now_v7(),
+        req.strategy_id,
+        old_broker,
+        &req.old_broker_account_id,
+        hashes,
+        new_broker,
+        &req.new_broker_account_id,
+        hashes,
+        Paise(req.c_global_paise),
+        Paise(req.initial_old_used_paise),
+        DeploymentStage::FullLive,
+    )
+    .map_err(|e| {
+        ErrorBody::new(
+            StatusCode::BAD_REQUEST,
+            ERR_VALIDATION_FAILED,
+            e.to_string(),
+            None,
+        )
+        .with_instance(instance)
+        .into_response()
+    })?;
+
+    if let Ok(mut deps) = gov.deployments.write() {
+        if let Some(old_cell) = deps.get_mut(&(req.strategy_id, req.old_broker_account_id.clone()))
+        {
+            old_cell.stage = DeploymentStage::DrainOnly;
+        }
+        if let Some(new_cell) = deps.get_mut(&(req.strategy_id, req.new_broker_account_id.clone()))
+        {
+            new_cell.capital_cap_paise = 0;
+        }
+    }
+
+    let rev_epoch = gov.rev_epoch.fetch_add(1, Ordering::SeqCst) + 1;
+    let _ = gov
+        .audit
+        .append_audit(NewAuditEntry {
+            actor: "owner".to_string(),
+            action: "governance.migration.started".to_string(),
+            entity_type: "broker_migration".to_string(),
+            entity_id: migration.migration_id.to_string(),
+            payload: serde_json::json!(&migration),
+        })
+        .await;
+    let _ = publish_event(
+        gov.events.as_ref(),
+        SUBJECT_CERTS_UPDATED,
+        migration.migration_id,
+        &serde_json::json!({
+            "action": "MIGRATION_HEADROOM",
+            "migration_id": migration.migration_id,
+            "strategy_id": migration.strategy_id,
+            "old_broker_account_id": migration.old_broker_account_id,
+            "new_broker_account_id": migration.new_broker_account_id,
+            "new_cap_paise": migration.new_cap_paise.0,
+            "c_global_paise": migration.c_global_paise.0,
+            "rev_epoch": rev_epoch,
+        }),
+    )
+    .await;
+
+    Ok(Json(StartBrokerMigrationAckDto {
+        migration_id: migration.migration_id,
+        old_stage: migration.old_stage.as_sql().to_string(),
+        new_cap_paise: migration.new_cap_paise.0,
+        c_global_paise: migration.c_global_paise.0,
+        rev_epoch,
     }))
 }

@@ -76,6 +76,10 @@ pub mod journal;
 #[path = "routes/ai_engine.rs"]
 pub mod ai_engine;
 
+/// C05 ML scorecards/drift/clear-fallback, C06 regime state, & C17 AutoFactory routes (`tf-p4-f2..f4`).
+#[path = "routes/ml.rs"]
+pub mod ml;
+
 static TEST_SHM_SEQ: AtomicU64 = AtomicU64::new(1);
 
 /// Lightweight state composing Phase 2 sub-routers for integration tests.
@@ -107,6 +111,14 @@ pub struct Phase2GatewayState {
     pub journal: journal::JournalGatewayState,
     /// Host-native Local AI Engine (`Splash` & `oMLX`) state.
     pub ai_engine: ai_engine::AiEngineGatewayState,
+    /// C05 ML, C06 Regime, & C17 AutoFactory state.
+    pub ml: ml::MlGatewayState,
+}
+
+impl FromRef<Phase2GatewayState> for ml::MlGatewayState {
+    fn from_ref(input: &Phase2GatewayState) -> Self {
+        input.ml.clone()
+    }
 }
 
 impl FromRef<Phase2GatewayState> for ai_engine::AiEngineGatewayState {
@@ -284,6 +296,12 @@ pub fn build_phase2_test_gateway() -> Result<Phase2TestGateway, String> {
         .map_err(|e| format!("test http pool failed: {e}"))?;
     let ai_engine_state =
         ai_engine::AiEngineGatewayState::new(&config, http_pool, Arc::clone(&audit_dyn));
+    let ml_state = ml::MlGatewayState::new(
+        Arc::clone(&config),
+        Arc::clone(&cache),
+        Arc::clone(&event_pub),
+        Arc::clone(&audit_dyn),
+    );
     let oob_kill_state = oob_kill::OobKillGatewayState::new(
         Arc::clone(&config),
         Arc::clone(&cache),
@@ -313,6 +331,7 @@ pub fn build_phase2_test_gateway() -> Result<Phase2TestGateway, String> {
         ledger: ledger_state,
         journal: journal_state,
         ai_engine: ai_engine_state,
+        ml: ml_state,
     };
 
     let auth_provider = Arc::new(SingleOwnerAuth::from_config(&config));
@@ -335,6 +354,7 @@ pub fn build_phase2_test_gateway() -> Result<Phase2TestGateway, String> {
         .merge(ledger::router::<Phase2GatewayState>())
         .merge(journal::router::<Phase2GatewayState>())
         .merge(ai_engine::router::<Phase2GatewayState>())
+        .merge(ml::router::<Phase2GatewayState>())
         .split_for_parts();
 
     let app = app_http::observe_router(

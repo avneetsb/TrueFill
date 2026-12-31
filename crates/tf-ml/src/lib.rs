@@ -18,7 +18,20 @@ pub const HIDDEN_DIM: usize = 128;
 /// Discrete action count (`Hold`, `TightenTrail`, `TrailToBreakeven`, `PartialBook`, `AddHedge`, `EarlyExit`).
 pub const NUM_ACTIONS: usize = 6;
 
-/// Errors returned when compiling a `forust-ml` JSON booster into `FlatEnsemble`.
+/// Out-of-fold Isotonic/Platt probability calibration, Kelly sizing & quantile stops (`tf-p4-f1-t4`).
+pub mod calibration;
+/// Non-widening safety clamp & C09 `5_000 µs` ML WAL timeout bridge (`tf-p4-f1-t5`).
+pub mod clamp;
+/// Conservative Q-Learning (CQL) Offline RL exit policy & Metal/CPU parity (`tf-p4-f2-t1`).
+pub mod cql;
+/// 10-bin Laplace PSI, 50-trade rolling Brier drift detector & ablation lift gate (`tf-p4-f2-t2`, `tf-p4-f2-t5`).
+pub mod drift;
+/// Zero-allocation `16 B FlatTreeNode` verified manifest loader (`tf-p4-f1-t3`).
+pub mod gbdt_fast;
+/// Triple-Barrier dataset provenance guard (`PRE-C05-01`) & concurrency uniqueness weights (`tf-p4-f1-t2`).
+pub mod triple_barrier;
+
+/// Errors returned when compiling, verifying, calibrating, or training C05 ML models.
 #[derive(Debug, Error)]
 pub enum MlError {
     /// Failed to parse `forust-ml` JSON dump.
@@ -27,6 +40,27 @@ pub enum MlError {
     /// Tree node references invalid child index or feature index.
     #[error("invalid tree node invariant: {0}")]
     InvalidTree(&'static str),
+    /// Dataset origin violated `PRE-C05-01` (must equal `C09_RECORD_L5`).
+    #[error("PRE-C05-01 invalid dataset origin '{0}'; expected C09_RECORD_L5")]
+    InvalidDatasetOrigin(String),
+    /// Compiled model BLAKE3 hash diverged from signed manifest (`PRE-C05-02`).
+    #[error("PRE-C05-02 compiled ml_model_hash mismatch (possible artifact tamper)")]
+    HashMismatch,
+    /// Feature schema digest diverged from active C04/C06 pipeline (`PRE-C05-03`).
+    #[error("PRE-C05-03 feature_schema_hash mismatch")]
+    FeatureSchemaMismatch,
+    /// Calibration knots violated monotonicity or `[0, 1]` bounds (`PRE-C05-04`).
+    #[error("PRE-C05-04 invalid calibration: {0}")]
+    InvalidCalibration(String),
+    /// Precondition failed (e.g. `PRE-C05-05` coverage or skipped fraction).
+    #[error("ML precondition failed: {0}")]
+    PreconditionFailed(String),
+    /// Generic validation error.
+    #[error("ML validation error: {0}")]
+    Validation(String),
+    /// Underlying `candle-core` tensor error.
+    #[error("candle tensor error: {0}")]
+    Candle(#[from] candle_core::Error),
 }
 
 /// Cache-aligned `16 B` flat decision-tree node (`8` nodes per `128 B` Apple Silicon cache line).

@@ -1,0 +1,27 @@
+# TrueFill C17 AutoFactory NATS ACL policy (`tf_autofactory_nats`, `tf-p4-f4-t5`).
+# Denies publish access to ALL live OMS, certificate signing, broker update, and live tax streams.
+user: "tf_autofactory_nats"
+permissions {
+  publish {
+    allow = [
+      "tf.autofactory.events",
+      "tf.alerts.emit.p1",
+      "tf.alerts.emit.p3",
+      "tf.jobs.heartbeat.3"
+    ]
+    deny = [
+      "tf.oms.events.live",
+      "tf.oms.live.>",
+      "tf.governance.cert.sign",
+      "tf.broker.updates.>",
+      "tf.ledger.tax.live_fills"
+    ]
+  }
+  subscribe {
+    allow = [
+      "tf.jobs.control.3",
+      "tf.screener.universe_updated",
+      "tf.regime.state"
+    ]
+  }
+}

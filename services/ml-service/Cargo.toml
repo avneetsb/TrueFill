@@ -12,20 +12,26 @@ app-auth.workspace = true
 app-cache.workspace = true
 app-config.workspace = true
 app-core.workspace = true
+app-events.workspace = true
 app-http.workspace = true
 app-ml.workspace = true
 app-pools.workspace = true
 app-secrets.workspace = true
 app-telemetry.workspace = true
 axum.workspace = true
+blake3.workspace = true
+forust-ml.workspace = true
 metrics-exporter-prometheus.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+tf-core = { path = "../../crates/tf-core" }
+tf-ml = { path = "../../crates/tf-ml" }
 tokio.workspace = true
 tower-http.workspace = true
 tracing.workspace = true
 utoipa.workspace = true
 utoipa-axum.workspace = true
+uuid.workspace = true
 
 [dev-dependencies]
 tower = { version = "0.5", features = ["util"] }

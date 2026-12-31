@@ -261,6 +261,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/autofactory/campaigns/{campaign_id}/funnel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Handle `GET /api/v1/autofactory/campaigns/{campaign_id}/funnel`. */
+        get: operations["get_autofactory_campaign_funnel"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/autofactory/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Handle bounded `PATCH /api/v1/autofactory/config` (`422 ERR_BOUNDS_VIOLATION`). */
+        patch: operations["patch_autofactory_config"];
+        trace?: never;
+    };
+    "/api/v1/autofactory/shadow-slots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Handle `GET /api/v1/autofactory/shadow-slots` returning active `<= 10` practice slots. */
+        get: operations["get_autofactory_shadow_slots"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/autofactory/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Handle `GET /api/v1/autofactory/status` returning active AutoFactory campaign & budgets. */
+        get: operations["get_autofactory_status"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/autofactory/toggle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Handle `POST /api/v1/autofactory/toggle` flipping Valkey autonomy flag without affecting Kill Switch. */
+        post: operations["toggle_autofactory"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/blobs": {
         parameters: {
             query?: never;
@@ -492,6 +577,26 @@ export interface paths {
         get: operations["get_governance_matrix"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/governance/migrations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Handle TOTP-gated `POST /api/v1/governance/migrations` initiating Zero-Overlap Broker Migration
+         *     (`used(Old) + cap(New) <= C_global`, initializing `Broker New` strictly at `0` paise — `tf-p4-f5-t3`).
+         */
+        post: operations["start_broker_migration"];
         delete?: never;
         options?: never;
         head?: never;
@@ -936,6 +1041,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ml/drift/{ml_model_hash}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Handle `GET /api/v1/ml/drift/{ml_model_hash}` returning 10-bin PSI and rolling Brier metrics. */
+        get: operations["get_ml_drift"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ml/models/{ml_model_hash}/clear-fallback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Handle TOTP-gated `POST /api/v1/ml/models/{ml_model_hash}/clear-fallback`. */
+        post: operations["clear_ml_fallback"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ml/models/{strategy_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Handle `GET /api/v1/ml/models/{strategy_id}` returning Champion/Challenger model scorecards. */
+        get: operations["get_strategy_ml_models"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/oms/execution-protection": {
         parameters: {
             query?: never;
@@ -1100,6 +1256,23 @@ export interface paths {
             cookie?: never;
         };
         get: operations["get_position_tranches"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/regime/state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Handle `GET /api/v1/regime/state` returning dual-horizon probabilities & affinity heatmap. */
+        get: operations["get_regime_state"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1916,6 +2089,104 @@ export interface components {
             method: string;
             subject: string;
         };
+        /** @description Bounded AutoFactory configuration DTO (`PATCH /api/v1/autofactory/config`). */
+        AutoFactoryConfigDto: {
+            /**
+             * Format: float
+             * @description Minimum OOS Sharpe lift (`0.05..=0.50`).
+             */
+            ablation_min_sharpe_lift: number;
+            /** @description Master autonomy toggle (strictly independent of Emergency Kill Switch). */
+            autonomy_enabled: boolean;
+            /**
+             * Format: float
+             * @description Max GPU hours per night (`0.5..=18.0`).
+             */
+            max_gpu_hours: number;
+            /**
+             * Format: double
+             * @description Max remote paid LLM USD per day (`0.0..=50.0`; `0.0` = $0 local AI only).
+             */
+            max_llm_usd_per_day: number;
+            /**
+             * Format: int32
+             * @description Max active paper shadow slots (`2..=50`).
+             */
+            max_shadow_slots: number;
+            /**
+             * Format: int32
+             * @description Max trials per night (`100..=100_000`).
+             */
+            max_trials_per_night: number;
+            /**
+             * Format: int32
+             * @description Minimum trading days in paper shadow (`5..=90`).
+             */
+            min_shadow_days: number;
+            /**
+             * Format: int32
+             * @description Minimum trades in paper shadow (`10..=500`).
+             */
+            min_shadow_trades: number;
+            /** @description Cooperative pre-open preemption time in IST (`"08:40"`). */
+            preempt_before_open_ist: string;
+        };
+        /** @description Response payload for `GET /api/v1/autofactory/campaigns/{campaign_id}/funnel`. */
+        AutoFactoryFunnelRespDto: {
+            /**
+             * Format: uuid
+             * @description Campaign UUID.
+             */
+            campaign_id: string;
+            /** @description 7-stage funnel breakdown. */
+            stages: components["schemas"]["FunnelStageCountDto"][];
+        };
+        /** @description Status summary returned by `GET /api/v1/autofactory/status`. */
+        AutoFactoryStatusDto: {
+            /**
+             * Format: uuid
+             * @description Active campaign UUID.
+             */
+            active_campaign_id: string;
+            /** @description Active singleton config. */
+            config: components["schemas"]["AutoFactoryConfigDto"];
+            /**
+             * Format: int32
+             * @description Current pipeline stage (`1..=7`).
+             */
+            current_stage: number;
+            /**
+             * Format: double
+             * @description GPU hours consumed tonight.
+             */
+            gpu_hours_used: number;
+            /**
+             * Format: double
+             * @description Paid LLM USD consumed tonight (`0.00`).
+             */
+            llm_usd_used: number;
+            /** @description Current state (`IDLE`, `RUNNING_CAMPAIGN`, `PAUSED_OPERATOR`, `PAUSED_MARKET_HOURS`, etc.). */
+            state: string;
+            /**
+             * Format: int32
+             * @description Trials consumed tonight.
+             */
+            trials_used: number;
+        };
+        /** @description Request payload for `POST /api/v1/autofactory/toggle`. */
+        AutoFactoryToggleReqDto: {
+            /** @description Target autonomy enabled flag. */
+            autonomy_enabled: boolean;
+        };
+        /** @description Response payload for `POST /api/v1/autofactory/toggle`. */
+        AutoFactoryToggleRespDto: {
+            /** @description Updated autonomy enabled flag. */
+            autonomy_enabled: boolean;
+            /** @description Always `false` — toggling autonomy NEVER trips the Emergency Kill Switch. */
+            kill_switch_affected: boolean;
+            /** @description Updated campaign state (`RUNNING_CAMPAIGN` or `PAUSED_OPERATOR`). */
+            state: string;
+        };
         BlobListDto: {
             keys: string[];
         };
@@ -2021,6 +2292,20 @@ export interface components {
             segment: string;
             source_ref: string;
             underlying: string;
+        };
+        /** @description Response payload for `POST /api/v1/ml/models/{ml_model_hash}/clear-fallback`. */
+        ClearFallbackAckDto: {
+            /** @description New health state (`HEALTHY`). */
+            health_state: string;
+            /** @description True once fallback latch was cleared and audited. */
+            latch_cleared: boolean;
+            /** @description Cleared model hash. */
+            ml_model_hash: string;
+        };
+        /** @description Request payload for `POST /api/v1/ml/models/{ml_model_hash}/clear-fallback`. */
+        ClearFallbackReqDto: {
+            /** @description Operator audit justification (`>= 8` chars). */
+            reason: string;
         };
         /** @description External cloud dead-man liveness summary DTO. */
         CloudDeadmanStatusDto: {
@@ -2550,6 +2835,21 @@ export interface components {
             /** Format: int32 */
             seq_gap_count: number;
             trade_date: string;
+        };
+        /** @description Stage funnel count returned by `GET /api/v1/autofactory/campaigns/{campaign_id}/funnel`. */
+        FunnelStageCountDto: {
+            /**
+             * Format: int32
+             * @description Count of candidates surviving this stage.
+             */
+            count: number;
+            /** @description Plain-English stage title. */
+            label: string;
+            /**
+             * Format: int32
+             * @description Stage index `1..=7`.
+             */
+            stage: number;
         };
         /** @description Backfill enqueue response (`POST /api/v1/analytics/gaps/{gap_id}/backfill`). */
         GapBackfillAckDto: {
@@ -3125,6 +3425,75 @@ export interface components {
              * @description Strategy UUID.
              */
             strategy_id: string;
+        };
+        /** @description Response payload for `GET /api/v1/ml/drift/{ml_model_hash}`. */
+        MlDriftRespDto: {
+            /** @description 10-bin baseline probability proportions. */
+            baseline_bins: number[];
+            /**
+             * Format: double
+             * @description Validation baseline Brier score.
+             */
+            brier_baseline: number;
+            /**
+             * Format: double
+             * @description `brier_live - brier_baseline`.
+             */
+            brier_delta: number;
+            /**
+             * Format: double
+             * @description Live 50-trade rolling Brier score.
+             */
+            brier_live: number;
+            /** @description Classified health state (`HEALTHY`, `WARN_PSI`, `FALLBACK_DEGRADED`). */
+            health_state: string;
+            /** @description 10-bin live probability proportions. */
+            live_bins: number[];
+            /** @description 64-char hex BLAKE3 `ml_model_hash`. */
+            ml_model_hash: string;
+            /**
+             * Format: double
+             * @description Computed 10-bin Laplace PSI.
+             */
+            psi: number;
+            /**
+             * Format: int32
+             * @description Rolling window signal count (`<= 200`).
+             */
+            window_signals: number;
+        };
+        /** @description Champion/Challenger model scorecard returned by `GET /api/v1/ml/models/{strategy_id}`. */
+        MlModelScorecardDto: {
+            /** @description Calibration method (`ISOTONIC` or `PLATT`). */
+            calibration_kind: string;
+            /** @description Current health state (`HEALTHY`, `WARN_PSI`, `FALLBACK_DEGRADED`). */
+            health_state: string;
+            /** @description 64-char hex BLAKE3 `ml_model_hash`. */
+            ml_model_hash: string;
+            /** @description Model family (`META_GBDT`, `QUANTILE_MAE_MFE`, `EXEC_TIMING`, `SURVIVAL_CQL`). */
+            model_family: string;
+            /**
+             * Format: double
+             * @description Net OOS Sharpe lift over raw base rules.
+             */
+            oos_sharpe_lift: number;
+            /** @description Lifecycle role (`CHAMPION`, `CHALLENGER`, `FALLBACK_DEGRADED`, `RETIRED`). */
+            role: string;
+            /**
+             * Format: uuid
+             * @description Owning strategy UUID.
+             */
+            strategy_id: string;
+            /**
+             * Format: double
+             * @description Out-of-fold validation Brier baseline.
+             */
+            val_brier_baseline: number;
+            /**
+             * Format: double
+             * @description Validation PR-AUC.
+             */
+            val_pr_auc: number;
         };
         /** @description Response for `GET /api/v1/journal/comparisons/models`. */
         ModelComparisonRespDto: {
@@ -3802,6 +4171,50 @@ export interface components {
             status: string;
             symbol: string;
         };
+        /** @description Regime affinity heatmap cell exposed on `GET /api/v1/regime/state`. */
+        RegimeAffinityCellDto: {
+            /**
+             * Format: double
+             * @description Conservative LCB (`affinity_lcb`).
+             */
+            affinity_lcb: number;
+            /**
+             * Format: double
+             * @description Posterior NIG mean (`mu_n`).
+             */
+            mu_n: number;
+            /**
+             * Format: int32
+             * @description Live trade sample count.
+             */
+            n_live: number;
+            /** @description Regime label. */
+            regime_key: string;
+            /** @description Strategy identifier. */
+            strategy_label: string;
+        };
+        /** @description Response payload for `GET /api/v1/regime/state`. */
+        RegimeStateRespDto: {
+            /** @description Active confirmed Intraday regime label. */
+            active_intraday: string;
+            /** @description Active confirmed Macro regime label. */
+            active_macro: string;
+            /** @description Bayesian `(Strategy x Regime)` affinity heatmap cells. */
+            affinity_cells: components["schemas"]["RegimeAffinityCellDto"][];
+            /**
+             * Format: double
+             * @description Adams-MacKay BOCPD changepoint probability (`P(r_t <= 2)`).
+             */
+            changepoint_prob: number;
+            /** @description 4 Intraday regime probabilities (`CalmBalanced..FlashShock`). */
+            intraday_probs: number[];
+            /** @description 6 Macro regime probabilities (`TrendingLowVol..EventExpiry`). */
+            macro_probs: number[];
+            /** @description True when asymmetric de-risk shock bypass is active. */
+            shock_bypass_active: boolean;
+            /** @description True when `> 4.5σ` unknown-tail guard capped portfolio weight to `<= 0.25x`. */
+            unknown_tail_flag: boolean;
+        };
         /** @description Response for `GET /api/v1/registry/counters`. */
         RegistryCountersListDto: {
             /** @description Monotonic counter rows. */
@@ -4242,6 +4655,43 @@ export interface components {
             /** Format: int64 */
             ts_ns: number;
         };
+        /** @description Single shadow slot row returned by `GET /api/v1/autofactory/shadow-slots`. */
+        ShadowSlotDto: {
+            /**
+             * Format: int32
+             * @description Trading days completed in paper shadow.
+             */
+            age_trading_days: number;
+            /**
+             * Format: int64
+             * @description Reference backtest max DD (`bps`).
+             */
+            backtest_max_dd_bps: number;
+            /**
+             * Format: int64
+             * @description Observed shadow max DD (`bps`).
+             */
+            shadow_max_dd_bps: number;
+            /**
+             * Format: double
+             * @description Composite priority score `[0.0, 1.0]`.
+             */
+            shadow_priority_score: number;
+            /**
+             * Format: int32
+             * @description Completed shadow trades.
+             */
+            shadow_trades: number;
+            /**
+             * Format: uuid
+             * @description Slot UUID.
+             */
+            slot_id: string;
+            /** @description Status (`ACTIVE`, `GRADUATED`, `EVICTED_LOW_RANK`, `SHADOW_FAILED`). */
+            status: string;
+            /** @description Strategy identifier. */
+            strategy_id: string;
+        };
         /** @description Shadowed child-override warning DTO. */
         ShadowedRuleWarningDto: {
             /** @description Declared value in child scope. */
@@ -4380,6 +4830,73 @@ export interface components {
              * @description Rolling median realized slippage in bps.
              */
             median_slippage_bps: number;
+        };
+        /** @description Response returned after starting a Zero-Overlap Broker Migration (`used(Old) + cap(New) <= C_global`). */
+        StartBrokerMigrationAckDto: {
+            /**
+             * Format: int64
+             * @description Global C16 capital ceiling (`C_global`, paise).
+             */
+            c_global_paise: number;
+            /**
+             * Format: uuid
+             * @description Newly created migration UUID.
+             */
+            migration_id: string;
+            /**
+             * Format: int64
+             * @description Destination broker initialized strictly at `0` paise headroom until verified exits release.
+             */
+            new_cap_paise: number;
+            /** @description Source broker transitioned to `DRAIN_ONLY`. */
+            old_stage: string;
+            /**
+             * Format: int64
+             * @description Monotonic `tf:c18:rev_epoch` after broadcasting `MIGRATION_HEADROOM`.
+             */
+            rev_epoch: number;
+        };
+        /** @description Request body for TOTP-gated `POST /api/v1/governance/migrations` (`tf-p4-f5-t3`). */
+        StartBrokerMigrationReqDto: {
+            /**
+             * Format: int64
+             * @description Global C16 capital cap (`C_global`, paise).
+             */
+            c_global_paise: number;
+            /**
+             * Format: int64
+             * @description Current verified exposure on `Broker Old` (`used(Old)`, paise).
+             */
+            initial_old_used_paise: number;
+            /** @description 64-char hex ML model hash. */
+            ml_model_hash_hex: string;
+            /** @description Destination broker account ID initialized at `cap(New) = 0`. */
+            new_broker_account_id: string;
+            /**
+             * Format: int32
+             * @description Destination broker ID (`1..=3`).
+             */
+            new_broker_id: number;
+            /** @description Source broker account ID transitioned to `DRAIN_ONLY`. */
+            old_broker_account_id: string;
+            /**
+             * Format: int32
+             * @description Source broker ID (`1..=3`).
+             */
+            old_broker_id: number;
+            /** @description 64-char hex policy hash. */
+            policy_hash_hex: string;
+            /** @description 64-char hex position management hash. */
+            position_mgmt_hash_hex: string;
+            /**
+             * Format: uuid
+             * @description Strategy UUID being migrated across brokers.
+             */
+            strategy_id: string;
+            /** @description 64-char hex canonical Strategy IR hash (must match both certs). */
+            strategy_ir_hash_hex: string;
+            /** @description Optional 6-digit TOTP code (header `X-TOTP-Code` preferred). */
+            totp_code?: string | null;
         };
         /** @description Lakehouse & metadata storage budget breakdown (`GET /api/v1/analytics/storage-health`). */
         StorageHealthDto: {
@@ -4566,6 +5083,16 @@ export interface components {
             origin: string;
             /** @description Payoff template (`FUT_DIRECTIONAL`, `IRON_CONDOR`, etc.). */
             payoff_template: string;
+            /**
+             * Format: uuid
+             * @description Strategy UUID.
+             */
+            strategy_id: string;
+        };
+        /** @description Response payload for `GET /api/v1/ml/models/{strategy_id}`. */
+        StrategyMlModelsRespDto: {
+            /** @description Registered Champion/Challenger models for this strategy. */
+            models: components["schemas"]["MlModelScorecardDto"][];
             /**
              * Format: uuid
              * @description Strategy UUID.
@@ -5231,6 +5758,126 @@ export interface operations {
             };
         };
     };
+    get_autofactory_campaign_funnel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Campaign UUID */
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 7-stage discovery funnel counts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutoFactoryFunnelRespDto"];
+                };
+            };
+        };
+    };
+    patch_autofactory_config: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AutoFactoryConfigDto"];
+            };
+        };
+        responses: {
+            /** @description Updated bounded AutoFactory config */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutoFactoryConfigDto"];
+                };
+            };
+            /** @description Config bounds violation */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_autofactory_shadow_slots: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Active paper shadow tournament slots (<= 10) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShadowSlotDto"][];
+                };
+            };
+        };
+    };
+    get_autofactory_status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description AutoFactory campaign status and nightly budgets */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutoFactoryStatusDto"];
+                };
+            };
+        };
+    };
+    toggle_autofactory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AutoFactoryToggleReqDto"];
+            };
+        };
+        responses: {
+            /** @description Autonomy toggled independently of Emergency Stop */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutoFactoryToggleRespDto"];
+                };
+            };
+        };
+    };
     list_blobs: {
         parameters: {
             query?: never;
@@ -5755,6 +6402,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GovernanceMatrixDto"];
+                };
+            };
+        };
+    };
+    start_broker_migration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartBrokerMigrationReqDto"];
+            };
+        };
+        responses: {
+            /** @description Zero-Overlap Broker Migration initiated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StartBrokerMigrationAckDto"];
+                };
+            };
+            /** @description Invalid broker ID, artifact hashes, or global cap */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Missing or invalid X-TOTP-Code */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };
@@ -6641,6 +7330,106 @@ export interface operations {
             };
         };
     };
+    get_ml_drift: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 64-char hex BLAKE3 model hash */
+                ml_model_hash: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 10-bin PSI and rolling Brier drift telemetry */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MlDriftRespDto"];
+                };
+            };
+            /** @description Model hash not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    clear_ml_fallback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 64-char hex BLAKE3 model hash */
+                ml_model_hash: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClearFallbackReqDto"];
+            };
+        };
+        responses: {
+            /** @description Fallback latch cleared and audited */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClearFallbackAckDto"];
+                };
+            };
+            /** @description Missing or invalid X-TOTP-Code */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Model hash not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_strategy_ml_models: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Strategy UUID */
+                strategy_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Strategy ML model scorecards */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrategyMlModelsRespDto"];
+                };
+            };
+        };
+    };
     get_execution_protection: {
         parameters: {
             query?: never;
@@ -6987,6 +7776,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_regime_state: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current dual-horizon market mood & affinity matrix */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegimeStateRespDto"];
                 };
             };
         };

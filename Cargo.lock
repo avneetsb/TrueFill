@@ -203,8 +203,10 @@ dependencies = [
  "tf-governance",
  "tf-lakehouse",
  "tf-ledger",
+ "tf-ml",
  "tf-oms",
  "tf-position",
+ "tf-regime",
  "tf-rules",
  "tf-screener",
  "tf-shm",
@@ -4913,21 +4915,27 @@ dependencies = [
  "app-cache",
  "app-config",
  "app-core",
+ "app-events",
  "app-http",
  "app-ml",
  "app-pools",
  "app-secrets",
  "app-telemetry",
  "axum",
+ "blake3",
+ "forust-ml",
  "metrics-exporter-prometheus",
  "serde",
  "serde_json",
+ "tf-core",
+ "tf-ml",
  "tokio",
  "tower",
  "tower-http",
  "tracing",
  "utoipa",
  "utoipa-axum",
+ "uuid",
 ]
 
 [[package]]
@@ -7889,15 +7897,21 @@ dependencies = [
 name = "tf-ml"
 version = "0.1.0"
 dependencies = [
+ "blake3",
  "candle-core",
  "candle-nn",
+ "criterion",
  "dhat",
  "forust-ml",
+ "metrics",
  "ndarray",
+ "proptest",
  "rand_chacha 0.10.1",
  "serde",
  "serde_json",
+ "tf-core",
  "thiserror 2.0.27",
+ "uuid",
 ]
 
 [[package]]
@@ -7938,6 +7952,17 @@ dependencies = [
 [[package]]
 name = "tf-regime"
 version = "0.1.0"
+dependencies = [
+ "criterion",
+ "faer",
+ "ndarray",
+ "serde",
+ "serde_json",
+ "statrs",
+ "tf-core",
+ "thiserror 2.0.27",
+ "uuid",
+]
 
 [[package]]
 name = "tf-research-worker"
@@ -7945,6 +7970,7 @@ version = "0.1.0"
 dependencies = [
  "app-cache",
  "app-core",
+ "app-events",
  "app-http",
  "app-jobs",
  "app-llm",
@@ -7957,9 +7983,12 @@ dependencies = [
  "serde_json",
  "tf-core",
  "tf-lakehouse",
+ "tf-ml",
  "tf-oms",
+ "tf-regime",
  "tf-screener",
  "tf-strategy",
+ "thiserror 2.0.27",
  "tokio",
  "tracing",
  "uuid",

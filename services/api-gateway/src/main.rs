@@ -100,7 +100,14 @@ pub(crate) struct AppState {
     pub(crate) ledger: api_gateway::ledger::LedgerGatewayState,
     pub(crate) journal: api_gateway::journal::JournalGatewayState,
     pub(crate) ai_engine: api_gateway::ai_engine::AiEngineGatewayState,
+    pub(crate) ml: api_gateway::ml::MlGatewayState,
     metrics: PrometheusHandle,
+}
+
+impl axum::extract::FromRef<AppState> for api_gateway::ml::MlGatewayState {
+    fn from_ref(input: &AppState) -> Self {
+        input.ml.clone()
+    }
 }
 
 impl axum::extract::FromRef<AppState> for api_gateway::ai_engine::AiEngineGatewayState {
@@ -683,6 +690,22 @@ struct AuthStatusDto {
         api_gateway::ai_engine::ProbeAiEngineReqDto,
         api_gateway::ai_engine::ProbeAiEngineRespDto,
         api_gateway::ai_engine::UpdateAiEngineReqDto,
+        api_gateway::governance::StartBrokerMigrationReqDto,
+        api_gateway::governance::StartBrokerMigrationAckDto,
+        api_gateway::ml::MlModelScorecardDto,
+        api_gateway::ml::StrategyMlModelsRespDto,
+        api_gateway::ml::MlDriftRespDto,
+        api_gateway::ml::ClearFallbackReqDto,
+        api_gateway::ml::ClearFallbackAckDto,
+        api_gateway::ml::RegimeAffinityCellDto,
+        api_gateway::ml::RegimeStateRespDto,
+        api_gateway::ml::AutoFactoryConfigDto,
+        api_gateway::ml::AutoFactoryStatusDto,
+        api_gateway::ml::ShadowSlotDto,
+        api_gateway::ml::FunnelStageCountDto,
+        api_gateway::ml::AutoFactoryFunnelRespDto,
+        api_gateway::ml::AutoFactoryToggleReqDto,
+        api_gateway::ml::AutoFactoryToggleRespDto,
         // FACTORY_ANCHOR:gateway_openapi_schemas
     ))
 )]
@@ -728,6 +751,7 @@ fn api_router() -> OpenApiRouter<AppState> {
         .merge(api_gateway::ledger::router())
         .merge(api_gateway::journal::router())
         .merge(api_gateway::ai_engine::router())
+        .merge(api_gateway::ml::router())
     // FACTORY_ANCHOR:gateway_routes
 }
 
@@ -890,6 +914,12 @@ async fn main() -> anyhow::Result<()> {
         http.clone(),
         Arc::clone(&audit),
     );
+    let ml_state = api_gateway::ml::MlGatewayState::new(
+        Arc::clone(&config),
+        Arc::clone(&cache),
+        Arc::clone(&events),
+        Arc::clone(&audit),
+    );
     let state = AppState {
         config: Arc::clone(&config),
         auth: concrete_auth,
@@ -927,6 +957,7 @@ async fn main() -> anyhow::Result<()> {
         ledger: ledger_state,
         journal: journal_state,
         ai_engine: ai_engine_state,
+        ml: ml_state,
         metrics: _log_guard.metrics.clone(),
     };
 
@@ -2023,6 +2054,12 @@ mod tests {
             http.clone(),
             Arc::clone(&audit_dyn),
         );
+        let ml_state = api_gateway::ml::MlGatewayState::new(
+            Arc::clone(&cfg),
+            Arc::clone(&cache),
+            Arc::clone(&events),
+            Arc::clone(&audit_dyn),
+        );
         let state = AppState {
             config: Arc::clone(&cfg),
             auth: concrete_auth,
@@ -2060,6 +2097,7 @@ mod tests {
             ledger: ledger_state,
             journal: journal_state,
             ai_engine: ai_engine_state,
+            ml: ml_state,
             metrics: recorder.handle(),
         };
         TestCtx {
