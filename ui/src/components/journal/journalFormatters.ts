@@ -117,8 +117,12 @@ export function formatEffPct(bps: number): string {
 }
 
 export function sanitizePlainText(raw: string): string {
-  return raw
-    .replace(/<[^>]*>/g, "")
-    .replace(/javascript:/gi, "")
-    .trim();
+  let out = raw.replace(/[<>]/g, "");
+  // Loop until no dangerous URL scheme substring remains.
+  let prev = "";
+  while (out !== prev) {
+    prev = out;
+    out = out.replace(/(?:javascript|data|vbscript)\s*:/gi, "");
+  }
+  return out.trim();
 }
