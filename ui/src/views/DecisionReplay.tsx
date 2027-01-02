@@ -530,12 +530,24 @@ export function DecisionReplay({
   onExport,
   onNotify,
 }: DecisionReplayProps) {
-  const [decisions, setDecisions] = useState<DecisionBlotterItem[]>(initialDecisions);
-  const [rollups, setRollups] = useState<JournalRollupItem[]>(initialRollups);
-  const [calendarDays, setCalendarDays] = useState<CalendarDayItem[]>(initialCalendarDays);
-  const [models, setModels] = useState<ModelMatrixItem[]>(initialModelComparison);
-  const [strategies, setStrategies] = useState<StrategyMatrixItem[]>(initialStrategyComparison);
-  const [rlEvolution, setRlEvolution] = useState<RlEvolutionItem[]>(initialRlEvolution);
+  const [decisions, setDecisions] = useState<DecisionBlotterItem[]>(
+    liveMode && initialDecisions === DEFAULT_DECISIONS ? [] : initialDecisions,
+  );
+  const [rollups, setRollups] = useState<JournalRollupItem[]>(
+    liveMode && initialRollups === DEFAULT_ROLLUPS ? [] : initialRollups,
+  );
+  const [calendarDays, setCalendarDays] = useState<CalendarDayItem[]>(
+    liveMode && initialCalendarDays === DEFAULT_CALENDAR ? [] : initialCalendarDays,
+  );
+  const [models, setModels] = useState<ModelMatrixItem[]>(
+    liveMode && initialModelComparison === DEFAULT_MODELS ? [] : initialModelComparison,
+  );
+  const [strategies, setStrategies] = useState<StrategyMatrixItem[]>(
+    liveMode && initialStrategyComparison === DEFAULT_STRATS ? [] : initialStrategyComparison,
+  );
+  const [rlEvolution, setRlEvolution] = useState<RlEvolutionItem[]>(
+    liveMode && initialRlEvolution === DEFAULT_RL ? [] : initialRlEvolution,
+  );
   const [postMortem, setPostMortem] = useState(initialPostMortem);
   const [summary, setSummary] = useState<JournalAnalyticsSummaryApi>(DEFAULT_SUMMARY);
   const [leaks, setLeaks] = useState<JournalLeaksData>(DEFAULT_LEAKS);

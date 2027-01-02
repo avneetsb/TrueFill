@@ -94,23 +94,23 @@ export const CASH_RATIO_CRIMSON_BPS = 5_200;
 
 export const DEFAULT_SAFETY_HEADER_STATE: SafetyHeaderMetrics = {
   mode: "PAPER",
-  mtmPaise: 145_250,
-  netDelta: "+0.12",
-  netGamma: "-0.04",
-  netVega: "+18.5",
-  marginUsedBps: 3_420,
-  cashRatioBps: 6_250,
-  regimeLabel: "Calm Trend",
+  mtmPaise: 0,
+  netDelta: "+0.00",
+  netGamma: "+0.00",
+  netVega: "+0.00",
+  marginUsedBps: 0,
+  cashRatioBps: 0,
+  regimeLabel: "Awaiting live data",
   brokers: [
-    { name: "Dhan", latencyMs: 14, connected: true },
-    { name: "Zerodha", latencyMs: 18, connected: true },
-    { name: "Fyers", latencyMs: 22, connected: true },
+    { name: "Dhan", latencyMs: 0, connected: false },
+    { name: "Zerodha", latencyMs: 0, connected: false },
+    { name: "Fyers", latencyMs: 0, connected: false },
   ],
   unackedAlerts: 0,
-  feedAgeMs: 120,
+  feedAgeMs: 0,
   killedReason: null,
-  premarketRiskStatus: "DERIVED",
-  premarketRemainingLossPaise: 10_770_000,
+  premarketRiskStatus: "STALE_FAIL_CLOSED",
+  premarketRemainingLossPaise: 0,
   casLockoutActive: false,
   casLockoutMessage:
     "Auto-flat armed: 15:00 IST (Equity) · 15:05 IST (F&O) · 22:55 IST (Commodities)",
@@ -259,12 +259,12 @@ export function SafetyHeader({
   return (
     <div className="sticky top-0 z-50 w-full shadow-sm" data-testid="safety-header">
       <div
-        className="flex flex-wrap items-center justify-between gap-3 px-4 py-2 text-xs font-medium"
+        className="flex flex-wrap xl:flex-nowrap items-center justify-between gap-x-2.5 gap-y-1.5 px-3 py-1.5 text-xs font-medium"
         style={ribbonStyle}
       >
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex min-w-0 flex-wrap xl:flex-nowrap items-center gap-x-2 gap-y-1">
           <span
-            className="inline-flex items-center gap-1.5 rounded bg-black/25 px-2.5 py-1 font-bold tracking-wide"
+            className="inline-flex shrink-0 items-center gap-1 rounded bg-black/25 px-2 py-1 font-bold tracking-wide"
             data-testid="safety-mode-badge"
           >
             <ShieldAlert className="h-3.5 w-3.5" />
@@ -275,43 +275,48 @@ export function SafetyHeader({
                 : "KILLED — TRADING LOCKED"}
           </span>
 
-          <span className="font-mono" data-testid="safety-mtm">
+          <span className="shrink-0 font-mono" data-testid="safety-mtm">
             MTM {formatPaiseInr(state.mtmPaise)}
           </span>
 
-          <span className="hidden font-mono sm:inline" data-testid="safety-greeks">
+          <span className="hidden shrink-0 font-mono 2xl:inline" data-testid="safety-greeks">
             Δ {state.netDelta} · Γ {state.netGamma} · ν {state.netVega}
           </span>
 
-          <span className="rounded bg-black/20 px-2 py-0.5 font-mono">
+          <span className="shrink-0 rounded bg-black/20 px-1.5 py-0.5 font-mono">
             Margin {formatBpsPct(state.marginUsedBps)}
           </span>
 
           <span
             data-testid="safety-cash-ratio"
-            className={`rounded px-2 py-0.5 font-mono font-semibold ${
+            className={`shrink-0 rounded px-1.5 py-0.5 font-mono font-semibold ${
               cashRatioDanger ? "bg-rose-950 text-rose-100 ring-1 ring-rose-300" : "bg-black/20"
             }`}
           >
             50:50 Cash {formatBpsPct(state.cashRatioBps)}
           </span>
 
-          <span className="rounded bg-black/20 px-2 py-0.5">Regime: {state.regimeLabel}</span>
+          <span className="shrink-0 truncate rounded bg-black/20 px-1.5 py-0.5">
+            Regime: {state.regimeLabel}
+          </span>
 
           {screenLockedLabel && (
-            <span className="rounded border border-amber-300/60 bg-amber-600/80 px-2 py-0.5 font-semibold text-white">
+            <span className="shrink-0 rounded border border-amber-300/60 bg-amber-600/80 px-1.5 py-0.5 font-semibold text-white">
               {screenLockedLabel}
             </span>
           )}
 
           <span
             data-testid="automated-only-badge"
-            className="rounded border border-white/30 bg-black/25 px-2 py-0.5 font-semibold"
+            className="hidden shrink-0 rounded border border-white/30 bg-black/25 px-1.5 py-0.5 font-semibold 2xl:inline"
           >
             Automated Only — Intraday MIS
           </span>
 
-          <span className="flex items-center gap-2" aria-label="Broker latency indicators">
+          <span
+            className="flex shrink-0 items-center gap-1.5"
+            aria-label="Broker latency indicators"
+          >
             <Wifi className="h-3.5 w-3.5" />
             {state.brokers.map((b) => (
               <span key={b.name} className="inline-flex items-center gap-1 font-mono">
@@ -326,7 +331,7 @@ export function SafetyHeader({
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1.5">
           <button
             type="button"
             onClick={onOpenAlerts}

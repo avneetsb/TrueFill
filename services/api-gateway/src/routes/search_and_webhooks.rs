@@ -212,6 +212,9 @@ impl SearchAndWebhooksGatewayState {
     #[must_use]
     pub fn with_db(mut self, db: DbPool) -> Self {
         self.db = Some(db);
+        if let Ok(mut g) = self.webhook_receipts.write() {
+            g.clear();
+        }
         self
     }
 
@@ -465,42 +468,6 @@ const ALL_17_VIEWS: &[(&str, &str, &str, &str)] = &[
         "Daily loss cap, cash cushion, 5-year regulatory limits (g 4)",
     ),
     (
-        "05",
-        "/risk",
-        "What-If Margin Simulator",
-        "Read-only preview of margin, cash cushion & stress impact (zero order sent)",
-    ),
-    (
-        "05",
-        "/risk",
-        "Pre-Market Funds Sheet (08:45 IST)",
-        "Daily per-broker cash, collateral, 15% shock cushion & fail-closed status",
-    ),
-    (
-        "05",
-        "/risk",
-        "CAS Lockout & Rate-Limit Governor",
-        "Blocked auction windows, SEBI < 10/s, OTR 35:1 & Fyers 80% 3-strike guard",
-    ),
-    (
-        "05",
-        "/risk",
-        "Exchange Fee & Lot-Size Changes Log",
-        "Verified NSE/BSE/MCX/SEBI circular revisions & signed audit history",
-    ),
-    (
-        "05",
-        "/risk",
-        "11-Item SEBI Safety Checklist",
-        "Live pre-trade safety checks, MWPL ban watch & execution guards",
-    ),
-    (
-        "05",
-        "/risk",
-        "Daily Loss Limit & Anti-Tilt",
-        "Instant limit tightening, phone-code loosening & active cooldown lock",
-    ),
-    (
         "06",
         "/tasks",
         "Daily Tasks & Storage",
@@ -553,18 +520,6 @@ const ALL_17_VIEWS: &[(&str, &str, &str, &str)] = &[
         "/machine",
         "This Machine & Backup",
         "Host hardware, encrypted USB backup, restore drills, 20-drill resilience & Splash/oMLX AI (g m)",
-    ),
-    (
-        "14",
-        "/machine",
-        "Portable Encrypted Backup Vault",
-        "Create encrypted USB bundle, verify checksums, run Sunday restore drill & move off Google Drive",
-    ),
-    (
-        "14",
-        "/machine",
-        "20-Drill Resilience Scorecard",
-        "Read-only safety drills verifying kill switch, broker disconnects, tamper alerts & recovery",
     ),
     (
         "15",

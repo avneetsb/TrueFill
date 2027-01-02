@@ -4147,14 +4147,21 @@ export interface OmsIncidentDto {
 export interface GovBrokerSlotSummaryDto {
   broker_id: number;
   broker_label: string;
-  segment_label: string;
-  broker_account_id: string;
-  available_cash_paise: number;
-  allocated_paise: number;
-  headroom_bps: number;
-  active_ideas: number;
-  max_ideas: number;
-  capital_age_secs: number;
+  segment_label?: string;
+  broker_account_id?: string;
+  live_cash_paise?: number;
+  available_cash_paise?: number;
+  min_required_paise?: number;
+  allocated_paise?: number;
+  buffer_multiple_bps?: number;
+  headroom_bps?: number;
+  active_ideas_count?: number;
+  active_ideas?: number;
+  max_ideas_cap?: number;
+  max_ideas?: number;
+  can_fund?: boolean;
+  active_symbol?: string | null;
+  capital_age_secs?: number;
 }
 
 export interface GovPromotionRulesDto {

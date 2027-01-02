@@ -188,7 +188,11 @@ impl VaultPolicyAuditor {
 
         for (name, expected_hcl) in &self.canonical_policies {
             let actual_hcl = if let Some(admin) = &self.admin {
-                admin.get_acl_policy(name).await?
+                match admin.get_acl_policy(name).await {
+                    Ok(hcl) => hcl,
+                    Err(AppError::NotFound(_)) => String::new(),
+                    Err(e) => return Err(e),
+                }
             } else {
                 let guard = self
                     .live_override

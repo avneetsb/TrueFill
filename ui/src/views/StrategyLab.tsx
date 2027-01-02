@@ -159,11 +159,13 @@ export function StrategyLab({
   initialIr = DEFAULT_IR,
   initialGauntlet = DEFAULT_GAUNTLET,
   initialAttribution = DEFAULT_ATTRIBUTION,
-  initialCoverageCells = DEFAULT_CELLS,
-  initialMemoStats = DEFAULT_MEMO,
+  initialCoverageCells,
+  initialMemoStats,
   onLaunchCampaign,
   onNotify,
 }: StrategyLabProps) {
+  const effectiveCoverageCells = initialCoverageCells ?? (liveMode ? undefined : DEFAULT_CELLS);
+  const effectiveMemoStats = initialMemoStats ?? (liveMode ? undefined : DEFAULT_MEMO);
   const [segment, setSegment] = useState("FNO");
   const [payoffTemplate, setPayoffTemplate] = useState("FUT_DIRECTIONAL");
   const [maxBatches, setMaxBatches] = useState(8);
@@ -202,8 +204,8 @@ export function StrategyLab({
       <StrategyDiscoveryPage
         liveMode={true}
         colorblindPalette={colorblindPalette}
-        initialCoverageCells={initialCoverageCells}
-        initialMemoStats={initialMemoStats}
+        initialCoverageCells={effectiveCoverageCells}
+        initialMemoStats={effectiveMemoStats}
         onNotify={onNotify}
       />
     );
@@ -404,9 +406,9 @@ export function StrategyLab({
       </div>
 
       <CoverageMatrixPanel
-        cells={initialCoverageCells}
+        cells={effectiveCoverageCells ?? DEFAULT_CELLS}
         cumulativeUniqueTrialsN={initialGauntlet.global_n}
-        memoStats={initialMemoStats}
+        memoStats={effectiveMemoStats ?? DEFAULT_MEMO}
       />
     </div>
   );

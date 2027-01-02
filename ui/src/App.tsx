@@ -515,16 +515,21 @@ function AppShell() {
         onClose={() => setPaletteOpen(false)}
       />
       <header className="sticky top-12 z-40 border-b bg-background/95 backdrop-blur">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:px-6">
-          <div className="flex items-center gap-3">
-            <Box className="h-5 w-5" />
-            <span className="font-semibold tracking-tight">{projectName}</span>
-            <Badge variant="secondary">{meta?.environment ?? "dev"}</Badge>
-            <Badge variant={health?.status === "ok" ? "success" : "warning"}>
+        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-2 px-2.5 sm:px-6">
+          <div className="flex min-w-0 items-center gap-1.5 sm:gap-3">
+            <Box className="h-5 w-5 shrink-0" />
+            <span className="truncate font-semibold tracking-tight">{projectName}</span>
+            <Badge variant="secondary" className="hidden sm:inline-flex">
+              {meta?.environment ?? "dev"}
+            </Badge>
+            <Badge
+              variant={health?.status === "ok" ? "success" : "warning"}
+              className="hidden sm:inline-flex"
+            >
               {health?.status ?? "loading"}
             </Badge>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
             <Button
               variant="outline"
               size="sm"
@@ -551,7 +556,7 @@ function AppShell() {
               disabled={loading}
             >
               <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-              Refresh
+              <span className="hidden md:inline">Refresh</span>
             </Button>
             <Button
               variant="outline"
@@ -560,7 +565,7 @@ function AppShell() {
               onClick={() => void lockNow()}
             >
               <Lock className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Lock Screen</span>
+              <span className="hidden lg:inline">Lock Screen</span>
             </Button>
             <Button
               variant="ghost"
@@ -577,7 +582,7 @@ function AppShell() {
               onClick={() => void handleLogout()}
             >
               <LogOut className="h-3.5 w-3.5" />
-              {authUsername}
+              <span className="hidden lg:inline">{authUsername}</span>
             </Button>
           </div>
         </div>
@@ -624,7 +629,7 @@ function AppShell() {
         )}
 
         <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <TabsList className="flex h-auto min-h-9 w-full flex-wrap justify-start gap-1">
+          <TabsList className="sr-only">
             <TabsTrigger value="overview">
               <Activity className="h-4 w-4" /> Overview
             </TabsTrigger>

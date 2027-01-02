@@ -1615,7 +1615,7 @@ async fn main() -> anyhow::Result<()> {
         tracing::warn!(error = %err, "oms calibration DB hydration skipped");
     }
     if !config.is_production() {
-        oms_state.seed_demo_if_empty().await;
+        // Do not seed fake demo approvals in live server startup.
     }
     let action_center_state = api_gateway::action_center::ActionCenterGatewayState::new(
         oms_state.clone(),
@@ -1701,6 +1701,7 @@ async fn main() -> anyhow::Result<()> {
     let chaos_state =
         api_gateway::chaos::ChaosScorecardsGatewayState::default().with_db(db.clone());
     let compute_state = api_gateway::compute::ComputeGatewayState::new().with_db(db.clone());
+    let home_state = home_state.with_broker_hub(broker_hub_state.clone());
     let state = AppState {
         config: Arc::clone(&config),
         auth: concrete_auth,
@@ -2860,6 +2861,7 @@ mod tests {
             Arc::clone(&audit_dyn),
             None,
         );
+        let home_state = home_state.with_broker_hub(broker_hub_state.clone());
         let state = AppState {
             config: Arc::clone(&cfg),
             auth: concrete_auth,

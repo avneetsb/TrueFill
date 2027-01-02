@@ -1586,9 +1586,9 @@ impl TaxGatewayState {
             .and_then(|v| v.as_str().map(ToOwned::to_owned))
             .unwrap_or_else(|| "CLEAR".to_owned());
         let sec_44ab_threshold_paise = if ledger.settings.digital_txn_pct_bps >= 9_500 {
-            100_000_000_000 // ₹10 Cr
+            10_000_000_000 // ₹10 Cr
         } else {
-            10_000_000_000 // ₹1 Cr
+            1_000_000_000 // ₹1 Cr
         };
         let active_regime = ledger
             .settings

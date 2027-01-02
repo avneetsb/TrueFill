@@ -243,16 +243,16 @@ function mapServerApproval(raw: Record<string, unknown>): PendingApprovalItem {
  * and full responsive Desktop / Tablet split / Mobile bottom-sheet UX.
  */
 export function ActionCenterView({
-  initialApprovals = DEFAULT_APPROVALS,
-  initialWebhooks = DEFAULT_WEBHOOKS,
+  initialApprovals,
+  initialWebhooks,
   initialReconDiffs = [],
-  initialAlerts = DEFAULT_ALERTS,
+  initialAlerts,
   initialAuditEntries = [],
-  initialChannels = DEFAULT_CHANNELS,
-  initialRules = DEFAULT_RULES,
+  initialChannels,
+  initialRules,
   initialTab = "queue",
   initialHalted = false,
-  initialStaleBalanceSecs = 4,
+  initialStaleBalanceSecs = 0,
   initialCooldownSecs = 0,
   initialLoading = false,
   initialError = null,
@@ -261,21 +261,27 @@ export function ActionCenterView({
   onNotify,
   onOpenResumeChecklist,
 }: ActionCenterViewProps) {
+  const resolvedApprovals = initialApprovals ?? (liveMode ? [] : DEFAULT_APPROVALS);
+  const resolvedWebhooks = initialWebhooks ?? (liveMode ? [] : DEFAULT_WEBHOOKS);
+  const resolvedAlerts = initialAlerts ?? (liveMode ? [] : DEFAULT_ALERTS);
+  const resolvedChannels = initialChannels ?? (liveMode ? [] : DEFAULT_CHANNELS);
+  const resolvedRules = initialRules ?? (liveMode ? [] : DEFAULT_RULES);
+
   const [activeTab, setActiveTab] = useState<ActionCenterTab>(initialTab);
-  const [approvals, setApprovals] = useState<PendingApprovalItem[]>(initialApprovals);
+  const [approvals, setApprovals] = useState<PendingApprovalItem[]>(resolvedApprovals);
   const [expandedId, setExpandedId] = useState<string | null>(
-    initialApprovals.find((a) => a.status === "PENDING_APPROVAL")?.order_id ?? null,
+    resolvedApprovals.find((a) => a.status === "PENDING_APPROVAL")?.order_id ?? null,
   );
   const [selectedTabletId, setSelectedTabletId] = useState<string | null>(
-    initialApprovals.find((a) => a.status === "PENDING_APPROVAL")?.order_id ?? null,
+    resolvedApprovals.find((a) => a.status === "PENDING_APPROVAL")?.order_id ?? null,
   );
-  const [webhooks, setWebhooks] = useState<InboundWebhookLogItem[]>(initialWebhooks);
+  const [webhooks, setWebhooks] = useState<InboundWebhookLogItem[]>(resolvedWebhooks);
   const [reconDiffs, setReconDiffs] = useState<ReconDiffItem[]>(initialReconDiffs);
-  const [alerts, setAlerts] = useState<UnackedAlertItem[]>(initialAlerts);
+  const [alerts, setAlerts] = useState<UnackedAlertItem[]>(resolvedAlerts);
   const [auditEntries, setAuditEntries] = useState<DecisionAuditItem[]>(initialAuditEntries);
   const [chainVerified, setChainVerified] = useState(true);
-  const [channels, setChannels] = useState<NotificationChannelCard[]>(initialChannels);
-  const [rules, setRules] = useState<NotificationRuleItem[]>(initialRules);
+  const [channels, setChannels] = useState<NotificationChannelCard[]>(resolvedChannels);
+  const [rules, setRules] = useState<NotificationRuleItem[]>(resolvedRules);
   const [overview, setOverview] = useState<ActionCenterOverviewData | null>(null);
   const [halted, setHalted] = useState(initialHalted);
   const [staleBalanceSecs, setStaleBalanceSecs] = useState(initialStaleBalanceSecs);

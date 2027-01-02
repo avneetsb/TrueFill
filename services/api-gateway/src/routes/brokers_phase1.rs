@@ -102,13 +102,13 @@ impl Default for BrokersPhase1State {
                 broker_id: 1,
                 broker_name: "Dhan".to_string(),
                 segment: "F&O (NSE/BSE Derivatives)".to_string(),
-                status: "CONNECTED".to_string(),
-                available_cash_paise: 125_000_000,
-                collateral_paise: 45_000_000,
-                utilized_margin_paise: 28_500_000,
-                p95_latency_us: 48,
-                active_sockets: 3,
-                heartbeat_age_ms: 180,
+                status: "UNCONFIGURED".to_string(),
+                available_cash_paise: 0,
+                collateral_paise: 0,
+                utilized_margin_paise: 0,
+                p95_latency_us: 0,
+                active_sockets: 0,
+                heartbeat_age_ms: 0,
                 manual_auth_url: None,
                 updated_at: now.clone(),
             },
@@ -116,13 +116,13 @@ impl Default for BrokersPhase1State {
                 broker_id: 2,
                 broker_name: "Zerodha".to_string(),
                 segment: "Equities (NSE Cash)".to_string(),
-                status: "CONNECTED".to_string(),
-                available_cash_paise: 82_000_000,
-                collateral_paise: 20_000_000,
-                utilized_margin_paise: 14_200_000,
-                p95_latency_us: 62,
-                active_sockets: 2,
-                heartbeat_age_ms: 240,
+                status: "UNCONFIGURED".to_string(),
+                available_cash_paise: 0,
+                collateral_paise: 0,
+                utilized_margin_paise: 0,
+                p95_latency_us: 0,
+                active_sockets: 0,
+                heartbeat_age_ms: 0,
                 manual_auth_url: None,
                 updated_at: now.clone(),
             },
@@ -130,32 +130,19 @@ impl Default for BrokersPhase1State {
                 broker_id: 3,
                 broker_name: "Fyers".to_string(),
                 segment: "Commodities (MCX)".to_string(),
-                status: "MANUAL_AUTH_REQUIRED".to_string(),
-                available_cash_paise: 64_000_000,
-                collateral_paise: 10_000_000,
+                status: "UNCONFIGURED".to_string(),
+                available_cash_paise: 0,
+                collateral_paise: 0,
                 utilized_margin_paise: 0,
-                p95_latency_us: 79,
+                p95_latency_us: 0,
                 active_sockets: 0,
-                heartbeat_age_ms: 4_200,
-                manual_auth_url: Some(
-                    "https://api-t1.fyers.in/api/v3/generate-authcode".to_string(),
-                ),
+                heartbeat_age_ms: 0,
+                manual_auth_url: None,
                 updated_at: now.clone(),
             },
         ];
 
-        let diffs = vec![ReconciliationDiffDto {
-            diff_id: Uuid::parse_str("01960000-0000-7000-8000-000000000101")
-                .unwrap_or_else(|_| Uuid::now_v7()),
-            broker_name: "Dhan".to_string(),
-            kind: "MARGIN_SNAPSHOT_DRIFT".to_string(),
-            symbol: "NFO:NIFTY:FUT:20261231:0:FUT".to_string(),
-            expected_value_paise: 28_500_000,
-            observed_value_paise: 28_512_500,
-            severity: "LOW".to_string(),
-            status: "RECONCILED".to_string(),
-            detected_at: now.clone(),
-        }];
+        let diffs = Vec::new();
 
         Self {
             inner: Arc::new(RwLock::new(BrokersPhase1Inner { brokers, diffs })),
@@ -169,6 +156,36 @@ impl Default for BrokersPhase1State {
     responses((status = 200, description = "Live health, cash/collateral, and socket status for all 3 brokers", body = Vec<BrokerHealthDto>))
 )]
 async fn get_brokers_health(State(state): State<AppState>) -> Json<Vec<BrokerHealthDto>> {
+    let hub_rows = state.broker_hub.list_cards();
+    if !hub_rows.is_empty() {
+        let now = Utc::now().to_rfc3339();
+        let mapped = hub_rows
+            .into_iter()
+            .map(|b| BrokerHealthDto {
+                broker_id: match b.provider_slug.as_str() {
+                    "dhan" => 1,
+                    "zerodha" => 2,
+                    "fyers" => 3,
+                    _ => 0,
+                },
+                broker_name: b.display_name,
+                segment: b.segment_lock_subtitle,
+                status: b.auth_state,
+                available_cash_paise: b.available_cash_paise,
+                collateral_paise: b.collateral_margin_paise,
+                utilized_margin_paise: 0,
+                p95_latency_us: b.last_latency_ms.saturating_mul(1_000),
+                active_sockets: 0,
+                heartbeat_age_ms: 0,
+                manual_auth_url: None,
+                updated_at: b
+                    .funds_updated_at
+                    .map(|t| t.to_rfc3339())
+                    .unwrap_or_else(|| now.clone()),
+            })
+            .collect();
+        return Json(mapped);
+    }
     let guard = state.brokers_phase1.inner.read().await;
     Json(guard.brokers.clone())
 }

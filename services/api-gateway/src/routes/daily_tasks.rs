@@ -1356,7 +1356,7 @@ async fn get_jobs_checklist(
     let g = state.inner.read().await;
     let done_count = g.tasks.iter().filter(|t| t.status == "DONE").count();
     let scheduled_count = g.tasks.iter().filter(|t| t.status == "SCHEDULED").count();
-    let failed_count = g.dlq.iter().filter(|d| !d.replayed).count();
+    let failed_count = g.tasks.iter().filter(|t| t.status == "FAILED").count();
     let stuck_count = g.tasks.iter().filter(|t| t.status == "STUCK").count();
     Json(DailyChecklistResponseDto {
         trading_date_ist: Utc::now().format("%Y-%m-%d").to_string(),

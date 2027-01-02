@@ -60,6 +60,11 @@ export function PnlCurve({ points }: PnlCurveProps) {
 }
 
 const SLICE_COLORS: Record<string, string> = {
+  blue: "#3b82f6",
+  emerald: "#10b981",
+  amber: "#f59e0b",
+  violet: "#8b5cf6",
+  rose: "#f43f5e",
   cash: "#3b82f6",
   collateral: "#a855f7",
   used: "#f59e0b",

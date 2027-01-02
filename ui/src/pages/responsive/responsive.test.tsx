@@ -57,6 +57,17 @@ describe("Responsive Shell Adapters, Operational Overlays & 17-View Command Pale
         maintenanceBanner="Fyers rate-limit governor cooling down for 12s"
         showExpiryPayoffStrip={true}
         showWebhookAuditDrawer={true}
+        webhookReceipts={[
+          {
+            receipt_id: "01960000-0000-7000-8000-000000000301",
+            source: "dhan_oms",
+            hmac_verified: true,
+            http_status: 200,
+            payload_sha256: "a1b2c3d4e5f6",
+            summary_redacted: "Verified broker fill confirmation accepted cleanly.",
+            received_at: "2027-01-02T03:45:00Z",
+          },
+        ]}
         showDemotionModal={true}
       />,
     );

@@ -1379,6 +1379,112 @@ impl HomeInner {
             next_order_seq: 8900,
         }
     }
+
+    fn empty_live() -> Self {
+        let brokers = vec![
+            BrokerSlotScalingDto {
+                broker_id: 2,
+                display_label: "Zerodha · Stocks".to_string(),
+                segment_label: "NSE Equity Cash".to_string(),
+                short_code: "Z · EQ".to_string(),
+                status: "DOWN".to_string(),
+                ws_rtt_ms: 0,
+                last_tick_age_ms: 0,
+                active_symbol: None,
+                active_symbols: Vec::new(),
+                open_pnl_paise: 0,
+                live_cash_paise: 0,
+                pledged_collateral_paise: 0,
+                haircut_deducted_paise: 0,
+                required_capital_paise: 0,
+                used_margin_paise: 0,
+                free_margin_paise: 0,
+                capital_stale: true,
+                min_required_capital_paise: 0,
+                margin_used_bps: 0,
+                conviction_pct: 0,
+                scaling_pct: 0,
+                current_scale_step: "—".to_string(),
+                house_money_locked: false,
+                compliance_badges: Vec::new(),
+                plain_explainer:
+                    "Broker account not yet connected. Configure API credentials in Broker Hub."
+                        .to_string(),
+                degraded_notice: Some("Broker credentials not configured".to_string()),
+            },
+            BrokerSlotScalingDto {
+                broker_id: 1,
+                display_label: "Dhan · F&O".to_string(),
+                segment_label: "NSE/BSE Futures & Options".to_string(),
+                short_code: "D · F&O".to_string(),
+                status: "DOWN".to_string(),
+                ws_rtt_ms: 0,
+                last_tick_age_ms: 0,
+                active_symbol: None,
+                active_symbols: Vec::new(),
+                open_pnl_paise: 0,
+                live_cash_paise: 0,
+                pledged_collateral_paise: 0,
+                haircut_deducted_paise: 0,
+                required_capital_paise: 0,
+                used_margin_paise: 0,
+                free_margin_paise: 0,
+                capital_stale: true,
+                min_required_capital_paise: 0,
+                margin_used_bps: 0,
+                conviction_pct: 0,
+                scaling_pct: 0,
+                current_scale_step: "—".to_string(),
+                house_money_locked: false,
+                compliance_badges: Vec::new(),
+                plain_explainer:
+                    "Broker account not yet connected. Configure API credentials in Broker Hub."
+                        .to_string(),
+                degraded_notice: Some("Broker credentials not configured".to_string()),
+            },
+            BrokerSlotScalingDto {
+                broker_id: 3,
+                display_label: "Fyers · Commodities".to_string(),
+                segment_label: "MCX Commodities".to_string(),
+                short_code: "F · MCX".to_string(),
+                status: "DOWN".to_string(),
+                ws_rtt_ms: 0,
+                last_tick_age_ms: 0,
+                active_symbol: None,
+                active_symbols: Vec::new(),
+                open_pnl_paise: 0,
+                live_cash_paise: 0,
+                pledged_collateral_paise: 0,
+                haircut_deducted_paise: 0,
+                required_capital_paise: 0,
+                used_margin_paise: 0,
+                free_margin_paise: 0,
+                capital_stale: true,
+                min_required_capital_paise: 0,
+                margin_used_bps: 0,
+                conviction_pct: 0,
+                scaling_pct: 0,
+                current_scale_step: "—".to_string(),
+                house_money_locked: false,
+                compliance_badges: Vec::new(),
+                plain_explainer:
+                    "Broker account not yet connected. Configure API credentials in Broker Hub."
+                        .to_string(),
+                degraded_notice: Some("Broker credentials not configured".to_string()),
+            },
+        ];
+        Self {
+            active_mode: "PAPER".to_string(),
+            daily_loss_cap_paise: 12_500_000, // ₹1,25,000 default safety limit
+            drawdown_buffer_1e2: 0,
+            max_slippage_bps: 12,
+            brokers,
+            positions: Vec::new(),
+            orders: Vec::new(),
+            saved_views: Vec::new(),
+            next_order_seq: 1,
+        }
+    }
 }
 
 /// Shared gateway state backing all Home Command Center REST routes.
@@ -1401,6 +1507,8 @@ pub struct HomeGatewayState {
     pub audit: Arc<dyn AuditStore>,
     /// NATS event publisher.
     pub events: Arc<dyn EventPublisher>,
+    /// Optional live Broker Hub handle so Home always mirrors real broker accounts.
+    pub broker_hub: Option<crate::brokers::BrokersHubGatewayState>,
     /// Optional hook to broadcast updates onto `/ws/v1/stream`.
     pub stream_hook: Option<StreamPublishHook>,
 }
@@ -1419,8 +1527,13 @@ impl HomeGatewayState {
         audit: Arc<dyn AuditStore>,
         events: Arc<dyn EventPublisher>,
     ) -> Self {
+        let inner = if db.is_some() {
+            HomeInner::empty_live()
+        } else {
+            HomeInner::seeded()
+        };
         Self {
-            inner: Arc::new(RwLock::new(HomeInner::seeded())),
+            inner: Arc::new(RwLock::new(inner)),
             oob_kill,
             auth,
             policies,
@@ -1429,8 +1542,111 @@ impl HomeGatewayState {
             cache,
             audit,
             events,
+            broker_hub: None,
             stream_hook: None,
         }
+    }
+
+    /// Attach a live [`crate::brokers::BrokersHubGatewayState`] so Home reads real broker balances and status.
+    #[must_use]
+    pub fn with_broker_hub(mut self, broker_hub: crate::brokers::BrokersHubGatewayState) -> Self {
+        self.broker_hub = Some(broker_hub);
+        self
+    }
+
+    fn live_brokers(&self, fallback: Vec<BrokerSlotScalingDto>) -> Vec<BrokerSlotScalingDto> {
+        let Some(ref hub) = self.broker_hub else {
+            return fallback;
+        };
+        let cards = hub.list_cards();
+        if cards.is_empty() {
+            return fallback;
+        }
+        let mut out = Vec::with_capacity(cards.len());
+        for c in cards {
+            let (broker_id, display_label, segment_label, short_code) =
+                match c.provider_slug.as_str() {
+                    "dhan" => (
+                        1_u8,
+                        "Dhan · F&O".to_string(),
+                        "NSE/BSE Futures & Options".to_string(),
+                        "D · F&O".to_string(),
+                    ),
+                    "zerodha" => (
+                        2_u8,
+                        "Zerodha · Stocks".to_string(),
+                        "NSE Equity Cash".to_string(),
+                        "Z · EQ".to_string(),
+                    ),
+                    _ => (
+                        3_u8,
+                        "Fyers · Commodities".to_string(),
+                        "MCX Commodities".to_string(),
+                        "F · MCX".to_string(),
+                    ),
+                };
+            let connected = c.auth_state == "CONNECTED";
+            let status = if connected {
+                "OK".to_string()
+            } else if c.auth_state == "UNCONFIGURED" {
+                "DOWN".to_string()
+            } else {
+                "DEGRADED".to_string()
+            };
+            let capital_stale = !connected || c.funds_stale_secs > 30;
+            let free_margin_paise = c
+                .available_cash_paise
+                .saturating_add(c.collateral_margin_paise);
+            let degraded_notice = if c.auth_state == "UNCONFIGURED" {
+                Some("Broker credentials not configured".to_string())
+            } else if !connected {
+                Some(format!("Auth state: {}", c.auth_state))
+            } else if capital_stale {
+                Some("Balance data is stale (> 30 s)".to_string())
+            } else {
+                None
+            };
+            let plain_explainer = if c.auth_state == "UNCONFIGURED" {
+                "Broker account not yet connected. Configure API credentials in Broker Hub."
+                    .to_string()
+            } else if !connected {
+                format!(
+                    "Daily broker session is {}. Reconnect in Broker Hub.",
+                    c.auth_state
+                )
+            } else {
+                "Live broker session active and connected.".to_string()
+            };
+            out.push(BrokerSlotScalingDto {
+                broker_id,
+                display_label,
+                segment_label,
+                short_code,
+                status,
+                ws_rtt_ms: c.last_latency_ms,
+                last_tick_age_ms: 0,
+                active_symbol: None,
+                active_symbols: Vec::new(),
+                open_pnl_paise: 0,
+                live_cash_paise: c.available_cash_paise,
+                pledged_collateral_paise: c.collateral_margin_paise,
+                haircut_deducted_paise: 0,
+                required_capital_paise: 0,
+                used_margin_paise: 0,
+                free_margin_paise,
+                capital_stale,
+                min_required_capital_paise: 0,
+                margin_used_bps: 0,
+                conviction_pct: 0,
+                scaling_pct: 0,
+                current_scale_step: "—".to_string(),
+                house_money_locked: false,
+                compliance_badges: Vec::new(),
+                plain_explainer,
+                degraded_notice,
+            });
+        }
+        out
     }
 
     /// Attach a broadcast callback pushing real-time Home state deltas onto `/ws/v1/stream`.
@@ -1576,10 +1792,12 @@ impl HomeGatewayState {
             .as_ref()
             .map(|g| g.active_mode.clone())
             .unwrap_or_else(|| "PAPER".to_string());
-        let brokers = guard
-            .as_ref()
-            .map(|g| g.brokers.clone())
-            .unwrap_or_default();
+        let brokers = self.live_brokers(
+            guard
+                .as_ref()
+                .map(|g| g.brokers.clone())
+                .unwrap_or_default(),
+        );
         let daily_loss_cap_paise = guard
             .as_ref()
             .map(|g| g.daily_loss_cap_paise)
@@ -1596,8 +1814,11 @@ impl HomeGatewayState {
             .unwrap_or_default();
         drop(guard);
 
+        let is_live_db = self.db.is_some();
         let open_pnl_paise: i64 = positions.iter().map(|p| p.open_pnl_paise).sum();
-        let realized_pnl_paise: i64 = if killed {
+        let realized_pnl_paise: i64 = if is_live_db {
+            0
+        } else if killed {
             4_120_000
         } else if active_mode == "PAPER" {
             3_587_000
@@ -1609,7 +1830,9 @@ impl HomeGatewayState {
         } else {
             realized_pnl_paise.saturating_add(open_pnl_paise)
         };
-        let return_bps: i32 = if active_mode == "PAPER" {
+        let return_bps: i32 = if is_live_db {
+            0
+        } else if active_mode == "PAPER" {
             212
         } else if killed {
             165
@@ -1622,7 +1845,7 @@ impl HomeGatewayState {
         } else {
             positions.iter().map(|p| p.delta_1e4).sum()
         };
-        let net_gamma_1e4: i64 = if killed { 0 } else { -400 };
+        let net_gamma_1e4: i64 = if killed || is_live_db { 0 } else { -400 };
         let net_vega_paise: i64 = if killed {
             0
         } else {
@@ -1688,6 +1911,8 @@ impl HomeGatewayState {
 
         let market_mood_label = if killed {
             "Halted · Safe Lock".to_string()
+        } else if is_live_db {
+            "Awaiting live data".to_string()
         } else if active_mode == "PAPER" {
             "Virtual Simulation".to_string()
         } else {
@@ -1706,16 +1931,28 @@ impl HomeGatewayState {
             .iter()
             .map(|b| u64::from(b.last_tick_age_ms))
             .max()
-            .unwrap_or(120);
+            .unwrap_or(0);
 
-        let used_margin_bps: u32 = if killed {
+        let used_margin_bps: u32 = if killed || is_live_db {
             0
         } else if active_mode == "PAPER" {
             3_640
         } else {
             6_240
         };
-        let cash_collateral_ratio_bps: u32 = if killed {
+        let cash_collateral_ratio_bps: u32 = if is_live_db {
+            let cash_sum: i128 = brokers.iter().map(|b| i128::from(b.live_cash_paise)).sum();
+            let col_sum: i128 = brokers
+                .iter()
+                .map(|b| i128::from(b.pledged_collateral_paise))
+                .sum();
+            let total = cash_sum + col_sum;
+            if total > 0 {
+                ((cash_sum * 10_000) / total) as u32
+            } else {
+                0
+            }
+        } else if killed {
             10_000
         } else if active_mode == "PAPER" {
             6_200
@@ -1723,7 +1960,7 @@ impl HomeGatewayState {
             5_420
         };
 
-        let remaining_loss_paise = if killed {
+        let remaining_loss_paise = if killed || is_live_db {
             daily_loss_cap_paise
         } else {
             (daily_loss_cap_paise - 2_485_000).max(0)
@@ -1745,12 +1982,16 @@ impl HomeGatewayState {
             margin_used_bps: used_margin_bps,
             cash_collateral_ratio_bps,
             market_mood_label,
-            regime_prob_bps: 8_200,
+            regime_prob_bps: if is_live_db { 0 } else { 8_200 },
             brokers,
             unacked_p0_count: u16::from(killed),
-            unacked_p1_count: 2,
-            pending_approvals_count: 3,
-            premarket_risk_status: "DERIVED".to_string(),
+            unacked_p1_count: if is_live_db { 0 } else { 2 },
+            pending_approvals_count: if is_live_db { 0 } else { 3 },
+            premarket_risk_status: if is_live_db {
+                "STALE_FAIL_CLOSED".to_string()
+            } else {
+                "DERIVED".to_string()
+            },
             premarket_remaining_loss_paise: remaining_loss_paise,
             cas_lockout_active: false,
             cas_lockout_message:
@@ -1840,10 +2081,14 @@ pub async fn get_home_system_status(
         .unwrap_or(12_500_000);
     let drawdown_buffer_1e2 = guard.as_ref().map(|g| g.drawdown_buffer_1e2).unwrap_or(280);
     let max_slippage_bps = guard.as_ref().map(|g| g.max_slippage_bps).unwrap_or(12);
-    let feeds_ok = guard
-        .as_ref()
-        .map(|g| g.brokers.iter().filter(|b| b.status == "OK").count() as u8)
-        .unwrap_or(3);
+    let is_live_db = st.db.is_some();
+    let live_brokers = st.live_brokers(
+        guard
+            .as_ref()
+            .map(|g| g.brokers.clone())
+            .unwrap_or_default(),
+    );
+    let feeds_ok = live_brokers.iter().filter(|b| b.status == "OK").count() as u8;
     drop(guard);
 
     let mode = if killed {
@@ -1859,6 +2104,8 @@ pub async fn get_home_system_status(
         feeds_ok,
         regime_label: if killed {
             "Halted · Safe Lock".to_string()
+        } else if is_live_db {
+            "Awaiting live data".to_string()
         } else {
             "Steady Uptrend".to_string()
         },
@@ -1874,10 +2121,18 @@ pub async fn get_home_system_status(
             summary_label: "~15 GB/yr live · ~29 GB 5-yr bootstrap · <= 45 GB cap on 256 GB SSD"
                 .to_string(),
         },
-        usb_vault_status: "Tamper check passed · Encrypted OK".to_string(),
-        overnight_research_status: "Running".to_string(),
-        overnight_research_pct: 64,
-        overnight_candidates_tested: 1_420,
+        usb_vault_status: if is_live_db {
+            "Awaiting USB mount".to_string()
+        } else {
+            "Tamper check passed · Encrypted OK".to_string()
+        },
+        overnight_research_status: if is_live_db {
+            "Idle".to_string()
+        } else {
+            "Running".to_string()
+        },
+        overnight_research_pct: if is_live_db { 0 } else { 64 },
+        overnight_candidates_tested: if is_live_db { 0 } else { 1_420 },
         next_open_label: "Next trading session 09:15 IST".to_string(),
         onboarding_checklist: vec![
             OnboardingCheckItemDto {
@@ -1934,34 +2189,38 @@ pub async fn get_home_system_status(
                 status: "SCHEDULED".to_string(),
             },
         ],
-        flatten_receipts: vec![
-            FlattenReceiptDto {
-                broker_id: 2,
-                broker_label: "Zerodha · Stocks".to_string(),
-                open_count: 0,
-                pending_orders: 0,
-                summary: "RELIANCE 140 sh exited · 0 pending".to_string(),
-            },
-            FlattenReceiptDto {
-                broker_id: 1,
-                broker_label: "Dhan · F&O".to_string(),
-                open_count: 0,
-                pending_orders: 0,
-                summary: "NIFTY 24500/24700 spread closed · 0 pending".to_string(),
-            },
-            FlattenReceiptDto {
-                broker_id: 3,
-                broker_label: "Fyers · Commodities".to_string(),
-                open_count: 0,
-                pending_orders: 0,
-                summary: "GOLDM 2 lots closed · 0 pending".to_string(),
-            },
-        ],
+        flatten_receipts: if is_live_db {
+            Vec::new()
+        } else {
+            vec![
+                FlattenReceiptDto {
+                    broker_id: 2,
+                    broker_label: "Zerodha · Stocks".to_string(),
+                    open_count: 0,
+                    pending_orders: 0,
+                    summary: "RELIANCE 140 sh exited · 0 pending".to_string(),
+                },
+                FlattenReceiptDto {
+                    broker_id: 1,
+                    broker_label: "Dhan · F&O".to_string(),
+                    open_count: 0,
+                    pending_orders: 0,
+                    summary: "NIFTY 24500/24700 spread closed · 0 pending".to_string(),
+                },
+                FlattenReceiptDto {
+                    broker_id: 3,
+                    broker_label: "Fyers · Commodities".to_string(),
+                    open_count: 0,
+                    pending_orders: 0,
+                    summary: "GOLDM 2 lots closed · 0 pending".to_string(),
+                },
+            ]
+        },
         daily_loss_cap_paise,
         drawdown_buffer_1e2,
         max_slippage_bps,
-        rules_watchers_ok: 18,
-        rules_watchers_total: 18,
+        rules_watchers_ok: if is_live_db { 0 } else { 18 },
+        rules_watchers_total: if is_live_db { 0 } else { 18 },
     })
 }
 
@@ -2084,7 +2343,105 @@ pub async fn get_portfolio_pnl(
         .unwrap_or(12_500_000);
     let drawdown_buffer_1e2 = guard.as_ref().map(|g| g.drawdown_buffer_1e2).unwrap_or(280);
     let max_slippage_bps_cap = guard.as_ref().map(|g| g.max_slippage_bps).unwrap_or(12);
+    let is_live_db = st.db.is_some();
+    let live_brokers = st.live_brokers(
+        guard
+            .as_ref()
+            .map(|g| g.brokers.clone())
+            .unwrap_or_default(),
+    );
     drop(guard);
+
+    if is_live_db {
+        let cash_paise: i64 = live_brokers.iter().map(|b| b.live_cash_paise).sum();
+        let collateral_paise: i64 = live_brokers
+            .iter()
+            .map(|b| b.pledged_collateral_paise)
+            .sum();
+        let used_margin_paise: i64 = live_brokers.iter().map(|b| b.used_margin_paise).sum();
+        let free_margin_paise: i64 = live_brokers.iter().map(|b| b.free_margin_paise).sum();
+        let total_buying_power_paise = cash_paise.saturating_add(collateral_paise);
+        let cash_ratio_bps = if total_buying_power_paise > 0 {
+            ((i128::from(cash_paise) * 10_000) / i128::from(total_buying_power_paise)) as u32
+        } else {
+            0
+        };
+        let used_margin_bps = if total_buying_power_paise > 0 {
+            ((i128::from(used_margin_paise) * 10_000) / i128::from(total_buying_power_paise)) as u32
+        } else {
+            0
+        };
+        let free_margin_bps = if total_buying_power_paise > 0 {
+            ((i128::from(free_margin_paise) * 10_000) / i128::from(total_buying_power_paise)) as u32
+        } else {
+            0
+        };
+        let net_paise = if killed { 0 } else { open_pnl_paise };
+        let capital_split = if total_buying_power_paise > 0 {
+            vec![
+                CapitalSplitSliceDto {
+                    label: "Live Cash".to_string(),
+                    amount_paise: cash_paise,
+                    share_bps: cash_ratio_bps,
+                    color_token: "blue".to_string(),
+                },
+                CapitalSplitSliceDto {
+                    label: "Pledged Collateral".to_string(),
+                    amount_paise: collateral_paise,
+                    share_bps: 10_000_u32.saturating_sub(cash_ratio_bps),
+                    color_token: "emerald".to_string(),
+                },
+            ]
+        } else {
+            Vec::new()
+        };
+        let explainer = if total_buying_power_paise == 0 {
+            "Connect brokers in Broker Hub to load live cash, collateral, and margin allocations."
+                .to_string()
+        } else {
+            "Derived directly from connected broker accounts.".to_string()
+        };
+        return Json(PortfolioPnlDto {
+            mode,
+            realized_paise: 0,
+            unrealized_paise: net_paise,
+            fees_paise: 0,
+            net_paise,
+            return_bps: 0,
+            free_margin_paise,
+            free_margin_bps,
+            used_margin_paise,
+            used_margin_bps,
+            required_cap_paise: 0,
+            margin_buffer_paise: 0,
+            total_buying_power_paise,
+            cash_paise,
+            collateral_paise,
+            cash_ratio_bps,
+            daily_loss_cap_paise,
+            loss_left_paise: daily_loss_cap_paise,
+            loss_left_bps: if daily_loss_cap_paise > 0 { 10_000 } else { 0 },
+            drawdown_buffer_1e2,
+            drawdown_buffer_target_1e2: 250,
+            max_slippage_bps_cap,
+            peak_paise: 0,
+            peak_ts_ist: "—".to_string(),
+            max_dip_paise: 0,
+            intraday_curve: Vec::new(),
+            capital_split,
+            capital_split_explainer: explainer,
+            paper_summary: PaperPracticeSummaryDto {
+                simulated_day_pnl_paise: 0,
+                simulated_return_bps: 0,
+                mock_fees_paise: 0,
+                simulated_capital_paise: 0,
+                pools_count: 0,
+                ready_for_promotion_count: 0,
+                rate_limit_rejects: 0,
+                strategies: Vec::new(),
+            },
+        });
+    }
 
     let realized_paise: i64 = if mode == "PAPER" {
         3_587_000

@@ -208,11 +208,11 @@ function orderTagEchoLabel(slug: string): string {
 
 export function BrokerHubPage({
   liveMode = false,
-  initialBrokers = DEFAULT_BROKERS,
-  initialIpCheck = DEFAULT_IP_CHECK,
-  initialAuditEvents = DEFAULT_AUDIT,
-  initialProbeHistory = [DEFAULT_PROBE],
-  initialTimeline = DEFAULT_TIMELINE,
+  initialBrokers,
+  initialIpCheck,
+  initialAuditEvents,
+  initialProbeHistory,
+  initialTimeline,
   vaultDevMemoryMode: initialDevVault = false,
   openPositionsCount = 0,
   initialModal = "none",
@@ -223,15 +223,30 @@ export function BrokerHubPage({
   onNavigateView,
   onNotify,
 }: BrokerHubPageProps) {
-  const [brokers, setBrokers] = useState<BrokerHubCardDto[]>(initialBrokers);
+  const emptyIpCheck: EgressIpCheckResponseDto = {
+    check_id: "",
+    observed_ipv4: "Not checked",
+    expected_sebi_ipv4: "Not configured",
+    source_a_ip: "—",
+    source_b_ip: "—",
+    is_match: false,
+    checked_at: "",
+  };
+  const resolvedBrokers = initialBrokers ?? (liveMode ? [] : DEFAULT_BROKERS);
+  const resolvedIpCheck = initialIpCheck ?? (liveMode ? emptyIpCheck : DEFAULT_IP_CHECK);
+  const resolvedAuditEvents = initialAuditEvents ?? (liveMode ? [] : DEFAULT_AUDIT);
+  const resolvedProbeHistory = initialProbeHistory ?? (liveMode ? [] : [DEFAULT_PROBE]);
+  const resolvedTimeline = initialTimeline ?? (liveMode ? [] : DEFAULT_TIMELINE);
+
+  const [brokers, setBrokers] = useState<BrokerHubCardDto[]>(resolvedBrokers);
   const [descriptors, setDescriptors] = useState<BrokerDescriptorDto[]>([]);
-  const [ipCheck, setIpCheck] = useState<EgressIpCheckResponseDto>(initialIpCheck);
-  const [auditEvents, setAuditEvents] = useState<BrokerAuditEventItemDto[]>(initialAuditEvents);
+  const [ipCheck, setIpCheck] = useState<EgressIpCheckResponseDto>(resolvedIpCheck);
+  const [auditEvents, setAuditEvents] = useState<BrokerAuditEventItemDto[]>(resolvedAuditEvents);
   const [probeHistory, setProbeHistory] =
-    useState<BrokerProbeReportResponseDto[]>(initialProbeHistory);
-  const [timeline, setTimeline] = useState<BrokerTimelineItemDto[]>(initialTimeline);
+    useState<BrokerProbeReportResponseDto[]>(resolvedProbeHistory);
+  const [timeline, setTimeline] = useState<BrokerTimelineItemDto[]>(resolvedTimeline);
   const [devVaultMode, setDevVaultMode] = useState<boolean>(initialDevVault);
-  const [selectedSlug, setSelectedSlug] = useState<string>(initialBrokers[0]?.provider_slug ?? "dhan");
+  const [selectedSlug, setSelectedSlug] = useState<string>(resolvedBrokers[0]?.provider_slug ?? "dhan");
   const [activeModal, setActiveModal] = useState<
     "none" | "setup" | "rotate" | "reconnect" | "probe" | "mode" | "disconnect"
   >(initialModal);

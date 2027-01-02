@@ -194,12 +194,12 @@ function normalizeTab(tab: MonitorSubTab): "overview" | "logs" | "metrics" | "tr
 
 export function LogsMonitorPage({
   liveMode = false,
-  initialServices = DEFAULT_SERVICES,
-  initialLogs = DEFAULT_LOGS,
-  initialSpans = DEFAULT_SPANS,
-  initialAlerts = DEFAULT_ALERTS,
-  initialStorage = DEFAULT_STORAGE,
-  initialGrafana = DEFAULT_GRAFANA,
+  initialServices,
+  initialLogs,
+  initialSpans,
+  initialAlerts,
+  initialStorage,
+  initialGrafana,
   initialSavedViews,
   initialBookmarks = [],
   obsDegraded = false,
@@ -207,30 +207,57 @@ export function LogsMonitorPage({
   viewportHint = "desktop",
   onNotify,
 }: LogsMonitorPageProps) {
+  const emptyStorage: MonitorStorageBudgetDto = {
+    prometheus_bytes: 0,
+    nats_tf_logs_bytes: 0,
+    zstd_archive_bytes: 0,
+    tempo_bytes: 0,
+    total_bytes: 0,
+    cap_bytes: 1_374_389_534,
+    utilization_pct: 0,
+    within_cap: true,
+    auto_trim_recommended: false,
+    audited_at: "",
+  };
+  const emptyGrafana: MonitorGrafanaStatusDto = {
+    reachable: false,
+    enabled: false,
+    sso_enabled: false,
+    sso_ready: false,
+    deep_link_url: "/grafana/",
+    deep_link_path: "/grafana/",
+    status_note: "Checking Grafana status…",
+  };
+  const resolvedServices = initialServices ?? (liveMode ? [] : DEFAULT_SERVICES);
+  const resolvedLogs = initialLogs ?? (liveMode ? [] : DEFAULT_LOGS);
+  const resolvedSpans = initialSpans ?? (liveMode ? [] : DEFAULT_SPANS);
+  const resolvedAlerts = initialAlerts ?? (liveMode ? [] : DEFAULT_ALERTS);
+  const resolvedStorage = initialStorage ?? (liveMode ? emptyStorage : DEFAULT_STORAGE);
+  const resolvedGrafana = initialGrafana ?? (liveMode ? emptyGrafana : DEFAULT_GRAFANA);
   const [subTab, setSubTab] = useState<"overview" | "logs" | "metrics" | "traces" | "alerts">(
     normalizeTab(initialSubTab),
   );
   const [timeWindow, setTimeWindow] = useState<MonitorWindow>("1h");
-  const [services, setServices] = useState<MonitorServiceHealthDto[]>(initialServices);
-  const [logs, setLogs] = useState<MonitorLogEntryDto[]>(initialLogs);
+  const [services, setServices] = useState<MonitorServiceHealthDto[]>(resolvedServices);
+  const [logs, setLogs] = useState<MonitorLogEntryDto[]>(resolvedLogs);
   const [wsStatus, setWsStatus] = useState<MonitorWsStatus>("closed");
   const [logsPaused, setLogsPaused] = useState(false);
   const [bufferedLogs, setBufferedLogs] = useState<MonitorLogEntryDto[]>([]);
   const [droppedTotal, setDroppedTotal] = useState(0);
   const [errors1h, setErrors1h] = useState(0);
-  const [orderP99Us, setOrderP99Us] = useState(15_900);
+  const [orderP99Us, setOrderP99Us] = useState(liveMode ? 0 : 15_900);
   const [healthyCount, setHealthyCount] = useState(
-    initialServices.filter((s) =>
+    resolvedServices.filter((s) =>
       ["HEALTHY", "OK", "ARMED", "IP OK"].includes(s.status.toUpperCase()),
     ).length,
   );
-  const [totalCoreCount, setTotalCoreCount] = useState(initialServices.length);
+  const [totalCoreCount, setTotalCoreCount] = useState(resolvedServices.length);
   const [degraded, setDegraded] = useState(obsDegraded);
   const [loadingHealth, setLoadingHealth] = useState(liveMode);
   const [retryingProbe, setRetryingProbe] = useState(false);
-  const [storage, setStorage] = useState<MonitorStorageBudgetDto>(initialStorage);
-  const [grafana, setGrafana] = useState<MonitorGrafanaStatusDto>(initialGrafana);
-  const [alerts, setAlerts] = useState<MonitorAlertItemDto[]>(initialAlerts);
+  const [storage, setStorage] = useState<MonitorStorageBudgetDto>(resolvedStorage);
+  const [grafana, setGrafana] = useState<MonitorGrafanaStatusDto>(resolvedGrafana);
+  const [alerts, setAlerts] = useState<MonitorAlertItemDto[]>(resolvedAlerts);
   const [savedViews, setSavedViews] = useState<MonitorSavedViewDto[] | undefined>(
     initialSavedViews,
   );
@@ -240,8 +267,8 @@ export function LogsMonitorPage({
   >({});
   const [loadingMetrics, setLoadingMetrics] = useState(liveMode);
   const [recentTraces, setRecentTraces] = useState<MonitorTraceSummaryDto[]>([]);
-  const [activeTraceId, setActiveTraceId] = useState("trace-ord-9901");
-  const [spans, setSpans] = useState<MonitorTraceSpanRowDto[]>(initialSpans);
+  const [activeTraceId, setActiveTraceId] = useState(liveMode ? "" : "trace-ord-9901");
+  const [spans, setSpans] = useState<MonitorTraceSpanRowDto[]>(resolvedSpans);
   const [traceDegraded, setTraceDegraded] = useState(obsDegraded);
   const [trimming, setTrimming] = useState(false);
   const [exportModalOpen, setExportModalOpen] = useState(false);

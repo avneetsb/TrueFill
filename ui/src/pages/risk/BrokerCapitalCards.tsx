@@ -201,15 +201,15 @@ export function BrokerCapitalCards({
   return (
     <section className="space-y-4" aria-label="Capital and broker margins">
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="rounded-xl border border-[#232730] bg-[#0E1014] p-4">
-          <div className="flex items-center justify-between text-xs text-[#8B93A7]">
-            <span>Combined Free Margin</span>
-            <Wallet className="h-3.5 w-3.5 text-emerald-400" />
+        <div className="min-w-0 overflow-hidden rounded-xl border border-[#232730] bg-[#0E1014] p-4">
+          <div className="flex items-center justify-between gap-2 text-xs text-[#8B93A7]">
+            <span className="truncate">Combined Free Margin</span>
+            <Wallet className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
           </div>
-          <div className="mt-2 font-mono text-2xl font-bold tabular-nums text-[#F3F5F8]">
+          <div className="mt-2 truncate font-mono text-xl font-bold tabular-nums text-[#F3F5F8] 2xl:text-2xl">
             {formatPaiseInr(overview.combined_free_margin_paise)}
           </div>
-          <div className="mt-1 text-[11px] text-[#8B93A7]">
+          <div className="mt-1 truncate text-[11px] text-[#8B93A7]">
             Total capital:{" "}
             <span className="font-mono tabular-nums text-[#D1D5DB]">
               {formatPaiseInr(overview.total_capital_paise)}
@@ -217,12 +217,12 @@ export function BrokerCapitalCards({
           </div>
         </div>
 
-        <div className="rounded-xl border border-[#232730] bg-[#0E1014] p-4">
-          <div className="flex items-center justify-between text-xs text-[#8B93A7]">
-            <span>Cash : Collateral Ratio</span>
+        <div className="min-w-0 overflow-hidden rounded-xl border border-[#232730] bg-[#0E1014] p-4">
+          <div className="flex items-center justify-between gap-2 text-xs text-[#8B93A7]">
+            <span className="truncate">Cash : Collateral Ratio</span>
             {ratioBadge(overview.combined_cash_ratio_bps)}
           </div>
-          <div className="mt-2 font-mono text-2xl font-bold tabular-nums text-[#F3F5F8]">
+          <div className="mt-2 truncate font-mono text-xl font-bold tabular-nums text-[#F3F5F8] 2xl:text-2xl">
             {formatBpsPct(overview.combined_cash_ratio_bps)} :{" "}
             {formatBpsPct(overview.combined_collateral_ratio_bps)}
           </div>
@@ -231,9 +231,9 @@ export function BrokerCapitalCards({
           </div>
         </div>
 
-        <div className="rounded-xl border border-[#232730] bg-[#0E1014] p-4">
-          <div className="text-xs text-[#8B93A7]">Daily Loss Used</div>
-          <div className="mt-2 font-mono text-2xl font-bold tabular-nums text-[#F3F5F8]">
+        <div className="min-w-0 overflow-hidden rounded-xl border border-[#232730] bg-[#0E1014] p-4">
+          <div className="truncate text-xs text-[#8B93A7]">Daily Loss Used</div>
+          <div className="mt-2 truncate font-mono text-xl font-bold tabular-nums text-[#F3F5F8] 2xl:text-2xl">
             {formatPaiseInr(overview.daily_loss_used_paise)}
           </div>
           <div className="mt-1 text-[11px] text-[#8B93A7]">

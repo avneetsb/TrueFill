@@ -15,18 +15,6 @@ export interface OperationalStateOverlaysProps {
   onCloseDemotion?: () => void;
 }
 
-const DEFAULT_RECEIPTS: InboundWebhookReceiptDto[] = [
-  {
-    receipt_id: "01960000-0000-7000-8000-000000000301",
-    source: "dhan_oms",
-    hmac_verified: true,
-    http_status: 200,
-    payload_sha256: "9b4f21c8a0e7d4512c09",
-    summary_redacted: "Verified broker fill confirmation accepted cleanly.",
-    received_at: "2026-12-31T04:15:00Z",
-  },
-];
-
 export function OperationalStateOverlays({
   halted = false,
   marketHolidayLabel = null,
@@ -34,7 +22,7 @@ export function OperationalStateOverlays({
   maintenanceBanner = null,
   showExpiryPayoffStrip = false,
   showWebhookAuditDrawer = false,
-  webhookReceipts = DEFAULT_RECEIPTS,
+  webhookReceipts = [],
   showDemotionModal = false,
   demotionStrategyName = "NIFTY Opening Range Breakout",
   onCloseWebhookDrawer,

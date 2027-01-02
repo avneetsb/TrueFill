@@ -264,7 +264,7 @@ export function ThisMachineBackupPage({ onNotify }: ThisMachineBackupPageProps) 
           diskUsedPct={profile.disk_used_pct}
           freeDiskGb={profile.free_disk_gb}
           totalDiskGb={profile.total_disk_gb}
-          computeModeLabel={profile.compute_mode_label}
+          computeModeLabel={profile.compute_mode_label || profile.compute_backend || "Auto-Tuned"}
         />
       )}
 

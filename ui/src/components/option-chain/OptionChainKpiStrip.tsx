@@ -67,7 +67,7 @@ export function OptionChainKpiStrip({
         <CardContent className="p-3">
           <div className="text-[11px] uppercase tracking-wider text-slate-400">Put / Call Ratio</div>
           <div className="mt-1 font-mono text-lg font-semibold tabular-nums text-slate-100">
-            {formatBpsPct(kpis.pcr_oi_bps).replace("%", "")}x
+            {(kpis.pcr_oi_bps / 10_000).toFixed(2)}x
           </div>
           <div className="mt-0.5 truncate text-xs text-slate-400" title={kpis.pcr_label}>
             {kpis.pcr_label} · PE {formatIndianLakhsCr(kpis.total_put_oi)}

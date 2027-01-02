@@ -762,6 +762,11 @@ impl OpenBaoAdminClient {
             .send()
             .await
             .map_err(|e| AppError::Internal(format!("openbao get policy failed: {e}")))?;
+        if resp.status().as_u16() == 404 {
+            return Err(AppError::NotFound(format!(
+                "openbao acl policy {clean} not found"
+            )));
+        }
         if !resp.status().is_success() {
             return Err(AppError::Internal(format!(
                 "openbao get policy {clean} rejected with status {}",

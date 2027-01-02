@@ -707,7 +707,7 @@ export function ScreenerUniverse({
               <CardHeader>
                 <CardTitle className="text-base">7-Factor Score Breakdown (Integer bps)</CardTitle>
                 <CardDescription>
-                  Deterministic integer scoring (`0–10000` bps) with zero floating-point rounding.
+                  Deterministic integer scoring (0–10,000 bps) with zero floating-point rounding.
                 </CardDescription>
               </CardHeader>
               <CardContent>

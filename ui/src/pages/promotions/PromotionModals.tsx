@@ -39,7 +39,11 @@ export function SwitchBrokerModal({
     if (!selected || totpCode.trim().length < 6) return;
     setBusy(true);
     try {
-      await onConfirm(selected.broker_id, selected.broker_account_id, totpCode.trim());
+      await onConfirm(
+        selected.broker_id,
+        selected.broker_account_id ?? String(selected.broker_id),
+        totpCode.trim(),
+      );
       onClose();
     } finally {
       setBusy(false);
