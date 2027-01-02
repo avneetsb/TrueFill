@@ -510,6 +510,18 @@ impl JournalGatewayState {
             tags: Arc::new(RwLock::new(tags)),
         }
     }
+
+    /// Clear seeded demo trades/comparisons/RL snapshots when wired to a live PostgreSQL database.
+    #[must_use]
+    pub fn with_db(mut self, _db: app_pools::DbPool) -> Self {
+        self.trades = Arc::new(Vec::new());
+        self.comparison_obs = Arc::new(Vec::new());
+        self.rl_snapshots = Arc::new(Vec::new());
+        if let Ok(mut g) = self.tags.write() {
+            g.clear();
+        }
+        self
+    }
 }
 
 fn parse_period(raw: Option<&str>) -> PeriodType {

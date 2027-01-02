@@ -1,11 +1,11 @@
 {
-  "name": "truefill",
-  "short_name": "truefill",
+  "name": "TrueFill",
+  "short_name": "TrueFill",
   "description": "TrueFill autonomous trading, risk, research & Indian ITR tax cockpit.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#09090b",
-  "theme_color": "#09090b",
+  "background_color": "#0a0b0d",
+  "theme_color": "#0a0b0d",
   "icons": [
     {
       "src": "/icon.svg",

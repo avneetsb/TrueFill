@@ -14,15 +14,10 @@ import {
   HardDrive,
   Layers,
   Lock,
-  LogOut,
-  Moon,
   Palette,
   ReceiptIndianRupee,
-  RefreshCw,
-  Search,
   ShieldAlert,
   SlidersHorizontal,
-  Sun,
   Terminal,
   Wand2,
   Wifi,
@@ -36,6 +31,7 @@ import { StorageView } from "@/components/StorageView";
 import { MobileBottomNav } from "@/responsive/MobileBottomNav";
 import { RouteErrorBoundary, SafetyHeaderErrorBoundary } from "@/shell/ErrorBoundaries";
 import { HomePage } from "@/pages/home/HomePage";
+import { AppFooter } from "@/shell/AppFooter";
 import { SidebarNav } from "@/shell/SidebarNav";
 import { ConflatedStreamClient } from "@/ws/ConflatedStreamClient";
 import { HEADER_SNAPSHOT_EVENT } from "@/shell/SafetyHeader";
@@ -175,6 +171,7 @@ function AppShell() {
     undefined,
   );
   const [railCompact, setRailCompact] = useState(false);
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [alertCount, setAlertCount] = useState(0);
 
   // ML state
@@ -284,6 +281,10 @@ function AppShell() {
           target.tagName === "SELECT" ||
           target.isContentEditable)
       ) {
+        return;
+      }
+      if (ev.key === "Escape") {
+        setMobileDrawerOpen(false);
         return;
       }
       if (ev.shiftKey && ev.key.toLowerCase() === "c" && !ev.metaKey && !ev.ctrlKey && !ev.altKey) {
@@ -496,8 +497,76 @@ function AppShell() {
       className="min-h-screen bg-background text-foreground"
     >
       <SafetyHeaderErrorBoundary>
-        <SafetyHeader live screenLockedLabel={null} onOpenAlerts={() => setActiveTab("action-center")} />
+        <SafetyHeader
+          live
+          screenLockedLabel={null}
+          onOpenAlerts={() => setActiveTab("action-center")}
+          onOpenSearch={() => setPaletteOpen(true)}
+          onOpenMobileMenu={() => setMobileDrawerOpen(true)}
+          colorblind={colorblind}
+          onToggleColorblind={toggleColorblindPalette}
+          onRefresh={() => void refresh()}
+          refreshing={loading}
+          onLockScreen={() => void lockNow()}
+          dark={dark}
+          onToggleTheme={() => setDark((d) => !d)}
+          username={authUsername}
+          onSignOut={() => void handleLogout()}
+        />
       </SafetyHeaderErrorBoundary>
+      {mobileDrawerOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Navigation menu"
+          data-testid="mobile-sidebar-drawer"
+          className="fixed inset-0 z-[60] flex lg:hidden"
+        >
+          <div
+            className="fixed inset-0 bg-black/65 backdrop-blur-[1px]"
+            onClick={() => setMobileDrawerOpen(false)}
+            aria-hidden="true"
+          />
+          <div className="relative z-10 flex h-full w-[260px] max-w-[85vw] flex-col border-r border-[#232730] bg-[#0E1014] shadow-2xl">
+            <div className="flex h-[54px] shrink-0 items-center justify-between border-b border-[#232730] px-3.5">
+              <span className="text-sm font-bold tracking-tight text-[#F3F5F8]">
+                {projectName}
+              </span>
+              <button
+                type="button"
+                aria-label="Close navigation menu"
+                onClick={() => setMobileDrawerOpen(false)}
+                className="flex h-8 w-8 items-center justify-center rounded-md border border-[#232730] bg-[#181B22] text-[#A0A8B8] hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto">
+              <SidebarNav
+                inDrawer
+                activeView={TAB_TO_NAV_VIEW[activeTab] ?? "overview"}
+                onSelect={(id) => {
+                  mapNavViewToTab(id);
+                  setMobileDrawerOpen(false);
+                }}
+              />
+            </div>
+            <div className="flex shrink-0 items-center justify-between border-t border-[#232730] px-3 py-2.5">
+              <span className="truncate text-xs text-[#A0A8B8]">{authUsername}</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileDrawerOpen(false);
+                  void handleLogout();
+                }}
+                className="rounded-md border border-[#232730] bg-[#181B22] px-2.5 py-1 text-xs font-medium text-[#D5DCE6] hover:bg-[#1F242E]"
+              >
+                Sign out
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       <SessionExpiredReAuthModal
         open={sessionExpiredModalOpen}
         username={authUsername}
@@ -514,90 +583,18 @@ function AppShell() {
         onToggleColorblind={toggleColorblindPalette}
         onClose={() => setPaletteOpen(false)}
       />
-      <header className="sticky top-12 z-40 border-b bg-background/95 backdrop-blur">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-2 px-2.5 sm:px-6">
-          <div className="flex min-w-0 items-center gap-1.5 sm:gap-3">
-            <Box className="h-5 w-5 shrink-0" />
-            <span className="truncate font-semibold tracking-tight">{projectName}</span>
-            <Badge variant="secondary" className="hidden sm:inline-flex">
-              {meta?.environment ?? "dev"}
-            </Badge>
-            <Badge
-              variant={health?.status === "ok" ? "success" : "warning"}
-              className="hidden sm:inline-flex"
-            >
-              {health?.status ?? "loading"}
-            </Badge>
-          </div>
-          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              aria-label="Open command search"
-              onClick={() => setPaletteOpen(true)}
-            >
-              <Search className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Search (⌘K)</span>
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              aria-label="Toggle colorblind palette"
-              onClick={toggleColorblindPalette}
-            >
-              <Palette className="h-3.5 w-3.5" />
-              <span className="hidden md:inline">{colorblind ? "Okabe-Ito" : "Standard"}</span>
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              aria-label="Refresh console data"
-              onClick={() => void refresh()}
-              disabled={loading}
-            >
-              <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-              <span className="hidden md:inline">Refresh</span>
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              aria-label="Lock Screen"
-              onClick={() => void lockNow()}
-            >
-              <Lock className="h-3.5 w-3.5" />
-              <span className="hidden lg:inline">Lock Screen</span>
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label="Toggle theme"
-              onClick={() => setDark((d) => !d)}
-            >
-              {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-label="Sign out"
-              onClick={() => void handleLogout()}
-            >
-              <LogOut className="h-3.5 w-3.5" />
-              <span className="hidden lg:inline">{authUsername}</span>
-            </Button>
-          </div>
-        </div>
-      </header>
 
-      <div className="mx-auto flex max-w-[88rem] gap-4 px-4 sm:px-6">
-      <aside className="sticky top-28 hidden self-start py-6 lg:block" aria-label="Views">
-        <SidebarNav
-          activeView={TAB_TO_NAV_VIEW[activeTab] ?? "overview"}
-          onSelect={mapNavViewToTab}
-          compact={railCompact}
-          onToggleCompact={() => setRailCompact((c) => !c)}
-        />
-      </aside>
-      <main className="min-w-0 flex-1 space-y-6 py-6 pb-24 md:pb-6">
+      <div className="flex min-h-[calc(100vh-84px)] w-full">
+        <aside className="hidden shrink-0 lg:block" aria-label="Views">
+          <SidebarNav
+            activeView={TAB_TO_NAV_VIEW[activeTab] ?? "overview"}
+            onSelect={mapNavViewToTab}
+            compact={railCompact}
+            onToggleCompact={() => setRailCompact((c) => !c)}
+          />
+        </aside>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <main className="mx-auto w-full max-w-[1440px] flex-1 space-y-5 px-4 py-5 pb-24 sm:px-6 lg:pb-6">
         <OperationalStateOverlays
           offline={!isOnline}
           showWebhookAuditDrawer={showWebhookDrawer}
@@ -965,6 +962,12 @@ function AppShell() {
           {/* FACTORY_ANCHOR:ui_tab_contents */}
         </Tabs>
       </main>
+          <AppFooter
+            projectName={projectName}
+            environment={meta?.environment ?? "dev"}
+            healthStatus={health?.status ?? "loading"}
+          />
+        </div>
       </div>
       <MobileBottomNav
         activeTab={activeTab}

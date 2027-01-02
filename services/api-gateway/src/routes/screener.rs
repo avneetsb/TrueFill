@@ -1688,6 +1688,18 @@ impl ScreenerGatewayState {
                     created_at: r.created_at.to_rfc3339(),
                 })
                 .collect();
+        } else {
+            guard.run_history.clear();
+        }
+        if members.is_empty() {
+            // Live DB has no screener run yet: clear seeded sample candidates, pins & swaps.
+            guard.candidates.clear();
+            guard.pins.clear();
+            guard.open_positions.clear();
+            guard.pending_approval_locks.clear();
+            guard.pending_demotions.clear();
+            guard.manual_excludes.clear();
+            guard.dwell_days.clear();
         }
         for row in members {
             let Some(cid) = row.canonical_id else {

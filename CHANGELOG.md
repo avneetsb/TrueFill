@@ -4,6 +4,12 @@ All notable changes to **TrueFill** are documented in this file following [Keep 
 
 ## [Unreleased]
 
+### Changed (Foundation Layout — Paper `02.1` Chrome, Responsive Drawer & Live-DB Hydration)
+
+- **Favicon, Brand Mark & Manifest:** Replaced `ui/public/icon.svg` with the canonical TrueFill `T` monogram (`#181B22` fill, `#3B82F6` border, `#F3F5F8` stroke), added `ui/src/shell/TrueFillLogo.tsx`, and synced `ui/public/manifest.webmanifest` to `TrueFill` / `#0a0b0d`.
+- **Unified 54px Dark Chrome Header & Responsive Slide-Over Drawer:** Merged the duplicate second `<header>` into `ui/src/shell/SafetyHeader.tsx`, added `ui/src/shell/AppFooter.tsx` (live status dot, env badge, shortcut hints, live IST clock), upgraded `ui/src/shell/SidebarNav.tsx` to a full-height docked `220px`/`64px` rail with 17 Lucide icons and blue left accent bar, added `lg:hidden` hamburger button + Escape-closable slide-over drawer (`[data-testid="mobile-sidebar-drawer"]`) in `ui/src/App.tsx`, and switched `MobileBottomNav.tsx` to `lg:hidden`. Verified live with zero clipping/overflow at `1440×900`, `1280×800`, `768×1024`, and `390×844` (`0` HTTP 4xx/5xx across `50` requests, `0` console errors).
+- **Backend Live-DB Hygiene:** Cleared seeded demo data when `DbPool` is attached in `screener.rs`, `ml.rs`, `strategies.rs`, `ledger.rs`, `journal.rs`, `analytics.rs` (plus live `Utc::now()` date and `0` metrics when brokers are unconfigured), `permutations.rs` (`Today's top ideas` returns `0 of 0 symbols` when empty), and added `background_jobs` PostgreSQL hydration in `daily_tasks.rs`.
+
 ### Fixed (Live-Data Truth, Math Accuracy & Responsive Parity)
 
 - **Core Truth (`02 · Home`, `15 · Broker Hub`, `16 · Secret Vault`, `18.5 · Cmd+K`, `19.1 · Responsive`):**

@@ -1126,6 +1126,21 @@ impl StrategiesGatewayState {
     #[must_use]
     pub fn with_db(mut self, db: DbPool) -> Self {
         self.db = Some(db);
+        if let Ok(mut g) = self.strategies.write() {
+            g.clear();
+        }
+        if let Ok(mut g) = self.gauntlets.write() {
+            g.clear();
+        }
+        if let Ok(mut g) = self.meta.write() {
+            g.clear();
+        }
+        if let Ok(mut g) = self.campaigns.write() {
+            g.clear();
+        }
+        if let Ok(mut g) = self.shadow_enrolled.write() {
+            g.clear();
+        }
         self
     }
 

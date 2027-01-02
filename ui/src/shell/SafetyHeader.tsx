@@ -1,5 +1,16 @@
 import { useCallback, useEffect, useState } from "react";
-import { AlertOctagon, Bell, ShieldAlert, Wifi } from "lucide-react";
+import {
+  AlertOctagon,
+  Bell,
+  Lock,
+  LogOut,
+  Menu,
+  Moon,
+  Palette,
+  RefreshCw,
+  Search,
+  Sun,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   api,
@@ -9,6 +20,7 @@ import {
   type RearmPreflightResponseDto,
 } from "@/lib/api";
 import { TotpCodeInput } from "@/pages/auth/TotpCodeInput";
+import { TrueFillLogo } from "./TrueFillLogo";
 
 export type TradingMode = "LIVE" | "PAPER" | "KILLED";
 
@@ -87,6 +99,19 @@ export interface SafetyHeaderProps {
   screenLockedLabel?: string | null;
   onEmergencyTrip?: (scope: string, mode: "halt" | "cancel" | "flatten") => Promise<void> | void;
   onOpenAlerts?: () => void;
+  /** Unified top-bar utility controls (mounted inside the single 54px Paper header). */
+  onOpenSearch?: () => void;
+  colorblind?: boolean;
+  onToggleColorblind?: () => void;
+  onRefresh?: () => void;
+  refreshing?: boolean;
+  onLockScreen?: () => void;
+  dark?: boolean;
+  onToggleTheme?: () => void;
+  username?: string;
+  onSignOut?: () => void;
+  /** Opens the slide-over navigation drawer on mobile and tablet (`< lg`). */
+  onOpenMobileMenu?: () => void;
 }
 
 export const STALE_DATA_THRESHOLD_MS = 3_000;
@@ -130,6 +155,17 @@ export function SafetyHeader({
   screenLockedLabel = null,
   onEmergencyTrip,
   onOpenAlerts,
+  onOpenSearch,
+  colorblind = false,
+  onToggleColorblind,
+  onRefresh,
+  refreshing = false,
+  onLockScreen,
+  dark = true,
+  onToggleTheme,
+  username,
+  onSignOut,
+  onOpenMobileMenu,
 }: SafetyHeaderProps) {
   const [state, setState] = useState<SafetyHeaderMetrics>(initialState);
   const [modalOpen, setModalOpen] = useState(false);
@@ -249,139 +285,299 @@ export function SafetyHeader({
   const isStale = state.feedAgeMs > STALE_DATA_THRESHOLD_MS;
   const cashRatioDanger = state.cashRatioBps < CASH_RATIO_CRIMSON_BPS;
 
-  const ribbonStyle =
-    state.mode === "LIVE"
-      ? { backgroundColor: "#be123c", color: "#ffffff" }
-      : state.mode === "PAPER"
-        ? { backgroundColor: "#1d4ed8", color: "#ffffff" }
-        : { backgroundColor: "#7f1d1d", color: "#ffffff" };
+  const modeBorderColor =
+    state.mode === "LIVE" || state.mode === "KILLED" ? "#be123c" : "#1d4ed8";
+  const modeBadgeBg =
+    state.mode === "LIVE" || state.mode === "KILLED" ? "#be123c" : "#1d4ed8";
+  const connectedBrokerCount = state.brokers.filter((b) => b.connected).length;
+  const mtmNegative = state.mtmPaise < 0;
+  const mtmColor =
+    state.mode === "KILLED"
+      ? "text-[#F3F5F8]"
+      : isStale
+        ? "text-[#6E7788] line-through"
+        : state.mtmPaise === 0
+          ? "text-[#D5DCE6]"
+          : mtmNegative
+            ? "text-[#F43F5E]"
+            : "text-[#10B981]";
 
   return (
-    <div className="sticky top-0 z-50 w-full shadow-sm" data-testid="safety-header">
-      <div
-        className="flex flex-wrap xl:flex-nowrap items-center justify-between gap-x-2.5 gap-y-1.5 px-3 py-1.5 text-xs font-medium"
-        style={ribbonStyle}
-      >
-        <div className="flex min-w-0 flex-wrap xl:flex-nowrap items-center gap-x-2 gap-y-1">
+    <header
+      className="sticky top-0 z-50 w-full bg-[#0E1014] text-[#F3F5F8] shadow-sm"
+      style={{ borderTop: `2px solid ${modeBorderColor}` }}
+      data-testid="safety-header"
+    >
+      <div className="flex h-[54px] w-full items-center justify-between gap-1.5 border-b border-[#232730] px-2.5 sm:gap-2 sm:px-4">
+        <div className="flex min-w-0 items-center gap-1.5 sm:gap-2.5">
+          {onOpenMobileMenu && (
+            <button
+              type="button"
+              data-testid="mobile-menu-button"
+              aria-label="Open navigation menu"
+              onClick={onOpenMobileMenu}
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-[#232730] bg-[#181B22] text-[#A0A8B8] transition-colors hover:border-[#323846] hover:bg-[#1F242E] hover:text-white lg:hidden"
+            >
+              <Menu className="h-4 w-4" />
+            </button>
+          )}
+          <div className="flex shrink-0 items-center gap-1.5">
+            <TrueFillLogo mode={state.mode} size={20} />
+            <span className="hidden text-[13px] font-bold tracking-tight text-[#F3F5F8] sm:inline">
+              TrueFill
+            </span>
+          </div>
+
           <span
-            className="inline-flex shrink-0 items-center gap-1 rounded bg-black/25 px-2 py-1 font-bold tracking-wide"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-[10px] font-bold tracking-[0.06em] text-white"
+            style={{ backgroundColor: modeBadgeBg }}
             data-testid="safety-mode-badge"
           >
-            <ShieldAlert className="h-3.5 w-3.5" />
-            {state.mode === "LIVE"
-              ? "LIVE MONEY"
-              : state.mode === "PAPER"
-                ? "PAPER PRACTICE"
-                : "KILLED — TRADING LOCKED"}
+            <span className="h-1.5 w-1.5 rounded-full bg-white" aria-hidden="true" />
+            <span className="hidden lg:inline">
+              {state.mode === "LIVE"
+                ? "LIVE REAL MONEY"
+                : state.mode === "PAPER"
+                  ? "PAPER PRACTICE"
+                  : "KILLED — TRADING LOCKED"}
+            </span>
+            <span className="lg:hidden">
+              {state.mode === "LIVE" ? "LIVE" : state.mode === "PAPER" ? "PAPER" : "HALTED"}
+            </span>
           </span>
 
-          <span className="shrink-0 font-mono" data-testid="safety-mtm">
-            MTM {formatPaiseInr(state.mtmPaise)}
-          </span>
+          <div className="hidden h-5 w-px shrink-0 bg-[#232730] sm:block" aria-hidden="true" />
 
-          <span className="hidden shrink-0 font-mono 2xl:inline" data-testid="safety-greeks">
+          <div className="flex shrink-0 items-center gap-1.5">
+            <span className="hidden text-[10px] font-semibold uppercase tracking-[0.06em] text-[#6E7788] lg:inline">
+              P&amp;L
+            </span>
+            <span
+              className={`font-mono text-[12px] font-bold tabular-nums whitespace-nowrap sm:text-[13px] ${mtmColor}`}
+              data-testid="safety-mtm"
+            >
+              <span className="hidden lg:inline">MTM </span>
+              {formatPaiseInr(state.mtmPaise)}
+            </span>
+          </div>
+
+          <div className="hidden h-5 w-px shrink-0 bg-[#232730] 2xl:block" aria-hidden="true" />
+
+          <span
+            className="hidden shrink-0 font-mono text-[10px] font-medium tabular-nums text-[#6E7788] whitespace-nowrap 2xl:inline"
+            data-testid="safety-greeks"
+          >
             Δ {state.netDelta} · Γ {state.netGamma} · ν {state.netVega}
           </span>
 
-          <span className="shrink-0 rounded bg-black/20 px-1.5 py-0.5 font-mono">
-            Margin {formatBpsPct(state.marginUsedBps)}
-          </span>
+          <div className="hidden h-5 w-px shrink-0 bg-[#232730] xl:block" aria-hidden="true" />
 
-          <span
-            data-testid="safety-cash-ratio"
-            className={`shrink-0 rounded px-1.5 py-0.5 font-mono font-semibold ${
-              cashRatioDanger ? "bg-rose-950 text-rose-100 ring-1 ring-rose-300" : "bg-black/20"
-            }`}
-          >
-            50:50 Cash {formatBpsPct(state.cashRatioBps)}
-          </span>
-
-          <span className="shrink-0 truncate rounded bg-black/20 px-1.5 py-0.5">
-            Regime: {state.regimeLabel}
-          </span>
+          <div className="hidden shrink-0 items-center gap-1.5 xl:flex">
+            <span className="rounded-md border border-[#232730] bg-[#181B22] px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-[#D5DCE6] whitespace-nowrap">
+              Margin {formatBpsPct(state.marginUsedBps)}
+            </span>
+            <span
+              data-testid="safety-cash-ratio"
+              className={`rounded-md border px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums whitespace-nowrap ${
+                cashRatioDanger
+                  ? "border-[#E11D48]/60 bg-[#BE123C]/15 text-[#FDA4AF]"
+                  : "border-[#10B981]/40 bg-[#10B981]/10 text-[#6EE7B7]"
+              }`}
+            >
+              50:50 Cash {formatBpsPct(state.cashRatioBps)}
+            </span>
+          </div>
 
           {screenLockedLabel && (
-            <span className="shrink-0 rounded border border-amber-300/60 bg-amber-600/80 px-1.5 py-0.5 font-semibold text-white">
+            <span className="hidden shrink-0 rounded-md border border-amber-400/50 bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-amber-200 sm:inline">
               {screenLockedLabel}
             </span>
           )}
-
-          <span
-            data-testid="automated-only-badge"
-            className="hidden shrink-0 rounded border border-white/30 bg-black/25 px-1.5 py-0.5 font-semibold 2xl:inline"
-          >
-            Automated Only — Intraday MIS
-          </span>
-
-          <span
-            className="flex shrink-0 items-center gap-1.5"
-            aria-label="Broker latency indicators"
-          >
-            <Wifi className="h-3.5 w-3.5" />
-            {state.brokers.map((b) => (
-              <span key={b.name} className="inline-flex items-center gap-1 font-mono">
-                <span
-                  className={`inline-block h-2 w-2 rounded-full ${
-                    b.connected ? "bg-emerald-300" : "bg-amber-300"
-                  }`}
-                />
-                {b.name} {b.latencyMs}ms
-              </span>
-            ))}
-          </span>
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
+          <span className="hidden shrink-0 items-center gap-1.5 rounded-md border border-[#232730] bg-[#181B22] px-2 py-1 text-[10px] font-semibold text-[#93C5FD] whitespace-nowrap 2xl:inline-flex">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#3B82F6]" aria-hidden="true" />
+            Regime: {state.regimeLabel}
+          </span>
+
+          <div
+            aria-label="Broker latency indicators"
+            className="hidden shrink-0 items-center gap-2 rounded-md border border-[#232730] bg-[#181B22] px-2 py-1 sm:flex"
+          >
+            <div className="flex items-center gap-2 xl:hidden">
+              <div className="flex items-center gap-1">
+                {state.brokers.map((b) => (
+                  <span
+                    key={b.name}
+                    title={`${b.name}: ${b.connected ? `${b.latencyMs}ms` : "Not connected"}`}
+                    className={`inline-block h-1.5 w-1.5 rounded-full ${
+                      b.connected ? "bg-[#10B981]" : "bg-[#F59E0B]"
+                    }`}
+                  />
+                ))}
+              </div>
+              <span
+                className={`font-mono text-[10px] font-semibold tabular-nums whitespace-nowrap ${
+                  connectedBrokerCount === 3 ? "text-[#6EE7B7]" : "text-[#FCD34D]"
+                }`}
+              >
+                {connectedBrokerCount}/3 OK
+              </span>
+            </div>
+            <div className="hidden items-center gap-2.5 xl:flex">
+              {state.brokers.map((b) => (
+                <span
+                  key={b.name}
+                  className="inline-flex items-center gap-1 font-mono text-[10px] tabular-nums whitespace-nowrap"
+                >
+                  <span
+                    className={`inline-block h-1.5 w-1.5 rounded-full ${
+                      b.connected ? "bg-[#10B981]" : "bg-[#F59E0B]"
+                    }`}
+                  />
+                  <span className="font-sans font-semibold text-[#D5DCE6]">{b.name}</span>
+                  <span className="text-[#6E7788]">{b.latencyMs}ms</span>
+                </span>
+              ))}
+            </div>
+          </div>
+
+          {onOpenSearch && (
+            <button
+              type="button"
+              onClick={onOpenSearch}
+              aria-label="Open command search"
+              title="Search (⌘K)"
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-[#232730] bg-[#181B22] text-[#A0A8B8] transition-colors hover:border-[#323846] hover:bg-[#1F242E] hover:text-white"
+            >
+              <Search className="h-3.5 w-3.5" />
+            </button>
+          )}
+          {onToggleColorblind && (
+            <button
+              type="button"
+              onClick={onToggleColorblind}
+              aria-label="Toggle colorblind palette"
+              title={colorblind ? "Palette: Okabe-Ito" : "Palette: Standard"}
+              className={`hidden h-8 w-8 shrink-0 items-center justify-center rounded-md border transition-colors md:inline-flex ${
+                colorblind
+                  ? "border-[#3B82F6]/60 bg-[#1D4ED8]/20 text-[#93C5FD]"
+                  : "border-[#232730] bg-[#181B22] text-[#A0A8B8] hover:border-[#323846] hover:bg-[#1F242E] hover:text-white"
+              }`}
+            >
+              <Palette className="h-3.5 w-3.5" />
+            </button>
+          )}
+          {onRefresh && (
+            <button
+              type="button"
+              onClick={onRefresh}
+              disabled={refreshing}
+              aria-label="Refresh console data"
+              title="Refresh"
+              className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-md border border-[#232730] bg-[#181B22] text-[#A0A8B8] transition-colors hover:border-[#323846] hover:bg-[#1F242E] hover:text-white disabled:opacity-50 md:inline-flex"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
+            </button>
+          )}
+          {onLockScreen && (
+            <button
+              type="button"
+              onClick={onLockScreen}
+              aria-label="Lock Screen"
+              title="Lock Screen"
+              className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-md border border-[#232730] bg-[#181B22] text-[#A0A8B8] transition-colors hover:border-[#323846] hover:bg-[#1F242E] hover:text-white lg:inline-flex"
+            >
+              <Lock className="h-3.5 w-3.5" />
+            </button>
+          )}
+          {onToggleTheme && (
+            <button
+              type="button"
+              onClick={onToggleTheme}
+              aria-label="Toggle theme"
+              title={dark ? "Switch to light theme" : "Switch to dark theme"}
+              className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-md border border-[#232730] bg-[#181B22] text-[#A0A8B8] transition-colors hover:border-[#323846] hover:bg-[#1F242E] hover:text-white sm:inline-flex"
+            >
+              {dark ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
+            </button>
+          )}
+          {onSignOut && (
+            <button
+              type="button"
+              onClick={onSignOut}
+              aria-label="Sign out"
+              title={username ? `Sign out (${username})` : "Sign out"}
+              className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-md border border-[#232730] bg-[#181B22] text-[#A0A8B8] transition-colors hover:border-[#323846] hover:bg-[#1F242E] hover:text-white sm:inline-flex"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+            </button>
+          )}
+
           <button
             type="button"
             onClick={onOpenAlerts}
             aria-label="Open alerts and approvals"
-            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1 rounded bg-black/20 px-2.5 text-white hover:bg-black/35"
+            className={`inline-flex h-8 shrink-0 items-center justify-center gap-1 rounded-md border px-2 font-mono text-[11px] font-bold transition-colors ${
+              state.unackedAlerts > 0
+                ? "border-[#F59E0B]/45 bg-[#F59E0B]/15 text-[#FCD34D] hover:bg-[#F59E0B]/25"
+                : "border-[#232730] bg-[#181B22] text-[#6E7788] hover:border-[#323846] hover:text-[#D5DCE6]"
+            }`}
           >
-            <Bell className="h-4 w-4" />
-            <span className="font-mono">{state.unackedAlerts}</span>
+            <Bell className="h-3.5 w-3.5" />
+            <span className="tabular-nums">{state.unackedAlerts}</span>
           </button>
 
           <button
             type="button"
             data-testid="kill-switch-button"
             onClick={() => setModalOpen(true)}
-            className="inline-flex min-h-[44px] min-w-[44px] items-center gap-1.5 rounded border-2 border-white bg-[#be123c] px-3.5 py-2 text-xs font-extrabold tracking-wider text-white shadow hover:bg-rose-800"
+            className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center gap-1.5 rounded-md border border-[#fb7185] bg-[#be123c] px-2.5 text-[11px] font-bold tracking-[0.05em] text-white shadow transition-colors hover:bg-[#9f1239] lg:px-3"
           >
-            <AlertOctagon className="h-4 w-4" />
-            EMERGENCY STOP
+            <AlertOctagon className="h-3.5 w-3.5" />
+            <span className="hidden lg:inline">EMERGENCY STOP</span>
+            <span className="lg:hidden">STOP</span>
           </button>
         </div>
       </div>
 
       <div
         data-testid="premarket-cas-strip"
-        className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 bg-muted/90 px-4 py-1 text-[11px] text-foreground backdrop-blur"
+        className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1C2029] bg-[#121418] px-3 py-1 text-[11px] text-[#A0A8B8] sm:px-4"
       >
-        <span data-testid="premarket-risk-banner" className="font-medium">
-          08:45 IST Pre-Market Risk:{" "}
-          <strong
-            className={
-              state.premarketRiskStatus === "STALE_FAIL_CLOSED"
-                ? "text-rose-600"
-                : "text-emerald-600"
-            }
-          >
-            {state.premarketRiskStatus === "STALE_FAIL_CLOSED"
-              ? "STALE — NEW ENTRIES LOCKED"
-              : "DERIVED (Zerodha · Dhan · Fyers)"}
-          </strong>{" "}
-          · Remaining Daily Loss Headroom{" "}
-          <span className="font-mono">
-            {formatPaiseInr(state.premarketRemainingLossPaise ?? 10_770_000)}
+        <div className="flex flex-wrap items-center gap-2">
+          <span data-testid="premarket-risk-banner" className="font-medium">
+            08:45 IST Pre-Market Risk:{" "}
+            <strong
+              className={
+                state.premarketRiskStatus === "STALE_FAIL_CLOSED"
+                  ? "text-[#FDA4AF]"
+                  : "text-[#6EE7B7]"
+              }
+            >
+              {state.premarketRiskStatus === "STALE_FAIL_CLOSED"
+                ? "STALE — NEW ENTRIES LOCKED"
+                : "DERIVED (Zerodha · Dhan · Fyers)"}
+            </strong>{" "}
+            · Remaining Daily Loss Headroom{" "}
+            <span className="font-mono tabular-nums text-[#D5DCE6]">
+              {formatPaiseInr(state.premarketRemainingLossPaise ?? 0)}
+            </span>
           </span>
-        </span>
+          <span
+            data-testid="automated-only-badge"
+            className="hidden rounded border border-[#232730] bg-[#181B22] px-1.5 py-0.5 text-[10px] font-semibold text-[#D5DCE6] lg:inline"
+          >
+            Automated Only — Intraday MIS
+          </span>
+        </div>
         <span
           data-testid="cas-lockout-banner"
           className={
             state.casLockoutActive
               ? "rounded bg-amber-600 px-2 py-0.5 font-bold text-white"
-              : "text-muted-foreground"
+              : "truncate text-[#6E7788]"
           }
         >
           {state.casLockoutActive
@@ -496,7 +692,7 @@ export function SafetyHeader({
           </div>
         </div>
       )}
-    </div>
+    </header>
   );
 }
 

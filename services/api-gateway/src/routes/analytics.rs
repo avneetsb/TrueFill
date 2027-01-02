@@ -643,6 +643,14 @@ impl AnalyticsGatewayState {
     #[must_use]
     pub fn with_db(mut self, db: DbPool) -> Self {
         self.db = Some(db);
+        if let Ok(mut g) = self.inner.try_write() {
+            g.gaps.clear();
+            g.last_scan_files = 0;
+            g.last_scan_bytes = 0;
+            g.last_scan_corrupt_files = 0;
+            g.last_scan_state = "NOT_SCANNED".to_string();
+            g.last_checked_ist = "Never".to_string();
+        }
         self
     }
 
@@ -2341,9 +2349,15 @@ async fn get_ws_lane_health(
     let tier_str = fyers_tier.as_sql().to_string();
     let fyers_cap = FyersPlanTier::max_symbols_per_socket(BrokerId::Fyers, fyers_tier);
 
+    let today_str = Utc::now().format("%Y-%m-%d").to_string();
+    let live_connected_any = state.db.is_none()
+        || state
+            .broker_hub
+            .as_ref()
+            .is_some_and(|bh| bh.list_cards().iter().any(|c| c.auth_state == "CONNECTED"));
     let rows = vec![
         WsLaneHealthRowDto {
-            trade_date: "2026-12-30".to_string(),
+            trade_date: today_str.clone(),
             broker_name: "Dhan".to_string(),
             lane: "EXEC_HOT".to_string(),
             drop_count: 0,
@@ -2351,33 +2365,41 @@ async fn get_ws_lane_health(
             failover_count: 0,
             max_failover_ms: 0,
             seq_gap_count: 0,
-            assigned_symbols: assigned_counts
-                .get(&(BrokerId::Dhan, WsLane::ExecHot))
-                .copied()
-                .unwrap_or(20),
+            assigned_symbols: if live_connected_any {
+                assigned_counts
+                    .get(&(BrokerId::Dhan, WsLane::ExecHot))
+                    .copied()
+                    .unwrap_or(0)
+            } else {
+                0
+            },
             max_symbols_per_socket: FyersPlanTier::max_symbols_per_socket(
                 BrokerId::Dhan,
                 FyersPlanTier::Default,
             ),
             fyers_plan_tier: tier_str.clone(),
-            p99_ms: 14,
-            ticks_per_sec: 420,
-            daily_mb: 185,
+            p99_ms: if live_connected_any { 14 } else { 0 },
+            ticks_per_sec: if live_connected_any { 420 } else { 0 },
+            daily_mb: if live_connected_any { 185 } else { 0 },
             rate_cap_summary: "100 req/s quote cap".to_string(),
         },
         WsLaneHealthRowDto {
-            trade_date: "2026-12-30".to_string(),
+            trade_date: today_str.clone(),
             broker_name: "Zerodha".to_string(),
             lane: "QUORUM_PEER".to_string(),
             drop_count: 0,
             shed_count: 0,
-            failover_count: 1,
-            max_failover_ms: 19,
+            failover_count: 0,
+            max_failover_ms: 0,
             seq_gap_count: 0,
-            assigned_symbols: assigned_counts
-                .get(&(BrokerId::Zerodha, WsLane::QuorumPeer))
-                .copied()
-                .unwrap_or(20),
+            assigned_symbols: if live_connected_any {
+                assigned_counts
+                    .get(&(BrokerId::Zerodha, WsLane::QuorumPeer))
+                    .copied()
+                    .unwrap_or(0)
+            } else {
+                0
+            },
             max_symbols_per_socket: FyersPlanTier::max_symbols_per_socket(
                 BrokerId::Zerodha,
                 FyersPlanTier::Default,

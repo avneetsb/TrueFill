@@ -1397,7 +1397,8 @@ async fn main() -> anyhow::Result<()> {
         .with_db(db.clone())
         .with_blobs(Arc::clone(&storage));
     let journal_state =
-        api_gateway::journal::JournalGatewayState::new(Arc::clone(&audit), Arc::clone(&events));
+        api_gateway::journal::JournalGatewayState::new(Arc::clone(&audit), Arc::clone(&events))
+            .with_db(db.clone());
     let ai_engine_state = api_gateway::ai_engine::AiEngineGatewayState::new(
         &config,
         http.clone(),
@@ -1671,7 +1672,11 @@ async fn main() -> anyhow::Result<()> {
         Arc::clone(&events),
         auth_gateway_state.clone(),
         monitor_gateway_state.clone(),
-    );
+    )
+    .with_db(db.clone());
+    if let Err(err) = daily_tasks_state.hydrate_from_db().await {
+        tracing::warn!(error = %err, "daily_tasks background_jobs DB hydration failed");
+    }
     let ws_lane_router = routes::ws_lanes::build_default_ws_lane_router();
     let analytics_state = api_gateway::analytics::AnalyticsGatewayState::default()
         .with_db(db.clone())

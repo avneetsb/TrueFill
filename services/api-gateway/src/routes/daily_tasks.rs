@@ -1094,6 +1094,7 @@ pub struct DailyTasksGatewayState {
     events: Arc<dyn EventPublisher>,
     auth: AuthGatewayState,
     monitor: MonitorGatewayState,
+    db: Option<app_pools::DbPool>,
     inner: Arc<RwLock<DailyTasksStateInner>>,
 }
 
@@ -1228,8 +1229,123 @@ impl DailyTasksGatewayState {
             events,
             auth,
             monitor,
+            db: None,
             inner: Arc::new(RwLock::new(inner)),
         }
+    }
+
+    /// Attach a live PostgreSQL pool, clearing seeded demo DLQ/history/logs/pins/ledger/streak.
+    #[must_use]
+    pub fn with_db(mut self, db: app_pools::DbPool) -> Self {
+        self.db = Some(db);
+        if let Ok(mut g) = self.inner.try_write() {
+            g.dlq.clear();
+            g.history.clear();
+            g.logs.clear();
+            g.pins.clear();
+            g.ledger_entries.clear();
+            g.streak_7d.clear();
+        }
+        self
+    }
+
+    /// Hydrate `tasks` directly from PostgreSQL `background_jobs` rows (24 live jobs).
+    pub async fn hydrate_from_db(&self) -> Result<usize, String> {
+        let Some(ref db) = self.db else {
+            return Ok(0);
+        };
+        use app_pools::sea_orm::{ConnectionTrait, Statement};
+        let backend = db.conn().get_database_backend();
+        let stmt = Statement::from_string(
+            backend,
+            "SELECT id, name, kind, status, cron_expr, progress_pct, progress_message, \
+             last_error, next_run_at, last_run_at \
+             FROM background_jobs ORDER BY name ASC LIMIT 100"
+                .to_string(),
+        );
+        let rows = db
+            .conn()
+            .query_all_raw(stmt)
+            .await
+            .map_err(|e| format!("hydrate background_jobs failed: {e}"))?;
+        let mut mapped = Vec::with_capacity(rows.len());
+        for (idx, row) in rows.into_iter().enumerate() {
+            let Ok(task_id) = row.try_get::<Uuid>("", "id") else {
+                continue;
+            };
+            let name = row
+                .try_get::<String>("", "name")
+                .unwrap_or_else(|_| "Unnamed job".to_string());
+            let kind = row
+                .try_get::<String>("", "kind")
+                .unwrap_or_else(|_| "job".to_string());
+            let raw_status = row
+                .try_get::<String>("", "status")
+                .unwrap_or_else(|_| "pending".to_string())
+                .to_ascii_lowercase();
+            let status = match raw_status.as_str() {
+                "succeeded" | "completed" | "done" => "DONE",
+                "failed" | "dead_letter" | "error" => "FAILED",
+                "running" | "in_progress" => "RUNNING",
+                _ => "SCHEDULED",
+            }
+            .to_string();
+            let cron_expr = row
+                .try_get::<Option<String>>("", "cron_expr")
+                .ok()
+                .flatten()
+                .unwrap_or_else(|| "On demand".to_string());
+            let progress_pct = row
+                .try_get::<i16>("", "progress_pct")
+                .ok()
+                .map(|p| p.clamp(0, 100) as u8)
+                .unwrap_or(0);
+            let progress_message = row
+                .try_get::<String>("", "progress_message")
+                .unwrap_or_default();
+            let last_error = row
+                .try_get::<Option<String>>("", "last_error")
+                .ok()
+                .flatten()
+                .unwrap_or_default();
+            let last_run_ist = row
+                .try_get::<Option<chrono::DateTime<Utc>>>("", "last_run_at")
+                .ok()
+                .flatten()
+                .map(|d| d.format("%H:%M:%S UTC").to_string())
+                .unwrap_or_else(|| "Never".to_string());
+            let plain_explainer = if !last_error.is_empty() {
+                format!("Last error: {last_error}")
+            } else if !progress_message.is_empty() {
+                progress_message
+            } else {
+                format!("Scheduled background task ({kind}).")
+            };
+            mapped.push(DailyTaskItemDto {
+                task_id,
+                task_number: format!("{:02}", idx + 1),
+                job_kind: kind,
+                name,
+                lane: 1,
+                schedule_ist: cron_expr,
+                status,
+                progress_pct,
+                duration_ms: 0,
+                last_run_ist,
+                space_saved_label: "—".to_string(),
+                retry_count: 0,
+                max_retries: 3,
+                risk_to_open_trades: "None — background job".to_string(),
+                plain_explainer,
+                checkpoint_label: raw_status,
+                lease_token: 0,
+                pause_requested: false,
+            });
+        }
+        let count = mapped.len();
+        let mut g = self.inner.write().await;
+        g.tasks = mapped;
+        Ok(count)
     }
 
     /// Append a scrubbed log line for `task_id` (used by tests to prove secret redaction).

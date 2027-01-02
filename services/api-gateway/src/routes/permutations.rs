@@ -883,6 +883,19 @@ async fn load_top20_queue(state: &PermutationsGatewayState) -> Top20QueueRespDto
         };
     }
 
+    if state.db.is_some() {
+        return Top20QueueRespDto {
+            trading_date_ist: ist_date,
+            max_rank_cap: 20,
+            conviction_floor_bps: 7_500,
+            above_floor_count: 0,
+            universe_total: 0,
+            correlation_cap_bps: 6_500,
+            product_rule: "100% MIS".to_owned(),
+            queue: Vec::new(),
+        };
+    }
+
     Top20QueueRespDto {
         trading_date_ist: ist_date,
         max_rank_cap: 20,

@@ -1568,19 +1568,19 @@ impl MlGatewayState {
             guard.config = cfg;
         }
         let slots = repo.load_shadow_slots().await?;
-        if !slots.is_empty() {
-            let active_cnt = slots.iter().filter(|s| s.status == "ACTIVE").count();
-            if let Ok(mut guard) = self.shadow_slots.write() {
-                *guard = slots;
-            }
-            if let Ok(mut st_guard) = self.autofactory_status.write() {
-                st_guard.active_shadow_slot_count = active_cnt;
-            }
+        let active_cnt = slots.iter().filter(|s| s.status == "ACTIVE").count();
+        if let Ok(mut guard) = self.shadow_slots.write() {
+            *guard = slots;
+        }
+        if let Ok(mut st_guard) = self.autofactory_status.write() {
+            st_guard.active_shadow_slot_count = active_cnt;
         }
         let db_models = repo.load_ml_models().await?;
-        if !db_models.is_empty()
-            && let Ok(mut guard) = self.models.write()
-        {
+        if db_models.is_empty() {
+            if let Ok(mut guard) = self.models.write() {
+                guard.clear();
+            }
+        } else if let Ok(mut guard) = self.models.write() {
             for m in db_models {
                 let hash = m.ml_model_hash.clone();
                 if let Some(existing) = guard.get_mut(&hash) {
