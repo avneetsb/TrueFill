@@ -8917,6 +8917,7 @@
         "tags": [
           "RMS"
         ],
+        "summary": "Return the latest RMS margin snapshot for a single broker account.",
         "operationId": "get_broker_margin",
         "parameters": [
           {
@@ -8958,6 +8959,7 @@
         "tags": [
           "RMS"
         ],
+        "summary": "Return the 5×7 crash and volatility stress matrix for a single broker account.",
         "operationId": "get_broker_stress",
         "parameters": [
           {
@@ -8999,6 +9001,7 @@
         "tags": [
           "RMS"
         ],
+        "summary": "Return the combined Risk & Rules overview across brokers, stress matrix, and checklists.",
         "operationId": "get_rms_overview",
         "responses": {
           "200": {
@@ -9019,6 +9022,7 @@
         "tags": [
           "RMS"
         ],
+        "summary": "Update an RMS risk limit profile (TOTP step-up required when loosening limits).",
         "operationId": "put_rms_limit_profile",
         "parameters": [
           {
@@ -9119,6 +9123,7 @@
         "tags": [
           "RMS"
         ],
+        "summary": "Preview incremental margin, +2% expiry ELM, and cash cushion for a hypothetical position.",
         "operationId": "post_what_if_margin",
         "requestBody": {
           "content": {
