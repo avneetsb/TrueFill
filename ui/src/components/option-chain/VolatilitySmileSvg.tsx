@@ -15,10 +15,10 @@ export function VolatilitySmileSvg({
   compact = false,
   colorblind = false,
 }: VolatilitySmileSvgProps) {
-  const width = 420;
-  const height = compact ? 130 : 185;
-  const padX = 36;
-  const padY = 18;
+  const width = 440;
+  const height = compact ? 135 : 190;
+  const padX = 48;
+  const padY = 20;
   const innerW = width - padX * 2;
   const innerH = height - padY * 2;
 
@@ -104,10 +104,10 @@ export function VolatilitySmileSvg({
               fill="#e2e8f0"
             />
           ))}
-          <text x={padX} y={padY + 8} fontSize={9} fill="#94a3b8">
+          <text x={padX - 6} y={padY + 4} fontSize={9} textAnchor="end" fill="#94a3b8">
             {formatBpsPct(maxIv)}
           </text>
-          <text x={padX} y={height - padY - 2} fontSize={9} fill="#94a3b8">
+          <text x={padX - 6} y={height - padY} fontSize={9} textAnchor="end" fill="#94a3b8">
             {formatBpsPct(minIv)}
           </text>
           <text x={padX} y={height - 3} fontSize={9} fill="#94a3b8">

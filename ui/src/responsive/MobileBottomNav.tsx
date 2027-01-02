@@ -29,7 +29,7 @@ export function MobileBottomNav({ activeTab, onSelectTab, alertCount = 0 }: Mobi
           aria-modal="true"
           aria-label="All 17 views"
           data-testid="mobile-more-drawer"
-          className="fixed inset-0 z-50 flex flex-col justify-end bg-black/60 md:hidden"
+          className="fixed inset-0 z-50 flex flex-col justify-end bg-black/60 lg:hidden"
         >
           <div className="max-h-[75vh] overflow-y-auto rounded-t-2xl border-t border-[#232730] bg-[#0E1014] p-4 pb-20">
             <div className="mb-2 flex items-center justify-between">
@@ -64,7 +64,7 @@ export function MobileBottomNav({ activeTab, onSelectTab, alertCount = 0 }: Mobi
       <nav
         aria-label="Mobile quick navigation"
         data-testid="mobile-bottom-nav"
-        className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-around border-t bg-background/95 py-1.5 backdrop-blur md:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-around border-t bg-background/95 py-1.5 backdrop-blur lg:hidden"
       >
         {PRIMARY_TABS.map(({ id, label, icon: Icon }) => {
           const isActive = activeTab === id;

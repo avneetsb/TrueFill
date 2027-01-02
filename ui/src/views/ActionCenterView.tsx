@@ -243,16 +243,16 @@ function mapServerApproval(raw: Record<string, unknown>): PendingApprovalItem {
  * and full responsive Desktop / Tablet split / Mobile bottom-sheet UX.
  */
 export function ActionCenterView({
-  initialApprovals = DEFAULT_APPROVALS,
-  initialWebhooks = DEFAULT_WEBHOOKS,
+  initialApprovals,
+  initialWebhooks,
   initialReconDiffs = [],
-  initialAlerts = DEFAULT_ALERTS,
+  initialAlerts,
   initialAuditEntries = [],
-  initialChannels = DEFAULT_CHANNELS,
-  initialRules = DEFAULT_RULES,
+  initialChannels,
+  initialRules,
   initialTab = "queue",
   initialHalted = false,
-  initialStaleBalanceSecs = 4,
+  initialStaleBalanceSecs = 0,
   initialCooldownSecs = 0,
   initialLoading = false,
   initialError = null,
@@ -261,21 +261,27 @@ export function ActionCenterView({
   onNotify,
   onOpenResumeChecklist,
 }: ActionCenterViewProps) {
+  const resolvedApprovals = initialApprovals ?? (liveMode ? [] : DEFAULT_APPROVALS);
+  const resolvedWebhooks = initialWebhooks ?? (liveMode ? [] : DEFAULT_WEBHOOKS);
+  const resolvedAlerts = initialAlerts ?? (liveMode ? [] : DEFAULT_ALERTS);
+  const resolvedChannels = initialChannels ?? (liveMode ? [] : DEFAULT_CHANNELS);
+  const resolvedRules = initialRules ?? (liveMode ? [] : DEFAULT_RULES);
+
   const [activeTab, setActiveTab] = useState<ActionCenterTab>(initialTab);
-  const [approvals, setApprovals] = useState<PendingApprovalItem[]>(initialApprovals);
+  const [approvals, setApprovals] = useState<PendingApprovalItem[]>(resolvedApprovals);
   const [expandedId, setExpandedId] = useState<string | null>(
-    initialApprovals.find((a) => a.status === "PENDING_APPROVAL")?.order_id ?? null,
+    resolvedApprovals.find((a) => a.status === "PENDING_APPROVAL")?.order_id ?? null,
   );
   const [selectedTabletId, setSelectedTabletId] = useState<string | null>(
-    initialApprovals.find((a) => a.status === "PENDING_APPROVAL")?.order_id ?? null,
+    resolvedApprovals.find((a) => a.status === "PENDING_APPROVAL")?.order_id ?? null,
   );
-  const [webhooks, setWebhooks] = useState<InboundWebhookLogItem[]>(initialWebhooks);
+  const [webhooks, setWebhooks] = useState<InboundWebhookLogItem[]>(resolvedWebhooks);
   const [reconDiffs, setReconDiffs] = useState<ReconDiffItem[]>(initialReconDiffs);
-  const [alerts, setAlerts] = useState<UnackedAlertItem[]>(initialAlerts);
+  const [alerts, setAlerts] = useState<UnackedAlertItem[]>(resolvedAlerts);
   const [auditEntries, setAuditEntries] = useState<DecisionAuditItem[]>(initialAuditEntries);
   const [chainVerified, setChainVerified] = useState(true);
-  const [channels, setChannels] = useState<NotificationChannelCard[]>(initialChannels);
-  const [rules, setRules] = useState<NotificationRuleItem[]>(initialRules);
+  const [channels, setChannels] = useState<NotificationChannelCard[]>(resolvedChannels);
+  const [rules, setRules] = useState<NotificationRuleItem[]>(resolvedRules);
   const [overview, setOverview] = useState<ActionCenterOverviewData | null>(null);
   const [halted, setHalted] = useState(initialHalted);
   const [staleBalanceSecs, setStaleBalanceSecs] = useState(initialStaleBalanceSecs);
@@ -686,12 +692,24 @@ export function ActionCenterView({
             <span className="rounded-full border border-amber-500/40 bg-amber-950/40 px-2.5 py-0.5 text-[10px] font-semibold text-amber-300">
               • {pendingApprovals.length} WAITING
             </span>
-            <span className="rounded-full border border-emerald-500/40 bg-emerald-950/40 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-300">
-              • BROKERS SYNCED {staleBalanceSecs}s AGO
+            <span
+              className={`rounded-full border px-2.5 py-0.5 text-[10px] font-semibold ${
+                staleBalanceSecs === 0
+                  ? "border-slate-600 bg-slate-900/60 text-slate-300"
+                  : staleBalanceSecs > 30
+                    ? "border-amber-500/40 bg-amber-950/40 text-amber-300"
+                    : "border-emerald-500/40 bg-emerald-950/40 text-emerald-300"
+              }`}
+            >
+              {staleBalanceSecs === 0
+                ? "• BROKERS UNCONFIGURED"
+                : staleBalanceSecs > 30
+                  ? `• BALANCE STALE (${staleBalanceSecs}s)`
+                  : `• BROKERS SYNCED ${staleBalanceSecs}s AGO`}
             </span>
           </div>
           <p className="text-xs text-[#8b95a7]">
-            Review proposed real-money trades, inspect live broker funds, and manage alerts before anything goes to an exchange.
+            Review proposed trades, inspect live broker funds, and manage alerts before anything goes to an exchange.
           </p>
         </div>
 
@@ -765,7 +783,7 @@ export function ActionCenterView({
             {formatPaiseInr(overview?.proposed_risk_total_paise ?? proposedRiskTotalPaise)}
           </p>
           <p className="mt-1 text-[11px] text-[#6e7788]">
-            Checked against daily {formatPaiseInr(overview?.daily_risk_cap_paise ?? 3_500_000)} cap
+            Checked against daily {formatPaiseInr(overview?.daily_risk_cap_paise ?? 12_500_000)} cap
           </p>
         </div>
 

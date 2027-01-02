@@ -1565,22 +1565,32 @@ impl MlGatewayState {
             } else {
                 "PAUSED_OPERATOR".to_string()
             };
+            guard.trials_used = 0;
+            guard.gpu_hours_used = 0.0;
+            guard.llm_usd_used = 0.0;
+            guard.weekly_gpu_hours_used = 0.0;
             guard.config = cfg;
         }
         let slots = repo.load_shadow_slots().await?;
-        if !slots.is_empty() {
-            let active_cnt = slots.iter().filter(|s| s.status == "ACTIVE").count();
-            if let Ok(mut guard) = self.shadow_slots.write() {
-                *guard = slots;
-            }
-            if let Ok(mut st_guard) = self.autofactory_status.write() {
-                st_guard.active_shadow_slot_count = active_cnt;
+        let active_cnt = slots.iter().filter(|s| s.status == "ACTIVE").count();
+        if let Ok(mut guard) = self.shadow_slots.write() {
+            *guard = slots;
+        }
+        if let Ok(mut st_guard) = self.autofactory_status.write() {
+            st_guard.active_shadow_slot_count = active_cnt;
+            if active_cnt == 0 {
+                st_guard.trials_used = 0;
+                st_guard.gpu_hours_used = 0.0;
+                st_guard.llm_usd_used = 0.0;
+                st_guard.weekly_gpu_hours_used = 0.0;
             }
         }
         let db_models = repo.load_ml_models().await?;
-        if !db_models.is_empty()
-            && let Ok(mut guard) = self.models.write()
-        {
+        if db_models.is_empty() {
+            if let Ok(mut guard) = self.models.write() {
+                guard.clear();
+            }
+        } else if let Ok(mut guard) = self.models.write() {
             for m in db_models {
                 let hash = m.ml_model_hash.clone();
                 if let Some(existing) = guard.get_mut(&hash) {
@@ -1613,28 +1623,37 @@ impl MlGatewayState {
         }
         if let Some((mp, ip, am, ai, cp, shock, tail, gex_p, gex_r)) =
             repo.load_latest_regime().await?
-            && let Ok(mut guard) = self.regime.write()
         {
-            guard.macro_probs = mp;
-            guard.intraday_probs = ip;
-            guard.active_macro = am;
-            guard.active_intraday = ai;
-            guard.changepoint_prob = cp;
-            guard.shock_bypass_active = shock;
-            guard.unknown_tail_flag = tail;
-            guard.gex_paise = gex_p;
-            guard.gex_adv_ratio = gex_r;
+            if let Ok(mut guard) = self.regime.write() {
+                guard.macro_probs = mp;
+                guard.intraday_probs = ip;
+                guard.active_macro = am;
+                guard.active_intraday = ai;
+                guard.changepoint_prob = cp;
+                guard.shock_bypass_active = shock;
+                guard.unknown_tail_flag = tail;
+                guard.gex_paise = gex_p;
+                guard.gex_adv_ratio = gex_r;
+            }
+        } else if let Ok(mut guard) = self.regime.write() {
+            guard.active_macro = "AWAITING_DATA".to_string();
+            guard.active_intraday = "AWAITING_DATA".to_string();
+            guard.macro_probs = vec![0.0; 6];
+            guard.intraday_probs = vec![0.0; 4];
+            guard.changepoint_prob = 0.0;
+            guard.shock_bypass_active = false;
+            guard.unknown_tail_flag = false;
+            guard.gex_paise = 0;
+            guard.gex_adv_ratio = 0.0;
+            guard.dwell_elapsed_sec = 0;
+            guard.trading_days_collected = 0;
         }
         let aff = repo.load_regime_affinity().await?;
-        if !aff.is_empty()
-            && let Ok(mut guard) = self.regime.write()
-        {
+        if let Ok(mut guard) = self.regime.write() {
             guard.affinity_cells = aff;
         }
         let trans = repo.load_regime_transitions(20).await?;
-        if !trans.is_empty()
-            && let Ok(mut guard) = self.regime.write()
-        {
+        if let Ok(mut guard) = self.regime.write() {
             guard.transitions = trans;
         }
         Ok(())
@@ -1845,11 +1864,12 @@ pub async fn get_all_ml_models(State(st): State<MlGatewayState>) -> Json<AllMlMo
         .read()
         .map(|r| r.trading_days_collected)
         .unwrap_or(64);
+    let net_edge_pct = if models.is_empty() { 0.0 } else { 3.8 };
     Json(AllMlModelsRespDto {
         models,
         healthy_count,
         total_count,
-        net_edge_pct: 3.8,
+        net_edge_pct,
         training_span: "2021–2026".to_string(),
         overall_ece,
         churn_guard_enabled: true,
@@ -2365,6 +2385,36 @@ pub async fn get_regime_current(State(st): State<MlGatewayState>) -> Json<Curren
             Vec::new(),
         ),
     };
+    let is_live_empty = st.db.is_some() && trading_days_collected == 0;
+    let updated_at_ist = format!("{} IST", Utc::now().format("%d %b %Y · %H:%M"));
+    if is_live_empty {
+        return Json(CurrentRegimeRespDto {
+            active_macro,
+            active_intraday,
+            plain_mood_label: "Awaiting Live Data".to_string(),
+            confidence_pct: 0,
+            plain_mood_summary: "Connect a live broker feed to compute intraday market mood."
+                .to_string(),
+            macro_probs,
+            intraday_probs,
+            gex_paise,
+            gex_adv_ratio,
+            changepoint_prob,
+            shock_threshold_pct: 65,
+            shock_bypass_active,
+            unknown_tail_flag,
+            cas_lockout_active,
+            dwell_elapsed_sec,
+            dwell_min_sec,
+            updated_at_ist,
+            trading_days_collected,
+            required_warmup_days: 30,
+            timeline_60d: Vec::new(),
+            shock_curve_2h: Vec::new(),
+            market_structure: Vec::new(),
+            recent_transitions: transitions,
+        });
+    }
     let confidence_pct = (macro_probs.iter().copied().fold(0.0_f64, f64::max) * 100.0)
         .round()
         .clamp(0.0, 100.0) as u8;
@@ -2540,7 +2590,7 @@ pub async fn get_regime_current(State(st): State<MlGatewayState>) -> Json<Curren
         cas_lockout_active,
         dwell_elapsed_sec,
         dwell_min_sec,
-        updated_at_ist: "28 Dec 2026 · 15:30 IST".to_string(),
+        updated_at_ist,
         trading_days_collected,
         required_warmup_days: 30,
         timeline_60d,
@@ -2598,6 +2648,13 @@ pub async fn get_regime_affinity_matrix(
         .read()
         .map(|s| s.affinity_cells.clone())
         .unwrap_or_default();
+    if st.db.is_some() && affinity_cells.is_empty() {
+        return Json(RegimeAffinityMatrixRespDto {
+            affinity_cells,
+            compatibility_rows: Vec::new(),
+            underserved_regimes: Vec::new(),
+        });
+    }
     let compatibility_rows = vec![
         RegimeCompatibilityRowDto {
             strategy_family: "Trend Breakout MIS".to_string(),
@@ -2678,7 +2735,19 @@ pub async fn get_regime_affinity_matrix(
     tag = "Regime",
     responses((status = 200, description = "Correlation-capped volatility-targeted portfolio allocations", body = RegimeAllocationsRespDto))
 )]
-pub async fn get_regime_allocations() -> Json<RegimeAllocationsRespDto> {
+pub async fn get_regime_allocations(
+    State(st): State<MlGatewayState>,
+) -> Json<RegimeAllocationsRespDto> {
+    if st.db.is_some() && st.models.read().map(|m| m.is_empty()).unwrap_or(true) {
+        return Json(RegimeAllocationsRespDto {
+            allocations: Vec::new(),
+            max_pairwise_corr: 0.0,
+            corr_cap: 0.65,
+            portfolio_ann_vol_pct: 0.0,
+            target_ann_vol_pct: 12.0,
+            vol_scale_factor: 1.0,
+        });
+    }
     Json(RegimeAllocationsRespDto {
         allocations: vec![
             StrategyAllocationItemDto {
@@ -2812,6 +2881,52 @@ pub async fn get_autofactory_campaign_funnel(
             .flatten(),
         None => None,
     };
+    if st.db.is_some() && db_stages.is_none() {
+        let stages = vec![
+            FunnelStageCountDto {
+                stage: 1,
+                label: "Market Gaps Selected".to_string(),
+                count: 0,
+            },
+            FunnelStageCountDto {
+                stage: 2,
+                label: "Ideas Generated".to_string(),
+                count: 0,
+            },
+            FunnelStageCountDto {
+                stage: 3,
+                label: "Deduped & Backtested".to_string(),
+                count: 0,
+            },
+            FunnelStageCountDto {
+                stage: 4,
+                label: "Passed Stress Gauntlet".to_string(),
+                count: 0,
+            },
+            FunnelStageCountDto {
+                stage: 5,
+                label: "Passed AI Lift Check".to_string(),
+                count: 0,
+            },
+            FunnelStageCountDto {
+                stage: 6,
+                label: "Active Practice Slots".to_string(),
+                count: 0,
+            },
+            FunnelStageCountDto {
+                stage: 7,
+                label: "Ready for Approval".to_string(),
+                count: 0,
+            },
+        ];
+        return Json(AutoFactoryFunnelRespDto {
+            campaign_id,
+            stages,
+            stage1_gap_scores: Vec::new(),
+            rejection_breakdown: BTreeMap::new(),
+            dossier_ids: Vec::new(),
+        });
+    }
     let stages = db_stages.unwrap_or_else(|| {
         vec![
             FunnelStageCountDto {

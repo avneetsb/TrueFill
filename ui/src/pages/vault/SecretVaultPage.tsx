@@ -242,16 +242,18 @@ export function SecretVaultPage({
 
   const [policyDrift, setPolicyDrift] = useState(initialPolicyDrift);
   const [policies, setPolicies] = useState<VaultPolicyAuditItemDto[]>(
-    initialPolicyDrift
-      ? DEFAULT_POLICIES.map((p) =>
-          p.policy_name === "autofactory"
-            ? { ...p, compliant: false, drift_reason: "Unexpected read rule detected" }
-            : p,
-        )
-      : DEFAULT_POLICIES,
+    liveMode
+      ? []
+      : initialPolicyDrift
+        ? DEFAULT_POLICIES.map((p) =>
+            p.policy_name === "autofactory"
+              ? { ...p, compliant: false, drift_reason: "Unexpected read rule detected" }
+              : p,
+          )
+        : DEFAULT_POLICIES,
   );
   const [secrets, setSecrets] = useState<VaultCatalogItemDto[]>(
-    initialSecrets ? initialSecrets.map(toCatalogItem) : DEFAULT_SECRETS,
+    initialSecrets ? initialSecrets.map(toCatalogItem) : liveMode ? [] : DEFAULT_SECRETS,
   );
   const [domainFilter, setDomainFilter] = useState<string>("all");
   const [overdueOnly, setOverdueOnly] = useState(false);

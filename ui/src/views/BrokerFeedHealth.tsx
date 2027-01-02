@@ -128,7 +128,21 @@ export function BrokerFeedHealth({
       <div className="grid gap-4 md:grid-cols-3">
         {brokers.map((b) => {
           const needsManualAuth = b.status === "MANUAL_AUTH_REQUIRED";
-          const stale = isBrokerFeedStale(b.heartbeat_age_ms);
+          const isUnconfigured = b.status === "UNCONFIGURED" || b.status === "WIPED";
+          const isConnected = b.status === "CONNECTED";
+          const stale = !isUnconfigured && isBrokerFeedStale(b.heartbeat_age_ms);
+          const badgeVariant = isUnconfigured
+            ? "secondary"
+            : needsManualAuth || !isConnected
+              ? "warning"
+              : "success";
+          const badgeLabel = isUnconfigured
+            ? "UNCONFIGURED"
+            : needsManualAuth
+              ? "MANUAL AUTH REQUIRED"
+              : isConnected
+                ? "Connected"
+                : b.status;
           return (
             <Card
               key={b.broker_id}
@@ -140,20 +154,26 @@ export function BrokerFeedHealth({
                   <div>
                     <CardTitle className="flex items-center gap-2 text-base">
                       <span
-                        aria-label={stale ? "Stale feed indicator" : "Live feed indicator"}
+                        aria-label={
+                          isUnconfigured
+                            ? "Unconfigured indicator"
+                            : stale
+                              ? "Stale feed indicator"
+                              : "Live feed indicator"
+                        }
                         className={`inline-block h-2.5 w-2.5 rounded-full ${
-                          needsManualAuth || stale
-                            ? "bg-[var(--color-warn)]"
-                            : "bg-[var(--color-profit)]"
+                          isUnconfigured
+                            ? "bg-muted-foreground/50"
+                            : needsManualAuth || stale || !isConnected
+                              ? "bg-[var(--color-warn)]"
+                              : "bg-[var(--color-profit)]"
                         }`}
                       />
                       {b.broker_name}
                     </CardTitle>
                     <CardDescription>{b.segment}</CardDescription>
                   </div>
-                  <Badge variant={needsManualAuth ? "warning" : "success"}>
-                    {needsManualAuth ? "MANUAL AUTH REQUIRED" : "Connected"}
-                  </Badge>
+                  <Badge variant={badgeVariant}>{badgeLabel}</Badge>
                 </div>
               </CardHeader>
               <CardContent className="space-y-3 text-sm">

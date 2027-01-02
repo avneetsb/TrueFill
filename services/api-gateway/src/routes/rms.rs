@@ -826,21 +826,39 @@ fn build_broker_margin_snapshots(state: &RmsGatewayState) -> Vec<MarginSnapshotD
         let (display_name, segment_label, _primary, default_syms, baseline_used) =
             broker_meta(slug);
 
-        let (account_id, raw_cash, raw_collat, static_ip, fetched_age_secs) = match card {
+        let (
+            account_id,
+            raw_cash,
+            raw_collat,
+            static_ip,
+            fetched_age_secs,
+            effective_baseline_used,
+        ) = match card {
             Some(c) => {
+                let is_unconfigured = c.auth_state == "UNCONFIGURED" || c.auth_state == "WIPED";
+                let is_connected = c.auth_state == "CONNECTED";
                 let age = c
                     .last_probe_at
                     .map(|t| (now - t).num_seconds().max(0) as u64)
-                    .unwrap_or(4);
-                let cash = if c.available_cash_paise > 0 {
+                    .unwrap_or(0);
+                let cash = if is_unconfigured {
+                    0
+                } else if c.available_cash_paise > 0 {
                     c.available_cash_paise
+                } else if is_connected {
+                    0
                 } else {
-                    default_broker_cash_paise(slug)
+                    c.available_cash_paise
                 };
-                let collat = if c.collateral_margin_paise > 0 {
-                    c.collateral_margin_paise
+                let collat = if is_unconfigured {
+                    0
                 } else {
-                    default_broker_collat_paise(slug)
+                    c.collateral_margin_paise
+                };
+                let used = if is_unconfigured || c.open_positions_count == 0 {
+                    0
+                } else {
+                    baseline_used
                 };
                 (
                     c.broker_account_id.to_string(),
@@ -848,14 +866,16 @@ fn build_broker_margin_snapshots(state: &RmsGatewayState) -> Vec<MarginSnapshotD
                     collat,
                     c.static_ip_verified,
                     age,
+                    used,
                 )
             }
             None => (
                 slug.to_string(),
                 default_broker_cash_paise(slug),
                 default_broker_collat_paise(slug),
-                true,
-                4,
+                false,
+                0,
+                baseline_used,
             ),
         };
 
@@ -864,15 +884,15 @@ fn build_broker_margin_snapshots(state: &RmsGatewayState) -> Vec<MarginSnapshotD
             / 10_000) as i64;
         let collat_after_haircut = raw_collat.saturating_sub(haircut_paise);
 
-        // Compute realistic local SPAN/exposure/delivery split from baseline used margin.
-        let local_span = ((i128::from(baseline_used) * 6_500) / 10_000) as i64;
-        let local_exposure = baseline_used.saturating_sub(local_span);
+        // Compute realistic local SPAN/exposure/delivery split from effective used margin.
+        let local_span = ((i128::from(effective_baseline_used) * 6_500) / 10_000) as i64;
+        let local_exposure = effective_baseline_used.saturating_sub(local_span);
         let local_delivery = 0_i64;
         let total_margin = local_span
             .saturating_add(local_exposure)
             .saturating_add(local_delivery);
 
-        let dual = reconcile_dual_truth_margin(Paise(total_margin), Paise(baseline_used));
+        let dual = reconcile_dual_truth_margin(Paise(total_margin), Paise(effective_baseline_used));
         let sebi = evaluate_sebi_50_50(
             dual.effective_used,
             Paise(raw_cash),
@@ -883,7 +903,7 @@ fn build_broker_margin_snapshots(state: &RmsGatewayState) -> Vec<MarginSnapshotD
         let cash_ratio_bps = if total_equity_net > 0 {
             ((i128::from(raw_cash) * 10_000) / i128::from(total_equity_net)) as u32
         } else {
-            10_000
+            0
         };
         let utilization_bps = if total_equity_net > 0 {
             ((i128::from(dual.effective_used.0) * 10_000) / i128::from(total_equity_net)) as u32
@@ -893,7 +913,9 @@ fn build_broker_margin_snapshots(state: &RmsGatewayState) -> Vec<MarginSnapshotD
         // Approximate 18% p.a. overnight interest penalty on cash shortfall (`18 / 365`).
         let daily_interest_paise = ((i128::from(sebi.cash_shortfall.0) * 18) / 36_500) as i64;
 
-        let escalation_state = if cash_ratio_bps < 5_000 || utilization_bps > 9_800 {
+        let escalation_state = if total_equity_net == 0 {
+            "NORMAL"
+        } else if cash_ratio_bps < 5_000 || utilization_bps > 9_800 {
             "AUTO_FLATTEN"
         } else if utilization_bps > 9_000 {
             "BLOCK_NEW_ENTRIES"
@@ -912,7 +934,7 @@ fn build_broker_margin_snapshots(state: &RmsGatewayState) -> Vec<MarginSnapshotD
             exposure_paise: local_exposure,
             delivery_paise: local_delivery,
             total_margin_paise: total_margin,
-            broker_used_paise: baseline_used,
+            broker_used_paise: effective_baseline_used,
             effective_used_paise: dual.effective_used.0,
             cash_available_paise: raw_cash,
             pledged_collateral_paise: raw_collat,
@@ -999,7 +1021,7 @@ fn combine_broker_snapshots(brokers: &[MarginSnapshotDto]) -> MarginSnapshotDto 
     let cash_ratio_bps = if total_net > 0 {
         ((i128::from(cash) * 10_000) / i128::from(total_net)) as u32
     } else {
-        10_000
+        0
     };
     let util_bps = if total_net > 0 {
         ((i128::from(used) * 10_000) / i128::from(total_net)) as u32
@@ -1138,7 +1160,9 @@ fn sample_hedged_legs_for_broker(broker_slug: &str) -> Vec<StressPositionLeg> {
 }
 
 fn compute_stress_matrix(broker_slug: &str, cash_available_paise: i64) -> StressMatrixDto {
-    let legs = if broker_slug == "combined" {
+    let legs = if cash_available_paise <= 0 {
+        Vec::new()
+    } else if broker_slug == "combined" {
         let mut all = sample_hedged_legs_for_broker("dhan");
         all.extend(sample_hedged_legs_for_broker("zerodha"));
         all.extend(sample_hedged_legs_for_broker("fyers"));
@@ -1533,11 +1557,15 @@ pub async fn get_rms_overview(State(state): State<RmsGatewayState>) -> Json<Risk
         combined.cash_ratio_bps / 100,
         (combined.cash_ratio_bps % 100) / 10
     );
-    let buffer_str = format!(
-        "{}.{}× covered",
-        stress.buffer_multiple_x100 / 100,
-        (stress.buffer_multiple_x100 % 100) / 10
-    );
+    let buffer_str = if stress.buffer_multiple_x100 == 0 || combined.cash_available_paise == 0 {
+        "No live funds".to_string()
+    } else {
+        format!(
+            "{}.{}× covered",
+            stress.buffer_multiple_x100 / 100,
+            (stress.buffer_multiple_x100 % 100) / 10
+        )
+    };
     let max_order_risk_used =
         daily_loss_used.min(active_policy.global.risk.max_risk_per_trade_paise.0);
 
@@ -1545,11 +1573,17 @@ pub async fn get_rms_overview(State(state): State<RmsGatewayState>) -> Json<Risk
         SebiChecklistItemDto {
             index: 1,
             rule_name: "Live Cash Cushion (50:50)".to_string(),
-            current_value: cash_pct_str,
+            current_value: if total_capital == 0 {
+                "No live funds".to_string()
+            } else {
+                cash_pct_str
+            },
             limit_label: "≥ 50.0% Cash".to_string(),
             what_this_means: "Keeps enough cash so brokers never charge penalty interest."
                 .to_string(),
-            status: if combined.cash_ratio_bps < 5_000 {
+            status: if total_capital == 0 {
+                "WARN"
+            } else if combined.cash_ratio_bps < 5_000 {
                 "BLOCK"
             } else if combined.cash_ratio_bps < CASH_RATIO_CRIMSON_BPS {
                 "WARN"
@@ -1587,7 +1621,11 @@ pub async fn get_rms_overview(State(state): State<RmsGatewayState>) -> Json<Risk
         SebiChecklistItemDto {
             index: 4,
             rule_name: "Order Rate Limit (Per Sec)".to_string(),
-            current_value: "2 orders/sec".to_string(),
+            current_value: if combined.effective_used_paise == 0 {
+                "0 orders/sec".to_string()
+            } else {
+                "Live".to_string()
+            },
             limit_label: "≤ 8 orders/sec".to_string(),
             what_this_means: "Prevents runaway loops and stays well under exchange rules."
                 .to_string(),
@@ -1596,7 +1634,11 @@ pub async fn get_rms_overview(State(state): State<RmsGatewayState>) -> Json<Risk
         SebiChecklistItemDto {
             index: 5,
             rule_name: "Symbol Price Band Guard".to_string(),
-            current_value: "0.18% away".to_string(),
+            current_value: if combined.effective_used_paise == 0 {
+                "Armed".to_string()
+            } else {
+                "Active".to_string()
+            },
             limit_label: "≤ 2.0% band".to_string(),
             what_this_means: "Rejects freak-price limit orders caused by bad quotes.".to_string(),
             status: "PASS".to_string(),
@@ -1685,7 +1727,11 @@ pub async fn get_rms_overview(State(state): State<RmsGatewayState>) -> Json<Risk
         .map(|g| g.values().cloned().collect())
         .unwrap_or_default();
 
-    let combined_collat_ratio_bps = 10_000_u32.saturating_sub(combined.cash_ratio_bps);
+    let combined_collat_ratio_bps = if total_capital == 0 {
+        0
+    } else {
+        10_000_u32.saturating_sub(combined.cash_ratio_bps)
+    };
     let execution_guards = build_execution_guards(&state.execution_protection);
 
     Json(RiskRulesOverviewDto {

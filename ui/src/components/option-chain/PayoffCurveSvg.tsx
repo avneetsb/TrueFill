@@ -102,7 +102,7 @@ export function PayoffCurveSvg({
             if (bx < padX || bx > width - padX) return null;
             return <circle key={be} cx={bx} cy={zeroY} r={3.5} fill="#fbbf24" stroke="#0f172a" />;
           })}
-          <text x={spotX + 4} y={padY + 10} fontSize={9} fill="#cbd5e1">
+          <text x={spotX} y={padY - 5} fontSize={9} textAnchor="middle" fill="#cbd5e1">
             Spot {formatPrice1e4(spot1e4)}
           </text>
           <text x={padX} y={height - 3} fontSize={9} fill="#94a3b8">

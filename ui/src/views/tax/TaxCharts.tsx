@@ -31,7 +31,7 @@ export function TaxCharts({
   ltcgPostBudgetPaise,
   quarters,
 }: TaxChartsProps) {
-  const safeThreshold = sec44abThresholdPaise > 0 ? sec44abThresholdPaise : 100_000_000_000;
+  const safeThreshold = sec44abThresholdPaise > 0 ? sec44abThresholdPaise : 10_000_000_000;
   const pct = Math.min(100, Math.max(0, Math.round((totalIcaiTurnoverPaise * 100) / safeThreshold)));
   const gaugeColor =
     sec44abAlert === "MANDATORY_AUDIT_100_PCT"

@@ -94,21 +94,24 @@ export function SecuritySessionsPage({
   failedLogins7d: initialFailed7d = 0,
   idleLockMinutes: initialIdleMins = 15,
   maxSessionHours: initialMaxHours = 12,
-  initialSessions = DEFAULT_SESSIONS,
+  initialSessions,
   initialApiKeys = [],
-  initialEvents = DEFAULT_EVENTS,
+  initialEvents,
   colorblindPalette = false,
   onToggleColorblind,
   onNotify,
 }: SecuritySessionsPageProps) {
+  const resolvedSessions = initialSessions ?? (liveMode ? [] : DEFAULT_SESSIONS);
+  const resolvedEvents = initialEvents ?? (liveMode ? [] : DEFAULT_EVENTS);
+
   const [activeTab, setActiveTab] = useState<SecTab>("sessions");
-  const [sessions, setSessions] = useState<ActiveSessionItem[]>(initialSessions);
+  const [sessions, setSessions] = useState<ActiveSessionItem[]>(resolvedSessions);
   const [passkeys, setPasskeys] = useState<PasskeyItemDto[]>([]);
   const [apiKeys, setApiKeys] = useState<ApiKeyItem[]>(initialApiKeys);
-  const [events, setEvents] = useState<SecurityEventItemDto[]>(initialEvents);
+  const [events, setEvents] = useState<SecurityEventItemDto[]>(resolvedEvents);
   const [eventCounts, setEventCounts] = useState<SecurityEventCountsDto>({
-    all: initialEvents.length,
-    sign_ins: initialEvents.length,
+    all: resolvedEvents.length,
+    sign_ins: resolvedEvents.length,
     step_up: 0,
     failed_lockouts: 0,
     api_keys: 0,

@@ -4,6 +4,31 @@ All notable changes to **TrueFill** are documented in this file following [Keep 
 
 ## [Unreleased]
 
+### Changed (Foundation Layout — Paper `02.1` Chrome, Responsive Drawer & Live-DB Hydration)
+
+- **Favicon, Brand Mark & Manifest:** Replaced `ui/public/icon.svg` with the canonical TrueFill `T` monogram (`#181B22` fill, `#3B82F6` border, `#F3F5F8` stroke), added `ui/src/shell/TrueFillLogo.tsx`, and synced `ui/public/manifest.webmanifest` to `TrueFill` / `#0a0b0d`.
+- **Unified 54px Dark Chrome Header & Responsive Slide-Over Drawer:** Merged the duplicate second `<header>` into `ui/src/shell/SafetyHeader.tsx`, added `ui/src/shell/AppFooter.tsx` (live status dot, env badge, shortcut hints, live IST clock), upgraded `ui/src/shell/SidebarNav.tsx` to a full-height docked `220px`/`64px` rail with 17 Lucide icons and blue left accent bar, added `lg:hidden` hamburger button + Escape-closable slide-over drawer (`[data-testid="mobile-sidebar-drawer"]`) in `ui/src/App.tsx`, and switched `MobileBottomNav.tsx` to `lg:hidden`. Verified live with zero clipping/overflow at `1440×900`, `1280×800`, `768×1024`, and `390×844` (`0` HTTP 4xx/5xx across `50` requests, `0` console errors).
+- **Backend Live-DB Hygiene:** Cleared seeded demo data when `DbPool` is attached in `screener.rs`, `ml.rs` (regime/affinity/allocations/funnel/models/Edge%), `strategies.rs` (`DiscoveryOverviewDto`), `ledger.rs`, `journal.rs` (`get_journal_analytics_summary` & `get_leaks_and_reconciliation`), `analytics.rs` (live `Utc::now()` date on feed & option-chain health, `0` metrics when brokers are unconfigured), `permutations.rs` (`Today's top ideas` returns `0 of 0 symbols` when empty), `option_chain.rs` (live `recorded_at`), and added `background_jobs` PostgreSQL hydration in `daily_tasks.rs`.
+- **Page-Level Live-Data & Crash Fixes (`04`, `05`, `08`, `09`, `13`, `14`):** Synced top-header bell badge in `App.tsx` with `actionCenterOverview()`, fixed `rms.rs` `combined_collat_ratio_bps` (`0.00% : 0.00%` when total capital is zero), fixed `WindowsCasGovernorPanel.tsx` React Error #31 and zeroed idle rate-limit defaults, fixed `RulesHistoryDrawer.tsx` / `RiskRulesPage.tsx` `l.map` crash, cleared `DecisionReplay.tsx` & `MlRegimeAutoFactory.tsx` live `DEFAULT_*` fallbacks, and fixed `ChaosAndParityPanel.tsx` `scorecards?.rows` crash and `Passed` badge. Verified live at `http://localhost:8080/` with `0` console errors and `0` HTTP 4xx/5xx across `50` requests.
+
+### Fixed (Live-Data Truth, Math Accuracy & Responsive Parity)
+
+- **Core Truth (`02 · Home`, `15 · Broker Hub`, `16 · Secret Vault`, `18.5 · Cmd+K`, `19.1 · Responsive`):**
+  - Replaced `snapshot_cards()` with `list_cards()` in `services/api-gateway/src/routes/brokers_phase1.rs`.
+  - Added `HomeInner::empty_live()` and `with_broker_hub(...)` in `services/api-gateway/src/routes/home.rs` / `services/api-gateway/src/main.rs` so live DB deployments display honest `₹0.00`, `0 ms`, `UNCONFIGURED`, `Awaiting live data`, and real alert counts (`0` instead of phantom `5`).
+  - Deduplicated `ALL_17_VIEWS` in `services/api-gateway/src/routes/search_and_webhooks.rs` to exact 17 unique views and expanded `GlobalCommandPalette17` scroll area (`max-h-[65vh]`).
+  - Removed live rendering of `DEFAULT_*` placeholders in `BrokerHubPage.tsx`, `SecretVaultPage.tsx`, `SecuritySessionsPage.tsx`, `ActionCenterView.tsx`, `LogsMonitorPage.tsx`, `StrategyLab.tsx`, `DecisionReplay.tsx`, and `OperationalStateOverlays.tsx`.
+  - Mapped OpenBao HTTP 404 to `AppError::NotFound` in `crates/app-secrets/src/admin_client.rs` and reported missing ACL policies as drift in `policy_audit.rs` instead of HTTP 500 on `GET /api/v1/vault/policies`.
+  - Fixed `BrokerFeedHealth.tsx` badge (`UNCONFIGURED` instead of `Connected`), `HomeSvgCharts.tsx` donut color tokens, `SafetyHeader.tsx` single-row desktop layout, and `App.tsx` mobile `390px` header overflow / duplicate `sr-only` tab bar.
+- **Data Accuracy & UI Defects (`03–06`, `10–14`):**
+  - Fixed the PCR `×100` bug in `ui/src/components/option-chain/OptionChainKpiStrip.tsx` (`pcr_oi_bps / 10_000`).
+  - Removed `oms_state.seed_demo_if_empty().await` from `services/api-gateway/src/main.rs` and cleared seeded webhook receipts on `with_db` in `search_and_webhooks.rs`.
+  - Stopped `rms.rs` from falling back to hardcoded cash/collateral/margin for unconfigured brokers and fixed `Combined Free Margin` overflow in `BrokerCapitalCards.tsx`.
+  - Fixed `daily_tasks.rs` `failed_count` to count `FAILED` tasks instead of unreplayed DLQ rows (`14/16` counting bug).
+  - Fixed `₹NaN` / `NaN%` / missing `/ ideas` counts in `ActiveLiveBoardTab.tsx`, `PromotionModals.tsx`, and `GovBrokerSlotSummaryDto` (`ui/src/lib/api.ts`).
+  - Fixed the 10× Sec 44AB threshold paise bug (`10_000_000_000` for ₹10 Cr, `1_000_000_000` for ₹1 Cr) in `services/api-gateway/src/routes/tax.rs` and `ui/src/views/tax/TaxCharts.tsx`, and cleared hardcoded `AIS/TIS`, `TLH`, and speculative breakdown defaults in `ItrTaxDesk.tsx`.
+  - Removed literal backticks in `ScreenerUniverse.tsx`, fixed `18 cores · undefined` in `ThisMachineBackupPage.tsx`, and cleared seeded chaos scorecards on `with_db` in `chaos.rs`.
+
 ### Added (Symbol Picker — C22 Dynamic Universe Screener, Paper `12.1`–`12.9`)
 
 - **`crates/tf-screener` & `crates/app-migrations` (`m0039`):** Added full integer disqualifier gates, 4-pillar + 7-factor `i128` bps scoring, emergency disk squeeze (`plan_emergency_disk_squeeze`, unpinned Tier-B only), weekly swap preview, `ScreenerDagOutcome::FallbackPrior` empty-feed guard, and reversible `m0039_tf_screener_hardening` migration. Protected by `ARCH-09` (`float_free_money.rs`).

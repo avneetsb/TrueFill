@@ -33,7 +33,7 @@ describe("SafetyHeader and ErrorBoundary", () => {
     );
 
     expect(html).toContain("#be123c");
-    expect(html).toContain("LIVE MONEY");
+    expect(html).toContain("LIVE REAL MONEY");
     expect(html).toContain("−₹2,450.00");
     expect(html).toContain("72.50%");
     expect(html).toContain("50.50%");

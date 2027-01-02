@@ -105,7 +105,7 @@ impl Default for ApprovalFreshnessGates {
     fn default() -> Self {
         Self {
             kill_switch_tripped: Arc::new(AtomicBool::new(false)),
-            broker_capital_age_secs: Arc::new(AtomicU64::new(2)),
+            broker_capital_age_secs: Arc::new(AtomicU64::new(0)),
             policy_locked: Arc::new(AtomicBool::new(false)),
             governance_cert_valid: Arc::new(AtomicBool::new(true)),
             approval_ttl_secs: Arc::new(AtomicU64::new(DEFAULT_APPROVAL_TTL_SECS)),

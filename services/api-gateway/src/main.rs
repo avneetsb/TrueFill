@@ -1397,7 +1397,8 @@ async fn main() -> anyhow::Result<()> {
         .with_db(db.clone())
         .with_blobs(Arc::clone(&storage));
     let journal_state =
-        api_gateway::journal::JournalGatewayState::new(Arc::clone(&audit), Arc::clone(&events));
+        api_gateway::journal::JournalGatewayState::new(Arc::clone(&audit), Arc::clone(&events))
+            .with_db(db.clone());
     let ai_engine_state = api_gateway::ai_engine::AiEngineGatewayState::new(
         &config,
         http.clone(),
@@ -1615,7 +1616,7 @@ async fn main() -> anyhow::Result<()> {
         tracing::warn!(error = %err, "oms calibration DB hydration skipped");
     }
     if !config.is_production() {
-        oms_state.seed_demo_if_empty().await;
+        // Do not seed fake demo approvals in live server startup.
     }
     let action_center_state = api_gateway::action_center::ActionCenterGatewayState::new(
         oms_state.clone(),
@@ -1671,7 +1672,11 @@ async fn main() -> anyhow::Result<()> {
         Arc::clone(&events),
         auth_gateway_state.clone(),
         monitor_gateway_state.clone(),
-    );
+    )
+    .with_db(db.clone());
+    if let Err(err) = daily_tasks_state.hydrate_from_db().await {
+        tracing::warn!(error = %err, "daily_tasks background_jobs DB hydration failed");
+    }
     let ws_lane_router = routes::ws_lanes::build_default_ws_lane_router();
     let analytics_state = api_gateway::analytics::AnalyticsGatewayState::default()
         .with_db(db.clone())
@@ -1701,6 +1706,7 @@ async fn main() -> anyhow::Result<()> {
     let chaos_state =
         api_gateway::chaos::ChaosScorecardsGatewayState::default().with_db(db.clone());
     let compute_state = api_gateway::compute::ComputeGatewayState::new().with_db(db.clone());
+    let home_state = home_state.with_broker_hub(broker_hub_state.clone());
     let state = AppState {
         config: Arc::clone(&config),
         auth: concrete_auth,
@@ -2860,6 +2866,7 @@ mod tests {
             Arc::clone(&audit_dyn),
             None,
         );
+        let home_state = home_state.with_broker_hub(broker_hub_state.clone());
         let state = AppState {
             config: Arc::clone(&cfg),
             auth: concrete_auth,

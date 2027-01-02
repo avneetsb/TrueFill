@@ -34,33 +34,44 @@ export function ActiveLiveBoardTab({
       </div>
 
       <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-        {brokerSlots.map((slot) => (
-          <Card key={slot.broker_account_id} className="border-border/70 bg-card/80">
-            <CardHeader className="pb-2">
-              <div className="flex items-center justify-between">
-                <CardTitle className="text-sm">{slot.broker_label}</CardTitle>
-                <Badge variant="secondary">
-                  {slot.active_ideas}/{slot.max_ideas} ideas
-                </Badge>
-              </div>
-              <CardDescription>{slot.segment_label}</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-1 text-xs">
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Available Cash</span>
-                <span className="font-semibold tabular-nums">
-                  {formatPaiseToInr(slot.available_cash_paise)}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Cash Cushion</span>
-                <span className="font-semibold tabular-nums">
-                  {formatBpsPct(slot.headroom_bps)}
-                </span>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
+        {brokerSlots.map((slot) => {
+          const activeIdeas = slot.active_ideas_count ?? slot.active_ideas ?? 0;
+          const maxIdeas = slot.max_ideas_cap ?? slot.max_ideas ?? 0;
+          const cashPaise = slot.live_cash_paise ?? slot.available_cash_paise ?? 0;
+          const bufferBps = slot.headroom_bps ?? slot.buffer_multiple_bps ?? 0;
+          return (
+            <Card
+              key={slot.broker_account_id ?? `broker-${slot.broker_id}`}
+              className="border-border/70 bg-card/80"
+            >
+              <CardHeader className="pb-2">
+                <div className="flex items-center justify-between">
+                  <CardTitle className="text-sm">{slot.broker_label}</CardTitle>
+                  <Badge variant="secondary">
+                    {activeIdeas}/{maxIdeas} ideas
+                  </Badge>
+                </div>
+                <CardDescription>
+                  {slot.segment_label ?? (slot.active_symbol ? `Active: ${slot.active_symbol}` : "Segment-locked")}
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-1 text-xs">
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Available Cash</span>
+                  <span className="font-semibold tabular-nums">
+                    {formatPaiseToInr(cashPaise)}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Cash Cushion</span>
+                  <span className="font-semibold tabular-nums">
+                    {formatBpsPct(bufferBps)}
+                  </span>
+                </div>
+              </CardContent>
+            </Card>
+          );
+        })}
       </div>
 
       {cells.length === 0 ? (

@@ -796,6 +796,21 @@ impl LedgerGatewayState {
     #[must_use]
     pub fn with_db(mut self, db: app_pools::DbPool) -> Self {
         self.db = Some(tf_ledger::pg_store::LedgerPgRepository::new(db));
+        if let Ok(mut g) = self.decisions.write() {
+            g.clear();
+        }
+        if let Ok(mut pm) = self.latest_postmortem.write() {
+            *pm = LatestPostMortemDto {
+                cadence: "DAILY_NSE_BSE".to_string(),
+                window_label: Utc::now().format("%Y-%m-%d").to_string(),
+                markdown: "No post-mortem generated yet. Complete a trading session to generate a verified report.".to_string(),
+                hallucination_guard_passed: true,
+                used_deterministic_fallback: false,
+                taken_trades: 0,
+                total_net_pnl_paise: 0,
+                generated_at: Utc::now().to_rfc3339(),
+            };
+        }
         self
     }
 

@@ -86,42 +86,6 @@ const DEFAULT_ENTITIES: TaxEntityDto[] = [
   },
 ];
 
-const DEFAULT_AIS_TIS: AisTisVarianceRowDto[] = [
-  {
-    category: "Dividends",
-    ais_reported_paise: 400_000,
-    truefill_booked_paise: 400_000,
-    delta_paise: 0,
-    exceeds_1_inr: false,
-  },
-  {
-    category: "Equity Short-Term Gains",
-    ais_reported_paise: 2_400_050,
-    truefill_booked_paise: 2_400_000,
-    delta_paise: 50,
-    exceeds_1_inr: false,
-  },
-  {
-    category: "F&O Turnover",
-    ais_reported_paise: 325_000_000,
-    truefill_booked_paise: 325_000_000,
-    delta_paise: 0,
-    exceeds_1_inr: false,
-  },
-];
-
-const DEFAULT_TLH: TaxTlhOpportunityDto[] = [
-  {
-    isin: "INE002A01018",
-    open_qty: 100,
-    gain_class: "Short-Term (STCG)",
-    cost_basis_paise: 14_500_000,
-    market_value_paise: 12_500_000,
-    unrealized_loss_paise: 2_000_000,
-    estimated_tax_offset_paise: 416_000,
-  },
-];
-
 function mapLegacyDiffs(items: TaxReconDiffItem[]): TaxReconDiffDto[] {
   return items.map((d) => ({
     diff_id: d.diff_id,
@@ -166,17 +130,17 @@ export function ItrTaxDesk({
   const [summary, setSummary] = useState<TaxFySummaryDto | null>(null);
   const [diffs, setDiffs] = useState<TaxReconDiffDto[]>(() => mapLegacyDiffs(initialUnresolvedDiffs));
   const [expenses, setExpenses] = useState<TaxExpenseItemDto[]>([]);
-  const [aisRows, setAisRows] = useState<AisTisVarianceRowDto[]>(DEFAULT_AIS_TIS);
+  const [aisRows, setAisRows] = useState<AisTisVarianceRowDto[]>([]);
   const [aisClean, setAisClean] = useState(true);
-  const [tlh, setTlh] = useState<TaxTlhOpportunityDto[]>(DEFAULT_TLH);
+  const [tlh, setTlh] = useState<TaxTlhOpportunityDto[]>([]);
   const [loading, setLoading] = useState(false);
 
-  // Speculative breakdown hydrated from API or baseline defaults for SSR.
-  const [specNet, setSpecNet] = useState(12_450_000);
-  const [specTurn, setSpecTurn] = useState(48_900_000);
-  const [nonSpecNet, setNonSpecNet] = useState(64_200_000);
-  const [nonSpecTurn, setNonSpecTurn] = useState(325_000_000);
-  const [sttDeducted, setSttDeducted] = useState(3_150_000);
+  // Speculative breakdown hydrated from live API (zero hardcoded dummy tax figures).
+  const [specNet, setSpecNet] = useState(0);
+  const [specTurn, setSpecTurn] = useState(0);
+  const [nonSpecNet, setNonSpecNet] = useState(0);
+  const [nonSpecTurn, setNonSpecTurn] = useState(0);
+  const [sttDeducted, setSttDeducted] = useState(0);
 
   // Active section tab (`overview`, `worksheet`, `split`, `ais`, `manifest`).
   const [activeTab, setActiveTab] = useState<"overview" | "worksheet" | "split" | "ais" | "manifest">("overview");

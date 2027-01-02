@@ -111,7 +111,7 @@ export function GlobalCommandPalette17({
           </button>
         </div>
 
-        <div className="max-h-72 space-y-3 overflow-y-auto pr-1 text-xs">
+        <div className="max-h-[65vh] space-y-3 overflow-y-auto pr-1 text-xs">
           <div>
             <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-[#6E7788]">
               17 Hierarchical Operator Views ({matchingViews.length})

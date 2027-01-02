@@ -835,7 +835,7 @@ pub async fn get_action_center_overview(
         waiting_approvals,
         expiring_soon,
         proposed_risk_total_paise,
-        daily_risk_cap_paise: 3_500_000,
+        daily_risk_cap_paise: 12_500_000,
         free_broker_margin_paise: free_broker_margin_paise.max(0),
         broker_capital_age_secs,
         broker_balance_stale,

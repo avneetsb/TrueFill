@@ -97,33 +97,33 @@ export function WindowsCasGovernorPanel({
                 {
                   broker_name: "Dhan",
                   limit_spec: "10 orders/s cap",
-                  peak_util_pct: 24,
+                  peak_util_pct: 0,
                   strikes_count: 0,
                   strikes_limit: 3,
-                  otr_ratio: "4.8 : 1",
-                  backpressure_state: "CLEAR",
+                  otr_ratio: "0.0 : 1",
+                  backpressure_state: "IDLE",
                 },
                 {
                   broker_name: "Zerodha",
                   limit_spec: "10 orders/s cap",
-                  peak_util_pct: 31,
+                  peak_util_pct: 0,
                   strikes_count: 0,
                   strikes_limit: 3,
-                  otr_ratio: "6.2 : 1",
-                  backpressure_state: "CLEAR",
+                  otr_ratio: "0.0 : 1",
+                  backpressure_state: "IDLE",
                 },
                 {
                   broker_name: "Fyers",
                   limit_spec: "80% 3-strike brake",
-                  peak_util_pct: 15,
+                  peak_util_pct: 0,
                   strikes_count: 0,
                   strikes_limit: 3,
-                  otr_ratio: "3.1 : 1",
-                  backpressure_state: "CLEAR",
+                  otr_ratio: "0.0 : 1",
+                  backpressure_state: "IDLE",
                 },
               ]
           ).map((r) => {
-            const pct = Math.min(100, Number(r.peak_util_pct ?? 20));
+            const pct = Math.min(100, Number(r.peak_util_pct ?? 0));
             const barClass =
               pct >= 80 ? "bg-rose-500" : pct >= 60 ? "bg-amber-500" : "bg-emerald-500";
             return (
@@ -146,7 +146,7 @@ export function WindowsCasGovernorPanel({
                     Peak usage: {pct}% · Strikes: {r.strikes_count ?? 0} / {r.strikes_limit ?? 3}
                   </div>
                   <div className="font-mono tabular-nums">
-                    Order-to-trade: {r.otr_ratio ?? "4.0 : 1"}
+                    Order-to-trade: {r.otr_ratio ?? "0.0 : 1"}
                   </div>
                 </div>
               </div>
@@ -164,17 +164,30 @@ export function WindowsCasGovernorPanel({
             </h2>
           </div>
           <ul className="mt-3 space-y-2 text-xs">
-            {blockedCas.map((w) => (
-              <li
-                key={w}
-                className="flex items-center justify-between gap-2 rounded-lg border border-[#1C2029] bg-[#14171E] px-3 py-2"
-              >
-                <span className="text-[#D1D5DB]">{w}</span>
-                <Badge variant="destructive" className="shrink-0 text-[10px]">
-                  BLOCKED
-                </Badge>
-              </li>
-            ))}
+            {blockedCas.map((w, idx) => {
+              const isObj = typeof w === "object" && w !== null;
+              const label = isObj
+                ? `${String((w as Record<string, unknown>).name ?? "Window")}${
+                    (w as Record<string, unknown>).window_ist
+                      ? ` · ${String((w as Record<string, unknown>).window_ist)}`
+                      : ""
+                  }`
+                : String(w);
+              const badge = isObj
+                ? String((w as Record<string, unknown>).status ?? "BLOCKED")
+                : "BLOCKED";
+              return (
+                <li
+                  key={`${label}-${idx}`}
+                  className="flex items-center justify-between gap-2 rounded-lg border border-[#1C2029] bg-[#14171E] px-3 py-2"
+                >
+                  <span className="text-[#D1D5DB]">{label}</span>
+                  <Badge variant="destructive" className="shrink-0 text-[10px]">
+                    {badge}
+                  </Badge>
+                </li>
+              );
+            })}
           </ul>
         </section>
 

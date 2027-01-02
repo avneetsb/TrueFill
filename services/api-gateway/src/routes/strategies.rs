@@ -1126,6 +1126,21 @@ impl StrategiesGatewayState {
     #[must_use]
     pub fn with_db(mut self, db: DbPool) -> Self {
         self.db = Some(db);
+        if let Ok(mut g) = self.strategies.write() {
+            g.clear();
+        }
+        if let Ok(mut g) = self.gauntlets.write() {
+            g.clear();
+        }
+        if let Ok(mut g) = self.meta.write() {
+            g.clear();
+        }
+        if let Ok(mut g) = self.campaigns.write() {
+            g.clear();
+        }
+        if let Ok(mut g) = self.shadow_enrolled.write() {
+            g.clear();
+        }
         self
     }
 
@@ -1673,6 +1688,60 @@ impl StrategiesGatewayState {
                 summary: "Evening session scan active.".to_string(),
             },
         ];
+
+        if self.db.is_some() && winners.is_empty() {
+            return DiscoveryOverviewDto {
+                total_tested: 0,
+                passed_all_6: 0,
+                failed_count: 0,
+                avg_after_cost_sharpe_bps: 0,
+                active_shadow_slots,
+                max_shadow_slots,
+                worker_status: "Idle · Ready before market open".to_string(),
+                last_run_at: String::new(),
+                duplicate_checks_skipped: 0,
+                compute_hours_saved: 0,
+                global_unique_trials_n: 0,
+                funnel: Vec::new(),
+                scatter_points: Vec::new(),
+                coverage_cells: Vec::new(),
+                winners: Vec::new(),
+                six_pillar_matrix: SixPillarMatrixDto {
+                    reference_strategy_title: "No strategies evaluated yet".to_string(),
+                    all_passed: false,
+                    bootstrap_resamples: 0,
+                    pillars: Vec::new(),
+                    stress_tiers: Vec::new(),
+                    stress_passed: false,
+                },
+                edge_cases: DiscoveryEdgeCasesDto {
+                    rejection_buckets: Vec::new(),
+                    overfit_alert_title: "Strictness raised automatically to avoid lucky guesses"
+                        .to_string(),
+                    overfit_alert_detail:
+                        "Run an overnight discovery campaign to evaluate candidate strategies."
+                            .to_string(),
+                    strictness_pct: 92,
+                    total_cash_shortfall_paise: total_shortfall,
+                    shortfall_broker,
+                    calibration_drift_pending: calibration_pending,
+                    calibration_version,
+                    calibration_summary,
+                },
+                system_states: DiscoverySystemStatesDto {
+                    market_data_ready: false,
+                    sync_progress_pct: 0,
+                    wizard_step: 1,
+                    has_resumable_checkpoint: resumable.is_some(),
+                    resumable_campaign_id: resumable.as_ref().map(|c| c.campaign_id),
+                    last_checkpoint_batch: 0,
+                    checkpoint_total_batches: 0,
+                    checkpoint_message: "Waiting for market data sync and broker configuration."
+                        .to_string(),
+                },
+                shadow_slots: Vec::new(),
+            };
+        }
 
         DiscoveryOverviewDto {
             total_tested: 1_240,

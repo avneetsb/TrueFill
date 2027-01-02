@@ -278,6 +278,9 @@ impl ChaosScorecardsGatewayState {
     #[must_use]
     pub fn with_db(mut self, db: app_pools::DbPool) -> Self {
         self.db = Some(db);
+        if let Ok(mut g) = self.scorecards.write() {
+            g.clear();
+        }
         self
     }
 }
