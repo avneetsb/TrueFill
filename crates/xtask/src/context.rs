@@ -1040,7 +1040,7 @@ pub async fn send_greeting(g: &Greeting<String>) -> usize {
             &ContextRequest {
                 task: "Inspect api-gateway routes",
                 focus: Some("api-gateway"),
-                budget_tokens: 2500,
+                budget_tokens: 4000,
                 include_exemplars: false,
             },
         )

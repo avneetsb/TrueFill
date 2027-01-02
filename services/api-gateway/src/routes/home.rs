@@ -2968,7 +2968,7 @@ pub async fn get_broker_balance_history(
         },
     ];
     let bounded_days = days.clamp(1, 30);
-    let mut daily_points = Vec::with_capacity(usize::from(bounded_days));
+    let mut daily_points = Vec::new();
     let today = Utc::now().date_naive();
     for i in (0..i64::from(bounded_days)).rev() {
         let d = today - chrono::Duration::days(i);
