@@ -15,6 +15,10 @@ const SECRET_FIELD_NAMES: &[&str] = &[
     "api_secret",
     "client_secret",
     "password",
+    "current_password",
+    "new_password",
+    "recovery_code",
+    "passphrase",
     "mpin",
     "totp_seed",
     "totp_secret",
@@ -22,13 +26,12 @@ const SECRET_FIELD_NAMES: &[&str] = &[
     "refresh_token",
     "webhook_secret",
     "bot_token",
+    "share",
+    "root_token",
 ];
 
-// Existing scaffold HTTP/CLI login DTOs explicitly documented outside tf-* crates.
-const ALLOWLISTED_STRUCTS: &[(&str, &str)] = &[
-    ("services/api-gateway/src/main.rs", "LoginRequest"),
-    ("crates/xtask/src/main.rs", "Cli"),
-];
+// Existing CLI config structs explicitly documented outside tf-* crates.
+const ALLOWLISTED_STRUCTS: &[(&str, &str)] = &[("crates/xtask/src/main.rs", "Cli")];
 
 #[derive(Default)]
 struct SecretFieldVisitor {

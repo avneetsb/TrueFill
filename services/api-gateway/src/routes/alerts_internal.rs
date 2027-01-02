@@ -3,12 +3,12 @@
 //! Validates the internal bearer token via `subtle::ConstantTimeEq`, maps Alertmanager severity
 //! labels (`critical -> P0`, `warning -> P1`, `info|resolved -> P3`), scrubs all fields via
 //! `SecretScrubber` into `RedactedText`, deduplicates via `am:{fingerprint}:{status}`, and
-//! dispatches through C12 (`202 Accepted`).
+//! dispatches through alerting (`202 Accepted`).
 
 use crate::AppState;
 use app_core::AppError;
 use app_http::{ApiError, ErrorBody};
-use app_notify::dispatcher::{C12Severity, ScrubbedAlert};
+use app_notify::dispatcher::{AlertSeverity, ScrubbedAlert};
 use app_notify::scrubber::SecretScrubber;
 use axum::Json;
 use axum::extract::State;
@@ -16,7 +16,7 @@ use axum::http::{HeaderMap, StatusCode};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use subtle::ConstantTimeEq;
-use tf_rules::C10Calendar;
+use tf_rules::RulesCalendar;
 use utoipa::ToSchema;
 use utoipa_axum::{router::OpenApiRouter, routes};
 
@@ -55,7 +55,7 @@ pub(crate) struct AlertmanagerV4Payload {
 /// Response returned with `202 Accepted` by `POST /internal/alerts/alertmanager`.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub(crate) struct AlertmanagerInternalAckDto {
-    /// Number of newly accepted alerts forwarded into C12.
+    /// Number of newly accepted alerts forwarded into alerting.
     pub(crate) accepted: usize,
     /// Number of duplicate alerts ignored via `am:{fingerprint}:{status}`.
     pub(crate) duplicates_ignored: usize,
@@ -84,10 +84,10 @@ fn verify_internal_bearer(headers: &HeaderMap, expected_token: &str) -> bool {
     a.as_bytes().ct_eq(b.as_bytes()).into()
 }
 
-fn map_alertmanager_severity(alert: &AlertmanagerV4Alert) -> (C12Severity, bool) {
+fn map_alertmanager_severity(alert: &AlertmanagerV4Alert) -> (AlertSeverity, bool) {
     if alert.status.eq_ignore_ascii_case("resolved") {
         // Recovery notices route to P3 digest so they never fire a second phone siren.
-        return (C12Severity::P3, false);
+        return (AlertSeverity::P3, false);
     }
     let service = alert
         .labels
@@ -104,9 +104,9 @@ fn map_alertmanager_severity(alert: &AlertmanagerV4Alert) -> (C12Severity, bool)
         .map(|s| s.to_ascii_lowercase())
         .as_deref()
     {
-        Some("critical") => (C12Severity::P0, true),
-        Some("warning") => (C12Severity::P1, critical_infra),
-        _ => (C12Severity::P3, false),
+        Some("critical") => (AlertSeverity::P0, true),
+        Some("warning") => (AlertSeverity::P1, critical_infra),
+        _ => (AlertSeverity::P3, false),
     }
 }
 
@@ -115,7 +115,7 @@ fn map_alertmanager_severity(alert: &AlertmanagerV4Alert) -> (C12Severity, bool)
     path = "/internal/alerts/alertmanager",
     request_body = AlertmanagerV4Payload,
     responses(
-        (status = 202, description = "Alertmanager v4 alerts scrubbed, deduplicated, and queued/dispatched to C12", body = AlertmanagerInternalAckDto),
+        (status = 202, description = "Alertmanager v4 alerts scrubbed, deduplicated, and queued/dispatched to alerting", body = AlertmanagerInternalAckDto),
         (status = 401, description = "Invalid internal bearer token", body = ErrorBody)
     )
 )]
@@ -193,7 +193,7 @@ async fn receive_internal_alertmanager(
         );
 
         let report = state
-            .c12_dispatcher
+            .alert_dispatcher
             .dispatch(scrubbed, is_quiet_hours)
             .await?;
         if report.deduplicated {
@@ -315,14 +315,14 @@ mod tests {
         assert_eq!(body["accepted"], 3);
         assert_eq!(body["duplicates_ignored"], 0);
 
-        // Verify mapped severities and secret scrubbing in persisted C12 store.
-        let rows = ctx.c12_store.notifications().await;
+        // Verify mapped severities and secret scrubbing in persisted alerting store.
+        let rows = ctx.alert_store.notifications().await;
         assert_eq!(rows.len(), 3);
         let p0 = rows
             .iter()
             .find(|r| r.group_key.as_deref() == Some("am:fp-pg-down-01:firing"))
             .expect("p0 row");
-        assert_eq!(p0.severity, C12Severity::P0);
+        assert_eq!(p0.severity, AlertSeverity::P0);
         assert!(
             !p0.body_md_redacted
                 .as_str()
@@ -334,13 +334,13 @@ mod tests {
             .iter()
             .find(|r| r.group_key.as_deref() == Some("am:fp-disk-warn-02:firing"))
             .expect("p1 row");
-        assert_eq!(p1.severity, C12Severity::P1);
+        assert_eq!(p1.severity, AlertSeverity::P1);
 
         let resolved_p3 = rows
             .iter()
             .find(|r| r.group_key.as_deref() == Some("am:fp-pg-down-01:resolved"))
             .expect("resolved p3 row");
-        assert_eq!(resolved_p3.severity, C12Severity::P3);
+        assert_eq!(resolved_p3.severity, AlertSeverity::P3);
 
         // 3. Duplicate submission is cleanly deduplicated.
         let dup = ctx

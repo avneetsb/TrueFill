@@ -1,6 +1,6 @@
 # TrueFill Implementation Plan — Phase 0 (`tf-p0-f3`): `ARCH-01..13` Fitness Gates & Hybrid Infra Overlay
 
-[Home](../../README.md) | [Plan Root](../README.md) | [Phase Index](README.md) | [Bead Ledger](../BEAD_DEPENDENCY_LEDGER.md) | [Architecture](../../ARCHITECTURE.md) | [Libraries Registry](../../pillars/libraries/README.md) | [Solo Runbook](../../pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md)
+[Home](../../README.md) | [Plan Root](../README.md) | [Phase Index](README.md) | [Bead Ledger](../BEAD_DEPENDENCY_LEDGER.md) | [Architecture](../../ARCHITECTURE.md) | [Libraries Registry](../../spec/pillars/libraries/README.md) | [Solo Runbook](../../spec/pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md)
 
 > **Split Module:** Focused recursive slice containing `tf-p0-f3` extracted cleanly from the original phase document to keep every file concise and reviewable.
 
@@ -24,7 +24,7 @@ flowchart LR
 - **Type:** `feature`
 - **Estimated Effort:** `~35 min (8 atomic leaves < 5 min each)`
 - **Research Completed:** `yes`
-- **Owning Component(s):** `crates/arch-tests`, `compose.native.yaml`, `infra/.env.host-auto`, `infra/egress/envoy.yaml`, `infra/ingress/Caddyfile`, `infra/openbao/policies/`, `Makefile`, [Scaffold Guide](../../pillars/SCAFFOLD_INTEGRATION_GUIDE.md), [Coding & DoD](../../pillars/CODING_PRACTICES_AND_REPO_STRUCTURE.md)
+- **Owning Component(s):** `crates/arch-tests`, `compose.native.yaml`, `infra/.env.host-auto`, `infra/egress/envoy.yaml`, `infra/ingress/Caddyfile`, `infra/openbao/policies/`, `Makefile`, [Scaffold Guide](../../spec/pillars/SCAFFOLD_INTEGRATION_GUIDE.md), [Coding & DoD](../../spec/pillars/CODING_PRACTICES_AND_REPO_STRUCTURE.md)
 
 ##### Objective
 Encode all `13` executable architectural fitness tests (`ARCH-01`..`ARCH-13`) in `crates/arch-tests` and author the hardened hybrid Apple Silicon Compose overlay (parameterized by auto-detected `infra/.env.host-auto` from `crates/tf-compute::host_probe` / `tf-cli host detect`), Envoy static-IP allowlist, Caddy OOB kill ingress, OpenBao HCL policies, and TrueFill `Makefile` targets.
@@ -73,7 +73,7 @@ Exact specifications taken verbatim from Pillar 3 Sections 5–6 and Pillar 8 Se
 - **Type:** `task`
 - **Estimated Effort:** `< 5 min`
 - **Research Completed:** `yes`
-- **Owning Component(s):** `crates/arch-tests/tests/{kernel_determinism,unsafe_allowlist,chaos_prod_ban}.rs`, [Coding & DoD](../../pillars/CODING_PRACTICES_AND_REPO_STRUCTURE.md)
+- **Owning Component(s):** `crates/arch-tests/tests/{kernel_determinism,unsafe_allowlist,chaos_prod_ban}.rs`, [Coding & DoD](../../spec/pillars/CODING_PRACTICES_AND_REPO_STRUCTURE.md)
 
 ##### Objective
 Implement compile-time fitness gates `ARCH-01` (pure kernel determinism), `ARCH-02` (exact 2-crate `unsafe` allowlist), and `ARCH-03` (`tf-chaos` banned from all production binaries).
@@ -125,14 +125,14 @@ Verbatim match to Pillar 8 Section 4.1 (`ARCH-01`, `ARCH-02`, `ARCH-03`).
 - **Type:** `task`
 - **Estimated Effort:** `< 5 min`
 - **Research Completed:** `yes`
-- **Owning Component(s):** `crates/arch-tests/tests/{autofactory_isolation,pool_enforcement,gateway_contracts}.rs`, [Coding & DoD](../../pillars/CODING_PRACTICES_AND_REPO_STRUCTURE.md)
+- **Owning Component(s):** `crates/arch-tests/tests/{autofactory_isolation,pool_enforcement,gateway_contracts}.rs`, [Coding & DoD](../../spec/pillars/CODING_PRACTICES_AND_REPO_STRUCTURE.md)
 
 ##### Objective
 Implement `ARCH-04` (C17 AutoFactory live isolation), `ARCH-05` (mandatory `app-pools`), and `ARCH-06` (`observe_router` + `--dump-openapi` contract check).
 
 ##### Description
 Add three test files:
-- `ARCH-04`: verifies zero transitive Cargo edges from `services/research-worker` (when present) to `tf-brokers`, `LiveBrokerRouter`, or OpenBao Ed25519 signer, and verifies `infra/openbao/policies/autofactory.hcl` (once created in `tf-p0-f3-t8`) denies `secret/truefill/c01/*` and `transit/keys/truefill-cert-signer`.
+- `ARCH-04`: verifies zero transitive Cargo edges from `services/research-worker` (when present) to `tf-brokers`, `LiveBrokerRouter`, or OpenBao Ed25519 signer, and verifies `infra/openbao/policies/autofactory.hcl` (once created in `tf-p0-f3-t8`) denies `secret/truefill/broker/*` and `transit/keys/truefill-cert-signer`.
 - `ARCH-05`: `syn 2.0` visitor forbids direct `PgPoolOptions::new`, `Database::connect`, `deadpool_redis::Config`, `redis::Client::open`, or `async_nats::connect` outside `app-pools`.
 - `ARCH-06`: preserves scaffold's `observe_router` + `--dump-openapi` verification and checks exact byte-equality when `docs/openapi/truefill.v1.json` exists.
 
@@ -176,7 +176,7 @@ Verbatim match to Pillar 8 Section 4.1 (`ARCH-04`, `ARCH-05`, `ARCH-06`) and sca
 - **Type:** `task`
 - **Estimated Effort:** `< 5 min`
 - **Research Completed:** `yes`
-- **Owning Component(s):** `crates/arch-tests/tests/{migration_safety,kernel_constructor,float_free_money}.rs`, [Coding & DoD](../../pillars/CODING_PRACTICES_AND_REPO_STRUCTURE.md)
+- **Owning Component(s):** `crates/arch-tests/tests/{migration_safety,kernel_constructor,float_free_money}.rs`, [Coding & DoD](../../spec/pillars/CODING_PRACTICES_AND_REPO_STRUCTURE.md)
 
 ##### Objective
 Implement `ARCH-07` (reversible SQL migration + domain CHECK guards), `ARCH-08` (mandatory `Kernel::new` safety params), and `ARCH-09` (float-free exact money accounting modules).
@@ -227,7 +227,7 @@ Verbatim match to Pillar 8 Section 4.1 (`ARCH-07`, `ARCH-08`, `ARCH-09`).
 - **Type:** `task`
 - **Estimated Effort:** `< 5 min`
 - **Research Completed:** `yes`
-- **Owning Component(s):** `crates/arch-tests/tests/{secret_hygiene,metal_precision_boundary,supply_chain_gate,c22_fleet_boundary}.rs`, [Coding & DoD](../../pillars/CODING_PRACTICES_AND_REPO_STRUCTURE.md)
+- **Owning Component(s):** `crates/arch-tests/tests/{secret_hygiene,metal_precision_boundary,supply_chain_gate,screener_fleet_boundary}.rs`, [Coding & DoD](../../spec/pillars/CODING_PRACTICES_AND_REPO_STRUCTURE.md)
 
 ##### Objective
 Implement `ARCH-10` (secret hygiene), `ARCH-11` (Metal precision boundary), `ARCH-12` (layer hygiene, `publish = false`, zero non-test lint suppressions, and `cargo deny check`), and `ARCH-13` (C22 `ActiveUniverseSnapshot` subscription boundary & `host_session_locks` pre-flight lock).
@@ -237,7 +237,7 @@ Add four test files:
 - `ARCH-10`: `syn 2.0` flags struct fields matching `*(secret|token|totp|mpin|password|api_key)*` typed as raw `String` instead of `app_core::SecretString` (`tf_core::SecretString`), flags direct `jiff` or `chrono_tz` imports outside `tf-core::time` (S7), and checks `app-notify` dispatch functions accept `RedactedText` when wired.
 - `ARCH-11`: verifies `tf-sys-apple` / Metal shader input structs never import `Price` or `Paise`, and asserts `tf-kernel` holds zero direct Cargo dependency edge to `tf-sys-apple`.
 - `ARCH-12`: asserts `publish = false` on all internal workspace crates (S1), `crates/` never depend on `services/`, services never cross-import, zero non-test `#[allow(clippy::unwrap_used|expect_used|panic)]`, and verifies `cargo deny check` exits `0`.
-- `ARCH-13`: enforces that `C01`/`C04`/`C17` consume universe subscriptions solely through C22 `ActiveUniverseSnapshot` (`tf.screener.universe_updated` / `tf:c22:universe:active`), bans `tf-screener` from importing `tf_ledger::registry` (`edge_probe` isolation), and asserts `host_session_locks` single-host pre-flight locking exists in `C01`, `C09`, and `C19` boot paths (`RACE-19`).
+- `ARCH-13`: enforces that `C01`/`C04`/`C17` consume universe subscriptions solely through C22 `ActiveUniverseSnapshot` (`tf.screener.universe_updated` / `tf:screener:universe:active`), bans `tf-screener` from importing `tf_ledger::registry` (`edge_probe` isolation), and asserts `host_session_locks` single-host pre-flight locking exists in `C01`, `C09`, and `C19` boot paths (`RACE-19`).
 
 ##### Context
 Verbatim match to Pillar 8 Section 4.1 (`ARCH-10`, `ARCH-11`, `ARCH-12`, `ARCH-13`) plus scaffold rules `S1`, `S4`, `S7`, `S8`.
@@ -265,7 +265,7 @@ Verbatim match to Pillar 8 Section 4.1 (`ARCH-10`, `ARCH-11`, `ARCH-12`, `ARCH-1
 - [ ] Zero plaintext secrets in workspace structs.
 - [ ] All 4 fitness tests pass cleanly.
 - [ ] Green test output recorded in Activity Log.
-- [ ] **Single Machine Verifier:** `cargo test -p arch-tests --test secret_hygiene --test metal_precision_boundary --test supply_chain_gate --test c22_fleet_boundary`
+- [ ] **Single Machine Verifier:** `cargo test -p arch-tests --test secret_hygiene --test metal_precision_boundary --test supply_chain_gate --test screener_fleet_boundary`
 
 ##### Activity Log
 - `2026-12-27` — Leaf authored from Pillar 8 Section 4.1.
@@ -282,7 +282,7 @@ Verbatim match to Pillar 8 Section 4.1 (`ARCH-10`, `ARCH-11`, `ARCH-12`, `ARCH-1
 - **Type:** `task`
 - **Estimated Effort:** `< 5 min`
 - **Research Completed:** `yes`
-- **Owning Component(s):** `compose.native.yaml`, [Scaffold Guide](../../pillars/SCAFFOLD_INTEGRATION_GUIDE.md), [Naming Registry](../../pillars/NAMING_AND_TOPOLOGY_REGISTRY.md)
+- **Owning Component(s):** `compose.native.yaml`, [Scaffold Guide](../../spec/pillars/SCAFFOLD_INTEGRATION_GUIDE.md), [Naming Registry](../../spec/pillars/NAMING_AND_TOPOLOGY_REGISTRY.md)
 
 ##### Objective
 Author `compose.native.yaml` binding stateful infra strictly to `127.0.0.1`, raising PostgreSQL `max_connections=150` under the `<= 64` per-service pool budget (S5), omitting `disable_mlock` on OpenBao (S9), and disabling containerized `ml-service` for native Metal mode.
@@ -336,7 +336,7 @@ Grounded in Pillar 3 Section 5.1 and `rust-app-scaffold/docs/context/PITFALLS_LE
 - **Type:** `task`
 - **Estimated Effort:** `< 5 min`
 - **Research Completed:** `yes`
-- **Owning Component(s):** `infra/egress/envoy.yaml`, `compose.yaml`, [Scaffold Guide](../../pillars/SCAFFOLD_INTEGRATION_GUIDE.md)
+- **Owning Component(s):** `infra/egress/envoy.yaml`, `compose.yaml`, [Scaffold Guide](../../spec/pillars/SCAFFOLD_INTEGRATION_GUIDE.md)
 
 ##### Objective
 Configure `truefill-egress` (`envoyproxy/envoy:v1.40.0`) as a strict HTTP `CONNECT` / TLS forward proxy enforcing the SEBI static-IP FQDN allowlist with a Bash `/dev/tcp` HTTP/1.1 healthcheck (S9).
@@ -390,7 +390,7 @@ Exact allowlist from Pillar 3 Section 5.2; healthcheck verified in `rust-app-sca
 - **Type:** `task`
 - **Estimated Effort:** `< 5 min`
 - **Research Completed:** `yes`
-- **Owning Component(s):** `infra/ingress/Caddyfile`, `ui/nginx.conf`, [Scaffold Guide](../../pillars/SCAFFOLD_INTEGRATION_GUIDE.md)
+- **Owning Component(s):** `infra/ingress/Caddyfile`, `ui/nginx.conf`, [Scaffold Guide](../../spec/pillars/SCAFFOLD_INTEGRATION_GUIDE.md)
 
 ##### Objective
 Configure `truefill-ingress` (`caddy:2.11.9-alpine`, `:80/:443`) routing `/oob-kill/trip` at highest priority without rate limiting at `# FACTORY_ANCHOR:caddy_routes`, and configure `truefill-ui` (`alpine:3.23` + patched unprivileged `nginx:8080`, `ui/nginx.conf`, temp dirs `/tmp/*`).
@@ -443,18 +443,18 @@ Grounded in `rust-app-scaffold v1.2.3` ingress topology (Caddy `:80/:443` `truef
 - **Type:** `task`
 - **Estimated Effort:** `< 5 min`
 - **Research Completed:** `yes`
-- **Owning Component(s):** `infra/openbao/policies/*.hcl`, `Makefile`, [Naming Registry](../../pillars/NAMING_AND_TOPOLOGY_REGISTRY.md), [Scaffold Guide](../../pillars/SCAFFOLD_INTEGRATION_GUIDE.md)
+- **Owning Component(s):** `infra/openbao/policies/*.hcl`, `Makefile`, [Naming Registry](../../spec/pillars/NAMING_AND_TOPOLOGY_REGISTRY.md), [Scaffold Guide](../../spec/pillars/SCAFFOLD_INTEGRATION_GUIDE.md)
 
 ##### Objective
 Create least-privilege OpenBao HCL token policies isolating live broker secrets from `autofactory`, and append TrueFill's operational `Makefile` targets (`native-build`, `native-up`, `native-down`, `chaos`, `parity`, `release-gate`).
 
 ##### Description
 1. Author `infra/openbao/policies/{live,paper,watchdog,autofactory,backup}.hcl` strictly omitting `disable_mlock`:
-   - `live.hcl`: read `secret/truefill/c01/*`, read `secret/truefill/c12/*`, verify `transit/keys/truefill-cert-signer`.
-   - `paper.hcl`: zero access to `secret/truefill/c01/brokers/*` live write tokens.
-   - `watchdog.hcl`: read `secret/truefill/c19/emergency_token` + read `secret/truefill/c01/sessions/*` solely for emergency cancel.
-   - `autofactory.hcl`: explicit `capabilities = ["deny"]` on `secret/truefill/c01/*` and `transit/keys/truefill-cert-signer` (enforced by `ARCH-04`!).
-   - `backup.hcl`: read `secret/truefill/c13/rclone_crypt` only.
+   - `live.hcl`: read `secret/truefill/broker/*`, read `secret/truefill/alert/*`, verify `transit/keys/truefill-cert-signer`.
+   - `paper.hcl`: zero access to `secret/truefill/broker/brokers/*` live write tokens.
+   - `watchdog.hcl`: read `secret/truefill/kill_switch/emergency_token` + read `secret/truefill/broker/sessions/*` solely for emergency cancel.
+   - `autofactory.hcl`: explicit `capabilities = ["deny"]` on `secret/truefill/broker/*` and `transit/keys/truefill-cert-signer` (enforced by `ARCH-04`!).
+   - `backup.hcl`: read `secret/truefill/lakehouse/rclone_crypt` only.
 2. Append `native-build`, `native-up`, `native-down`, `chaos`, `parity`, and `release-gate` targets verbatim from Pillar 3 Section 6.2 to root `Makefile` (updating `.PHONY`).
 
 ##### Context
@@ -497,4 +497,4 @@ Exact OpenBao path hierarchy from Pillar 2 Section 2 and exact `Makefile` target
 
 - **Phase Index:** [README.md](README.md) | **Master Ledger:** [BEAD_DEPENDENCY_LEDGER.md](../BEAD_DEPENDENCY_LEDGER.md)
 - **Sibling Slice(s):** [P0_f1_f2_scaffold_and_core](P0_f1_f2_scaffold_and_core.md)
-- **Engineering Deep-Dives:** [Libraries Registry](../../pillars/libraries/README.md) | [Scaffold Guide](../../pillars/SCAFFOLD_INTEGRATION_GUIDE.md) | [Solo Runbook](../../pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md)
+- **Engineering Deep-Dives:** [Libraries Registry](../../spec/pillars/libraries/README.md) | [Scaffold Guide](../../spec/pillars/SCAFFOLD_INTEGRATION_GUIDE.md) | [Solo Runbook](../../spec/pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md)

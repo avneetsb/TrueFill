@@ -197,6 +197,8 @@ fn build_dynamic_no_proxy(config: &AppConfig) -> String {
         "tempo",
         "prometheus",
         "alertmanager",
+        "grafana",
+        "egress",
         "db",
         "redis",
         "nats",
@@ -214,6 +216,13 @@ fn build_dynamic_no_proxy(config: &AppConfig) -> String {
         config.database_url.as_str(),
         config.redis_url.as_str(),
         config.nats_url.as_str(),
+        config.prometheus_url.as_str(),
+        config.tempo_url.as_str(),
+        config.alertmanager_url.as_str(),
+        config.grafana_url.as_str(),
+        config.nats_monitoring_url.as_str(),
+        config.event_worker_url.as_str(),
+        config.egress_admin_url.as_str(),
     ] {
         push_url_host(&mut hosts, raw_url);
     }
@@ -784,6 +793,11 @@ mod tests {
         let no_proxy = build_dynamic_no_proxy(&cfg);
         assert!(no_proxy.contains("::1"));
         assert!(no_proxy.contains(&cfg.api_gateway_name));
+        assert!(no_proxy.contains("grafana"));
+        assert!(no_proxy.contains("egress"));
+        assert!(no_proxy.contains("prometheus"));
+        assert!(no_proxy.contains("tempo"));
+        assert!(no_proxy.contains("alertmanager"));
     }
 
     #[tokio::test]

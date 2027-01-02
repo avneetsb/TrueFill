@@ -22,12 +22,17 @@ volumes:
   db_data:
   db_exports:
   blobs_data:
+  backups_data:
+  usb_vault_data:
+  lakehouse_data:
+  log_archive_data:
   redis_data:
   nats_data:
   openbao_data:
   prometheus_data:
   tempo_data:
   grafana_data:
+  worker_data:
 
 services:
   # Dedicated Ingress Reverse Proxy (Caddy 2, Apache-2.0)
@@ -156,16 +161,21 @@ services:
     container_name: ${PROJECT_NAME:-truefill}-openbao
     restart: unless-stopped
     environment:
+      BAO_ADDR: http://127.0.0.1:8200
       BAO_DEV_ROOT_TOKEN_ID: ${OPENBAO_TOKEN:-dev-root-token-change-in-prod}
       BAO_DEV_LISTEN_ADDRESS: 0.0.0.0:8200
     command: ["server", "-dev"]
     volumes:
       - openbao_data:/openbao/data
       - ./infra/openbao/config.hcl:/openbao/prod-config.hcl:ro
+      - ./infra/openbao/policies:/openbao/policies:ro
     security_opt:
       - no-new-privileges:true
+    cap_drop:
+      - ALL
+    # Accept exit code 0 (active/unsealed) OR 2 (sealed) so UI can unlock Vault safely.
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8200/v1/sys/health"]
+      test: ["CMD-SHELL", "bao status >/dev/null 2>&1; rc=$$?; [ \"$$rc\" -eq 0 ] || [ \"$$rc\" -eq 2 ]"]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -217,16 +227,45 @@ services:
     environment:
       PROJECT_NAME: ${PROJECT_NAME:-truefill}
       SERVICE_NAME: ${API_GATEWAY_NAME:-api-gateway}
+      TRUST_PROXY_HEADERS: ${TRUST_PROXY_HEADERS:-true}
+      AUTH_RP_ID: ${AUTH_RP_ID:-localhost}
+      AUTH_ALLOWED_ORIGINS: ${AUTH_ALLOWED_ORIGINS:-http://localhost:8080,http://127.0.0.1:8080,https://app.truefill.local}
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
       LLM_PROVIDER: ${LLM_PROVIDER:-disabled}
       LLM_BASE_URL: ${LLM_BASE_URL:-http://host.docker.internal:8000/v1}
       LLM_MODEL: ${LLM_MODEL:-mlx-community/Qwen3.6-35B-A3B-6bit}
       LLM_STRIP_THINKING: ${LLM_STRIP_THINKING:-true}
       LLM_STRICT_JSON_SCHEMA: ${LLM_STRICT_JSON_SCHEMA:-true}
+      OPENBAO_CERT_SIGNER_KEY: ${OPENBAO_CERT_SIGNER_KEY:-truefill-cert-signer}
+      GOVERNANCE_REQUIRE_OPENBAO_SIGNER: ${GOVERNANCE_REQUIRE_OPENBAO_SIGNER:-false}
+      VAULT_SNAPSHOT_DIR: ${VAULT_SNAPSHOT_DIR:-/data/blobs/vault-snapshots}
+      VAULT_USB_MOUNT_DIR: ${VAULT_USB_MOUNT_DIR:-/data/blobs/usb_vault}
+      TF_LAKEHOUSE_ROOT: ${TF_LAKEHOUSE_ROOT:-/var/lib/truefill/lakehouse}
+      TF_LAKEHOUSE_DIR: ${TF_LAKEHOUSE_DIR:-/var/lib/truefill/lakehouse}
+      READINESS_CACHE_TTL_SECS: ${READINESS_CACHE_TTL_SECS:-120}
+      TF_LOG_ARCHIVE_DIR: ${TF_LOG_ARCHIVE_DIR:-/data/log-archive}
+      TF_USB_VAULT_DIR: ${TF_USB_VAULT_DIR:-/data/usb_vault}
+      TF_BACKUP_DIR: ${TF_BACKUP_DIR:-/data/backups}
+      TF_HOST_ENV_AUTO_PATH: ${TF_HOST_ENV_AUTO_PATH:-infra/.env.host-auto}
+      TF_GDRIVE_REMOTE_ENABLED: ${TF_GDRIVE_REMOTE_ENABLED:-false}
+      TF_TEMPO_DATA_DIR: /var/tempo
+      PROMETHEUS_URL: http://prometheus:9090
+      TEMPO_URL: http://tempo:3200
+      ALERTMANAGER_URL: http://alertmanager:9093
+      GRAFANA_URL: http://grafana:3000
+      NATS_MONITORING_URL: http://nats:8222
+      EVENT_WORKER_URL: http://event-worker:9092
+      EGRESS_ADMIN_URL: http://egress:9901
+      SEBI_STATIC_IPV4: ${SEBI_STATIC_IPV4:-}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
       - blobs_data:/data/blobs
+      - backups_data:/data/backups
+      - usb_vault_data:/data/usb_vault
+      - lakehouse_data:/var/lib/truefill/lakehouse:ro
+      - log_archive_data:/data/log-archive
+      - tempo_data:/var/tempo:ro
     stop_grace_period: 30s
     security_opt:
       - no-new-privileges:true
@@ -276,8 +315,40 @@ services:
       LLM_MODEL: ${LLM_MODEL:-mlx-community/Qwen3.6-35B-A3B-6bit}
       LLM_STRIP_THINKING: ${LLM_STRIP_THINKING:-true}
       LLM_STRICT_JSON_SCHEMA: ${LLM_STRICT_JSON_SCHEMA:-true}
+      EGRESS_PROXY_URL: ${EGRESS_PROXY_URL:-http://egress:3128}
+      OOB_KILL_URL: ${OOB_KILL_URL:-http://host.docker.internal:9199/oob-kill/trip}
+      TF_LAKEHOUSE_ROOT: ${TF_LAKEHOUSE_ROOT:-/var/lib/truefill/lakehouse}
+      TF_LAKEHOUSE_DIR: ${TF_LAKEHOUSE_DIR:-/var/lib/truefill/lakehouse}
+      READINESS_CACHE_TTL_SECS: ${READINESS_CACHE_TTL_SECS:-120}
+      TF_ML_SERVICE_URL: ${TF_ML_SERVICE_URL:-http://ml-service:3001}
+      VAULT_SNAPSHOT_DIR: ${VAULT_SNAPSHOT_DIR:-/data/blobs/vault-snapshots}
+      VAULT_USB_MOUNT_DIR: ${VAULT_USB_MOUNT_DIR:-/data/blobs/usb_vault}
+      TF_LOG_ARCHIVE_DIR: ${TF_LOG_ARCHIVE_DIR:-/data/log-archive}
+      TF_USB_VAULT_DIR: ${TF_USB_VAULT_DIR:-/data/usb_vault}
+      TF_BACKUP_DIR: ${TF_BACKUP_DIR:-/data/backups}
+      TF_HOST_ENV_AUTO_PATH: ${TF_HOST_ENV_AUTO_PATH:-infra/.env.host-auto}
+      TF_GDRIVE_REMOTE_ENABLED: ${TF_GDRIVE_REMOTE_ENABLED:-false}
+      TF_TEMPO_DATA_DIR: /var/tempo
+      C08_SPILL_WAL_DIR: /data/worker/c08-wal
+      C08_RL_EXPORT_DIR: /data/worker/rl-exports
+      PROMETHEUS_URL: http://prometheus:9090
+      TEMPO_URL: http://tempo:3200
+      ALERTMANAGER_URL: http://alertmanager:9093
+      GRAFANA_URL: http://grafana:3000
+      NATS_MONITORING_URL: http://nats:8222
+      EVENT_WORKER_URL: http://event-worker:9092
+      EGRESS_ADMIN_URL: http://egress:9901
+      SEBI_STATIC_IPV4: ${SEBI_STATIC_IPV4:-}
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    volumes:
+      - blobs_data:/data/blobs
+      - backups_data:/data/backups
+      - usb_vault_data:/data/usb_vault
+      - lakehouse_data:/var/lib/truefill/lakehouse
+      - log_archive_data:/data/log-archive
+      - tempo_data:/var/tempo:ro
+      - worker_data:/data/worker
     stop_grace_period: 30s
     security_opt:
       - no-new-privileges:true
@@ -287,6 +358,8 @@ services:
     depends_on:
       migrator:
         condition: service_completed_successfully
+      redis:
+        condition: service_healthy
       nats:
         condition: service_healthy
       db:
@@ -324,6 +397,8 @@ services:
       - ALL
     logging: *default-logging
     depends_on:
+      redis:
+        condition: service_healthy
       egress:
         condition: service_started
     healthcheck:
@@ -334,7 +409,42 @@ services:
     networks:
       - internal
 
-  # UI Console & shadcn/ui Design System (Static SPA served by Caddy 2, Apache-2.0)
+  # Isolated Strategy Discovery Background Worker (opt-in via `--profile research`; ARCH-04)
+  research-worker:
+    image: ${PROJECT_NAME:-truefill}/research-worker:local
+    container_name: ${PROJECT_NAME:-truefill}-research-worker
+    profiles: ["research"]
+    build:
+      context: .
+      dockerfile: infra/docker/Dockerfile.rust
+      args:
+        BIN_NAME: research-worker
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      PROJECT_NAME: ${PROJECT_NAME:-truefill}
+      SERVICE_NAME: research-worker
+      # Triple-Wall ARCH-04: never supply live OpenBao secrets to research-worker
+      OPENBAO_TOKEN: ""
+      DB_POOL_MAX_CONNECTIONS: "4"
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+    stop_grace_period: 30s
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    logging: *default-logging
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - internal
+
+  # UI Console & shadcn/ui Design System (Static SPA served by unprivileged nginx on port 8080)
   ui:
     image: ${PROJECT_NAME:-truefill}/${UI_NAME:-ui}:local
     container_name: ${PROJECT_NAME:-truefill}-${UI_NAME:-ui}
@@ -342,6 +452,9 @@ services:
       context: ./ui
       dockerfile: Dockerfile
     restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
     cap_drop:
       - ALL
     security_opt:
@@ -469,13 +582,20 @@ services:
       GF_SERVER_SERVE_FROM_SUB_PATH: "true"
       GF_AUTH_ANONYMOUS_ENABLED: ${GRAFANA_ANONYMOUS_ENABLED:-false}
       GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
       GF_AUTH_PROXY_ENABLED: "true"
       GF_AUTH_PROXY_HEADER_NAME: "X-TrueFill-Operator"
+      GF_AUTH_PROXY_AUTO_SIGN_UP: "true"
+      GF_AUTH_PROXY_SYNC_TTL: "60"
+      GF_SECURITY_DISABLE_GRAVATAR: "true"
+      GF_SECURITY_COOKIE_SAMESITE: "strict"
       GF_USERS_ALLOW_SIGN_UP: "false"
     volumes:
       - grafana_data:/var/lib/grafana
       - ./infra/observability/grafana/provisioning:/etc/grafana/provisioning:ro
       - ./infra/observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    cap_drop:
+      - ALL
     security_opt:
       - no-new-privileges:true
     healthcheck:

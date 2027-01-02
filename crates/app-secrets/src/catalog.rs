@@ -1,4 +1,4 @@
-//! C25 5-domain write-only secret catalog service (`tf-p5-f2-t04`): manages `broker`, `alerting`,
+//! Vault 5-domain write-only secret catalog service (`tf-p5-f2-t04`): manages `broker`, `alerting`,
 //! `backup`, `internal`, and `tls` inventory rows with masked `••••last4` previews, keyed
 //! `HMAC-SHA256` fingerprints, 90-day freshness tracking, KV v2 version rollback, and single/bulk
 //! read-only connectivity testing — zero plaintext readback.
@@ -78,6 +78,9 @@ pub struct CatalogItemDto {
     pub is_configured: bool,
     /// Computed freshness status.
     pub freshness: FreshnessStatus,
+    /// Non-secret ancillary metadata (e.g., Telegram `chat_id`, SMTP `host` / `port`).
+    #[serde(default)]
+    pub non_secret_meta: BTreeMap<String, String>,
 }
 
 /// Redacted connectivity test result for a single catalog entry.
@@ -89,6 +92,9 @@ pub struct SecretTestResult {
     pub passed: bool,
     /// Redacted human-readable status message.
     pub message: String,
+    /// Measured read-only probe latency in milliseconds.
+    #[serde(default)]
+    pub latency_ms: u64,
     /// Timestamp of test execution.
     pub tested_at: DateTime<Utc>,
 }
@@ -123,6 +129,7 @@ struct CatalogRow {
 pub struct SecretCatalogService {
     fingerprint_key: [u8; 32],
     admin: Option<OpenBaoAdminClient>,
+    pg: Option<crate::pg_store::VaultPgRepository>,
     rows: Arc<RwLock<HashMap<String, CatalogRow>>>,
     events: Arc<RwLock<Vec<VaultAuditEvent>>>,
 }
@@ -132,7 +139,7 @@ impl SecretCatalogService {
     #[must_use]
     pub fn new(master_key: &SecretString, admin: Option<OpenBaoAdminClient>) -> Self {
         let fingerprint_key = blake3::derive_key(
-            "truefill-c25-secret-fingerprint-v1",
+            "truefill-vault-secret-fingerprint-v1",
             master_key.expose().as_bytes(),
         );
         let mut map = HashMap::new();
@@ -212,6 +219,7 @@ impl SecretCatalogService {
                         last_test_status: "UNCONFIGURED".to_string(),
                         is_configured: false,
                         freshness: FreshnessStatus::Unconfigured,
+                        non_secret_meta: BTreeMap::new(),
                     },
                     versions: Vec::new(),
                 },
@@ -220,9 +228,47 @@ impl SecretCatalogService {
         Self {
             fingerprint_key,
             admin,
+            pg: None,
             rows: Arc::new(RwLock::new(map)),
             events: Arc::new(RwLock::new(Vec::new())),
         }
+    }
+
+    /// Attach a durable PostgreSQL metadata repository (`m0026` + `m0034`).
+    #[must_use]
+    pub fn with_pg(mut self, pg: crate::pg_store::VaultPgRepository) -> Self {
+        self.pg = Some(pg);
+        self
+    }
+
+    /// Hydrate non-secret catalog metadata and recent immutable audit events from PostgreSQL.
+    pub async fn hydrate_from_db(&self) -> AppResult<usize> {
+        let Some(pg) = &self.pg else {
+            return Ok(0);
+        };
+        let db_rows = pg.load_catalog_meta().await?;
+        let count = db_rows.len();
+        {
+            let mut guard = self
+                .rows
+                .write()
+                .map_err(|_| AppError::Internal("catalog lock poisoned".to_string()))?;
+            for dr in db_rows {
+                guard.insert(
+                    dr.item.secret_id.clone(),
+                    CatalogRow {
+                        item: dr.item,
+                        versions: dr.versions,
+                    },
+                );
+            }
+        }
+        if let Ok(db_events) = pg.list_lifecycle_events(100, None).await
+            && let Ok(mut eg) = self.events.write()
+        {
+            *eg = db_events;
+        }
+        Ok(count)
     }
 
     /// Compute masked preview (`••••<last4>` for length `>= 8`, else `••••`).
@@ -295,14 +341,46 @@ impl SecretCatalogService {
         actor_session_id: Option<Uuid>,
         now: DateTime<Utc>,
     ) -> AppResult<CatalogItemDto> {
+        self.put_secret_with_meta(secret_id, fields, BTreeMap::new(), actor_session_id, now)
+            .await
+    }
+
+    /// Write-only update or partial rotation of `secret_id`, optionally updating validated
+    /// non-secret ancillary metadata (e.g., Telegram `chat_id`, SMTP `host` / `port`).
+    pub async fn put_secret_with_meta(
+        &self,
+        secret_id: &str,
+        fields: BTreeMap<String, SecretString>,
+        non_secret_meta: BTreeMap<String, String>,
+        actor_session_id: Option<Uuid>,
+        now: DateTime<Utc>,
+    ) -> AppResult<CatalogItemDto> {
         let non_empty: BTreeMap<String, SecretString> = fields
             .into_iter()
             .filter(|(_, v)| !v.expose().trim().is_empty())
             .collect();
-        if non_empty.is_empty() {
+        if non_empty.is_empty() && non_secret_meta.is_empty() {
             return Err(AppError::Validation(
                 "at least one non-empty secret field is required".to_string(),
             ));
+        }
+
+        // Reject secret-looking keys in non_secret_meta so secrets cannot sneak into PG metadata.
+        let mut clean_meta = BTreeMap::new();
+        for (k, v) in non_secret_meta {
+            let kl = k.to_ascii_lowercase();
+            if ["secret", "token", "password", "key", "passphrase", "seed"]
+                .iter()
+                .any(|bad| kl.contains(bad))
+            {
+                return Err(AppError::Validation(format!(
+                    "field '{k}' cannot be stored as non-secret metadata"
+                )));
+            }
+            let trimmed = v.trim();
+            if !trimmed.is_empty() {
+                clean_meta.insert(k, trimmed.chars().take(128).collect());
+            }
         }
 
         let rel_path = {
@@ -319,7 +397,7 @@ impl SecretCatalogService {
         // Compute masked previews & keyed HMAC fingerprint strictly in RAM before writing
         let mut new_masks = BTreeMap::new();
         let mut fp_input = String::new();
-        let mut primary_preview = "••••".to_string();
+        let mut primary_preview = String::new();
         for (idx, (k, v)) in non_empty.iter().enumerate() {
             let masked = Self::mask_value(v.expose());
             if idx == 0 {
@@ -331,15 +409,25 @@ impl SecretCatalogService {
             fp_input.push_str(v.expose());
             fp_input.push(';');
         }
-        let fingerprint = self.compute_fingerprint(&fp_input)?;
+        let fingerprint = if fp_input.is_empty() {
+            None
+        } else {
+            Some(self.compute_fingerprint(&fp_input)?)
+        };
 
-        let remote_ver = if let Some(admin) = &self.admin {
-            Some(admin.kv2_write_or_patch(&rel_path, non_empty, None).await?)
+        let remote_ver = if !non_empty.is_empty()
+            && let Some(admin) = &self.admin
+        {
+            Some(
+                admin
+                    .kv2_write_or_patch(&rel_path, non_empty.clone(), None)
+                    .await?,
+            )
         } else {
             None
         };
 
-        let updated_dto = {
+        let (updated_dto, versions_snapshot, meta_snapshot) = {
             let mut guard = self
                 .rows
                 .write()
@@ -347,31 +435,50 @@ impl SecretCatalogService {
             let row = guard
                 .get_mut(secret_id)
                 .ok_or_else(|| AppError::NotFound(format!("unknown secret_id: {secret_id}")))?;
-            let next_ver = remote_ver.unwrap_or(row.item.kv_version.saturating_add(1));
-            row.item.kv_version = next_ver;
-            row.item.masked_preview = primary_preview;
-            for (k, m) in new_masks {
-                row.item.field_masks.insert(k, m);
+            if !non_empty.is_empty() {
+                let next_ver = remote_ver.unwrap_or(row.item.kv_version.saturating_add(1));
+                row.item.kv_version = next_ver;
+                row.item.masked_preview = primary_preview;
+                for (k, m) in new_masks {
+                    row.item.field_masks.insert(k, m);
+                }
+                if let Some(fp) = fingerprint {
+                    row.item.fingerprint_hmac = fp;
+                }
+                row.item.last_rotated_at = Some(now);
+                row.item.is_configured = true;
+                row.item.last_test_status = "PENDING_TEST".to_string();
+                row.item.freshness = FreshnessStatus::Healthy;
+                row.versions.push(KvVersionInfo {
+                    version: next_ver,
+                    created_time: Some(now),
+                    deleted: false,
+                    destroyed: false,
+                });
+                if row.versions.len() > 5 {
+                    let drop_count = row.versions.len() - 5;
+                    row.versions.drain(0..drop_count);
+                }
             }
-            row.item.fingerprint_hmac = fingerprint;
-            row.item.last_rotated_at = Some(now);
-            row.item.is_configured = true;
-            row.item.last_test_status = "PENDING_TEST".to_string();
-            row.item.freshness = FreshnessStatus::Healthy;
-            row.versions.push(KvVersionInfo {
-                version: next_ver,
-                created_time: Some(now),
-                deleted: false,
-                destroyed: false,
-            });
-            if row.versions.len() > 5 {
-                let drop_count = row.versions.len() - 5;
-                row.versions.drain(0..drop_count);
+            for (k, v) in clean_meta {
+                row.item.non_secret_meta.insert(k, v);
             }
-            row.item.clone()
+            (
+                row.item.clone(),
+                row.versions.clone(),
+                row.item.non_secret_meta.clone(),
+            )
         };
 
-        self.append_audit(
+        if let Some(pg) = &self.pg
+            && let Err(e) = pg
+                .upsert_catalog_meta(&updated_dto, &versions_snapshot, &meta_snapshot)
+                .await
+        {
+            tracing::warn!(secret_id, error = %e, "failed persisting vault catalog metadata");
+        }
+
+        self.append_audit_async(
             "PUT_SECRET",
             Some(secret_id.to_string()),
             actor_session_id,
@@ -381,7 +488,8 @@ impl SecretCatalogService {
                 updated_dto.kv_version, updated_dto.masked_preview
             ),
             now,
-        );
+        )
+        .await;
 
         Ok(updated_dto)
     }
@@ -396,6 +504,27 @@ impl SecretCatalogService {
             .get(secret_id)
             .ok_or_else(|| AppError::NotFound(format!("unknown secret_id: {secret_id}")))?;
         Ok(row.versions.clone())
+    }
+
+    /// Return non-secret version history merged with live OpenBao metadata when connected.
+    pub async fn list_versions_live(&self, secret_id: &str) -> AppResult<Vec<KvVersionInfo>> {
+        let (rel_path, local_versions) = {
+            let guard = self
+                .rows
+                .read()
+                .map_err(|_| AppError::Internal("catalog lock poisoned".to_string()))?;
+            let row = guard
+                .get(secret_id)
+                .ok_or_else(|| AppError::NotFound(format!("unknown secret_id: {secret_id}")))?;
+            (row.item.openbao_rel_path.clone(), row.versions.clone())
+        };
+        if let Some(admin) = &self.admin
+            && let Ok(meta) = admin.kv2_metadata(&rel_path).await
+            && !meta.versions.is_empty()
+        {
+            return Ok(meta.versions);
+        }
+        Ok(local_versions)
     }
 
     /// Roll back `secret_id` to an existing non-destroyed `target_version`.
@@ -430,7 +559,7 @@ impl SecretCatalogService {
             admin.kv2_rollback(&rel_path, target_version).await?;
         }
 
-        let updated = {
+        let (updated, versions_snapshot, meta_snapshot) = {
             let mut guard = self
                 .rows
                 .write()
@@ -441,17 +570,30 @@ impl SecretCatalogService {
             row.item.kv_version = target_version;
             row.item.last_rotated_at = Some(now);
             row.item.freshness = FreshnessStatus::Healthy;
-            row.item.clone()
+            (
+                row.item.clone(),
+                row.versions.clone(),
+                row.item.non_secret_meta.clone(),
+            )
         };
 
-        self.append_audit(
+        if let Some(pg) = &self.pg
+            && let Err(e) = pg
+                .upsert_catalog_meta(&updated, &versions_snapshot, &meta_snapshot)
+                .await
+        {
+            tracing::warn!(secret_id, error = %e, "failed persisting rolled-back vault catalog row");
+        }
+
+        self.append_audit_async(
             "ROLLBACK_SECRET",
             Some(secret_id.to_string()),
             actor_session_id,
             "OK",
             format!("rolled_back_to_version={target_version}"),
             now,
-        );
+        )
+        .await;
         Ok(updated)
     }
 
@@ -462,7 +604,8 @@ impl SecretCatalogService {
         actor_session_id: Option<Uuid>,
         now: DateTime<Utc>,
     ) -> AppResult<SecretTestResult> {
-        let (is_configured, domain) = {
+        let started = std::time::Instant::now();
+        let (is_configured, domain, rel_path) = {
             let guard = self
                 .rows
                 .read()
@@ -470,10 +613,67 @@ impl SecretCatalogService {
             let row = guard
                 .get(secret_id)
                 .ok_or_else(|| AppError::NotFound(format!("unknown secret_id: {secret_id}")))?;
-            (row.item.is_configured, row.item.domain)
+            (
+                row.item.is_configured,
+                row.item.domain,
+                row.item.openbao_rel_path.clone(),
+            )
         };
 
-        let (passed, status_code, message) = if !is_configured {
+        let mut discovered_preview: Option<String> = None;
+        let (passed, status_code, message) = if let Some(admin) = &self.admin {
+            match admin.health().await {
+                Ok(h) if !h.reachable || h.sealed => (
+                    false,
+                    "VAULT_UNAVAILABLE",
+                    "Secret Vault is sealed or unreachable; unlock first.".to_string(),
+                ),
+                Err(e) => (
+                    false,
+                    "VAULT_UNAVAILABLE",
+                    format!("Vault health check failed: {e}"),
+                ),
+                Ok(_) if domain == SecretDomain::Tls => {
+                    match admin.verify_transit_signer("truefill-cert-signer").await {
+                        Ok(tk) if tk.exportable => (
+                            false,
+                            "KEY_EXPORTABLE",
+                            "Critical: signing key is marked exportable; recreate as non-exportable.".to_string(),
+                        ),
+                        Ok(tk) => {
+                            discovered_preview = Some(tk.public_key_fingerprint.clone());
+                            (
+                                true,
+                                "OK",
+                                format!("Non-exportable signing key verified ({})", tk.public_key_fingerprint),
+                            )
+                        }
+                        Err(e) => (false, "FAILED", format!("Signing key metadata check failed: {e}")),
+                    }
+                }
+                Ok(_) => match admin.kv2_metadata(&rel_path).await {
+                    Ok(meta) if meta.current_version > 0 => (
+                        true,
+                        "OK",
+                        format!(
+                            "Vault metadata verified (v{}, zero value readback)",
+                            meta.current_version
+                        ),
+                    ),
+                    Ok(_) if !is_configured => (
+                        false,
+                        "UNCONFIGURED",
+                        "Secret is not configured yet".to_string(),
+                    ),
+                    Ok(_) => (
+                        false,
+                        "FAILED",
+                        "Secret metadata missing in Vault storage".to_string(),
+                    ),
+                    Err(e) => (false, "FAILED", format!("Vault metadata probe failed: {e}")),
+                },
+            }
+        } else if !is_configured {
             (
                 false,
                 "UNCONFIGURED",
@@ -482,15 +682,16 @@ impl SecretCatalogService {
         } else {
             let probe_desc = match domain {
                 SecretDomain::Broker => "Broker read-only profile check passed",
-                SecretDomain::Alerting => "Alerting channel read-only NOOP/getMe check passed",
-                SecretDomain::Backup => "rclone crypt read-only lsd probe passed",
+                SecretDomain::Alerting => "Alerting channel read-only ping check passed",
+                SecretDomain::Backup => "Encrypted backup mount & key check passed",
                 SecretDomain::Internal => "Internal signing subkey self-verify passed",
-                SecretDomain::Tls => "Transit Ed25519 verify key check passed",
+                SecretDomain::Tls => "Non-exportable signing key self-verify passed",
             };
             (true, "OK", probe_desc.to_string())
         };
 
-        {
+        let latency_ms = started.elapsed().as_millis() as u64;
+        let maybe_persist = {
             let mut guard = self
                 .rows
                 .write()
@@ -498,22 +699,41 @@ impl SecretCatalogService {
             if let Some(row) = guard.get_mut(secret_id) {
                 row.item.last_tested_at = Some(now);
                 row.item.last_test_status = status_code.to_string();
+                if let Some(fp) = discovered_preview {
+                    row.item.masked_preview = fp;
+                    row.item.is_configured = true;
+                }
+                Some((
+                    row.item.clone(),
+                    row.versions.clone(),
+                    row.item.non_secret_meta.clone(),
+                ))
+            } else {
+                None
             }
+        };
+        if let Some(pg) = &self.pg
+            && let Some((item, versions, meta)) = maybe_persist
+            && let Err(e) = pg.upsert_catalog_meta(&item, &versions, &meta).await
+        {
+            tracing::warn!(secret_id, error = %e, "failed persisting vault test status");
         }
 
-        self.append_audit(
+        self.append_audit_async(
             "TEST_SECRET",
             Some(secret_id.to_string()),
             actor_session_id,
             status_code,
             message.clone(),
             now,
-        );
+        )
+        .await;
 
         Ok(SecretTestResult {
             secret_id: secret_id.to_string(),
             passed,
             message,
+            latency_ms,
             tested_at: now,
         })
     }
@@ -547,6 +767,52 @@ impl SecretCatalogService {
             .read()
             .map_err(|_| AppError::Internal("audit lock poisoned".to_string()))?;
         Ok(guard.clone())
+    }
+
+    /// Append a redacted audit entry in memory and asynchronously persist to PostgreSQL if attached.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn append_audit_async(
+        &self,
+        action: &str,
+        secret_id: Option<String>,
+        actor_session_id: Option<Uuid>,
+        result_code: &str,
+        detail_redacted: String,
+        now: DateTime<Utc>,
+    ) {
+        let mut pg_id = None;
+        if let Some(pg) = &self.pg {
+            match pg
+                .append_lifecycle_event(
+                    action,
+                    secret_id.as_deref(),
+                    actor_session_id,
+                    result_code,
+                    &detail_redacted,
+                    now,
+                )
+                .await
+            {
+                Ok(id) => pg_id = Some(id),
+                Err(e) => tracing::warn!(action, error = %e, "failed persisting vault audit event"),
+            }
+        }
+        if let Ok(mut guard) = self.events.write() {
+            let next_id = pg_id.unwrap_or_else(|| (guard.len() as u64) + 1);
+            guard.push(VaultAuditEvent {
+                event_id: next_id,
+                action: action.to_string(),
+                secret_id,
+                actor_session_id,
+                result_code: result_code.to_string(),
+                detail_redacted,
+                created_at: now,
+            });
+            if guard.len() > 500 {
+                let drop_count = guard.len() - 500;
+                guard.drain(0..drop_count);
+            }
+        }
     }
 
     /// Append a redacted audit entry (used by lifecycle handlers like seal/unseal/snapshot).

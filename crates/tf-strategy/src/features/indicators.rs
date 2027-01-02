@@ -1,6 +1,6 @@
 //! Family 1: Strictly causal technical indicators (`EMA`, `RSI`, `ATR`, `SuperTrend`,
 //! `AnchoredVWAP`, `Bollinger`, `Keltner`, `ADX`) with exact `W_min` warm-up masking and
-//! zero-allocation fixed ring buffers (`SUB-C04 §1.2`).
+//! zero-allocation fixed ring buffers.
 
 use crate::features::{FeatureStatus, safe_div};
 

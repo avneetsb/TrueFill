@@ -1,5 +1,5 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-//! `tf-p4-f2-t5`: Verify C05 Stage 5 OOS Sharpe ablation lift gate (`>= +0.10` Sharpe,
+//! `tf-p4-f2-t5`: Verify ML Runtime Stage 5 OOS Sharpe ablation lift gate (`>= +0.10` Sharpe,
 //! `enhanced_max_dd_bps <= raw_max_dd_bps`, `>= 50%` trade count, `ABLATION_REJECTED_BLOAT`).
 
 use tf_ml::drift::{

@@ -80,4 +80,11 @@ Optional personal push alerts (ntfy or HMAC-signed webhook) are provided by `cra
 
 ## Phase 5 Bounded Observability Control Plane (`C26`, `<= 1.28 GB`)
 
-TrueFill enforces a permanent `<= 1.28 GB` (`1,374,389,534 B`) combined monitoring cap (`Prometheus <= 512 MB / 14d`, `NATS TF_LOGS <= 256 MiB / 7d`, `Zstd-19 rolling archive <= 256 MiB / 14d`, `Tempo <= 168h`) with non-blocking `ScrubbedNatsLogLayer` (`RACE-29`), allowlisted `PromQueryId` range queries + Valkey fallback when `--profile obs` is stopped, and dual-scrubbed diagnostic bundles. See [C26 Unified Observability, Live Logs & System Monitor](components/C26_unified_observability_logs_and_monitoring.md).
+TrueFill enforces a permanent `<= 1.28 GB` (`1,374,389,534 B`) combined monitoring cap (`Prometheus <= 512 MB / 14d`, `NATS TF_LOGS <= 256 MiB / 7d`, `Zstd-19 rolling archive <= 256 MiB / 14d` at `/data/log-archive`, `Tempo <= 168h` at `/var/tempo`) with non-blocking `ScrubbedNatsLogLayer` (`RACE-29`, drop-before-scrub), allowlisted `PromQueryId` range queries (12 compiled templates) + Valkey 5-minute fallback when `--profile obs` is stopped, real `150 ms` batched WebSocket streaming (`/ws/v1/monitor/logs` with CSWSH origin validation and session revocation close), authoritative server-side `P0` silence blocking (`403 P0_ALERT_CANNOT_BE_SILENCED`), PostgreSQL `m0027` metadata persistence (`monitor_saved_views`, `monitor_incident_bookmarks`, `monitor_storage_audits`), `tf-cli monitor` live HTTP/WS commands, and dual-scrubbed `<= 10 MiB` BLAKE3 support bundles.
+
+Additional C26 Prometheus alerts (`infra/observability/prometheus/alerts.yml`) and Grafana panels (`infra/observability/grafana/dashboards/platform-overview.json`, panels 9–10):
+- `ObservabilityStorageNearCap` (warning when utilization `>= 90%`)
+- `ObservabilityStorageCritical` (critical/P0 when utilization `> 98%`)
+- `LogLayerDroppedEvents` (warning when `rate(tf_logs_dropped_total[5m]) > 0`)
+
+See [C26 Unified Observability, Live Logs & System Monitor](spec/components/C26_unified_observability_logs_and_monitoring.md).

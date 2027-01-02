@@ -10,9 +10,80 @@ use std::path::{Path, PathBuf};
 use app_core::{AppError, AppResult};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
-use tf_governance::host_lock::{HostLockStore, HostSessionLockManager};
+use tf_governance::host_lock::{
+    HostLockError, HostLockStore, HostSessionLockManager, HostSessionLockRow,
+};
 use tf_lakehouse::host_probe::{compute_host_budget, probe_local_host};
 use tf_lakehouse::remote_profile::compute_tree_blake3_manifest;
+
+/// File-backed [`HostLockStore`] persisted at `<target_dir>/.host_session_lock.json`
+/// for offline single-host CLI portable imports (`tf-cli portable import`).
+#[derive(Clone, Debug)]
+pub struct FileHostLockStore {
+    lock_file: PathBuf,
+}
+
+impl FileHostLockStore {
+    /// Construct a file-backed lock store located at `lock_file`.
+    #[must_use]
+    pub fn new(lock_file: impl Into<PathBuf>) -> Self {
+        Self {
+            lock_file: lock_file.into(),
+        }
+    }
+}
+
+impl HostLockStore for FileHostLockStore {
+    fn load_lock(&self) -> Result<Option<HostSessionLockRow>, HostLockError> {
+        if !self.lock_file.exists() {
+            return Ok(None);
+        }
+        let raw = fs::read(&self.lock_file)
+            .map_err(|e| HostLockError::DatabaseUnavailable(format!("read lock file: {e}")))?;
+        let row: HostSessionLockRow = serde_json::from_slice(&raw)
+            .map_err(|e| HostLockError::DatabaseUnavailable(format!("parse lock file: {e}")))?;
+        Ok(Some(row))
+    }
+
+    fn save_lock(&self, row: HostSessionLockRow) -> Result<(), HostLockError> {
+        if let Some(parent) = self.lock_file.parent() {
+            fs::create_dir_all(parent)
+                .map_err(|e| HostLockError::DatabaseUnavailable(format!("create lock dir: {e}")))?;
+        }
+        let json = serde_json::to_vec_pretty(&row)
+            .map_err(|e| HostLockError::DatabaseUnavailable(format!("serialize lock file: {e}")))?;
+        let tmp = self.lock_file.with_extension("json.tmp");
+        fs::write(&tmp, json)
+            .map_err(|e| HostLockError::DatabaseUnavailable(format!("write tmp lock file: {e}")))?;
+        fs::rename(&tmp, &self.lock_file)
+            .map_err(|e| HostLockError::DatabaseUnavailable(format!("rename lock file: {e}")))?;
+        Ok(())
+    }
+}
+
+/// Convenience helper invoked by `tf-cli portable import` reading `tax_row_count`
+/// directly from `bundle_manifest.json` after verifying full BLAKE3 integrity.
+pub fn run_portable_import_cli(
+    target_host_id: &str,
+    vault_bundle_dir: &Path,
+    target_data_dir: &Path,
+    now: DateTime<Utc>,
+) -> AppResult<PortableRunReport> {
+    let manifest_path = vault_bundle_dir.join("bundle_manifest.json");
+    let raw_manifest = fs::read(&manifest_path)
+        .map_err(|e| AppError::NotFound(format!("portable manifest missing: {e}")))?;
+    let manifest: PortableBundleManifest = serde_json::from_slice(&raw_manifest)
+        .map_err(|e| AppError::Validation(format!("corrupt portable manifest: {e}")))?;
+    let lock_store = FileHostLockStore::new(target_data_dir.join(".host_session_lock.json"));
+    run_portable_import(
+        target_host_id,
+        vault_bundle_dir,
+        target_data_dir,
+        lock_store,
+        manifest.tax_row_count,
+        now,
+    )
+}
 
 /// Six deterministic resumable stages of `tf-cli portable export` / `import`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -20,15 +91,15 @@ use tf_lakehouse::remote_profile::compute_tree_blake3_manifest;
 pub enum PortableStep {
     /// Step 1: Verify flat live positions (unless `--allow-open-pos`), OpenBao health & disk.
     Precheck,
-    /// Step 2: Quiesce C11 Lanes 2–3, flush C09 WAL + C13 Bronze, release source session lock.
+    /// Step 2: Quiesce Job Engine Lanes 2–3, flush Kernel WAL + Bronze, release source session lock.
     QuiesceSource,
     /// Step 3: Snapshot encrypted OpenBao Raft + PostgreSQL `pg_dump` (zero plaintext secrets).
     SnapshotOpenbao,
-    /// Step 4: Stream immutable Silver/Gold/C21/WAL/snapshot bundle and verify BLAKE3 manifest.
+    /// Step 4: Stream immutable Silver/Gold/tax engine/WAL/snapshot bundle and verify BLAKE3 manifest.
     TransferBundle,
     /// Step 5: Atomically bump `host_session_locks.lock_epoch += 1` binding target host.
     ClaimLock,
-    /// Step 6: Run `host_probe` self-check, verify C21 row counts & emit C12 `P2` receipt.
+    /// Step 6: Run `host_probe` self-check, verify tax engine row counts & emit Alerting `P2` receipt.
     VerifyHost,
 }
 
@@ -39,8 +110,8 @@ pub struct PortableBundleManifest {
     pub source_host_id: String,
     /// Export timestamp.
     pub exported_at: DateTime<Utc>,
-    /// Count of C21 statutory tax rows verified during export (must match on import).
-    pub c21_tax_row_count: u64,
+    /// Count of statutory tax rows verified during export (must match on import).
+    pub tax_row_count: u64,
     /// Relative path -> 64-char BLAKE3 digest for every artifact in the bundle.
     pub file_hashes: BTreeMap<String, String>,
 }
@@ -56,11 +127,11 @@ pub struct PortableRunReport {
     pub files_verified: usize,
     /// New `host_session_locks.lock_epoch` after Step 5 (`None` on export).
     pub claimed_lock_epoch: Option<i64>,
-    /// C12 `P2` operator receipt summary.
+    /// Alerting `P2` operator receipt summary.
     pub receipt_message: String,
 }
 
-/// Execute `tf-cli portable export`: validates prechecks, copies Silver/Gold/C21/WAL/snapshot
+/// Execute `tf-cli portable export`: validates prechecks, copies Silver/Gold/tax engine/WAL/snapshot
 /// artifacts into `vault_dir`, and writes a BLAKE3-verified `bundle_manifest.json` (zero plaintext
 /// secrets). Aborts cleanly before modifying any source state on open-position violation.
 #[allow(clippy::too_many_arguments)]
@@ -71,7 +142,7 @@ pub fn run_portable_export(
     has_open_live_positions: bool,
     allow_open_pos: bool,
     openbao_healthy: bool,
-    c21_tax_row_count: u64,
+    tax_row_count: u64,
     now: DateTime<Utc>,
 ) -> AppResult<PortableRunReport> {
     let mut completed = Vec::with_capacity(6);
@@ -128,7 +199,7 @@ pub fn run_portable_export(
     let manifest = PortableBundleManifest {
         source_host_id: source_host_id.to_string(),
         exported_at: now,
-        c21_tax_row_count,
+        tax_row_count,
         file_hashes: source_manifest,
     };
     let manifest_path = vault_bundle_dir.join("bundle_manifest.json");
@@ -144,7 +215,7 @@ pub fn run_portable_export(
         files_verified: manifest.file_hashes.len(),
         claimed_lock_epoch: None,
         receipt_message: format!(
-            "portable export from '{source_host_id}' verified {} files (c21_rows={c21_tax_row_count})",
+            "portable export from '{source_host_id}' verified {} files (tax_rows={tax_row_count})",
             manifest.file_hashes.len()
         ),
     })
@@ -153,13 +224,13 @@ pub fn run_portable_export(
 /// Execute `tf-cli portable import`: verifies every artifact against `bundle_manifest.json`
 /// BEFORE touching `host_session_locks` (aborts in Steps 1–4 leave the original host's lock
 /// intact!), bumps `lock_epoch += 1` atomically at Step 5 (`CLAIM_LOCK`), and runs `host_probe`
-/// + C21 row-count verification at Step 6 (`VERIFY_HOST`).
+/// + tax engine row-count verification at Step 6 (`VERIFY_HOST`).
 pub fn run_portable_import<S: HostLockStore>(
     target_host_id: &str,
     vault_bundle_dir: &Path,
     target_data_dir: &Path,
     lock_store: S,
-    expected_c21_tax_row_count: u64,
+    expected_tax_row_count: u64,
     now: DateTime<Utc>,
 ) -> AppResult<PortableRunReport> {
     let mut completed = Vec::with_capacity(6);
@@ -175,11 +246,11 @@ pub fn run_portable_import<S: HostLockStore>(
     // Step 2: QUIESCE_SOURCE (confirm target staging clean)
     completed.push(PortableStep::QuiesceSource);
 
-    // Step 3: SNAPSHOT_OPENBAO (verify manifest C21 count contract prior to restore)
-    if manifest.c21_tax_row_count != expected_c21_tax_row_count {
+    // Step 3: SNAPSHOT_OPENBAO (verify manifest tax engine count contract prior to restore)
+    if manifest.tax_row_count != expected_tax_row_count {
         return Err(AppError::Conflict(format!(
-            "C21 tax row count mismatch: bundle has {}, expected {}",
-            manifest.c21_tax_row_count, expected_c21_tax_row_count
+            "tax row count mismatch: bundle has {}, expected {}",
+            manifest.tax_row_count, expected_tax_row_count
         )));
     }
     completed.push(PortableStep::SnapshotOpenbao);
@@ -215,7 +286,7 @@ pub fn run_portable_import<S: HostLockStore>(
         .map_err(|e| AppError::Conflict(e.to_string()))?;
     completed.push(PortableStep::ClaimLock);
 
-    // Step 6: VERIFY_HOST (`host_probe` self-check + C12 P2 receipt)
+    // Step 6: VERIFY_HOST (`host_probe` self-check + Alerting P2 receipt)
     let hw = probe_local_host();
     let budget = compute_host_budget(&hw);
     completed.push(PortableStep::VerifyHost);
@@ -226,8 +297,8 @@ pub fn run_portable_import<S: HostLockStore>(
         files_verified: manifest.file_hashes.len(),
         claimed_lock_epoch: Some(new_epoch),
         receipt_message: format!(
-            "portable import onto '{target_host_id}' succeeded (epoch={new_epoch}, docker_ram={}GB, c21_rows={})",
-            budget.docker_ram_gb, manifest.c21_tax_row_count
+            "portable import onto '{target_host_id}' succeeded (epoch={new_epoch}, docker_ram={}GB, tax_rows={})",
+            budget.docker_ram_gb, manifest.tax_row_count
         ),
     })
 }
@@ -261,7 +332,7 @@ mod tests {
         fs::create_dir_all(src_dir.join("silver")).expect("mkdir");
         fs::create_dir_all(src_dir.join("tax")).expect("mkdir");
         fs::write(src_dir.join("silver/2026-12-30.parquet"), b"silver-bytes").expect("w1");
-        fs::write(src_dir.join("tax/c21_ledger.parquet"), b"tax-bytes-8yr").expect("w2");
+        fs::write(src_dir.join("tax/tax_ledger.parquet"), b"tax-bytes-8yr").expect("w2");
 
         let now = Utc::now();
         let store = TestLockStore::default();
@@ -305,9 +376,19 @@ mod tests {
             HostSessionMode::StandbyLocked
         );
         assert_eq!(
-            fs::read(dst_dir.join("tax/c21_ledger.parquet")).expect("c21 read"),
+            fs::read(dst_dir.join("tax/tax_ledger.parquet")).expect("tax read"),
             b"tax-bytes-8yr"
         );
+
+        // 5. CLI file-backed import persists .host_session_lock.json and monotonically bumps epoch.
+        let cli_dst = base.join("host_c_data");
+        let cli_imp =
+            run_portable_import_cli("host-c", &vault_dir, &cli_dst, now).expect("cli import ok");
+        assert_eq!(cli_imp.claimed_lock_epoch, Some(1));
+        let cli_imp2 =
+            run_portable_import_cli("host-c", &vault_dir, &cli_dst, now).expect("cli import 2 ok");
+        assert_eq!(cli_imp2.claimed_lock_epoch, Some(2));
+        assert!(cli_dst.join(".host_session_lock.json").exists());
 
         let _ = fs::remove_dir_all(&base);
     }

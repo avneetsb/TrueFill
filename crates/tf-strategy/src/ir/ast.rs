@@ -1,4 +1,4 @@
-//! Formal typed `StrategyIr` EBNF AST (`tf-p3-f4-t3`, `ADR-C04-01`, `SUB-C04 §2.1`).
+//! Formal typed `StrategyIr` EBNF AST (`tf-p3-f4-t3`).
 
 use std::collections::BTreeMap;
 
@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use crate::features::slots;
 use crate::payoff::PayoffTemplate;
 
-/// Default maximum AST node count (`c04.ast.max_nodes`).
+/// Default maximum AST node count (`discovery.ast.max_nodes`).
 pub const DEFAULT_MAX_AST_NODES: usize = 24;
 /// Hard database ceiling matching `m0014` `CHECK (ast_node_count BETWEEN 1 AND 40)`.
 pub const HARD_MAX_AST_NODES: usize = 40;
@@ -120,7 +120,7 @@ pub enum FeatureId {
 }
 
 impl FeatureId {
-    /// Physical dimension of this causal feature (`SUB-C04 §1`).
+    /// Physical dimension of this causal feature.
     #[must_use]
     pub const fn dim(self) -> DimType {
         match self {
@@ -213,7 +213,7 @@ impl FeatureId {
         }
     }
 
-    /// Stable lowercase indicator name for C14 canonicalization.
+    /// Stable lowercase indicator name for search registry canonicalization.
     #[must_use]
     pub const fn canonical_name(self) -> &'static str {
         match self {
@@ -436,7 +436,7 @@ pub struct ExitSpec {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum StrategyOrigin {
-    /// Discovered by C04 evolutionary search.
+    /// Discovered by strategy discovery evolutionary search.
     Evolution,
     /// Proposed by optional local Ollama LLM co-pilot.
     Llm,
@@ -444,7 +444,7 @@ pub enum StrategyOrigin {
     Manual,
 }
 
-/// Complete typed, serializable `StrategyIr` (`ADR-C04-01`).
+/// Complete typed, serializable `StrategyIr`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct StrategyIr {
     /// Schema version (`1`).

@@ -1,4 +1,4 @@
-//! C12 `wiremock 0.6.5` integration tests proving `< 5 s` `P0` failover across
+//! Alerting `wiremock 0.6.5` integration tests proving `< 5 s` `P0` failover across
 //! `Telegram -> PwaPush -> Ntfy -> EmailSmtp`, `P3` quiet-hours digest buffering, and zero
 //! leaked secrets across all 8 `SCRUB-01..08` classes in persisted records and HTTP bodies.
 
@@ -10,7 +10,7 @@ use app_notify::channels::{
     HttpNtfyAdapter, HttpPwaPushAdapter, HttpTelegramAdapter, LoopbackEmailAdapter,
 };
 use app_notify::dispatcher::{
-    C12Dispatcher, C12Severity, DeliveryChannel, DeliveryStatus, DispatcherConfig,
+    AlertDispatcher, AlertSeverity, DeliveryChannel, DeliveryStatus, DispatcherConfig,
     InMemoryNotificationStore, ScrubbedAlert,
 };
 use app_pools::HttpClientPool;
@@ -44,7 +44,7 @@ async fn scenario_1_telegram_500_fails_over_to_pwa_under_5s() {
     let http = test_http();
     let store = Arc::new(InMemoryNotificationStore::default());
     let email = Arc::new(LoopbackEmailAdapter::new("owner@truefill.local"));
-    let dispatcher = C12Dispatcher::new(
+    let dispatcher = AlertDispatcher::new(
         store.clone(),
         vec![
             Arc::new(
@@ -73,9 +73,9 @@ async fn scenario_1_telegram_500_fails_over_to_pwa_under_5s() {
 
     let start = Instant::now();
     let alert = ScrubbedAlert::from_raw(
-        "C01_ALL_FEEDS_DOWN_OPEN_POS",
-        "C01",
-        C12Severity::P0,
+        "ALL_FEEDS_DOWN_OPEN_POS",
+        "BROKER",
+        AlertSeverity::P0,
         None,
         true,
         "All market data feeds down",
@@ -125,7 +125,7 @@ async fn scenario_2_telegram_timeout_and_pwa_500_fail_over_to_ntfy_under_5s() {
 
     let http = test_http();
     let store = Arc::new(InMemoryNotificationStore::default());
-    let dispatcher = C12Dispatcher::new(
+    let dispatcher = AlertDispatcher::new(
         store.clone(),
         vec![
             Arc::new(
@@ -154,9 +154,9 @@ async fn scenario_2_telegram_timeout_and_pwa_500_fail_over_to_ntfy_under_5s() {
 
     let start = Instant::now();
     let alert = ScrubbedAlert::from_raw(
-        "C19_KILL_SWITCH_TRIPPED",
-        "C19",
-        C12Severity::P0,
+        "KILL_SWITCH_TRIPPED",
+        "KILL_SWITCH",
+        AlertSeverity::P0,
         None,
         true,
         "Kill switch tripped",
@@ -189,7 +189,7 @@ async fn scenario_3_p3_quiet_hours_buffered_and_zero_secrets_leak_across_all_8_c
 
     let http = test_http();
     let store = Arc::new(InMemoryNotificationStore::default());
-    let dispatcher = C12Dispatcher::new(
+    let dispatcher = AlertDispatcher::new(
         store.clone(),
         vec![Arc::new(
             HttpTelegramAdapter::new(
@@ -207,9 +207,9 @@ async fn scenario_3_p3_quiet_hours_buffered_and_zero_secrets_leak_across_all_8_c
 
     // 1. P3 alert during quiet hours stays buffered with 0 HTTP requests.
     let p3 = ScrubbedAlert::from_raw(
-        "C17_AUTOFACTORY_OVERNIGHT_SUMMARY",
-        "C17",
-        C12Severity::P3,
+        "AUTOFACTORY_OVERNIGHT_SUMMARY",
+        "AUTOFACTORY",
+        AlertSeverity::P3,
         None,
         false,
         "Overnight summary",
@@ -265,9 +265,9 @@ async fn scenario_3_p3_quiet_hours_buffered_and_zero_secrets_leak_across_all_8_c
     ]
     .concat();
     let p0 = ScrubbedAlert::from_raw(
-        "C01_AUTH_FAIL_PRE_0905",
-        "C01",
-        C12Severity::P0,
+        "BROKER_AUTH_FAIL_PRE_0905",
+        "BROKER",
+        AlertSeverity::P0,
         None,
         true,
         "Auth failure with raw trace",
@@ -303,4 +303,128 @@ async fn scenario_3_p3_quiet_hours_buffered_and_zero_secrets_leak_across_all_8_c
             "canary probe index {idx} survived in outbound Telegram HTTP request"
         );
     }
+}
+
+#[tokio::test]
+async fn scenario_4_list_ack_all_mute_p0_conflict_routes_and_test_failover() {
+    use app_notify::dispatcher::{NotificationFilter, NotificationRouteRule};
+
+    let store = Arc::new(InMemoryNotificationStore::default());
+    let dispatcher = AlertDispatcher::new(
+        store.clone(),
+        vec![Arc::new(LoopbackEmailAdapter::new("owner@truefill.local"))],
+        DispatcherConfig::default(),
+    );
+
+    // 1. Seeded 4 default routes exist.
+    let routes = dispatcher.list_routes().await.expect("routes");
+    assert_eq!(routes.len(), 4);
+    assert!(
+        routes
+            .iter()
+            .any(|r| r.rule_key == "urgent_risk" && r.bypass_quiet_hours)
+    );
+
+    // 2. Dispatch P0 and P2 alerts.
+    let p0_rep = dispatcher
+        .dispatch(
+            ScrubbedAlert::from_raw(
+                "KILL_LATCH",
+                "KILL_SWITCH",
+                AlertSeverity::P0,
+                None,
+                true,
+                "Emergency Stop active",
+                "Trading halted safely",
+            ),
+            false,
+        )
+        .await
+        .expect("p0");
+    let p2_rep = dispatcher
+        .dispatch(
+            ScrubbedAlert::from_raw(
+                "BROKER_BALANCE_SYNC",
+                "BROKER",
+                AlertSeverity::P2,
+                None,
+                false,
+                "Morning funds synced",
+                "All 3 brokers healthy",
+            ),
+            false,
+        )
+        .await
+        .expect("p2");
+
+    // 3. Unacked P0 CANNOT be muted; P2 CAN be muted.
+    let mute_p0 = dispatcher.set_muted(p0_rep.notif_id, true).await;
+    assert!(mute_p0.is_err(), "unacked P0 must reject mute");
+    let mute_p2 = dispatcher
+        .set_muted(p2_rep.notif_id, true)
+        .await
+        .expect("mute p2")
+        .expect("exists");
+    assert!(mute_p2.muted);
+
+    // 4. Filter unacked only and test ack_all.
+    let unacked = dispatcher
+        .list_notifications(&NotificationFilter {
+            severity: None,
+            unacked_only: true,
+            limit: 20,
+            offset: 0,
+        })
+        .await
+        .expect("list");
+    assert_eq!(unacked.len(), 2);
+    let acked_count = dispatcher.ack_all("owner").await.expect("ack_all");
+    assert_eq!(acked_count, 2);
+    assert!(
+        dispatcher
+            .list_notifications(&NotificationFilter {
+                unacked_only: true,
+                limit: 20,
+                ..Default::default()
+            })
+            .await
+            .expect("empty unacked")
+            .is_empty()
+    );
+
+    // 5. Upsert route preserves bypass_quiet_hours on P0 even if caller passes false.
+    dispatcher
+        .upsert_route(&NotificationRouteRule {
+            rule_key: "urgent_risk".to_string(),
+            display_name: "Urgent Risk / Emergency Stop".to_string(),
+            description: "Always bypasses quiet hours".to_string(),
+            severity: AlertSeverity::P0,
+            primary_channels: vec!["TELEGRAM".to_string(), "PWA_PUSH".to_string()],
+            backup_channels: vec!["NTFY".to_string()],
+            enabled: true,
+            bypass_quiet_hours: false,
+            quiet_hours_start_ist: "23:30".to_string(),
+            quiet_hours_end_ist: "08:15".to_string(),
+        })
+        .await
+        .expect("upsert");
+    let updated = dispatcher.list_routes().await.expect("routes");
+    assert!(
+        updated
+            .iter()
+            .find(|r| r.rule_key == "urgent_risk")
+            .expect("urgent_risk")
+            .bypass_quiet_hours
+    );
+
+    // 6. Synthetic failover drill succeeds cleanly and records delivery attempt.
+    let drill = dispatcher.test_failover().await.expect("failover drill");
+    assert_eq!(drill.delivered_channel, Some(DeliveryChannel::EmailSmtp));
+    assert!(
+        !dispatcher
+            .recent_deliveries(10)
+            .await
+            .expect("deliveries")
+            .is_empty()
+    );
 }

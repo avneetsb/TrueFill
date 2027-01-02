@@ -1,6 +1,6 @@
 //! Family 3: Market structure (`BOS`/`CHoCH`, `FVG`, `LiquiditySweep`) and Indian session
 //! reference levels (`ORB 09:15..09:30 IST`, `IB 09:15..10:15 IST`, split/bonus-adjusted
-//! `PDH`/`PDL`/`PDC`, and `CPR` width bps) (`SUB-C04 §1.4`).
+//! `PDH`/`PDL`/`PDC`, and `CPR` width bps).
 
 use crate::features::{FeatureStatus, safe_div};
 
@@ -11,7 +11,7 @@ pub const IST_ORB_END_SEC: u32 = 9 * 3600 + 30 * 60;
 /// Seconds since midnight IST for `10:15:00 IST` (60m IB completion).
 pub const IST_IB_END_SEC: u32 = 10 * 3600 + 15 * 60;
 
-/// Session-level prior-day reference prices (corporate-action adjusted via C10).
+/// Session-level prior-day reference prices (corporate-action adjusted via market rules).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct PriorDayContext {
     /// Prior trading day High (divided by overnight corporate-action adjustment factor).
@@ -22,9 +22,9 @@ pub struct PriorDayContext {
     pub pdc: f64,
     /// Overnight split/bonus adjustment factor (`1.0` normal, `2.0` on 1:1 bonus).
     pub corp_action_factor: f64,
-    /// Total scheduled session minutes (`<= 60` disables ORB/IB on Muhurat sessions, `EC-C04-14`).
+    /// Total scheduled session minutes (`<= 60` disables ORB/IB on Muhurat sessions).
     pub session_duration_mins: u16,
-    /// Instrument C10 tick size in INR (`0.05` or `0.01`).
+    /// Instrument market rules tick size in INR (`0.05` or `0.01`).
     pub tick_size_inr: f64,
 }
 
@@ -150,7 +150,7 @@ impl StructureFamilyState {
             0.0
         };
 
-        // Liquidity sweep using exact C10 tick size
+        // Liquidity sweep using exact market rules tick size
         let tick_sz = if prior.tick_size_inr > 0.0 {
             prior.tick_size_inr
         } else {

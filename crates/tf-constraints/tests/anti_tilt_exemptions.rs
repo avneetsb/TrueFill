@@ -1,5 +1,5 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-//! Exhaustive property and matrix proofs for C16 Anti-Tilt `is_loosening()` and
+//! Exhaustive property and matrix proofs for Policy Engine Anti-Tilt `is_loosening()` and
 //! `OrderIntent::{RiskReducing, EmergencyFlatten}` hard exemptions (`tf-p2-f3-t4`).
 
 use proptest::prelude::*;
@@ -14,7 +14,7 @@ use tf_core::{BrokerId, OrderIntent, Paise, Price, Segment};
 fn anti_tilt_detects_every_single_field_loosening_and_deleted_override() {
     let base = PolicySet::default_constitution();
 
-    // 1. Disabling anti_tilt_enabled mid-session is always loosening (`EC-C16-02`).
+    // 1. Disabling anti_tilt_enabled mid-session is always loosening.
     let mut disable_lock = base.clone();
     disable_lock.anti_tilt_enabled = false;
     let rep = is_loosening(&base, &disable_lock);
@@ -88,7 +88,7 @@ fn anti_tilt_detects_every_single_field_loosening_and_deleted_override() {
             .any(|v| v.field_path == "autonomy.execution_mode")
     );
 
-    // 4. Deleting a stricter strategy override (`EC-C16-03`) is caught as loosening!
+    // 4. Deleting a stricter strategy override is caught as loosening!
     let mut with_strict_strat = base.clone();
     let mut s_rule = base.global.clone();
     s_rule.risk.max_daily_loss_paise = Paise(1_000_000);

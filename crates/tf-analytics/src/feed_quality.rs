@@ -1,6 +1,7 @@
-//! Per-broker feed-quality rollup (`Dhan=1`, `Zerodha=2`, `Fyers=3`) & IEEE-754 `Float16`
-//! saturation/overflow monitor (`|x| > 65_504`, `Inf`, `NaN`) strictly on non-monetary analytics
-//! columns (`ADR-C13-05`, `tf-p1-f12-t5`).
+//! Per-broker feed-quality rollup (`Dhan=1`, `Zerodha=2`, `Fyers=3`), exact `i128` cross-broker
+//! mid-price divergence, exchange-timestamp alignment (`±500 ms`),
+//! and IEEE-754 `Float16` saturation/overflow monitor (`|x| > 65_504`, `Inf`, `NaN`) strictly on
+//! non-monetary analytics columns (`tf-p1-f12-t5`).
 
 use std::collections::BTreeMap;
 
@@ -11,9 +12,32 @@ use crate::dto::FeedQualityRow;
 
 /// Maximum finite IEEE-754 binary16 (`Float16`) magnitude (`65_504.0`).
 pub const FLOAT16_MAX_FINITE: f64 = 65_504.0;
+/// Exchange-timestamp alignment tolerance bucket for cross-broker comparisons (`±500 ms`).
+pub const CROSS_BROKER_ALIGN_TOLERANCE_MS: i64 = 500;
+
+/// Compute exact integer cross-broker mid-price divergence in basis points:
+/// `floor(|mid_a - mid_b| * 10_000 / ((mid_a + mid_b) / 2))` using `i128` intermediates.
+/// Returns `0` if reference midpoint is non-positive.
+#[must_use]
+pub fn cross_broker_mid_diff_bps(mid_a_1e4: i64, mid_b_1e4: i64) -> u32 {
+    let a = i128::from(mid_a_1e4);
+    let b = i128::from(mid_b_1e4);
+    let m_ref = (a + b) / 2;
+    if m_ref <= 0 {
+        return 0;
+    }
+    let diff = a.abs_diff(b);
+    ((diff * 10_000) / m_ref as u128).min(u32::MAX as u128) as u32
+}
+
+/// Returns `true` iff two exchange timestamps fall inside the `±500 ms` alignment bucket.
+#[must_use]
+pub const fn timestamps_aligned_for_quorum(ts_a_ms: i64, ts_b_ms: i64) -> bool {
+    ts_a_ms.abs_diff(ts_b_ms) <= CROSS_BROKER_ALIGN_TOLERANCE_MS as u64
+}
 
 /// Returns `true` iff a non-monetary analytics value overflows, saturates, or produces `Inf`/`NaN`
-/// when cast into `Float16` (`ADR-C13-05`).
+/// when cast into `Float16`.
 #[must_use]
 pub fn is_float16_saturated(val: f64) -> bool {
     !val.is_finite() || val.abs() > FLOAT16_MAX_FINITE
@@ -127,7 +151,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn catches_float16_overflow_inf_nan_and_isolates_three_brokers() {
+    fn catches_float16_overflow_inf_nan_cross_broker_bps_and_isolates_three_brokers() {
+        // Exact example: 24500.00 vs 24506.25 -> 2 bps!
+        assert_eq!(cross_broker_mid_diff_bps(245_000_000, 245_062_500), 2);
+        assert_eq!(cross_broker_mid_diff_bps(0, 0), 0);
+        assert!(timestamps_aligned_for_quorum(1_000, 1_450));
+        assert!(!timestamps_aligned_for_quorum(1_000, 1_600));
+
         let day = NaiveDate::from_ymd_opt(2026, 12, 30).expect("day");
         let mut mon = FeedQualityMonitor::default();
 
@@ -137,7 +167,6 @@ mod tests {
         mon.record_decode_latency(BrokerId::Fyers, "MCX", 65);
         mon.record_anomalies(BrokerId::Fyers, "MCX", 1, 2, 0);
 
-        // Non-monetary analytics values: 65_504.0 is finite; 65_505.0, Inf, NaN trigger saturation!
         let sat = mon.inspect_analytics_f16(
             BrokerId::Dhan,
             "FNO",

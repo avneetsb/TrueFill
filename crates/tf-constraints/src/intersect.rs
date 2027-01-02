@@ -1,5 +1,5 @@
-//! 4-layer `Strictest-Wins` compiler (`P_C03 ∩ P_Global ∩ P_Broker ∩ P_Strategy`) producing a
-//! flat zero-allocation `EffectivePolicyTable` (`tf-p2-f3-t3`, `ADR-C16-03`).
+//! 4-layer `Strictest-Wins` compiler (`P_RMS ∩ P_Global ∩ P_Broker ∩ P_Strategy`) producing a
+//! flat zero-allocation `EffectivePolicyTable` (`tf-p2-f3-t3`).
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -11,10 +11,10 @@ use crate::schema::{
     PolicySet, ResearchBudgetPolicy, RiskLossPolicy, TimeWindowIst, TradeBehaviorPolicy,
 };
 
-/// Exchange/broker regulatory RMS baseline layer (`P_C03`) fed into C16 `Strictest-Wins`.
+/// Exchange/broker regulatory RMS baseline layer (`P_RMS`) fed into Policy Engine `Strictest-Wins`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RmsBaselinePolicy {
-    /// Complete 5-domain baseline rule derived from C03 exchange/broker caps.
+    /// Complete 5-domain baseline rule derived from RMS exchange/broker caps.
     pub baseline: PolicyRule,
 }
 
@@ -406,10 +406,10 @@ pub struct EffectivePolicyTable {
 }
 
 impl EffectivePolicyTable {
-    /// Compile `P_C03 ∩ P_Global ∩ P_Broker ∩ P_Strategy` into a flat sorted lookup table.
+    /// Compile `P_RMS ∩ P_Global ∩ P_Broker ∩ P_Strategy` into a flat sorted lookup table.
     #[must_use]
-    pub fn compile(c03: &RmsBaselinePolicy, policy: &PolicySet) -> Self {
-        let global_eff = intersect_rules(&c03.baseline, &policy.global);
+    pub fn compile(rms: &RmsBaselinePolicy, policy: &PolicySet) -> Self {
+        let global_eff = intersect_rules(&rms.baseline, &policy.global);
 
         let mut by_broker = Vec::new();
         for (broker, b_rule) in &policy.by_broker {
@@ -465,7 +465,7 @@ impl EffectivePolicyTable {
         self.policy_hash
     }
 
-    /// Global `P_C03 ∩ P_Global` rule.
+    /// Global `P_RMS ∩ P_Global` rule.
     #[must_use]
     pub const fn base_rule(&self) -> &EffectiveRule {
         &self.base_effective

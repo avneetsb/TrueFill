@@ -1,10 +1,10 @@
 //! Stage 2: Combinatorial Purged Cross-Validation (`CPCV`, `N = 6, k = 2` -> `15` paths)
-//! with holding-interval purge and `1.0%` post-test embargo (`tf-p3-f4-t5`, `SUB-C04 §4.2`).
+//! with holding-interval purge and `1.0%` post-test embargo (`tf-p3-f4-t5`).
 
 use serde::{Deserialize, Serialize};
 use tf_core::Provenance;
 
-/// Number of chronological contiguous groups in C04 CPCV (`N = 6`).
+/// Number of chronological contiguous groups in Strategy Discovery CPCV (`N = 6`).
 pub const CPCV_N_GROUPS: usize = 6;
 /// Number of held-out test groups per combinatorial path (`k = 2` -> `C(6, 2) = 15` paths).
 pub const CPCV_K_TEST: usize = 2;

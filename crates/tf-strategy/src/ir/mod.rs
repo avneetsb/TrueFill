@@ -1,4 +1,4 @@
-//! Typed dimensional `StrategyIr` EBNF AST, unit-inference checker, direct C14 CBOR
+//! Typed dimensional `StrategyIr` EBNF AST, unit-inference checker, direct Search Registry CBOR
 //! canonicalizer bridge, and zero-allocation `[VmOp; 64]` stack-VM evaluator (`tf-p3-f4-t3`).
 
 /// Formal `StrategyIr` AST types & feature dimension catalog.

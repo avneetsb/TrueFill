@@ -1,5 +1,5 @@
 //! Bounded `<= 2_000 ms` startup CPU-vs-Metal crossover autotuner (`tf-p3-f2-t3`) persisting
-//! per-kernel routing thresholds in Valkey (`tf:c15:autotune:{chip_id}`, TTL `604_800 s` = 7 d)
+//! per-kernel routing thresholds in Valkey (`tf:compute:autotune:{chip_id}`, TTL `604_800 s` = 7 d)
 //! via `app-cache` (`SingleFlightGroup`, zero `KEYS` commands).
 
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -20,7 +20,7 @@ pub const AUTOTUNE_HARD_BUDGET_MS: u64 = 2_000;
 /// Canonical crossover sweep ladder `[256..16_384]`.
 pub const AUTOTUNE_BATCH_LADDER: [usize; 7] = [256, 512, 1_024, 2_048, 4_096, 8_192, 16_384];
 
-/// Cached CPU-vs-Metal crossover thresholds persisted at `tf:c15:autotune:{chip_id}`.
+/// Cached CPU-vs-Metal crossover thresholds persisted at `tf:compute:autotune:{chip_id}`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AutotuneThresholds {
     /// Host chip identifier (e.g. `apple-m4-pro` or `linux-x86_64`).
@@ -41,10 +41,10 @@ pub struct AutotuneThresholds {
     pub elapsed_ms: u64,
 }
 
-/// Format exact Valkey key `tf:c15:autotune:{chip_id}`.
+/// Format exact Valkey key `tf:compute:autotune:{chip_id}`.
 #[must_use]
 pub fn autotune_cache_key(chip_id: &str) -> String {
-    format!("tf:c15:autotune:{chip_id}")
+    format!("tf:compute:autotune:{chip_id}")
 }
 
 /// Run the bounded `<= 2_000 ms` startup crossover micro-benchmark across `AUTOTUNE_BATCH_LADDER`.

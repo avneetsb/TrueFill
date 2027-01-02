@@ -34,13 +34,39 @@ for (const [label, viewport] of [
 
     await page.goto(BASE_URL, { waitUntil: "networkidle" });
 
-    // Authenticate when sign-in gate is visible and env credentials are supplied
-    const userInput = page.locator("#login-user");
-    if ((await userInput.isVisible().catch(() => false)) && OWNER_USER && OWNER_PASS) {
+    // Verify unauthenticated landing renders either First-Time Owner Setup or Sign-In Gate cleanly
+    const setupHeading = page.getByRole("heading", { name: /First-Time Owner Setup/i });
+    const loginHeading = page.getByRole("heading", { name: /TrueFill Sign-In/i });
+    if (await setupHeading.isVisible().catch(() => false)) {
+      await expect(page.getByText(/Step 1 \/ 3/i)).toBeVisible();
+    } else if (await loginHeading.isVisible().catch(() => false)) {
+      await expect(page.getByText(/Offline 30s rolling code/i)).toBeVisible();
+      await expect(page.getByRole("button", { name: /Use Touch ID \/ Passkey/i })).toBeVisible();
+      await expect(page.getByRole("button", { name: /Use a One-Time Recovery Code/i })).toBeVisible();
+    }
+
+    // Authenticate when sign-in gate is visible and env credentials + TOTP code are supplied
+    const userInput = page.locator('input[aria-label="Account Name"]');
+    const totpCode = procEnv.OWNER_TOTP_CODE || "";
+    if (
+      (await userInput.isVisible().catch(() => false)) &&
+      OWNER_USER &&
+      OWNER_PASS &&
+      totpCode.length === 6
+    ) {
       await userInput.fill(OWNER_USER);
-      await page.locator("#login-pass").fill(OWNER_PASS);
+      await page.locator('input[aria-label="Master Password"]').fill(OWNER_PASS);
+      await page.locator('input[aria-label="6-Digit Phone Code"]').fill(totpCode, { force: true });
       await page.locator('button[type="submit"]').click();
       await page.waitForLoadState("networkidle");
+    }
+
+    // Exercise Control Plane tabs if authenticated
+    const secTab = page.getByRole("tab", { name: /Auth & Security/i });
+    if (await secTab.isVisible().catch(() => false)) {
+      await secTab.click();
+      await expect(page.locator("body")).toContainText(/Active Sessions/i);
+      await expect(page.locator("body")).toContainText(/Passkeys Registered/i);
     }
 
     // Exercise Control Plane tabs if authenticated
@@ -59,6 +85,18 @@ for (const [label, viewport] of [
       if (await monitorTab.isVisible().catch(() => false)) {
         await monitorTab.click();
         await expect(page.locator("body")).toContainText(/Monitoring Storage Cap/i);
+      }
+
+      // 14.1–14.10 This Machine & Backup (`g m`) across desktop/tablet/mobile
+      await page.keyboard.press("g");
+      await page.keyboard.press("m");
+      const machinePage = page.getByTestId("this-machine-backup-page");
+      if (await machinePage.isVisible().catch(() => false)) {
+        await expect(machinePage).toContainText(/This Machine & Backup/i);
+        await expect(machinePage).toContainText(/Local AI Engine/i);
+        const machineText = await machinePage.innerText();
+        expect(machineText).not.toMatch(FORBIDDEN_MANUAL_RE);
+        expect(machineText).not.toMatch(FORBIDDEN_JARGON_RE);
       }
 
       // 18.5 Cmd/Ctrl+K 17-View Command Palette & Okabe-Ito Colorblind toggle

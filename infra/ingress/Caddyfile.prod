@@ -1,4 +1,4 @@
-# Production Public Ingress Proxy (Caddy 2, Apache-2.0) — automatic Let's Encrypt TLS + HSTS.
+# Production Public Ingress Proxy (Caddy 2, Apache-2.0) — automatic Let's Encrypt TLS + HSTS + Zero-Trust Perimeter.
 # Activated via `--profile public` with compose.prod.yaml (sets PUBLIC_DOMAIN + ACME_EMAIL).
 {
 	email {$ACME_EMAIL:admin@example.com}
@@ -8,30 +8,196 @@
 	encode gzip zstd
 
 	header {
-		Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ws: wss:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+		Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
 		X-Content-Type-Options "nosniff"
 		X-Frame-Options "DENY"
 		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+		Cross-Origin-Opener-Policy "same-origin"
 		-Server
 	}
 
+	# Strip untrusted client identity headers before routing or forward_auth (spoof defense)
+	request_header -X-TrueFill-Operator
+	request_header -X-TrueFill-Session-Id
+
+	# Block external access to internal Caddy forward_auth endpoint
+	handle /api/v1/auth/verify-forward {
+		respond "Forbidden" 403
+	}
+
+	# Block external access to internal Alertmanager/service endpoints
+	handle /internal/* {
+		respond "Forbidden" 403
+	}
+
+	# Priority 1: Zero-rate-limit Out-of-Band Kill Switch route (HMAC/session-lock bypass < 100ms)
+	handle /oob-kill/trip {
+		header Cache-Control "no-store"
+		reverse_proxy api-gateway:3000 {
+			flush_interval -1
+			transport http {
+				dial_timeout 1s
+				response_header_timeout 3s
+			}
+		}
+	}
+
+	handle /oob-kill/* {
+		header Cache-Control "no-store"
+		reverse_proxy api-gateway:3000 {
+			flush_interval -1
+			transport http {
+				dial_timeout 1s
+				response_header_timeout 3s
+			}
+		}
+	}
+
+	# Minimal explicit public auth/health/callback/webhook allowlist (ARCH-15)
+	handle /healthz {
+		reverse_proxy api-gateway:3000
+	}
+
+	handle /readyz {
+		reverse_proxy api-gateway:3000
+	}
+
+	handle /api/v1/auth/bootstrap-state {
+		header Cache-Control "no-store"
+		reverse_proxy api-gateway:3000
+	}
+
+	handle /api/v1/auth/setup/init {
+		header Cache-Control "no-store"
+		reverse_proxy api-gateway:3000
+	}
+
+	handle /api/v1/auth/setup {
+		header Cache-Control "no-store"
+		reverse_proxy api-gateway:3000
+	}
+
+	handle /api/v1/auth/login {
+		header Cache-Control "no-store"
+		reverse_proxy api-gateway:3000
+	}
+
+	handle /api/v1/auth/refresh {
+		header Cache-Control "no-store"
+		reverse_proxy api-gateway:3000
+	}
+
+	handle /api/v1/auth/recovery-login {
+		header Cache-Control "no-store"
+		reverse_proxy api-gateway:3000
+	}
+
+	handle /api/v1/auth/passkey/login/* {
+		header Cache-Control "no-store"
+		reverse_proxy api-gateway:3000
+	}
+
+	handle /api/v1/brokers/oauth/callback/* {
+		header Cache-Control "no-store"
+		reverse_proxy api-gateway:3000
+	}
+
+	handle /api/v1/webhooks/telegram {
+		header Cache-Control "no-store"
+		reverse_proxy api-gateway:3000
+	}
+
+	handle /api/v1/webhooks/oms/* {
+		header Cache-Control "no-store"
+		reverse_proxy api-gateway:3000
+	}
+
+	handle /webhooks/v1/* {
+		header Cache-Control "no-store"
+		reverse_proxy api-gateway:3000
+	}
+
+	# Priority 2: Server-conflated WebSocket streams (forward_auth gated)
+	handle /ws/v1/* {
+		forward_auth api-gateway:3000 {
+			uri /api/v1/auth/verify-forward
+			copy_headers X-TrueFill-Operator X-TrueFill-Session-Id
+		}
+		header Cache-Control "no-store"
+		reverse_proxy api-gateway:3000 {
+			flush_interval -1
+		}
+	}
+
+	# Priority 3a: Tax & ITR 50 MiB upload routes (S4 override, strictly forward_auth gated)
+	@tax_uploads {
+		path /api/v1/tax/fy/*/import-csv /api/v1/tax/fy/*/ais-tis-reconcile
+	}
+	handle @tax_uploads {
+		forward_auth api-gateway:3000 {
+			uri /api/v1/auth/verify-forward
+			copy_headers X-TrueFill-Operator X-TrueFill-Session-Id
+		}
+		request_body {
+			max_size 52MB
+		}
+		header Cache-Control "no-store"
+		reverse_proxy api-gateway:3000
+	}
+
+	# Priority 3: Core OpenAPI REST & ML Service (ALL forward_auth gated)
+	handle /api/* {
+		forward_auth api-gateway:3000 {
+			uri /api/v1/auth/verify-forward
+			copy_headers X-TrueFill-Operator X-TrueFill-Session-Id
+		}
+		header Cache-Control "no-store"
+		reverse_proxy api-gateway:3000
+	}
+
 	handle /ml/* {
+		forward_auth api-gateway:3000 {
+			uri /api/v1/auth/verify-forward
+			copy_headers X-TrueFill-Operator X-TrueFill-Session-Id
+		}
 		uri strip_prefix /ml
 		reverse_proxy ml-service:3001
 	}
 
 	handle /openapi/ml.json {
+		forward_auth api-gateway:3000 {
+			uri /api/v1/auth/verify-forward
+			copy_headers X-TrueFill-Operator X-TrueFill-Session-Id
+		}
 		rewrite * /openapi.json
 		reverse_proxy ml-service:3001
 	}
 
+	handle /openapi.json {
+		forward_auth api-gateway:3000 {
+			uri /api/v1/auth/verify-forward
+			copy_headers X-TrueFill-Operator X-TrueFill-Session-Id
+		}
+		reverse_proxy api-gateway:3000
+	}
+
+	# FACTORY_ANCHOR:caddy_routes
+
+	# Observability UIs & metrics (ALL forward_auth gated + Grafana auth-proxy header forwarding)
 	handle /grafana* {
+		forward_auth api-gateway:3000 {
+			uri /api/v1/auth/verify-forward
+			copy_headers X-TrueFill-Operator X-TrueFill-Session-Id
+		}
 		reverse_proxy grafana:3000
 	}
 
 	handle /prometheus/* {
 		forward_auth api-gateway:3000 {
-			uri /api/v1/auth/me
+			uri /api/v1/auth/verify-forward
+			copy_headers X-TrueFill-Operator X-TrueFill-Session-Id
 		}
 		uri strip_prefix /prometheus
 		reverse_proxy prometheus:9090
@@ -39,37 +205,22 @@
 
 	handle /alerts/* {
 		forward_auth api-gateway:3000 {
-			uri /api/v1/auth/me
+			uri /api/v1/auth/verify-forward
+			copy_headers X-TrueFill-Operator X-TrueFill-Session-Id
 		}
 		uri strip_prefix /alerts
 		reverse_proxy alertmanager:9093
 	}
 
-	handle /api/* {
-		reverse_proxy api-gateway:3000
-	}
-
-	handle /openapi.json {
-		reverse_proxy api-gateway:3000
-	}
-
-	handle /healthz {
-		reverse_proxy api-gateway:3000
-	}
-
-	# FACTORY_ANCHOR:caddy_routes
-
-	handle /readyz {
-		reverse_proxy api-gateway:3000
-	}
-
 	handle /metrics {
 		forward_auth api-gateway:3000 {
-			uri /api/v1/auth/me
+			uri /api/v1/auth/verify-forward
+			copy_headers X-TrueFill-Operator X-TrueFill-Session-Id
 		}
 		reverse_proxy api-gateway:3000
 	}
 
+	# Priority 4: React 19 PWA static shell
 	handle {
 		reverse_proxy ui:8080
 	}

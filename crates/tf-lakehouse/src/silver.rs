@@ -93,7 +93,7 @@ pub fn silver_writer_properties(zstd_level: i32) -> AppResult<WriterProperties> 
         .set_column_encoding(ColumnPath::from("ltp_1e4"), Encoding::DELTA_BINARY_PACKED)
         .set_column_encoding(ColumnPath::from("bid_px_0"), Encoding::DELTA_BINARY_PACKED)
         .set_column_encoding(ColumnPath::from("ask_px_0"), Encoding::DELTA_BINARY_PACKED)
-        .set_created_by("truefill-c13-silver-v2".to_string())
+        .set_created_by("truefill-lakehouse-silver-v2".to_string())
         .build())
 }
 
@@ -175,7 +175,7 @@ pub struct SilverCompactionResult {
     pub row_count: u64,
     /// Compressed Parquet byte size.
     pub byte_size: u64,
-    /// C11 resumable compaction checkpoint emitted after atomic rename.
+    /// Job engine resumable compaction checkpoint emitted after atomic rename.
     pub checkpoint: CheckpointCursor,
 }
 

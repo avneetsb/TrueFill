@@ -1,5 +1,5 @@
 #![forbid(unsafe_code)]
-//! TrueFill C20 test-only loopback chaos verification harness (`D01..D20`),
+//! TrueFill test-only loopback chaos verification harness (`D01..D20`),
 //! DNS-verified `LoopbackOnlyEndpoint` guard, scriptable 3-broker loopback mock server,
 //! atomic scorecard/forensic bundle writer, and incident-to-drill WAL sanitizer (`ARCH-03`).
 
@@ -9,13 +9,13 @@ use wiremock as _;
 pub mod drills;
 /// Scriptable deterministic fault actions (`FaultAction`, `FaultScript`).
 pub mod fault_script;
-/// DNS-resolved `IpAddr::is_loopback()` endpoint guard (`FR-C20-01`).
+/// DNS-resolved `IpAddr::is_loopback()` endpoint guard.
 pub mod loopback_guard;
-/// Loopback-bound Axum 3-broker fault-injecting mock server (`FR-C20-02`).
+/// Loopback-bound Axum 3-broker fault-injecting mock server.
 pub mod mock_broker;
 /// Ephemeral isolated `tf-chaos-<run_id>` sandbox with automatic `Drop` cleanup.
 pub mod sandbox;
-/// C20 scorecard schema, CI exit codes `0..=5`, and forensic failure bundle writer.
+/// Chaos harness scorecard schema, CI exit codes `0..=5`, and forensic failure bundle writer.
 pub mod scorecard;
 /// Automated incident-to-drill WAL sanitizer (`tf-p2-f12-t11`).
 pub mod wal_sanitizer;

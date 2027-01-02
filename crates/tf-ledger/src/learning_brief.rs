@@ -1,9 +1,9 @@
-//! Weekly `JournalLearningBrief` generator & C04 prior bias contract (`tf-p4-f10-t5`,
+//! Weekly `JournalLearningBrief` generator & strategy discovery prior bias contract (`tf-p4-f10-t5`,
 //! `m0023` `rl_feedback_directives`).
 //!
 //! Aggregates verified passing `rl_ope_evaluations`, `trade_timing_counterfactuals`, and
-//! `journal_period_rollups` into a BLAKE3-hashed JSON brief biasing C04 discovery priors while
-//! guaranteeing C14 `global_n` strictly increases monotonically (`global_n_after >= global_n_before`).
+//! `journal_period_rollups` into a BLAKE3-hashed JSON brief biasing discovery priors while
+//! guaranteeing search registry `global_n` strictly increases monotonically (`global_n_after >= global_n_before`).
 
 use std::collections::BTreeMap;
 
@@ -16,22 +16,22 @@ use uuid::Uuid;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum FeedbackTargetComponent {
-    /// C04 Strategy Discovery evolutionary search priors.
-    C04Discovery,
-    /// C05 Strategy ML feature/calibration priors.
-    C05Ml,
-    /// C02 L5 simulator calibration adjustments.
-    C02SimCal,
+    /// Strategy Discovery evolutionary search priors.
+    StrategyDiscovery,
+    /// Strategy ML feature/calibration priors.
+    MlRuntime,
+    /// L5 simulator calibration adjustments.
+    OmsSimCal,
 }
 
 /// Errors raised when compiling or applying a weekly `JournalLearningBrief`.
 #[derive(Debug, Error, PartialEq, Eq)]
 pub enum LearningBriefError {
-    /// Rejected an unverified/failing OPE evaluation as input to C04 search priors.
+    /// Rejected an unverified/failing OPE evaluation as input to strategy discovery search priors.
     #[error("cannot compile JournalLearningBrief from non-passing OPE evaluation {0}")]
     UnverifiedOpeEvaluation(Uuid),
-    /// Rejected any candidate application that decreased or corrupted C14 `global_n`.
-    #[error("C14 global_n monotonicity violated: before={before} after={after}")]
+    /// Rejected any candidate application that decreased or corrupted search registry `global_n`.
+    #[error("Search registry global_n monotonicity violated: before={before} after={after}")]
     NonMonotonicGlobalN {
         /// Global trial counter before applying directive.
         before: i64,
@@ -56,7 +56,7 @@ pub struct VerifiedOpeSummary {
     pub regime_edge_bps: BTreeMap<String, i32>,
 }
 
-/// Aggregated timing-drag & motif summary from C08 counterfactuals & period rollups.
+/// Aggregated timing-drag & motif summary from decision ledger counterfactuals & period rollups.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WeeklyJournalEvidence {
     /// Trading week ending Friday IST date.
@@ -71,8 +71,8 @@ pub struct WeeklyJournalEvidence {
     pub mean_exit_timing_drag_bps: i32,
 }
 
-/// Prior weight bias applied cleanly to C04 evolutionary search (strictly bounded, zero shortcutting
-/// of C14 `global_n` registration or the 6-pillar anti-overfitting gauntlet).
+/// Prior weight bias applied cleanly to strategy discovery evolutionary search (strictly bounded, zero shortcutting
+/// of search registry `global_n` registration or the 6-pillar anti-overfitting gauntlet).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DiscoveryPriorBias {
     /// Motif / family key.
@@ -90,13 +90,13 @@ pub struct JournalLearningBrief {
     pub source_eval_id: Uuid,
     /// Trading week ending date.
     pub trading_week_end: NaiveDate,
-    /// Primary target component (`C04_DISCOVERY`).
+    /// Primary target component (`STRATEGY_DISCOVERY`).
     pub target_component: FeedbackTargetComponent,
-    /// C14 `global_n` snapshot prior to discovery run.
+    /// Search registry `global_n` snapshot prior to discovery run.
     pub global_n_before: i64,
-    /// C14 `global_n` snapshot after discovery run (`>= global_n_before`).
+    /// Search registry `global_n` snapshot after discovery run (`>= global_n_before`).
     pub global_n_after: i64,
-    /// Recommended bounded search priors for C04 mutation/selection.
+    /// Recommended bounded search priors for strategy discovery mutation/selection.
     pub discovery_priors: Vec<DiscoveryPriorBias>,
     /// Per-regime observed edge summary (bps).
     pub regime_edge_bps: BTreeMap<String, i32>,
@@ -108,7 +108,7 @@ pub struct JournalLearningBrief {
     pub brief_blake3_hex: String,
 }
 
-/// Compiles a verified weekly [`JournalLearningBrief`] from passing OPE & C08 journal evidence.
+/// Compiles a verified weekly [`JournalLearningBrief`] from passing OPE & journal evidence.
 ///
 /// # Errors
 /// Returns [`LearningBriefError::UnverifiedOpeEvaluation`] if `ope.passed_all_gates == false`.
@@ -116,7 +116,7 @@ pub fn compile_weekly_learning_brief(
     ope: &VerifiedOpeSummary,
     evidence: &WeeklyJournalEvidence,
     target_component: FeedbackTargetComponent,
-    c14_global_n_before: i64,
+    registry_global_n_before: i64,
 ) -> Result<JournalLearningBrief, LearningBriefError> {
     if !ope.passed_all_gates {
         return Err(LearningBriefError::UnverifiedOpeEvaluation(ope.eval_id));
@@ -161,8 +161,8 @@ pub fn compile_weekly_learning_brief(
         source_eval_id: ope.eval_id,
         trading_week_end: evidence.trading_week_end,
         target_component,
-        global_n_before: c14_global_n_before,
-        global_n_after: c14_global_n_before,
+        global_n_before: registry_global_n_before,
+        global_n_after: registry_global_n_before,
         discovery_priors: priors,
         regime_edge_bps: ope.regime_edge_bps.clone(),
         mean_entry_timing_drag_bps: evidence.mean_entry_timing_drag_bps,
@@ -171,23 +171,23 @@ pub fn compile_weekly_learning_brief(
     })
 }
 
-/// Applies C04 prior weights cleanly and advances C14 `global_n` monotonically by the exact
-/// number of generated candidates registered in C14 (`candidates_registered >= 0`).
+/// Applies strategy discovery prior weights cleanly and advances search registry `global_n` monotonically by the exact
+/// number of generated candidates registered in search registry (`candidates_registered >= 0`).
 ///
 /// # Errors
 /// Returns [`LearningBriefError::NonMonotonicGlobalN`] if `global_n_after < global_n_before`,
 /// or [`LearningBriefError::InvalidPriorWeight`] if any prior weight is out of `[-5000, 5000]`.
-pub fn apply_brief_to_c04_priors(
+pub fn apply_brief_to_discovery_priors(
     brief: &mut JournalLearningBrief,
     base_weights_bps: &mut BTreeMap<String, i32>,
-    candidates_registered_in_c14: i64,
+    candidates_registered_in_registry: i64,
 ) -> Result<(), LearningBriefError> {
-    if candidates_registered_in_c14 < 0 {
+    if candidates_registered_in_registry < 0 {
         return Err(LearningBriefError::NonMonotonicGlobalN {
             before: brief.global_n_before,
             after: brief
                 .global_n_before
-                .saturating_add(candidates_registered_in_c14),
+                .saturating_add(candidates_registered_in_registry),
         });
     }
     for p in &brief.discovery_priors {
@@ -201,7 +201,7 @@ pub fn apply_brief_to_c04_priors(
     }
     let next_n = brief
         .global_n_after
-        .saturating_add(candidates_registered_in_c14);
+        .saturating_add(candidates_registered_in_registry);
     if next_n < brief.global_n_before {
         return Err(LearningBriefError::NonMonotonicGlobalN {
             before: brief.global_n_before,
@@ -217,7 +217,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn compiles_verified_weekly_brief_biases_c04_priors_and_keeps_global_n_monotonic() {
+    fn compiles_verified_weekly_brief_biases_discovery_priors_and_keeps_global_n_monotonic() {
         let mut regime_edge = BTreeMap::new();
         regime_edge.insert("LOW_VOL_RANGE".to_owned(), 42);
         regime_edge.insert("HIGH_VOL_TREND_UP".to_owned(), 85);
@@ -246,7 +246,7 @@ mod tests {
             compile_weekly_learning_brief(
                 &failed_ope,
                 &evidence,
-                FeedbackTargetComponent::C04Discovery,
+                FeedbackTargetComponent::StrategyDiscovery,
                 1_250
             ),
             Err(LearningBriefError::UnverifiedOpeEvaluation(_))
@@ -260,25 +260,25 @@ mod tests {
         let mut brief = compile_weekly_learning_brief(
             &passed_ope,
             &evidence,
-            FeedbackTargetComponent::C04Discovery,
+            FeedbackTargetComponent::StrategyDiscovery,
             1_250,
         )
         .unwrap();
         assert_eq!(brief.brief_blake3_hex.len(), 64);
         assert_eq!(brief.discovery_priors.len(), 2);
 
-        let mut c04_priors = BTreeMap::new();
-        c04_priors.insert("ORB_NIFTY_BREAKOUT".to_owned(), 10_000);
-        c04_priors.insert("LATE_EXPIRY_CHOP_REVERSAL".to_owned(), 10_000);
+        let mut strategy_priors = BTreeMap::new();
+        strategy_priors.insert("ORB_NIFTY_BREAKOUT".to_owned(), 10_000);
+        strategy_priors.insert("LATE_EXPIRY_CHOP_REVERSAL".to_owned(), 10_000);
 
         // Negative global_n progression rejected!
-        assert!(apply_brief_to_c04_priors(&mut brief, &mut c04_priors, -1).is_err());
+        assert!(apply_brief_to_discovery_priors(&mut brief, &mut strategy_priors, -1).is_err());
 
-        // Valid C04 discovery batch registering 64 candidates increments global_n monotonically!
-        apply_brief_to_c04_priors(&mut brief, &mut c04_priors, 64).unwrap();
+        // Valid discovery batch registering 64 candidates increments global_n monotonically!
+        apply_brief_to_discovery_priors(&mut brief, &mut strategy_priors, 64).unwrap();
         assert_eq!(brief.global_n_before, 1_250);
         assert_eq!(brief.global_n_after, 1_314);
-        assert!(c04_priors["ORB_NIFTY_BREAKOUT"] > 10_000);
-        assert!(c04_priors["LATE_EXPIRY_CHOP_REVERSAL"] < 10_000);
+        assert!(strategy_priors["ORB_NIFTY_BREAKOUT"] > 10_000);
+        assert!(strategy_priors["LATE_EXPIRY_CHOP_REVERSAL"] < 10_000);
     }
 }

@@ -1,5 +1,5 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-//! `ARCH-15`: C27 Global Zero-Trust Perimeter & C25 OpenBao Vault Admin ACL static fitness gates
+//! `ARCH-15`: Global Zero-Trust Perimeter & OpenBao Vault Admin ACL static fitness gates
 //! (`tf-p5-f1-t10`, `tf-p5-f2-t02`).
 
 #[path = "common/mod.rs"]
@@ -7,7 +7,7 @@ mod common;
 
 use std::fs;
 
-/// Exact minimal public allowlist permitted without a C27 session or scoped API key.
+/// Exact minimal public allowlist permitted without a session or scoped API key.
 const PUBLIC_AUTH_ALLOWLIST: &[&str] = &[
     "/healthz",
     "/readyz",
@@ -92,7 +92,7 @@ fn audit_vault_admin_hcl(vault_admin: &str, live: &str, autofactory: &str) -> Ve
         }
     }
     // 3. live.hcl must remain read-only on secret/data/truefill/* (no create/delete/update on secrets)
-    if live.contains("path \"secret/data/truefill/c01/*\"") && live.contains("\"delete\"") {
+    if live.contains("path \"secret/data/truefill/broker/*\"") && live.contains("\"delete\"") {
         errors.push("live.hcl must not grant delete on broker secrets".to_string());
     }
     // 4. autofactory.hcl must strictly deny live secrets & transit signer (100% deny)
@@ -250,6 +250,27 @@ fn openbao_broker_hub_policy_enforces_write_only_and_isolation() {
 }
 
 #[test]
+fn envoy_egress_allows_c10_circular_watchers_with_default_deny() {
+    let root = common::workspace_root();
+    let envoy = fs::read_to_string(root.join("infra/egress/envoy.yaml")).unwrap();
+    for host in [
+        "nsearchives.nseindia.com",
+        "api.bseindia.com",
+        "www.sebi.gov.in",
+        "www.mcxindia.com",
+    ] {
+        assert!(
+            envoy.contains(&format!("\"{host}\"")) && envoy.contains(&format!("\"{host}:443\"")),
+            "infra/egress/envoy.yaml missing C10 circular watcher host {host}"
+        );
+    }
+    assert!(
+        envoy.contains("name: default_deny") && envoy.contains("status: 403"),
+        "infra/egress/envoy.yaml must retain default_deny 403 rule"
+    );
+}
+
+#[test]
 fn observability_storage_caps_enforce_1_28gb_prometheus_tempo_and_grafana_sso() {
     let root = common::workspace_root();
     let compose = fs::read_to_string(root.join("compose.yaml")).unwrap();
@@ -279,4 +300,290 @@ fn observability_storage_caps_enforce_1_28gb_prometheus_tempo_and_grafana_sso() 
         tempo.contains("block_retention: 168h"),
         "tempo.yaml missing compactor.compaction.block_retention: 168h"
     );
+    assert!(
+        compose.contains("GF_AUTH_DISABLE_LOGIN_FORM: \"true\""),
+        "compose.yaml Grafana must disable fallback local login form"
+    );
+    let grafana_pos = compose.find("\n  grafana:").expect("grafana block");
+    assert!(
+        compose[grafana_pos..].contains("cap_drop:"),
+        "compose.yaml Grafana must drop Linux capabilities"
+    );
+}
+
+#[test]
+fn arch_15_caddy_prod_headers_pwa_openbao_sealed_and_cli_hardening() {
+    let root = common::workspace_root();
+    let caddy_dev = fs::read_to_string(root.join("infra/ingress/Caddyfile")).unwrap();
+    let caddy_prod = fs::read_to_string(root.join("infra/ingress/Caddyfile.prod")).unwrap();
+
+    for (name, caddy) in [("Caddyfile", &caddy_dev), ("Caddyfile.prod", &caddy_prod)] {
+        assert!(
+            caddy.contains("request_header -X-TrueFill-Operator")
+                && caddy.contains("request_header -X-TrueFill-Session-Id"),
+            "{name} must strip untrusted spoofed X-TrueFill-* headers"
+        );
+        assert!(
+            caddy.contains("handle /api/v1/auth/verify-forward")
+                && caddy.contains("respond \"Forbidden\" 403"),
+            "{name} must block external access to /api/v1/auth/verify-forward with 403"
+        );
+        assert!(
+            caddy.contains("handle /internal/*"),
+            "{name} must block external access to /internal/* with 403"
+        );
+        assert!(
+            !caddy.contains("handle /api/v1/auth/passkey/*"),
+            "{name} must NOT expose wildcard /api/v1/auth/passkey/* publicly"
+        );
+        assert!(
+            caddy.contains("handle /api/v1/auth/passkey/login/*"),
+            "{name} must expose only /api/v1/auth/passkey/login/* publicly"
+        );
+        for hdr in [
+            "Content-Security-Policy",
+            "Permissions-Policy",
+            "Cross-Origin-Opener-Policy",
+            "Strict-Transport-Security",
+            "X-Frame-Options \"DENY\"",
+            "X-Content-Type-Options \"nosniff\"",
+        ] {
+            assert!(
+                caddy.contains(hdr),
+                "{name} missing required security header {hdr}"
+            );
+        }
+    }
+
+    // Caddyfile.prod must also gate every protected route with forward_auth (no /studio-api/ or /demo/)
+    for handle in [
+        "handle /ws/v1/*",
+        "handle /api/*",
+        "handle /ml/*",
+        "handle /openapi/ml.json",
+        "handle /openapi.json",
+        "handle /grafana*",
+        "handle /prometheus/*",
+        "handle /alerts/*",
+        "handle /metrics",
+    ] {
+        let pos = caddy_prod
+            .find(handle)
+            .unwrap_or_else(|| panic!("Caddyfile.prod missing {handle}"));
+        let tail = &caddy_prod[pos..];
+        let end = tail.find("\n\t}").unwrap_or(tail.len());
+        assert!(
+            tail[..end].contains("forward_auth"),
+            "Caddyfile.prod `{handle}` missing literal forward_auth"
+        );
+    }
+
+    // PWA service worker must never cache auth, WebSocket, kill-switch, or webhook responses
+    let sw = fs::read_to_string(root.join("ui/public/sw.js")).unwrap();
+    for prefix in [
+        "\"/api/\"",
+        "\"/ws/\"",
+        "\"/oob-kill/\"",
+        "\"/auth/\"",
+        "\"/webhooks/\"",
+    ] {
+        assert!(
+            sw.contains(prefix),
+            "ui/public/sw.js missing bypass prefix {prefix}"
+        );
+    }
+
+    // compose.prod.yaml OpenBao healthcheck must accept exit 0 (active) OR 2 (sealed)
+    let compose_prod = fs::read_to_string(root.join("compose.prod.yaml")).unwrap();
+    assert!(
+        compose_prod.contains("-eq 2"),
+        "compose.prod.yaml OpenBao healthcheck must accept sealed exit code 2"
+    );
+
+    // tf-cli auth must never define a --password CLI flag
+    let cli_auth = fs::read_to_string(root.join("bins/tf-cli/src/auth.rs")).unwrap();
+    let cli_enum_end = cli_auth
+        .find("/// Redacted session")
+        .unwrap_or(cli_auth.len());
+    assert!(
+        !cli_auth[..cli_enum_end].contains("password:"),
+        "bins/tf-cli/src/auth.rs AuthSubcommand must never accept password flags"
+    );
+
+    // /api/v1/ledger and /api/v1/rl must require ReadPortfolio (not ReadOverview)
+    let zero_trust =
+        fs::read_to_string(root.join("services/api-gateway/src/middleware/zero_trust.rs")).unwrap();
+    assert!(
+        zero_trust.contains("/api/v1/ledger") && zero_trust.contains("/api/v1/rl"),
+        "zero_trust.rs must explicitly scope /api/v1/ledger and /api/v1/rl to ReadPortfolio"
+    );
+}
+
+#[test]
+fn c25_vault_policy_parity_docker_hardening_cli_and_worker_schedules() {
+    let root = common::workspace_root();
+
+    // 1. VaultPolicyAuditor::default_truefill must embed canonical repo HCL via include_str!
+    let policy_audit =
+        fs::read_to_string(root.join("crates/app-secrets/src/policy_audit.rs")).unwrap();
+    for name in [
+        "autofactory.hcl",
+        "live.hcl",
+        "paper.hcl",
+        "watchdog.hcl",
+        "backup.hcl",
+        "broker-hub-writer.hcl",
+        "vault-admin.hcl",
+    ] {
+        assert!(
+            policy_audit.contains(&format!("infra/openbao/policies/{name}")),
+            "VaultPolicyAuditor::default_truefill must embed canonical {name}"
+        );
+    }
+
+    // 2. compose.yaml & compose.prod.yaml must drop ALL caps, mount policies, accept exit 2, and mount blobs_data on event-worker
+    let compose = fs::read_to_string(root.join("compose.yaml")).unwrap();
+    let compose_prod = fs::read_to_string(root.join("compose.prod.yaml")).unwrap();
+    for (label, text) in [
+        ("compose.yaml", &compose),
+        ("compose.prod.yaml", &compose_prod),
+    ] {
+        assert!(
+            text.contains("./infra/openbao/policies:/openbao/policies:ro"),
+            "{label} OpenBao must mount ./infra/openbao/policies:ro"
+        );
+        assert!(
+            text.contains("VAULT_SNAPSHOT_DIR:") && text.contains("VAULT_USB_MOUNT_DIR:"),
+            "{label} must pass VAULT_SNAPSHOT_DIR and VAULT_USB_MOUNT_DIR"
+        );
+        assert!(
+            text.contains("-eq 2"),
+            "{label} OpenBao healthcheck must accept sealed exit code 2"
+        );
+    }
+    let ew_pos = compose_prod
+        .find("\n  event-worker:")
+        .expect("event-worker in compose.prod.yaml");
+    let ew_tail = &compose_prod[ew_pos..];
+    let ew_end = ew_tail.find("\n  ml-service:").unwrap_or(ew_tail.len());
+    assert!(
+        ew_tail[..ew_end].contains("blobs_data:/data/blobs"),
+        "compose.prod.yaml event-worker must mount blobs_data:/data/blobs for read_only snapshot staging"
+    );
+
+    // 3. bins/tf-cli/src/vault.rs must never expose secret CLI flags
+    let cli_vault = fs::read_to_string(root.join("bins/tf-cli/src/vault.rs")).unwrap();
+    let enum_end = cli_vault
+        .find("/// Redacted JSON")
+        .unwrap_or(cli_vault.len());
+    for forbidden_flag in ["share:", "passphrase:", "root_token:"] {
+        assert!(
+            !cli_vault[..enum_end].contains(forbidden_flag),
+            "VaultSubcommand must never expose CLI flag field `{forbidden_flag}`"
+        );
+    }
+
+    // 4. event-worker main.rs must seed both nightly backup & pre-market hygiene cron jobs
+    let ew_main = fs::read_to_string(root.join("services/event-worker/src/main.rs")).unwrap();
+    assert!(
+        ew_main.contains("JOB_VAULT_USB_BACKUP") && ew_main.contains("JOB_VAULT_HYGIENE_AUDIT"),
+        "event-worker must schedule both sys.vault_usb_backup and sys.vault_hygiene_audit"
+    );
+}
+
+#[test]
+fn broker_hub_envoy_openbao_cli_and_ws_origin_invariants() {
+    let root = common::workspace_root();
+
+    // 1. Envoy egress allowlist includes all 3 brokers + dual-source IP echo + default_deny 403
+    let envoy = fs::read_to_string(root.join("infra/egress/envoy.yaml")).unwrap();
+    for host in [
+        "api.dhan.co",
+        "api.kite.trade",
+        "api-t1.fyers.in",
+        "api.ipify.org",
+        "ifconfig.me",
+        "default_deny",
+        "status: 403",
+    ] {
+        assert!(
+            envoy.contains(host),
+            "infra/egress/envoy.yaml missing required Broker Hub entry `{host}`"
+        );
+    }
+
+    // 2. paper.hcl explicitly denies secret/data/truefill/brokers/*
+    let paper_hcl = fs::read_to_string(root.join("infra/openbao/policies/paper.hcl")).unwrap();
+    assert!(
+        paper_hcl.contains("secret/data/truefill/brokers/*")
+            && paper_hcl.contains("capabilities = [\"deny\"]"),
+        "infra/openbao/policies/paper.hcl must explicitly deny secret/data/truefill/brokers/*"
+    );
+
+    // 3. tf-cli brokers must never accept secret/token/password CLI flags
+    let cli_brokers = fs::read_to_string(root.join("bins/tf-cli/src/brokers.rs")).unwrap();
+    let enum_end = cli_brokers
+        .find("/// Machine-readable CLI output")
+        .unwrap_or(cli_brokers.len());
+    let enum_src = &cli_brokers[..enum_end];
+    for forbidden in [
+        "password:",
+        "api_secret:",
+        "api_key:",
+        "totp_seed:",
+        "access_token:",
+    ] {
+        assert!(
+            !enum_src.contains(forbidden),
+            "bins/tf-cli/src/brokers.rs BrokersSubcommand must never accept `{forbidden}` CLI flag"
+        );
+    }
+}
+
+#[test]
+fn c26_observability_storage_caps_and_cli_hygiene() {
+    let root = common::workspace_root();
+    let compose = fs::read_to_string(root.join("compose.yaml")).unwrap();
+    let compose_prod = fs::read_to_string(root.join("compose.prod.yaml")).unwrap();
+    for (name, content) in [
+        ("compose.yaml", compose.as_str()),
+        ("compose.prod.yaml", compose_prod.as_str()),
+    ] {
+        assert!(
+            content.contains("log_archive_data:/data/log-archive"),
+            "{name} must mount log_archive_data:/data/log-archive"
+        );
+        assert!(
+            content.contains("tempo_data:/var/tempo:ro"),
+            "{name} must mount tempo_data:/var/tempo:ro"
+        );
+    }
+
+    let dockerfile = fs::read_to_string(root.join("infra/docker/Dockerfile.rust")).unwrap();
+    assert!(
+        dockerfile.contains("/data/log-archive"),
+        "infra/docker/Dockerfile.rust must create /data/log-archive owned by appuser"
+    );
+
+    let alerts =
+        fs::read_to_string(root.join("infra/observability/prometheus/alerts.yml")).unwrap();
+    for alert in [
+        "ObservabilityStorageNearCap",
+        "ObservabilityStorageCritical",
+        "LogLayerDroppedEvents",
+    ] {
+        assert!(
+            alerts.contains(alert),
+            "infra/observability/prometheus/alerts.yml missing required C26 alert {alert}"
+        );
+    }
+
+    let cli_monitor = fs::read_to_string(root.join("bins/tf-cli/src/monitor.rs")).unwrap();
+    let cli_enum_end = cli_monitor.find("/// Execute").unwrap_or(cli_monitor.len());
+    for forbidden_flag in ["--api-key", "--cookie", "--token", "--password"] {
+        assert!(
+            !cli_monitor[..cli_enum_end].contains(forbidden_flag),
+            "bins/tf-cli/src/monitor.rs must never accept secret CLI flag {forbidden_flag}"
+        );
+    }
 }

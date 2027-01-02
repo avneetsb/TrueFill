@@ -1,6 +1,6 @@
 # TrueFill Implementation Plan — Phase 1 (`tf-p1-f2`, `tf-p1-f3`): C11 Resumable Jobs & C12 Alerting (`m0010`)
 
-[Home](../../README.md) | [Plan Root](../README.md) | [Phase Index](README.md) | [Bead Ledger](../BEAD_DEPENDENCY_LEDGER.md) | [Architecture](../../ARCHITECTURE.md) | [Libraries Registry](../../pillars/libraries/README.md) | [Solo Runbook](../../pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md)
+[Home](../../README.md) | [Plan Root](../README.md) | [Phase Index](README.md) | [Bead Ledger](../BEAD_DEPENDENCY_LEDGER.md) | [Architecture](../../ARCHITECTURE.md) | [Libraries Registry](../../spec/pillars/libraries/README.md) | [Solo Runbook](../../spec/pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md)
 
 > **Split Module:** Focused recursive slice containing `tf-p1-f2, tf-p1-f3` extracted cleanly from the original phase document to keep every file concise and reviewable.
 
@@ -37,7 +37,7 @@ Create C11 `m0010` job tables (4 tables + `SKIP LOCKED` index), harden `crates/a
 Extends `rust-app-scaffold v1.2.3`'s `crates/app-jobs` in-place rather than introducing a duplicate scheduler crate. Eliminates three scaffold concurrency hazards (seam `S7`: unclaimed unknown-kind starvation, zombie-worker checkpoint overwrites, and stale recurring interval/cron locks) while wiring Indian market-calendar orchestration and cooperative Lane 3 GPU/E-core preemption.
 
 ##### Context
-Grounded in [`C11_resumable_job_workflow_engine.md`](../../components/C11_resumable_job_workflow_engine.md) and [`ASYNC_EVENTING_JOBS_AND_EXTERNAL_UPDATERS.md`](../../pillars/ASYNC_EVENTING_JOBS_AND_EXTERNAL_UPDATERS.md) §3.
+Grounded in [`C11_resumable_job_workflow_engine.md`](../../spec/components/C11_resumable_job_workflow_engine.md) and [`ASYNC_EVENTING_JOBS_AND_EXTERNAL_UPDATERS.md`](../../spec/pillars/ASYNC_EVENTING_JOBS_AND_EXTERNAL_UPDATERS.md) §3.
 
 ##### Priority
 `P0` (Drives Pre-Market DAG, all `18` updaters (`14` base + `4` circular watchers in `tf-p1-f14-t5`), C13 compaction, and Phase 3–4 research lanes).
@@ -80,13 +80,13 @@ Grounded in [`C11_resumable_job_workflow_engine.md`](../../components/C11_resuma
 - **Type:** `task`
 - **Estimated Effort:** `< 5 min`
 - **Research Completed:** `yes`
-- **Owning Component(s):** C11 (`crates/app-migrations/src/m0010_tf_c11_jobs_and_c12_alerts.rs`)
+- **Owning Component(s):** C11 (`crates/app-migrations/src/m0010_tf_workflow_jobs_and_alerts.rs`)
 
 ##### Objective
-Create the 4 C11 PostgreSQL 17 tables (`job_dag_runs`, `jobs`, `job_dag_edges`, `job_dlq`) and `SKIP LOCKED` claim index `idx_jobs_claim_lane_run_after` inside `m0010_tf_c11_jobs_and_c12_alerts.rs`.
+Create the 4 C11 PostgreSQL 17 tables (`job_dag_runs`, `jobs`, `job_dag_edges`, `job_dlq`) and `SKIP LOCKED` claim index `idx_jobs_claim_lane_run_after` inside `m0010_tf_workflow_jobs_and_alerts.rs`.
 
 ##### Description
-Register `m0010_tf_c11_jobs_and_c12_alerts` at `// FACTORY_ANCHOR:migration_mods` and `// FACTORY_ANCHOR:migration_list` in `crates/app-migrations/src/lib.rs`. Create `job_dag_runs`, `jobs` (including `lane SMALLINT`, `idempotency_key TEXT UNIQUE`, `lease_token BIGINT`, `lease_expires_at`, `pause_requested`, `cancel_requested`, `requires_nvme_headroom`, `checkpoint_json JSONB`, `progress_pct`, `catch_up_policy`, `market_trigger_spec`), `job_dag_edges` (`failure_policy CHECK IN ('HARD_BLOCK','DEGRADED_CONTINUE')`), and `job_dlq` (`poison_pill BOOLEAN`, `replayed_job_id`). Add partial indexes `idx_jobs_claim_lane_run_after` and `idx_jobs_stale_lease`. Coordinate file ownership with `tf-p1-f3-t1`, which appends the 5 C12 alert tables in the same migration module.
+Register `m0010_tf_workflow_jobs_and_alerts` at `// FACTORY_ANCHOR:migration_mods` and `// FACTORY_ANCHOR:migration_list` in `crates/app-migrations/src/lib.rs`. Create `job_dag_runs`, `jobs` (including `lane SMALLINT`, `idempotency_key TEXT UNIQUE`, `lease_token BIGINT`, `lease_expires_at`, `pause_requested`, `cancel_requested`, `requires_nvme_headroom`, `checkpoint_json JSONB`, `progress_pct`, `catch_up_policy`, `market_trigger_spec`), `job_dag_edges` (`failure_policy CHECK IN ('HARD_BLOCK','DEGRADED_CONTINUE')`), and `job_dlq` (`poison_pill BOOLEAN`, `replayed_job_id`). Add partial indexes `idx_jobs_claim_lane_run_after` and `idx_jobs_stale_lease`. Coordinate file ownership with `tf-p1-f3-t1`, which appends the 5 C12 alert tables in the same migration module.
 
 ##### Context
 Exact DDL specified in `C11_resumable_job_workflow_engine.md` L283–L365 and `DATABASE_AND_SCHEMA_DESIGN.md` §2.2.
@@ -216,7 +216,7 @@ Exact fenced-lease SQL contract defined in `ASYNC_EVENTING_JOBS_AND_EXTERNAL_UPD
 - `2026-12-27`: Task authored addressing scaffold seam `S7` fenced lease tokens.
 
 ##### Decisions
-- Set heartbeat interval to `30 s` (`<= 1/3` of `90 s` TTL, matching `c11.lease.heartbeat_interval_secs = 30`) so transient DB latency spikes survive before lease expiry.
+- Set heartbeat interval to `30 s` (`<= 1/3` of `90 s` TTL, matching `workflow.lease.heartbeat_interval_secs = 30`) so transient DB latency spikes survive before lease expiry.
 
 ---
 
@@ -282,7 +282,7 @@ Eliminates lost cancels during concurrent claim transitions and recovers stuck r
 Implement the versioned tagged enum `CheckpointCursor` covering all 8 long-running TrueFill job types with strict `serde` validation and round-trip unit tests.
 
 ##### Description
-Define `#[serde(tag = "job_type", rename_all = "snake_case")] pub enum CheckpointCursor` with variants matching `C11` §6.2 and `SUB-C10-C11-C12-C13` §4.4 verbatim: `Backfill`, `Compaction`, `BacktestOptSweep`, `C04Discovery`, `C05Training`, `C08PostExit`, `C17AutoFactory`, and `C21TaxReconcile`. Every variant carries `schema_version: u16` (`1`) and rejects unknown fields (`#[serde(deny_unknown_fields)]`). Provide monotonic progress checker `cursor.advances_past(&prev)` used by the poison-pill classifier in `reaper.rs`.
+Define `#[serde(tag = "job_type", rename_all = "snake_case")] pub enum CheckpointCursor` with variants matching `C11` §6.2 and `SUB-C10-C11-C12-C13` §4.4 verbatim: `Backfill`, `Compaction`, `BacktestOptSweep`, `StrategyDiscovery`, `MlTraining`, `LedgerPostExit`, `AutoFactory`, and `TaxReconcile`. Every variant carries `schema_version: u16` (`1`) and rejects unknown fields (`#[serde(deny_unknown_fields)]`). Provide monotonic progress checker `cursor.advances_past(&prev)` used by the poison-pill classifier in `reaper.rs`.
 
 ##### Context
 Shared typed checkpoint contract across C01, C02, C04, C05, C08, C13, C17, and C21.
@@ -340,7 +340,7 @@ Satisfies EG-P1-2 and isolates single-broker auth/CAPTCHA failures so healthy br
 `P0` (Required for automated daily pre-market readiness).
 
 ##### Dependencies
-- `tf-p1-f1-t2` (`C10Calendar` holiday and session lookup)
+- `tf-p1-f1-t2` (`RulesCalendar` holiday and session lookup)
 - `tf-p1-f2-t4` (Reaper and cancel semantics)
 - `tf-p1-f2-t5` (`CheckpointCursor` schemas)
 
@@ -382,7 +382,7 @@ Satisfies EG-P1-2 and isolates single-broker auth/CAPTCHA failures so healthy br
 Implement Lane 3 preemption supervisor firing soft-stop at `08:40 IST`, hard pause on `tf.jobs.control.3` at `08:45 IST`, `30 s` cooperative grace, `SIGTERM` at `+30 s`, and `SIGKILL` escalation at `+40 s`.
 
 ##### Description
-Execute preemption across four triggers: `08:40 IST` (`JOB_C17_PRE_OPEN_SOFT_STOP`), `08:45 IST` (`NSE_OPEN-30m`), `MEMORYPRESSURE_CRITICAL` on `tf.compute.telemetry`, and `tf:lakehouse:disk:free_pct < 15.0` (resume hysteresis `>= 17.0%`). Mark `jobs.pause_requested = TRUE`, broadcast `{"cmd":"PAUSE_LANE"}` on Core NATS `tf.jobs.control.3` (`< 10 ms`), wait `30 s` for worker checkpoint flush into `PAUSED`, then escalate `SIGTERM` (`+30 s`) -> `SIGKILL` (`+40 s`) revoking `lease_token` and emitting C12 `P2` (escalating to `P0` if Lane 3 RSS persists at `08:50 IST`). Update Prometheus gauge `tf_c11_lane3_active_during_market`.
+Execute preemption across four triggers: `08:40 IST` (`JOB_AUTOFACTORY_PRE_OPEN_SOFT_STOP`), `08:45 IST` (`NSE_OPEN-30m`), `MEMORYPRESSURE_CRITICAL` on `tf.compute.telemetry`, and `tf:lakehouse:disk:free_pct < 15.0` (resume hysteresis `>= 17.0%`). Mark `jobs.pause_requested = TRUE`, broadcast `{"cmd":"PAUSE_LANE"}` on Core NATS `tf.jobs.control.3` (`< 10 ms`), wait `30 s` for worker checkpoint flush into `PAUSED`, then escalate `SIGTERM` (`+30 s`) -> `SIGKILL` (`+40 s`) revoking `lease_token` and emitting C12 `P2` (escalating to `P0` if Lane 3 RSS persists at `08:50 IST`). Update Prometheus gauge `tf_workflow_lane3_active_during_market`.
 
 ##### Context
 Exact escalation contract from `ASYNC_EVENTING_JOBS_AND_EXTERNAL_UPDATERS.md` §3.3.2. Uses injectable clock and signal traits for fast deterministic unit tests.
@@ -439,7 +439,7 @@ Create C12 `m0010` alert tables (5 tables), implement the 8-class `SecretScrubbe
 Extends `rust-app-scaffold v1.2.3`'s `crates/app-notify` in-place so zero unredacted secrets can ever reach PostgreSQL or external channels (`ARCH-10`), `P0` alerts bypass job queues to land in `< 2 s` (`< 5 s` failover), and `/kill` from Telegram cellular data reaches `127.0.0.1:9199/oob-kill/trip` frictionlessly without TOTP.
 
 ##### Context
-Grounded in [`C12_notification_alerting_engine.md`](../../components/C12_notification_alerting_engine.md) and [`API_DESIGN_AND_CONTRACTS.md`](../../pillars/API_DESIGN_AND_CONTRACTS.md).
+Grounded in [`C12_notification_alerting_engine.md`](../../spec/components/C12_notification_alerting_engine.md) and [`API_DESIGN_AND_CONTRACTS.md`](../../spec/pillars/API_DESIGN_AND_CONTRACTS.md).
 
 ##### Priority
 `P0` (Required for live auth handoff alerts, DQ/disk alerts, and emergency `/kill`).
@@ -482,10 +482,10 @@ Grounded in [`C12_notification_alerting_engine.md`](../../components/C12_notific
 - **Type:** `task`
 - **Estimated Effort:** `< 5 min`
 - **Research Completed:** `yes`
-- **Owning Component(s):** C12 (`crates/app-migrations/src/m0010_tf_c11_jobs_and_c12_alerts.rs`)
+- **Owning Component(s):** C12 (`crates/app-migrations/src/m0010_tf_workflow_jobs_and_alerts.rs`)
 
 ##### Objective
-Append the 5 C12 PostgreSQL 17 tables (`notifications`, `notification_deliveries`, `notification_routes`, `notification_nonces`, `notification_digest_buffer`) and supporting partial indexes inside `m0010_tf_c11_jobs_and_c12_alerts.rs`.
+Append the 5 C12 PostgreSQL 17 tables (`notifications`, `notification_deliveries`, `notification_routes`, `notification_nonces`, `notification_digest_buffer`) and supporting partial indexes inside `m0010_tf_workflow_jobs_and_alerts.rs`.
 
 ##### Description
 Add `notifications` (`severity CHECK IN ('P0','P1','P2','P3')`, `dedup_key`, `acked_at`), `notification_deliveries` (`channel`, `attempt`, `status`, `latency_ms`), `notification_routes`, `notification_nonces` (`nonce_id PK`, `expires_at`, `consumed_at`), and `notification_digest_buffer` (`digest_slot`, `payload_json`). Create partial indexes `idx_notifications_active_p0` and `idx_notif_nonces_expiry`. Update `down()` to drop these 5 tables in FK-safe order before the 4 C11 tables.
@@ -520,7 +520,7 @@ Matches `C12_notification_alerting_engine.md` L318–L380 and `DATABASE_AND_SCHE
 - `2026-12-27`: Task authored with exact 5-table C12 schema.
 
 ##### Decisions
-- Kept zero raw secret columns across all 5 tables; channel credentials stay exclusively in OpenBao `secret/truefill/c12/channels/*`.
+- Kept zero raw secret columns across all 5 tables; channel credentials stay exclusively in OpenBao `secret/truefill/alert/channels/*`.
 
 ---
 
@@ -586,7 +586,7 @@ Exact patterns defined verbatim in `C12_notification_alerting_engine.md` L240–
 Implement the in-memory `< 2 s` `P0` direct-fire dispatcher executing the ordered failover cascade `Telegram -> PWA -> ntfy -> Email` with `120 s` unacked repeat escalation bypassing quiet hours.
 
 ##### Description
-On `Severity::P0`, bypass the PostgreSQL job queue and `notification_digest_buffer`: invoke the primary channel adapter (`Telegram`) directly with a `3_000 ms` primary HTTP timeout (`c12.channel.primary_timeout_ms = 3000`), immediately falling through `Telegram -> PwaPush -> Ntfy -> Email` (`5_000 ms` backup timeout `c12.channel.backup_timeout_ms = 5000`) until delivery returns `2xx` (`< 5 s` total failover ceiling). Record each attempt in `notification_deliveries` asynchronously while keeping `tf.alerts.ack` zero-conflation bypass active. Schedule repeat dispatch every `120 s` until `acked_at` is set, ignoring C10 quiet hours (`22:00–07:30 IST`). Buffer `P3` digests and coalesce `P1`/`P2` bursts via Valkey `tf:notify:coalesce:*`.
+On `Severity::P0`, bypass the PostgreSQL job queue and `notification_digest_buffer`: invoke the primary channel adapter (`Telegram`) directly with a `3_000 ms` primary HTTP timeout (`alert.channel.primary_timeout_ms = 3000`), immediately falling through `Telegram -> PwaPush -> Ntfy -> Email` (`5_000 ms` backup timeout `alert.channel.backup_timeout_ms = 5000`) until delivery returns `2xx` (`< 5 s` total failover ceiling). Record each attempt in `notification_deliveries` asynchronously while keeping `tf.alerts.ack` zero-conflation bypass active. Schedule repeat dispatch every `120 s` until `acked_at` is set, ignoring C10 quiet hours (`22:00–07:30 IST`). Buffer `P3` digests and coalesce `P1`/`P2` bursts via Valkey `tf:notify:coalesce:*`.
 
 ##### Context
 Satisfies EG-P1-5 (`< 2 s` direct-fire, `< 5 s` failover) and `ASYNC_EVENTING_JOBS_AND_EXTERNAL_UPDATERS.md` §5.3.
@@ -619,7 +619,7 @@ Satisfies EG-P1-5 (`< 2 s` direct-fire, `< 5 s` failover) and `ASYNC_EVENTING_JO
 - `2026-12-27`: Task authored with exact 4-channel P0 cascade order.
 
 ##### Decisions
-- Matched C12 `c12.channel.primary_timeout_ms = 3000` and `backup_timeout_ms = 5000` so failover completes within the `< 5 s` SLA on primary timeout or HTTP `5xx`.
+- Matched C12 `alert.channel.primary_timeout_ms = 3000` and `backup_timeout_ms = 5000` so failover completes within the `< 5 s` SLA on primary timeout or HTTP `5xx`.
 
 ---
 
@@ -686,7 +686,7 @@ Matches `FR-C12-08` and `API_DESIGN_AND_CONTRACTS.md` §2.2 internal namespace r
 Implement `POST /webhooks/v1/telegram` (plus alias `/api/v1/webhooks/telegram`) enforcing constant-time secret header verification, numeric `i64` `chat_id`/`from_id` allowlist, single-use `300 s` HMAC nonces for `/approve`/`/reject`, and zero-TOTP `/kill <scope> <mode>` forwarding to `/oob-kill/trip`.
 
 ##### Description
-Verify `X-Telegram-Bot-Api-Secret-Token` with `subtle::ConstantTimeEq` against OpenBao `secret/truefill/c12/channels/telegram`; silently return `200 OK` empty body + log `app-audit` + emit `C12_UNAUTHORIZED_TELEGRAM_CMD` (`P1`) on any mismatch or non-allowlisted `chat.id`/`from.id`. Implement commands `/status`, `/pnl`, `/positions`, `/regime`, `/approve <req_id> <totp>` (consumes `300 s` nonce in Valkey `tf:notify:nonce:{id}` + Postgres `notification_nonces` + RFC 6238 TOTP), `/reject <req_id> <reason>` (consumes `300 s` nonce), and `/kill <scope> <mode>` (zero TOTP, bypasses rate limiter, forwards straight to `http://127.0.0.1:9199/oob-kill/trip`).
+Verify `X-Telegram-Bot-Api-Secret-Token` with `subtle::ConstantTimeEq` against OpenBao `secret/truefill/alert/channels/telegram`; silently return `200 OK` empty body + log `app-audit` + emit `ALERT_UNAUTHORIZED_TELEGRAM_CMD` (`P1`) on any mismatch or non-allowlisted `chat.id`/`from.id`. Implement commands `/status`, `/pnl`, `/positions`, `/regime`, `/approve <req_id> <totp>` (consumes `300 s` nonce in Valkey `tf:notify:nonce:{id}` + Postgres `notification_nonces` + RFC 6238 TOTP), `/reject <req_id> <reason>` (consumes `300 s` nonce), and `/kill <scope> <mode>` (zero TOTP, bypasses rate limiter, forwards straight to `http://127.0.0.1:9199/oob-kill/trip`).
 
 ##### Context
 Matches `C12_notification_alerting_engine.md` L250–L264 and `FR-C12-07`.
@@ -779,4 +779,4 @@ Directly supplies Phase 1 exit gate evidence for EG-P1-4 (`0` secrets logged) an
 
 - **Phase Index:** [README.md](README.md) | **Master Ledger:** [BEAD_DEPENDENCY_LEDGER.md](../BEAD_DEPENDENCY_LEDGER.md)
 - **Sibling Slice(s):** [P1_f1_c10_rules](P1_f1_c10_rules.md)
-- **Engineering Deep-Dives:** [Libraries Registry](../../pillars/libraries/README.md) | [Scaffold Guide](../../pillars/SCAFFOLD_INTEGRATION_GUIDE.md) | [Solo Runbook](../../pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md)
+- **Engineering Deep-Dives:** [Libraries Registry](../../spec/pillars/libraries/README.md) | [Scaffold Guide](../../spec/pillars/SCAFFOLD_INTEGRATION_GUIDE.md) | [Solo Runbook](../../spec/pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md)

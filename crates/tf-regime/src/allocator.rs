@@ -1,6 +1,6 @@
-//! C06 correlation-capped (`<= 0.65`) & volatility-targeted (`12%`) portfolio allocator
-//! backed by `faer 0.21.6` (or C15 `ComputeBackend::matmul_cov_amx` adapter) with Ledoit-Wolf
-//! shrinkage (`delta_lw = 0.20`) and `PRE-C06-06` unapproved-to-Shadow enforcement (`tf-p4-f3-t5`).
+//! Regime engine correlation-capped (`<= 0.65`) & volatility-targeted (`12%`) portfolio allocator
+//! backed by `faer 0.21.6` (or Compute Engine `ComputeBackend::matmul_cov_amx` adapter) with Ledoit-Wolf
+//! shrinkage (`delta_lw = 0.20`) and unapproved-to-Shadow enforcement (`tf-p4-f3-t5`).
 
 use std::collections::BTreeMap;
 
@@ -22,7 +22,7 @@ pub const TARGET_ANN_VOL: f64 = 0.12;
 pub const TRADING_DAYS_PER_YEAR: f64 = 252.0;
 
 /// Pure deterministic covariance computation backend (implemented by [`FaerCovarianceBackend`]
-/// and bridgeable to C15 `ComputeBackend::matmul_cov_amx`).
+/// and bridgeable to Compute Engine `ComputeBackend::matmul_cov_amx`).
 pub trait CovarianceBackend {
     /// Compute exact symmetric `cols × cols` sample covariance from row-major `rows × cols` matrix `x`.
     fn matmul_cov(
@@ -84,13 +84,13 @@ pub struct StrategyAllocationInput {
     pub strategy_id: Uuid,
     /// Current regime NIG affinity LCB score.
     pub affinity_lcb: f64,
-    /// True ONLY when strategy holds an active C18 live certificate (`PRE-C06-06`).
-    pub c18_approved_live: bool,
+    /// True ONLY when strategy holds an active live certificate.
+    pub governance_approved_live: bool,
     /// Daily return history (length `T >= 2`, aligned across all strategies).
     pub daily_returns: Vec<f64>,
 }
 
-/// Allocation execution mode emitted per strategy (`PRE-C06-06`).
+/// Allocation execution mode emitted per strategy.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum AllocationMode {
@@ -105,7 +105,7 @@ pub enum AllocationMode {
 pub struct StrategyAllocationResult {
     /// Strategy UUID.
     pub strategy_id: Uuid,
-    /// Assigned mode (`Shadow` forced whenever `!c18_approved_live`).
+    /// Assigned mode (`Shadow` forced whenever `!governance_approved_live`).
     pub mode: AllocationMode,
     /// Final portfolio weight in `[0.0, 1.0]`.
     pub weight: f64,
@@ -130,7 +130,7 @@ pub struct PortfolioAllocation {
 
 /// Compute Ledoit-Wolf shrunk covariance, enforce correlation cluster cap (`Corr > 0.65 -> sum w <= 0.35`),
 /// scale by `k_vol = min(1.0, 0.12 / sigma_p)` (further capped by `tail_weight_cap <= 1.0`),
-/// and force every unapproved strategy to `AllocationMode::Shadow` (`PRE-C06-06`).
+/// and force every unapproved strategy to `AllocationMode::Shadow`.
 pub fn allocate_portfolio(
     backend: &dyn CovarianceBackend,
     strategies: &[StrategyAllocationInput],
@@ -205,11 +205,11 @@ pub fn allocate_portfolio(
     }
     let cluster_ids: Vec<usize> = (0..m).map(|i| find_root(&mut parent, i)).collect();
 
-    // 4. Raw weights strictly for C18-approved strategies with positive affinity (PRE-C06-06).
+    // 4. Raw weights strictly for approval gates-approved strategies with positive affinity.
     let mut weights = vec![0.0_f64; m];
     let mut sum_raw = 0.0_f64;
     for (i, s) in strategies.iter().enumerate() {
-        if s.c18_approved_live && s.affinity_lcb.is_finite() && s.affinity_lcb > 0.0 {
+        if s.governance_approved_live && s.affinity_lcb.is_finite() && s.affinity_lcb > 0.0 {
             let vol = cov[i * m + i].max(1e-12).sqrt();
             let raw = s.affinity_lcb / vol;
             weights[i] = raw;
@@ -274,7 +274,7 @@ pub fn allocate_portfolio(
         .iter()
         .enumerate()
         .map(|(i, s)| {
-            let mode = if s.c18_approved_live && weights[i] > 0.0 {
+            let mode = if s.governance_approved_live && weights[i] > 0.0 {
                 AllocationMode::Live
             } else {
                 AllocationMode::Shadow

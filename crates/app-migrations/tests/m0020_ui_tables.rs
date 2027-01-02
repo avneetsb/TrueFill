@@ -3,7 +3,7 @@
 //! `ui_push_subscriptions`, `ui_saved_views`), `ws_conflation_ms BETWEEN 50 AND 1000` check,
 //! OpenBao-encrypted push auth secret (`BYTEA`), cascade FKs, and reverse drop order in `down()`.
 
-const M0020_SRC: &str = include_str!("../src/m0020_tf_c20_chaos_ui_and_sql_roles.rs");
+const M0020_SRC: &str = include_str!("../src/m0020_tf_chaos_ui_and_sql_roles.rs");
 
 #[test]
 fn m0020_ui_cockpit_three_tables_and_constraints_verified() {

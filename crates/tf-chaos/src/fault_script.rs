@@ -1,4 +1,4 @@
-//! Scriptable Deterministic Fault Actions for C20 Loopback Chaos Drills (`tf-p2-f8-t2`).
+//! Scriptable Deterministic Fault Actions for Loopback Chaos Drills (`tf-p2-f8-t2`).
 
 use std::collections::VecDeque;
 

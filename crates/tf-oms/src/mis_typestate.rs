@@ -18,7 +18,7 @@ use crate::mpp_collar::enforce_mpp_dispatch_guard;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Draft;
 
-/// Typestate marker: passed C03/C16/C18/C19/MPP/CAS gates and eligible for broker wire encoding.
+/// Typestate marker: passed RMS/policy engine/approval gates/kill switch/MPP/CAS gates and eligible for broker wire encoding.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Approved;
 
@@ -115,7 +115,7 @@ impl IntradayMisOrder<Draft> {
         })
     }
 
-    /// Promote a validated [`Draft`] order to [`Approved`] after C03/C16/C18/C19/CAS gates pass.
+    /// Promote a validated [`Draft`] order to [`Approved`] after RMS/policy engine /kill switch/CAS gates pass.
     #[must_use]
     pub fn approve(self) -> IntradayMisOrder<Approved> {
         IntradayMisOrder {

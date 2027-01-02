@@ -1,6 +1,6 @@
 //! Little-Endian `TFWL` binary WAL wire codec with Castagnoli CRC32C, exact 30-byte fixed header,
 //! optional 32-byte `state_hash_checkpoint` footer, and torn-tail vs mid-file bit-rot recovery
-//! (`tf-p2-f4-t5`, C09 Sub-Spec §2.1–§2.4, `ARCH-01` pure zero-`std::fs`).
+//! (`tf-p2-f4-t5`, Kernel Sub-Spec §2.1–§2.4, `ARCH-01` pure zero-`std::fs`).
 
 use thiserror::Error;
 
@@ -15,7 +15,7 @@ pub const TFWL_VERSION_V1: u16 = 1;
 /// Hard maximum payload length (`16 MiB = 16_777_216`).
 pub const TFWL_MAX_FRAME_BYTES: usize = 16_777_216;
 
-/// `flags: u16` bitmask constants matching C09 Sub-Spec §2.2 verbatim.
+/// `flags: u16` bitmask constants matching Kernel Sub-Spec §2.2 verbatim.
 pub mod wal_flags {
     /// Low 8 bits: version (`1`).
     pub const VERSION_MASK: u16 = 0x00FF;
@@ -119,7 +119,7 @@ pub enum WalError {
     Codec(String),
 }
 
-/// Outcome of scanning a `TFWL` segment buffer during crash recovery (C09 Sub-Spec §2.4).
+/// Outcome of scanning a `TFWL` segment buffer during crash recovery (Kernel Sub-Spec §2.4).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum WalScanOutcome {
     /// All bytes parsed cleanly up to physical EOF.
@@ -130,7 +130,7 @@ pub enum WalScanOutcome {
         last_seq_id: u64,
     },
     /// Torn power-loss write strictly at physical EOF -> caller MUST `ftruncate(valid_offset)`
-    /// and force full C01 REST reconciliation before granting `Ready`.
+    /// and force full Broker Gateway REST reconciliation before granting `Ready`.
     TruncateTail {
         /// All valid committed frames before the torn EOF tail.
         frames: Vec<WalFrame>,
@@ -142,7 +142,7 @@ pub enum WalScanOutcome {
         last_seq_id: u64,
     },
     /// Mid-file disk bit-rot (another valid `b"TFWL"` magic exists after corrupt offset) or
-    /// sequence-number gap -> HALT IMMEDIATELY in `HaltedMismatch` + fire C12 `P0` alert!
+    /// sequence-number gap -> HALT IMMEDIATELY in `HaltedMismatch` + fire `P0` alert!
     HaltedMismatch {
         /// Byte offset where mid-file corruption or sequence gap occurred.
         corrupt_offset: usize,

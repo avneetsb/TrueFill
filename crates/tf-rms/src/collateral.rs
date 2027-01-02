@@ -8,7 +8,7 @@ use tf_core::Paise;
 
 /// Threshold above which a broker margin spike/drop is discarded as an API glitch (`5_000 bps = 50%`).
 pub const BROKER_GLITCH_DISCARD_BPS: u32 = 5_000;
-/// Threshold above which local-vs-broker margin drift triggers a C12 `P2` alert (`500 bps = 5%`).
+/// Threshold above which local-vs-broker margin drift triggers a `P2` alert (`500 bps = 5%`).
 pub const MARGIN_DRIFT_P2_BPS: u32 = 500;
 
 /// SEBI 50:50 cash-to-collateral evaluation result in exact paise.
@@ -76,7 +76,7 @@ pub struct DualTruthMarginSync {
     pub drift_bps: u32,
     /// True when broker figure differed by `> 50%` and was discarded as an API glitch.
     pub anomaly_discarded: bool,
-    /// True when non-glitch drift exceeded `5%` (`500 bps`) requiring a C12 `P2` alert.
+    /// True when non-glitch drift exceeded `5%` (`500 bps`) requiring a `P2` alert.
     pub emit_p2_drift_alert: bool,
 }
 

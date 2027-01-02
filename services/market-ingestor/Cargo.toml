@@ -22,6 +22,7 @@ arc-swap.workspace = true
 async-trait.workspace = true
 axum.workspace = true
 chrono.workspace = true
+futures.workspace = true
 metrics.workspace = true
 rtrb.workspace = true
 sea-orm.workspace = true

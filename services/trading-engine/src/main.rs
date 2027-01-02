@@ -30,7 +30,7 @@ const EX_CONFIG: u8 = 78;
 
 #[derive(Debug, FromQueryResult)]
 struct HostLockRow {
-    active_host_id: String,
+    host_fingerprint_hash: String,
     lock_epoch: i64,
 }
 
@@ -40,10 +40,11 @@ async fn verify_host_session_lock(db: &DbPool, host_id: &str) -> AppResult<()> {
     let stmt = Statement::from_sql_and_values(
         backend,
         r#"
-        SELECT active_host_id, lock_epoch
+        SELECT host_fingerprint_hash, lock_epoch
         FROM host_session_locks
-        WHERE lock_scope = 'LIVE_STACK'
-          AND lease_expires_at > NOW()
+        WHERE lock_id = 1
+          AND lock_state = 'ACTIVE'
+          AND expires_at > NOW()
         LIMIT 1
         "#,
         [],
@@ -52,11 +53,11 @@ async fn verify_host_session_lock(db: &DbPool, host_id: &str) -> AppResult<()> {
         .one(db.conn())
         .await
         .map_err(|e| AppError::Database(format!("host_session_locks query failed: {e}")))?
-        && row.active_host_id != host_id
+        && row.host_fingerprint_hash != host_id
     {
         return Err(AppError::Conflict(format!(
             "STANDBY_LOCKED: host_session_locks held by '{}' at epoch {}",
-            row.active_host_id, row.lock_epoch
+            row.host_fingerprint_hash, row.lock_epoch
         )));
     }
     Ok(())
@@ -101,6 +102,12 @@ async fn run() -> AppResult<()> {
         blake3_hex: "0".repeat(64),
         risk_arrays: BTreeMap::new(),
     };
+    let cert_cache = tf_trading_engine::load_verified_cert_cache_from_db(&db, BTreeMap::new())
+        .await
+        .unwrap_or_else(|err| {
+            tracing::warn!(error = %err, "cert cache load returned error; starting fail-closed empty");
+            CertCache::new(BTreeMap::new())
+        });
     let mut kernel = Kernel::new(
         KernelConfig {
             run_id: Uuid::now_v7(),
@@ -111,7 +118,7 @@ async fn run() -> AppResult<()> {
             primary_broker: BrokerId::Dhan,
         },
         PolicySet::default_constitution(),
-        CertCache::new(BTreeMap::new()),
+        cert_cache,
         shm.region(),
         rules,
         span,

@@ -1,4 +1,4 @@
-//! Formal dimensional unit-inference checker for [`StrategyIr`] (`tf-p3-f4-t3`, `SUB-C04 §2.2`).
+//! Formal dimensional unit-inference checker for [`StrategyIr`] (`tf-p3-f4-t3`).
 //!
 //! Guarantees `0` unit mismatches (`Price + Ratio`, `Price / Count`, `Scale(_, Price)`,
 //! `RSI < ATR`, `CrossAbove(EMA, OBI)`), `0` negative/excessive lags, and `0` oversized ASTs
@@ -78,7 +78,7 @@ pub enum TypeError {
     InvalidSpec(&'static str),
 }
 
-/// Infer and verify the exact [`DimType`] of a [`NumExpr`] (`SUB-C04 §2.2`).
+/// Infer and verify the exact [`DimType`] of a [`NumExpr`].
 pub fn infer_num_dim(expr: &NumExpr) -> Result<DimType, TypeError> {
     match expr {
         NumExpr::FeatureRef {
@@ -158,7 +158,7 @@ pub fn infer_num_dim(expr: &NumExpr) -> Result<DimType, TypeError> {
     }
 }
 
-/// Type-check a [`BoolExpr`] recursively (`SUB-C04 §2.2`).
+/// Type-check a [`BoolExpr`] recursively.
 pub fn typecheck_bool_expr(expr: &BoolExpr) -> Result<(), TypeError> {
     match expr {
         BoolExpr::And(children) => {
@@ -267,7 +267,7 @@ pub fn typecheck_strategy_ir_with_limit(
     Ok(())
 }
 
-/// Validate a [`StrategyIr`] with the default `max_nodes = 24` (`c04.ast.max_nodes`).
+/// Validate a [`StrategyIr`] with the default `max_nodes = 24` (`discovery.ast.max_nodes`).
 pub fn typecheck_strategy_ir(ir: &StrategyIr) -> Result<(), TypeError> {
     typecheck_strategy_ir_with_limit(ir, DEFAULT_MAX_AST_NODES)
 }

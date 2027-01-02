@@ -1,4 +1,4 @@
-//! `< 20 µs` 5-level C03 pre-trade hard risk gate (`tf-p2-f2-t5`) integrating SEBI 50:50,
+//! `< 20 µs` 5-level pre-trade hard risk gate (`tf-p2-f2-t5`) integrating SEBI 50:50,
 //! 4-snapshot peak margin `<= 85%`, MWPL ban, fat-finger collar, capital freshness, and
 //! 5-level caps (`Global -> BrokerAccount -> Strategy -> Underlying -> Order`).
 
@@ -12,7 +12,7 @@ use crate::guards::{CollarAssetClass, check_fat_finger_collar, check_mwpl_ban};
 use crate::peak_margin::MAX_PEAK_MARGIN_UTIL_BPS;
 use crate::span::calibration::{LiveBrokerAccountState, check_broker_capital_freshness};
 
-/// Baseline C03 RMS profile intersected with C16 user policy (`P_C03`).
+/// Baseline RMS profile intersected with user policy (`P_RMS`).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RmsBaselinePolicy {
     /// Global max total margin allowed (paise).
@@ -82,7 +82,7 @@ pub struct PreTradeRiskInput<'a> {
     pub collar_class: CollarAssetClass,
     /// Order notional value in exact paise.
     pub order_notional: Paise,
-    /// Active C10 surveillance flags for the symbol.
+    /// Active market rules surveillance flags for the symbol.
     pub surveillance_flags: &'a [SurveillanceFlag],
     /// Live broker capital snapshot.
     pub broker_account: &'a LiveBrokerAccountState,
@@ -100,11 +100,11 @@ pub struct PreTradeRiskInput<'a> {
     pub current_tail_loss: Paise,
     /// Current intraday escalation state.
     pub escalation_state: EscalationState,
-    /// Deterministic C09 evaluation timestamp (UTC ns).
+    /// Deterministic kernel evaluation timestamp (UTC ns).
     pub now_ns: i64,
 }
 
-/// Evaluate all 5 levels of the C03 hard pre-trade gate with zero heap allocations.
+/// Evaluate all 5 levels of the RMS hard pre-trade gate with zero heap allocations.
 pub fn evaluate_pre_trade_gate(
     policy: &RmsBaselinePolicy,
     input: &PreTradeRiskInput<'_>,

@@ -2,7 +2,7 @@
 
 This folder ships the complete, plain-English **TrueFill Operator Command Center** UI designs directly inside the repository across all **20 hierarchically ordered pages (`00`–`19`)** and **187 full-page scrollable screens** so every screen, permutation, edge case, empty/loading/error state, modal, hidden drawer, responsive Mobile (`390px`) / Tablet (`768px`) layout, Control Plane console (`01 · Login, Auth & Security`, `15 · Broker Hub`, `16 · Secret Vault`, `17 · Logs & Monitor`), and Local AI Engine (`14.10`) stays versioned alongside the specs and code (`ADR-UI-04`, `ADR-UI-05`, `ADR-UI-06`).
 
-> **Back to documentation:** [TrueFill Master Hub](../../README.md) · [UI Operator Command Center Spec](../../components/UI_operator_command_center.md)
+> **Back to documentation:** [TrueFill Master Hub](../../README.md) · [UI Operator Command Center Spec](../../spec/components/UI_operator_command_center.md)
 
 ---
 

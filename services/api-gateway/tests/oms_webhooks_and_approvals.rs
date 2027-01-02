@@ -1,13 +1,13 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-//! HTTP integration tests for C02 OMS HMAC-SHA256 webhook ingress (`±30 s` replay window,
-//! `600 s` `tf:c02:webhook:seen:*` dedup) and Semi-Auto Action Center approval APIs (`tf-p2-f1-t5`).
+//! HTTP integration tests for OMS HMAC-SHA256 webhook ingress (`±30 s` replay window,
+//! `600 s` `tf:oms:webhook:seen:*` dedup) and Semi-Auto Action Center approval APIs (`tf-p2-f1-t5`).
 
 use std::sync::atomic::Ordering;
 
 use api_gateway::build_phase2_test_gateway;
 use api_gateway::oms::{
-    ERR_C03_STALE_CAPITAL, ERR_C16_POLICY_LOCKED, ERR_C18_CERT_INVALID, ERR_C19_KILL_ACTIVE,
-    ERR_PAPER_LIVE_SECRET_FORBIDDEN, ERR_WEBHOOK_REPLAY,
+    ERR_GOVERNANCE_CERT_INVALID, ERR_KILL_ACTIVE, ERR_PAPER_LIVE_SECRET_FORBIDDEN,
+    ERR_POLICY_LOCKED, ERR_RMS_STALE_CAPITAL, ERR_WEBHOOK_REPLAY,
 };
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode};
@@ -111,7 +111,7 @@ async fn oms_webhook_hmac_replay_window_and_600s_dedup() {
     assert_eq!(ack["accepted"], true);
     assert_eq!(
         ack["dedup_key"],
-        "tf:c02:webhook:seen:tradingview:deliv-001"
+        "tf:oms:webhook:seen:tradingview:deliv-001"
     );
     let order_id = ack["order_id"].as_str().expect("order_id").to_string();
 
@@ -174,7 +174,7 @@ async fn action_center_decide_enforces_freshness_and_paper_secret_isolation() {
     let body = serde_json::json!({
         "strategy_id": 22,
         "mode": "PAPER",
-        "symbol": "NSE:RELIANCE:EQ:PERP:0:EQ",
+        "symbol": "NFO:NIFTY:FUT:20270128:0:FUT",
         "instrument_key": 7777,
         "side": "BUY",
         "qty": 50,
@@ -204,7 +204,7 @@ async fn action_center_decide_enforces_freshness_and_paper_secret_isolation() {
         .expect("order_id")
         .to_string();
 
-    // 1. Paper mode MUST reject any attempt referencing Live secret/truefill/c01/*.
+    // 1. Paper mode MUST reject any attempt referencing Live secret/truefill/broker/*.
     let paper_iso = gw
         .app
         .clone()
@@ -215,7 +215,7 @@ async fn action_center_decide_enforces_freshness_and_paper_secret_isolation() {
                 .header("x-api-key", &api_key)
                 .header("content-type", "application/json")
                 .body(Body::from(
-                    r#"{"approve":true,"secret_path_hint":"secret/truefill/c01/dhan"}"#,
+                    r#"{"approve":true,"secret_path_hint":"secret/truefill/broker/dhan"}"#,
                 ))
                 .expect("req"),
         )
@@ -227,7 +227,7 @@ async fn action_center_decide_enforces_freshness_and_paper_secret_isolation() {
         ERR_PAPER_LIVE_SECRET_FORBIDDEN
     );
 
-    // 2. C19 kill switch active -> Approve rejected with 409 ERR_C19_KILL_ACTIVE.
+    // 2. kill switch active -> Approve rejected with 409 ERR_KILL_ACTIVE.
     gw.oms
         .gates
         .kill_switch_tripped
@@ -247,13 +247,13 @@ async fn action_center_decide_enforces_freshness_and_paper_secret_isolation() {
         .await
         .expect("resp");
     assert_eq!(kill_resp.status(), StatusCode::CONFLICT);
-    assert_eq!(read_json(kill_resp).await["code"], ERR_C19_KILL_ACTIVE);
+    assert_eq!(read_json(kill_resp).await["code"], ERR_KILL_ACTIVE);
     gw.oms
         .gates
         .kill_switch_tripped
         .store(false, Ordering::SeqCst);
 
-    // 3. C03 stale broker capital (> 30 s) -> 409 ERR_C03_STALE_CAPITAL.
+    // 3. RMS stale broker capital (> 30 s) -> 409 ERR_RMS_STALE_CAPITAL.
     gw.oms
         .gates
         .broker_capital_age_secs
@@ -273,15 +273,15 @@ async fn action_center_decide_enforces_freshness_and_paper_secret_isolation() {
         .await
         .expect("resp");
     assert_eq!(stale_cap.status(), StatusCode::CONFLICT);
-    assert_eq!(read_json(stale_cap).await["code"], ERR_C03_STALE_CAPITAL);
+    assert_eq!(read_json(stale_cap).await["code"], ERR_RMS_STALE_CAPITAL);
     gw.oms
         .gates
         .broker_capital_age_secs
         .store(2, Ordering::SeqCst);
 
-    // 4. C16 policy lock -> 409 ERR_C16_POLICY_LOCKED; C18 invalid cert -> 409 ERR_C18_CERT_INVALID.
-    gw.oms.gates.c16_policy_locked.store(true, Ordering::SeqCst);
-    let c16_resp = gw
+    // 4. policy lock -> 409 ERR_POLICY_LOCKED; invalid cert -> 409 ERR_GOVERNANCE_CERT_INVALID.
+    gw.oms.gates.policy_locked.store(true, Ordering::SeqCst);
+    let policy_resp = gw
         .app
         .clone()
         .oneshot(
@@ -295,15 +295,15 @@ async fn action_center_decide_enforces_freshness_and_paper_secret_isolation() {
         )
         .await
         .expect("resp");
-    assert_eq!(c16_resp.status(), StatusCode::CONFLICT);
-    assert_eq!(read_json(c16_resp).await["code"], ERR_C16_POLICY_LOCKED);
+    assert_eq!(policy_resp.status(), StatusCode::CONFLICT);
+    assert_eq!(read_json(policy_resp).await["code"], ERR_POLICY_LOCKED);
+    gw.oms.gates.policy_locked.store(false, Ordering::SeqCst);
+
     gw.oms
         .gates
-        .c16_policy_locked
+        .governance_cert_valid
         .store(false, Ordering::SeqCst);
-
-    gw.oms.gates.c18_cert_valid.store(false, Ordering::SeqCst);
-    let c18_resp = gw
+    let governance_resp = gw
         .app
         .clone()
         .oneshot(
@@ -317,11 +317,17 @@ async fn action_center_decide_enforces_freshness_and_paper_secret_isolation() {
         )
         .await
         .expect("resp");
-    assert_eq!(c18_resp.status(), StatusCode::CONFLICT);
-    assert_eq!(read_json(c18_resp).await["code"], ERR_C18_CERT_INVALID);
-    gw.oms.gates.c18_cert_valid.store(true, Ordering::SeqCst);
+    assert_eq!(governance_resp.status(), StatusCode::CONFLICT);
+    assert_eq!(
+        read_json(governance_resp).await["code"],
+        ERR_GOVERNANCE_CERT_INVALID
+    );
+    gw.oms
+        .gates
+        .governance_cert_valid
+        .store(true, Ordering::SeqCst);
 
-    // 5. All C03/C16/C18/C19 gates fresh -> 200 OK APPROVED!
+    // 5. All RMS/policy engine /kill switch gates fresh -> 200 OK APPROVED!
     let ok_approve = gw
         .app
         .oneshot(

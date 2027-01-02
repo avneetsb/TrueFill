@@ -59,7 +59,10 @@ trap 'rm -rf "${WORK_DIR}"' EXIT
 
 if [[ "${ARCHIVE}" == *.enc ]]; then
   : "${BACKUP_PASSPHRASE:?Set BACKUP_PASSPHRASE to decrypt ${ARCHIVE}}"
-  openssl enc -d -aes-256-cbc -pbkdf2 -in "${ARCHIVE}" -out "${WORK_DIR}/backup.tar.gz" -pass env:BACKUP_PASSPHRASE
+  if ! openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -md sha256 -in "${ARCHIVE}" -out "${WORK_DIR}/backup.tar.gz" -pass env:BACKUP_PASSPHRASE 2>/dev/null; then
+    echo "[RESTORE WARN] Falling back to legacy PBKDF2 iteration count for older archive." >&2
+    openssl enc -d -aes-256-cbc -pbkdf2 -in "${ARCHIVE}" -out "${WORK_DIR}/backup.tar.gz" -pass env:BACKUP_PASSPHRASE
+  fi
   tar -xzf "${WORK_DIR}/backup.tar.gz" -C "${WORK_DIR}"
 else
   tar -xzf "${ARCHIVE}" -C "${WORK_DIR}"

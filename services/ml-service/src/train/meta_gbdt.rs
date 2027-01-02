@@ -1,6 +1,6 @@
 //! Pure-Rust `forust-ml 0.8.1` Meta-Label GBDT trainer (`ObjectiveType::{LogLoss, SquaredLoss}`,
 //! `save_booster`/`load_booster`, column-major `Matrix`, concurrency uniqueness weights, and
-//! `PRE-C05-01` dataset origin guard — `tf-p4-f1-t2`).
+//! dataset origin guard — `tf-p4-f1-t2`).
 
 use std::path::Path;
 
@@ -54,7 +54,7 @@ pub struct TrainedMetaGbdt {
     pub booster_json: String,
 }
 
-/// Train a deterministic `forust-ml 0.8.1` GBDT over a `C09_RECORD_L5` Triple-Barrier dataset
+/// Train a deterministic `forust-ml 0.8.1` GBDT over a `KERNEL_RECORD_L5` Triple-Barrier dataset
 /// weighted by concurrency uniqueness `w_i = 1 / mean_concurrency_i`.
 pub fn train_meta_gbdt(
     dataset: &TripleBarrierDataset,

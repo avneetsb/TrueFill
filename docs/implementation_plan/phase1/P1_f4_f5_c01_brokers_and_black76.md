@@ -1,6 +1,6 @@
 # TrueFill Implementation Plan — Phase 1 (`tf-p1-f4`, `tf-p1-f5`): C01 Schema, Black-76, Dhan & Zerodha (`m0008`)
 
-[Home](../../README.md) | [Plan Root](../README.md) | [Phase Index](README.md) | [Bead Ledger](../BEAD_DEPENDENCY_LEDGER.md) | [Architecture](../../ARCHITECTURE.md) | [Libraries Registry](../../pillars/libraries/README.md) | [Solo Runbook](../../pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md)
+[Home](../../README.md) | [Plan Root](../README.md) | [Phase Index](README.md) | [Bead Ledger](../BEAD_DEPENDENCY_LEDGER.md) | [Architecture](../../ARCHITECTURE.md) | [Libraries Registry](../../spec/pillars/libraries/README.md) | [Solo Runbook](../../spec/pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md)
 
 > **Split Module:** Focused recursive slice containing `tf-p1-f4, tf-p1-f5` extracted cleanly from the original phase document to keep every file concise and reviewable.
 
@@ -37,7 +37,7 @@ Create C01 `m0008` (5 tables), implement `tf-black76` pricing/5 Greeks/hybrid NR
 Establishes the pure-Rust options-math core (`tf-black76`, zero I/O per `ARCH-01`/`tf-core` rules) and secret-safe broker auth state machine shared by `Dhan=1` (F&O) and `Zerodha=2` (EQ) in Phase 1 and `Fyers=3` (MCX) in Phase 2 (`tf-p2-f7`).
 
 ##### Context
-Grounded in [`C01_broker_gateway_market_data.md`](../../components/C01_broker_gateway_market_data.md) and [`C01_broker_wire_protocols_and_black76_math.md`](../../components/subspecs/C01_broker_wire_protocols_and_black76_math.md) §2–§3.
+Grounded in [`C01_broker_gateway_market_data.md`](../../spec/components/C01_broker_gateway_market_data.md) and [`C01_broker_wire_protocols_and_black76_math.md`](../../spec/subspecs/C01_broker_wire_protocols_and_black76_math.md) §2–§3.
 
 ##### Priority
 `P0` (Critical path for L5 ingestion, `BACKFILL_SYNTH`, and C03/C04/C07 Greeks).
@@ -80,13 +80,13 @@ Grounded in [`C01_broker_gateway_market_data.md`](../../components/C01_broker_ga
 - **Type:** `task`
 - **Estimated Effort:** `< 5 min`
 - **Research Completed:** `yes`
-- **Owning Component(s):** C01 (`crates/app-migrations/src/m0008_tf_c01_brokers_and_instruments.rs`)
+- **Owning Component(s):** C01 (`crates/app-migrations/src/m0008_tf_brokers_and_instruments.rs`)
 
 ##### Objective
-Create reversible SeaORM 2.0 migration `m0008_tf_c01_brokers_and_instruments.rs` creating all 5 C01 tables (`broker_accounts`, `instrument_master`, `broker_token_map`, `reconciliation_diffs`, `broker_health_events`) with strict `CHECK` constraints.
+Create reversible SeaORM 2.0 migration `m0008_tf_brokers_and_instruments.rs` creating all 5 C01 tables (`broker_accounts`, `instrument_master`, `broker_token_map`, `reconciliation_diffs`, `broker_health_events`) with strict `CHECK` constraints.
 
 ##### Description
-Register `m0008_tf_c01_brokers_and_instruments` at `// FACTORY_ANCHOR:migration_mods` and `// FACTORY_ANCHOR:migration_list`. Enforce `broker_id IN (1,2,3,255)` (`1=Dhan` F&O, `2=Zerodha` EQ, `3=Fyers` MCX, `255=Sim`), `vault_secret_path LIKE 'secret/truefill/c01/brokers/%'` (zero plaintext credential columns), all 9 `diff_kind` values in `reconciliation_diffs`, `idx_inst_chain`, and `idx_recon_open`. Implement `down()` dropping tables in reverse FK order.
+Register `m0008_tf_brokers_and_instruments` at `// FACTORY_ANCHOR:migration_mods` and `// FACTORY_ANCHOR:migration_list`. Enforce `broker_id IN (1,2,3,255)` (`1=Dhan` F&O, `2=Zerodha` EQ, `3=Fyers` MCX, `255=Sim`), `vault_secret_path LIKE 'secret/truefill/broker/brokers/%'` (zero plaintext credential columns), all 9 `diff_kind` values in `reconciliation_diffs`, `idx_inst_chain`, and `idx_recon_open`. Implement `down()` dropping tables in reverse FK order.
 
 ##### Context
 Matches `C01_broker_gateway_market_data.md` L430–L460 and `DATABASE_AND_SCHEMA_DESIGN.md` §2.2 verbatim.
@@ -230,10 +230,10 @@ Powers `BACKFILL_SYNTH = 3` arbitrage-free option prices and C06 GEX regime sign
 - **Owning Component(s):** C01 (`crates/tf-brokers/src/auth/mod.rs`, `crates/tf-brokers/src/auth/totp.rs`)
 
 ##### Objective
-Implement OpenBao KV v2 broker credential loader (reusing `app_core::SecretString`, `ZeroizeOnDrop`), RFC 6238 TOTP generator (`totp-rs 6.0.0`) with `< 3 s` boundary sleep guard, `24 h` session persistence (`secret/truefill/c01/sessions/{id}`), and strict anti-CAPTCHA `ManualAuthRequired` transition.
+Implement OpenBao KV v2 broker credential loader (reusing `app_core::SecretString`, `ZeroizeOnDrop`), RFC 6238 TOTP generator (`totp-rs 6.0.0`) with `< 3 s` boundary sleep guard, `24 h` session persistence (`secret/truefill/broker/sessions/{id}`), and strict anti-CAPTCHA `ManualAuthRequired` transition.
 
 ##### Description
-Fetch credentials exclusively from OpenBao `secret/data/truefill/c01/brokers/{broker_account_id}` via `app-secrets`. In `totp.rs`, compute `rem = 30 - (utc_sec % 30)`; if `rem < TF_C01_TOTP_MIN_REMAINING_SEC` (default `3 s`), sleep `(rem + 1) s` before generating HMAC-SHA1 6-digit OTP via `totp-rs 6.0.0` wrapped in `app_core::SecretString`. Route all auth HTTP traffic through Envoy (`egress:3128`, `TF_EGRESS_PROXY_URL`, `app_pools::validate_external_url_with_proxy`). Upon detecting Cloudflare/Turnstile/reCAPTCHA HTML markers, HTTP `403`, or `2` failed attempts (`TF_C01_AUTH_MAX_AUTO_RETRIES`), perform `0` further retries, mark `ManualAuthRequired` (`OFFLINE`), and emit C12 `P0` alert containing the one-click UI OAuth URL (`POST /api/v1/brokers/{id}/manual-auth`).
+Fetch credentials exclusively from OpenBao `secret/data/truefill/broker/brokers/{broker_account_id}` via `app-secrets`. In `totp.rs`, compute `rem = 30 - (utc_sec % 30)`; if `rem < TF_BROKER_TOTP_MIN_REMAINING_SEC` (default `3 s`), sleep `(rem + 1) s` before generating HMAC-SHA1 6-digit OTP via `totp-rs 6.0.0` wrapped in `app_core::SecretString`. Route all auth HTTP traffic through Envoy (`egress:3128`, `TF_EGRESS_PROXY_URL`, `app_pools::validate_external_url_with_proxy`). Upon detecting Cloudflare/Turnstile/reCAPTCHA HTML markers, HTTP `403`, or `2` failed attempts (`TF_BROKER_AUTH_MAX_AUTO_RETRIES`), perform `0` further retries, mark `ManualAuthRequired` (`OFFLINE`), and emit C12 `P0` alert containing the one-click UI OAuth URL (`POST /api/v1/brokers/{id}/manual-auth`).
 
 ##### Context
 Exact state machine from `C01_broker_wire_protocols_and_black76_math.md` §2 and `ASYNC_EVENTING_JOBS_AND_EXTERNAL_UPDATERS.md` Updater #12.
@@ -342,7 +342,7 @@ Implement zero-allocation Dhan binary v2 and Zerodha Kite v3 decoders writing di
 Phase 1 connects real L5 feeds from `Dhan=1` (F&O, Little-Endian) and `Zerodha=2` (EQ, Big-Endian) plus the `LiveBrokerAccountState` funds/holdings trait contract (`15 s` poll, `<= 5 s` pre-order freshness, `> 30 s` fail-closed `BlockReason::StaleBrokerCapital`). The 3rd segment-locked broker (`Fyers=3`, MCX Commodities) and full `LiveBrokerAccountState` fetcher land in Phase 2 (`tf-p2-f7`). AngelOne & Upstox are pruned. Every hot-path decoder uses fixed-endian slice reads with `0` heap allocations (`dhat` proven `< 20 µs` p99).
 
 ##### Context
-Grounded in [`C01_broker_wire_protocols_and_black76_math.md`](../../components/subspecs/C01_broker_wire_protocols_and_black76_math.md) §1.1–§1.4 and [`C01_broker_gateway_market_data.md`](../../components/C01_broker_gateway_market_data.md).
+Grounded in [`C01_broker_wire_protocols_and_black76_math.md`](../../spec/subspecs/C01_broker_wire_protocols_and_black76_math.md) §1.1–§1.4 and [`C01_broker_gateway_market_data.md`](../../spec/components/C01_broker_gateway_market_data.md).
 
 ##### Priority
 `P0` (Required for EG-P1-1 live 5-session tick capture and EG-P1-3 `< 20 µs` decode SLA).
@@ -391,7 +391,7 @@ Grounded in [`C01_broker_wire_protocols_and_black76_math.md`](../../components/s
 Implement zero-allocation Little-Endian Dhan HQ v2 WebSocket decoder for `code = 8` Full Mode (`162 B`) and `code = 41/51` 20-Depth Mode (`332 B`, top-5 slice) writing straight into `&mut TickL5`.
 
 ##### Description
-Validate exact frame length before slicing (`162` for `code = 8`; `332` for `code = 41/51`; `50` invokes disconnect handler). Map `(exch_seg, security_id)` via `FxHashMap<(u8, u32), InstrumentKey>`. Reject non-finite or `ltp <= 0.0` frames to bad-tick quarantine (`tf_c01_decode_errors_total`). Scale `f32`/`f64` wire prices via `(val as f64 * 10_000.0).round() as i64`, skip levels `5..19` in O(1) for 20-depth packets, and stamp `broker_id = BrokerId::Dhan (1)` and `provenance = LIVE_REAL (1)`.
+Validate exact frame length before slicing (`162` for `code = 8`; `332` for `code = 41/51`; `50` invokes disconnect handler). Map `(exch_seg, security_id)` via `FxHashMap<(u8, u32), InstrumentKey>`. Reject non-finite or `ltp <= 0.0` frames to bad-tick quarantine (`tf_broker_decode_errors_total`). Scale `f32`/`f64` wire prices via `(val as f64 * 10_000.0).round() as i64`, skip levels `5..19` in O(1) for 20-depth packets, and stamp `broker_id = BrokerId::Dhan (1)` and `provenance = LIVE_REAL (1)`.
 
 ##### Context
 Exact byte-offset table defined in `C01_broker_wire_protocols_and_black76_math.md` §1.3.
@@ -537,10 +537,10 @@ Enforces canonical provenance ranking `LIVE_REAL (1) > HIST_REAL (2) > BACKFILL_
 - **Owning Component(s):** C01 (`crates/tf-brokers/src/recon.rs`)
 
 ##### Objective
-Implement the `15–30 s` (`TF_C01_RECON_INTERVAL_SEC`, default `20 s`) broker REST reconciler detecting all 9 `reconciliation_diffs` kinds with `5 s` in-flight grace and zero silent overwrites of local state.
+Implement the `15–30 s` (`TF_BROKER_RECON_INTERVAL_SEC`, default `20 s`) broker REST reconciler detecting all 9 `reconciliation_diffs` kinds with `5 s` in-flight grace and zero silent overwrites of local state.
 
 ##### Description
-Poll broker orders, trades, positions, holdings (including CNC holdings for short-delivery prevention), and live funds/margins (`LiveBrokerAccountState`: `15 s` poll, `<= 5 s` pre-order freshness, `> 30 s` fail-closed `BlockReason::StaleBrokerCapital`) through Envoy proxy using `app-resilience` read-only retry guards. Skip local orders younger than `TF_C01_RECON_INFLIGHT_GRACE_MS` (`5_000 ms`) to prevent false `GHOST_LOCAL_ORDER` flags. Classify diffs across all 9 canonical kinds: `MISSED_WS_FILL`, `MISSED_WS_REJECT_OR_CANCEL`, `GHOST_LOCAL_ORDER`, `EXTERNAL_MANUAL_ORDER` (missing valid 18-char `TF{L|P|B|O}` `broker_tag`), `BROKER_AUTO_SQOFF`, `POSITION_QTY_DRIFT`, `POSITION_AVG_PRICE_DRIFT`, `MARGIN_MISMATCH`, and `HOLDINGS_CORPORATE_DRIFT`. Persist to `reconciliation_diffs` and route `P0` alerts (`GHOST_LOCAL_ORDER`, `EXTERNAL_MANUAL_ORDER`, `POSITION_QTY_DRIFT`) to C12.
+Poll broker orders, trades, positions, holdings (including CNC holdings for short-delivery prevention), and live funds/margins (`LiveBrokerAccountState`: `15 s` poll, `<= 5 s` pre-order freshness, `> 30 s` fail-closed `BlockReason::StaleBrokerCapital`) through Envoy proxy using `app-resilience` read-only retry guards. Skip local orders younger than `TF_BROKER_RECON_INFLIGHT_GRACE_MS` (`5_000 ms`) to prevent false `GHOST_LOCAL_ORDER` flags. Classify diffs across all 9 canonical kinds: `MISSED_WS_FILL`, `MISSED_WS_REJECT_OR_CANCEL`, `GHOST_LOCAL_ORDER`, `EXTERNAL_MANUAL_ORDER` (missing valid 18-char `TF{L|P|B|O}` `broker_tag`), `BROKER_AUTO_SQOFF`, `POSITION_QTY_DRIFT`, `POSITION_AVG_PRICE_DRIFT`, `MARGIN_MISMATCH`, and `HOLDINGS_CORPORATE_DRIFT`. Persist to `reconciliation_diffs` and route `P0` alerts (`GHOST_LOCAL_ORDER`, `EXTERNAL_MANUAL_ORDER`, `POSITION_QTY_DRIFT`) to C12.
 
 ##### Context
 Exact 9-kind `CHECK` constraint from `C01_broker_gateway_market_data.md` L440–L444.
@@ -591,7 +591,7 @@ Exact 9-kind `CHECK` constraint from `C01_broker_gateway_market_data.md` L440–
 Implement the `tf-market-ingestor` production binary wiring `bootstrap_service_config`, `shutdown_signal`, OpenBao sessions, Dhan + Zerodha WebSocket loops, L5 aggregator, NATS Core `tf.ticks.l5.*` publishing, and `TF_TICKS_LIVE` mirror.
 
 ##### Description
-Reuse scaffold `app-config::bootstrap_service_config`, `app-http::shutdown_signal`, `app-telemetry`, and `app-pools` (`ARCH-05`). Enforce `host_session_locks` pre-flight fencing (`RACE-19`, `ARCH-13`) before opening any broker WebSocket, refusing boot into `STANDBY_LOCKED` on stale `lock_epoch`. Subscribe solely to C22 `ActiveUniverseSnapshot` (`tf.screener.universe_updated` / Valkey `tf:c22:universe:active`, `ARCH-13`) for dynamic symbol subscription sets (honoring `max_ws_symbols` and hard-pinned `OPEN_POS`/`LIVE_CERT`/`SHADOW_SLOT`). Load `Arc<RulesSnapshot>` and `broker_token_map` at boot. Spawn dedicated per-broker WS tasks (`tokio-tungstenite 0.30.0`) routing through Envoy (`egress:3128`, `app_pools::validate_external_url_with_proxy`), feeding the L5 aggregator over bounded `rtrb 0.3.1` `SpscRing128` rings (zero locks across `.await`). Publish 256-byte `TickL5` payloads to NATS Core `tf.ticks.l5.{ex}.{und}.{key}` (`< 1 ms`), mirror to `TF_TICKS_LIVE` JetStream, and publish broker health telemetry on NATS `tf.broker.health.{broker_account_id}` while updating Valkey metadata `tf:broker:session:{broker_account_id}` and `tf:broker:ratelimit:*`. Exit with `ExitCode::from(78)` on fatal config errors and drain all pending ring frames on `shutdown_signal`.
+Reuse scaffold `app-config::bootstrap_service_config`, `app-http::shutdown_signal`, `app-telemetry`, and `app-pools` (`ARCH-05`). Enforce `host_session_locks` pre-flight fencing (`RACE-19`, `ARCH-13`) before opening any broker WebSocket, refusing boot into `STANDBY_LOCKED` on stale `lock_epoch`. Subscribe solely to C22 `ActiveUniverseSnapshot` (`tf.screener.universe_updated` / Valkey `tf:screener:universe:active`, `ARCH-13`) for dynamic symbol subscription sets (honoring `max_ws_symbols` and hard-pinned `OPEN_POS`/`LIVE_CERT`/`SHADOW_SLOT`). Load `Arc<RulesSnapshot>` and `broker_token_map` at boot. Spawn dedicated per-broker WS tasks (`tokio-tungstenite 0.30.0`) routing through Envoy (`egress:3128`, `app_pools::validate_external_url_with_proxy`), feeding the L5 aggregator over bounded `rtrb 0.3.1` `SpscRing128` rings (zero locks across `.await`). Publish 256-byte `TickL5` payloads to NATS Core `tf.ticks.l5.{ex}.{und}.{key}` (`< 1 ms`), mirror to `TF_TICKS_LIVE` JetStream, and publish broker health telemetry on NATS `tf.broker.health.{broker_account_id}` while updating Valkey metadata `tf:broker:session:{broker_account_id}` and `tf:broker:ratelimit:*`. Exit with `ExitCode::from(78)` on fatal config errors and drain all pending ring frames on `shutdown_signal`.
 
 ##### Context
 Matches `NAMING_AND_TOPOLOGY_REGISTRY.md` (`tf-market-ingestor`, Prod Bin 2/9) and `ASYNC_EVENTING_JOBS_AND_EXTERNAL_UPDATERS.md` §2.2.
@@ -687,4 +687,4 @@ Matches `API_DESIGN_AND_CONTRACTS.md` §2.2 and `ASYNC_EVENTING_JOBS_AND_EXTERNA
 
 - **Phase Index:** [README.md](README.md) | **Master Ledger:** [BEAD_DEPENDENCY_LEDGER.md](../BEAD_DEPENDENCY_LEDGER.md)
 - **Sibling Slice(s):** [P1_f6_f7_c13_lakehouse_and_updaters](P1_f6_f7_c13_lakehouse_and_updaters.md) | [P1_f8_f9_api_gateway_and_ui1](P1_f8_f9_api_gateway_and_ui1.md)
-- **Engineering Deep-Dives:** [Libraries Registry](../../pillars/libraries/README.md) | [Scaffold Guide](../../pillars/SCAFFOLD_INTEGRATION_GUIDE.md) | [Solo Runbook](../../pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md)
+- **Engineering Deep-Dives:** [Libraries Registry](../../spec/pillars/libraries/README.md) | [Scaffold Guide](../../spec/pillars/SCAFFOLD_INTEGRATION_GUIDE.md) | [Solo Runbook](../../spec/pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md)

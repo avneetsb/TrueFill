@@ -1,8 +1,8 @@
 //! `15–30 s` broker REST reconciler detecting all 9 canonical `reconciliation_diffs` kinds
 //! with `5_000 ms` in-flight grace, `LiveBrokerAccountState` `> 30 s` fail-closed staleness
-//! guard (`BlockReason::StaleBrokerCapital`), and C12 `P0` routing (`tf-p1-f5-t4`).
+//! guard (`BlockReason::StaleBrokerCapital`), and Alerting `P0` routing (`tf-p1-f5-t4`).
 
-use app_notify::dispatcher::{C12Dispatcher, C12Severity, ScrubbedAlert};
+use app_notify::dispatcher::{AlertDispatcher, AlertSeverity, ScrubbedAlert};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::str::FromStr;
@@ -12,9 +12,9 @@ use tf_core::fixed_point::{Paise, Price};
 use tf_core::instrument::InstrumentKey;
 use uuid::Uuid;
 
-/// Default reconciler poll cadence (`TF_C01_RECON_INTERVAL_SEC = 20 s`, valid `15..=30 s`).
+/// Default reconciler poll cadence (`TF_BROKER_RECON_INTERVAL_SEC = 20 s`, valid `15..=30 s`).
 pub const DEFAULT_RECON_INTERVAL_SECS: u64 = 20;
-/// In-flight order grace window (`TF_C01_RECON_INFLIGHT_GRACE_MS = 5_000 ms`).
+/// In-flight order grace window (`TF_BROKER_RECON_INFLIGHT_GRACE_MS = 5_000 ms`).
 pub const DEFAULT_RECON_INFLIGHT_GRACE_NS: i64 = 5_000_000_000;
 /// Maximum permitted age of `LiveBrokerAccountState` (`30 s`) before failing closed.
 pub const MAX_BROKER_CAPITAL_AGE_NS: i64 = 30_000_000_000;
@@ -43,7 +43,7 @@ pub struct BrokerHolding {
     pub total_qty: i32,
 }
 
-/// Authoritative live account capital/margin state fetched from broker REST APIs (`C01` §6.2).
+/// Authoritative live account capital/margin state fetched from broker REST APIs.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LiveBrokerAccountState {
     /// Source broker (`Dhan=1`, `Zerodha=2`, `Fyers=3`).
@@ -71,7 +71,7 @@ pub enum CapitalFreshness {
     PreOrderFresh,
     /// Usable for read-only display (`5 s < age <= 30 s`), refresh before opening.
     NeedsPreOrderRefresh,
-    /// Age `> 30 s` — fail closed with `BlockReason::StaleBrokerCapital` & C12 `P0`.
+    /// Age `> 30 s` — fail closed with `BlockReason::StaleBrokerCapital` & Alerting `P0`.
     StaleBrokerCapital,
 }
 
@@ -131,19 +131,19 @@ impl ReconciliationDiffKind {
         }
     }
 
-    /// Default C12 severity assigned to this diff kind.
+    /// Default alerting severity assigned to this diff kind.
     #[must_use]
-    pub const fn default_severity(self) -> C12Severity {
+    pub const fn default_severity(self) -> AlertSeverity {
         match self {
             Self::GhostLocalOrder
             | Self::ExternalManualOrder
             | Self::PositionQtyDrift
-            | Self::BrokerAutoSqoff => C12Severity::P0,
+            | Self::BrokerAutoSqoff => AlertSeverity::P0,
             Self::MissedWsFill
             | Self::MissedWsRejectOrCancel
             | Self::MarginMismatch
-            | Self::HoldingsCorporateDrift => C12Severity::P1,
-            Self::PositionAvgPriceDrift => C12Severity::P2,
+            | Self::HoldingsCorporateDrift => AlertSeverity::P1,
+            Self::PositionAvgPriceDrift => AlertSeverity::P2,
         }
     }
 }
@@ -226,8 +226,8 @@ pub struct ReconciliationDiff {
     pub client_order_id: Option<String>,
     /// 18-char `broker_tag`, if known.
     pub broker_tag: Option<String>,
-    /// Assigned C12 severity (`P0`, `P1`, or `P2`).
-    pub severity: C12Severity,
+    /// Assigned alerting severity (`P0`, `P1`, or `P2`).
+    pub severity: AlertSeverity,
     /// Summary detail (strictly non-secret).
     pub detail: String,
 }
@@ -504,13 +504,17 @@ impl BrokerReconciler {
         diffs
     }
 
-    /// Emit C12 `P0` alerts for critical reconciliation diffs (never mutating local state).
-    pub async fn notify_p0_diffs(&self, dispatcher: &C12Dispatcher, diffs: &[ReconciliationDiff]) {
-        for diff in diffs.iter().filter(|d| d.severity == C12Severity::P0) {
+    /// Emit `P0` alerts for critical reconciliation diffs (never mutating local state).
+    pub async fn notify_p0_diffs(
+        &self,
+        dispatcher: &AlertDispatcher,
+        diffs: &[ReconciliationDiff],
+    ) {
+        for diff in diffs.iter().filter(|d| d.severity == AlertSeverity::P0) {
             let alert = ScrubbedAlert::from_raw(
-                "C01_POS_MISMATCH",
-                "C01",
-                C12Severity::P0,
+                "BROKER_POS_MISMATCH",
+                "BROKER",
+                AlertSeverity::P0,
                 Some(format!(
                     "recon:{}:{}",
                     diff.broker_account_id,

@@ -1,6 +1,6 @@
 #![forbid(unsafe_code)]
-//! TrueFill C02 pure deterministic OMS: 11-state forward-only FSM, bijective 18-char `broker_tag`
-//! codec, smart basket execution primitives, `RFC-C02-02` STP Cancel-Before-Net virtual netting,
+//! TrueFill pure deterministic OMS: 11-state forward-only FSM, bijective 18-char `broker_tag`
+//! codec, smart basket execution primitives, STP Cancel-Before-Net virtual netting,
 //! HMAC webhook verification schemas, and `>= 1.5M ticks/s` self-calibrating L5 simulator.
 
 /// Per-broker underlying lock & Top-20 ranked candidate idea cap (`tf-p2-f7-t3`).
@@ -31,7 +31,7 @@ pub mod sim_autocal;
 pub mod simulator;
 /// Realized slippage circuit breaker (`2.5x` median / 3 rejects) & scrubbed incident log (`tf-p2-f12-t7`).
 pub mod slippage_breaker;
-/// `RFC-C02-02` Cancel-Before-Net STP internal netting protocol (`tf-p2-f1-t4`).
+/// Cancel-Before-Net STP internal netting protocol (`tf-p2-f1-t4`).
 pub mod stp;
 /// Pure HMAC-SHA256 webhook verification & Action Center approval schemas (`tf-p2-f1-t5`).
 pub mod webhook_schema;

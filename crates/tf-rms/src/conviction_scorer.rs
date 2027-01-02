@@ -3,7 +3,7 @@
 //!
 //! Scores eligible non-excluded symbols per broker (`Dhan=1`, `Zerodha=2`, `Fyers=3`) strictly
 //! in integer basis points (`0..=10_000`) conditioned on:
-//! - Live C06 regime alignment (`0..=10_000 bps`, weight `30%`)
+//! - Live regime alignment (`0..=10_000 bps`, weight `30%`)
 //! - Volatility suitability (`0..=10_000 bps`, weight `20%`)
 //! - Market structure trend/range alignment (`0..=10_000 bps`, weight `20%`)
 //! - L5 orderbook liquidity depth score (`0..=10_000 bps`, weight `15%`)
@@ -15,7 +15,7 @@
 use serde::{Deserialize, Serialize};
 use tf_core::{BrokerId, InstrumentKey, Paise};
 
-/// Maximum ranked candidate queue depth per broker (`ADR-C16-05`, superseding legacy `= 1`).
+/// Maximum ranked candidate queue depth per broker (superseding legacy `= 1`).
 pub const TOP_20_MAX_CANDIDATES: usize = 20;
 
 /// Raw factor inputs (all integer bps `0..=10_000`) for one candidate symbol on a broker.
@@ -29,11 +29,11 @@ pub struct ConvictionCandidateInput {
     pub instrument_key: InstrumentKey,
     /// Underlying root ticker.
     pub underlying: String,
-    /// Live C06 regime label (e.g. `"TREND_LOW_VOL"`, `"RANGE_MEAN_REV"`).
+    /// Live regime label (e.g. `"TREND_LOW_VOL"`, `"RANGE_MEAN_REV"`).
     pub regime_id: String,
-    /// Whether the symbol passed C10 surveillance/exclusion checks (`false` -> filtered out).
+    /// Whether the symbol passed market rules surveillance/exclusion checks (`false` -> filtered out).
     pub eligible_non_excluded: bool,
-    /// C06 regime-to-strategy fit score (`0..=10_000 bps`).
+    /// regime-to-strategy fit score (`0..=10_000 bps`).
     pub regime_fit_bps: u16,
     /// Volatility regime compatibility score (`0..=10_000 bps`).
     pub volatility_fit_bps: u16,
@@ -62,7 +62,7 @@ pub struct RankedConvictionCandidate {
     pub instrument_key: InstrumentKey,
     /// Underlying ticker.
     pub underlying: String,
-    /// Live C06 regime label.
+    /// Live regime label.
     pub regime_id: String,
     /// Composite integer conviction score (`0..=10_000 bps`).
     pub conviction_bps: u16,

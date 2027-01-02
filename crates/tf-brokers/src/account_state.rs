@@ -1,15 +1,15 @@
 //! `LiveBrokerAccountState` live-capital, funds, collateral, and CNC holdings fetcher across
-//! `Dhan=1`, `Zerodha=2`, and `Fyers=3` (`tf-p2-f7-t2`, C01 §6.2):
+//! `Dhan=1`, `Zerodha=2`, and `Fyers=3` (`tf-p2-f7-t2`):
 //! - `15 s` background poll (`DEFAULT_CAPITAL_POLL_SECS = 15`)
 //! - `<= 5 s` pre-order freshness pass (`PRE_ORDER_CAPITAL_FRESHNESS_NS`)
 //! - `5 s < age <= 30 s` single-flight refresh before `Opening`/`ScaleIn`
-//! - `> 30 s` (or failed refresh) fail-closed `BlockReason::StaleBrokerCapital` + C12 `P1` alert
+//! - `> 30 s` (or failed refresh) fail-closed `BlockReason::StaleBrokerCapital` + `P1` alert
 //! - `RiskReducing` & `EmergencyFlatten` ALWAYS unblocked.
 
 use std::collections::HashMap;
 use std::sync::{Arc, RwLock};
 
-use app_notify::dispatcher::{C12Dispatcher, C12Severity, ScrubbedAlert};
+use app_notify::dispatcher::{AlertDispatcher, AlertSeverity, ScrubbedAlert};
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 use tf_core::broker::BrokerId;
@@ -22,7 +22,7 @@ pub use crate::recon::{
     MAX_BROKER_CAPITAL_AGE_NS, PRE_ORDER_CAPITAL_FRESHNESS_NS,
 };
 
-/// Default background poll cadence (`TF_C01_CAPITAL_POLL_SEC = 15`).
+/// Default background poll cadence (`TF_BROKER_CAPITAL_POLL_SEC = 15`).
 pub const DEFAULT_CAPITAL_POLL_SECS: u64 = 15;
 
 /// Fail-closed pre-order block reason when live broker capital is stale or unreachable.
@@ -53,7 +53,7 @@ pub struct BrokerCapitalFetcher {
     source: Arc<dyn BrokerFundsSource>,
     snapshots: RwLock<HashMap<BrokerId, LiveBrokerAccountState>>,
     refresh_locks: HashMap<BrokerId, Arc<Mutex<()>>>,
-    c12_dispatcher: Option<Arc<C12Dispatcher>>,
+    alert_dispatcher: Option<Arc<AlertDispatcher>>,
 }
 
 impl BrokerCapitalFetcher {
@@ -61,7 +61,7 @@ impl BrokerCapitalFetcher {
     #[must_use]
     pub fn new(
         source: Arc<dyn BrokerFundsSource>,
-        c12_dispatcher: Option<Arc<C12Dispatcher>>,
+        alert_dispatcher: Option<Arc<AlertDispatcher>>,
     ) -> Self {
         let mut refresh_locks = HashMap::new();
         for b in [
@@ -76,7 +76,7 @@ impl BrokerCapitalFetcher {
             source,
             snapshots: RwLock::new(HashMap::new()),
             refresh_locks,
-            c12_dispatcher,
+            alert_dispatcher,
         }
     }
 
@@ -124,12 +124,12 @@ impl BrokerCapitalFetcher {
     }
 
     async fn emit_stale_capital_alert(&self, broker_id: BrokerId, detail: &str) {
-        if let Some(ref dispatcher) = self.c12_dispatcher {
+        if let Some(ref dispatcher) = self.alert_dispatcher {
             let alert = ScrubbedAlert::from_raw(
                 "STALE_BROKER_CAPITAL",
-                "C01",
-                C12Severity::P1,
-                Some(format!("c01:stale_capital:{}", broker_id as u8)),
+                "BROKER",
+                AlertSeverity::P1,
+                Some(format!("broker:stale_capital:{}", broker_id as u8)),
                 false,
                 &format!("Stale Broker Capital ({broker_id:?})"),
                 detail,
@@ -142,8 +142,8 @@ impl BrokerCapitalFetcher {
     /// - `RiskReducing` & `EmergencyFlatten`: ALWAYS unblocked (`Ok`).
     /// - `age <= 5 s`: pass immediately (`0` network calls).
     /// - `5 s < age <= 30 s`: single-flight refresh; allow if refreshed snapshot is `<= 5 s` old,
-    ///   else fail closed (`StaleBrokerCapital`) + C12 `P1` alert.
-    /// - `age > 30 s` or missing: fail closed immediately (`StaleBrokerCapital`) + C12 `P1` alert.
+    ///   else fail closed (`StaleBrokerCapital`) + `P1` alert.
+    /// - `age > 30 s` or missing: fail closed immediately (`StaleBrokerCapital`) + `P1` alert.
     pub async fn verify_for_order(
         &self,
         broker_id: BrokerId,
@@ -297,7 +297,7 @@ mod tests {
             next_fetched_at_ns: AtomicI64::new(now_ns),
         });
         let store = Arc::new(InMemoryNotificationStore::default());
-        let dispatcher = Arc::new(C12Dispatcher::new(
+        let dispatcher = Arc::new(AlertDispatcher::new(
             store.clone(),
             vec![Arc::new(LoopbackEmailAdapter::new("owner@truefill.local"))],
             DispatcherConfig::default(),
@@ -330,7 +330,7 @@ mod tests {
             "concurrent 12 s callers must coalesce into 1 single-flight refresh"
         );
 
-        // 3. 31 s old snapshot -> fail-closed BlockReason::StaleBrokerCapital + C12 P1 alert!
+        // 3. 31 s old snapshot -> fail-closed BlockReason::StaleBrokerCapital + P1 alert!
         fetcher.upsert_snapshot(make_snap(BrokerId::Fyers, now_ns - 31_000_000_000));
         let blocked_31s = fetcher
             .verify_for_order(BrokerId::Fyers, OrderIntent::Opening, now_ns)
@@ -346,8 +346,8 @@ mod tests {
         assert!(
             alerts
                 .iter()
-                .any(|a| a.event_code == "STALE_BROKER_CAPITAL" && a.severity == C12Severity::P1),
-            "expected C12 P1 STALE_BROKER_CAPITAL alert"
+                .any(|a| a.event_code == "STALE_BROKER_CAPITAL" && a.severity == AlertSeverity::P1),
+            "expected Alerting P1 STALE_BROKER_CAPITAL alert"
         );
 
         // 4. RiskReducing & EmergencyFlatten remain unblocked even on 31 s stale capital!

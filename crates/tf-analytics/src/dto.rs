@@ -1,4 +1,4 @@
-//! Strictly integer-exact DTOs shared across C23 coverage scanning, gap classification,
+//! Strictly integer-exact DTOs shared across data readiness coverage scanning, gap classification,
 //! option-chain health, feed-quality monitoring, readiness gating, CLI, and REST (`tf-p1-f12-t2`).
 
 use chrono::{DateTime, NaiveDate, Utc};
@@ -82,13 +82,13 @@ pub struct CoverageDailyRow {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum GapClass {
-    /// Official C10 exchange holiday (exempt from alerts & backfill).
+    /// Official market rules exchange holiday (exempt from alerts & backfill).
     ExchangeHoliday,
     /// Outside exchange continuous session hours (exempt from alerts & backfill).
     SessionClosed,
-    /// Brief live-session broker drop (`<= 5 min`, recoverable via C11 backfill).
+    /// Brief live-session broker drop (`<= 5 min`, recoverable via job engine backfill).
     ShortBrokerDrop,
-    /// Sustained live-session outage (`> 5 min`, recoverable via C11 backfill).
+    /// Sustained live-session outage (`> 5 min`, recoverable via job engine backfill).
     SustainedOutage,
     /// Socket connected but zero ticks emitted during continuous trading (recoverable + alert).
     SilentFeedStall,
@@ -115,7 +115,7 @@ pub struct GapRecord {
     pub gap_class: GapClass,
     /// `true` for holidays or outside-session windows (never fires alerts or backfill jobs).
     pub holiday_exempt: bool,
-    /// Deterministic BLAKE3 idempotency key for C11 backfill deduplication (hex).
+    /// Deterministic BLAKE3 idempotency key for job engine backfill deduplication (hex).
     pub backfill_idempotency_key: String,
     /// Current lifecycle status (`OPEN`, `EXEMPT`, `BACKFILL_QUEUED`, `RESOLVED`).
     pub status: String,
@@ -167,7 +167,22 @@ pub struct FeedQualityRow {
     pub outlier_clamp_count: u32,
 }
 
-/// Four downstream pipeline stages gated fail-closed by C23 (`m0022` `pipeline_readiness_gates`).
+/// Machine-readable check result inside a 4-stage readiness evaluation.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GateCheckResult {
+    /// Stable machine key (e.g. `silver_coverage_bps`, `float16_saturation_clips`).
+    pub check_key: String,
+    /// `true` iff this check passed.
+    pub passed: bool,
+    /// Human-readable required threshold (e.g. `>= 95.0%`).
+    pub required_display: String,
+    /// Human-readable observed value (e.g. `99.6%`).
+    pub actual_display: String,
+    /// `true` for hard fail-closed checks; `false` for soft warnings.
+    pub blocking: bool,
+}
+
+/// Four downstream pipeline stages gated fail-closed by (`m0022` `pipeline_readiness_gates`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum PipelineStage {
@@ -190,19 +205,30 @@ impl PipelineStage {
         Self::LiveTrading,
     ];
 
-    /// Valkey cache key (`tf:c23:readiness:{stage}`).
+    /// Valkey cache key (`tf:readiness:{stage}`).
     #[must_use]
     pub const fn valkey_key(self) -> &'static str {
         match self {
-            Self::Backtesting => "tf:c23:readiness:backtesting",
-            Self::ModelTraining => "tf:c23:readiness:model_training",
-            Self::PaperTrading => "tf:c23:readiness:paper_trading",
-            Self::LiveTrading => "tf:c23:readiness:live_trading",
+            Self::Backtesting => "tf:readiness:backtesting",
+            Self::ModelTraining => "tf:readiness:model_training",
+            Self::PaperTrading => "tf:readiness:paper_trading",
+            Self::LiveTrading => "tf:readiness:live_trading",
+        }
+    }
+
+    /// Canonical SQL enum value matching `m0022` `pipeline_readiness_gates.stage`.
+    #[must_use]
+    pub const fn as_sql(self) -> &'static str {
+        match self {
+            Self::Backtesting => "BACKTESTING",
+            Self::ModelTraining => "MODEL_TRAINING",
+            Self::PaperTrading => "PAPER_TRADING",
+            Self::LiveTrading => "LIVE_TRADING",
         }
     }
 }
 
-/// Fail-closed verdict returned by the 4-stage C23 readiness evaluator.
+/// Fail-closed verdict returned by the 4-stage readiness evaluator.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum ReadinessVerdict {
@@ -214,6 +240,18 @@ pub enum ReadinessVerdict {
     FailClosed,
 }
 
+impl ReadinessVerdict {
+    /// Canonical SQL enum value matching `m0022` `pipeline_readiness_gates.status`.
+    #[must_use]
+    pub const fn as_sql(self) -> &'static str {
+        match self {
+            Self::Pass => "PASS",
+            Self::Warn => "WARN",
+            Self::FailClosed => "BLOCKED",
+        }
+    }
+}
+
 /// Immutable evaluation record persisted to `pipeline_readiness_gates` & cached in Valkey.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ReadinessSnapshot {
@@ -223,6 +261,12 @@ pub struct ReadinessSnapshot {
     pub stage: PipelineStage,
     /// Fail-closed verdict.
     pub verdict: ReadinessVerdict,
+    /// Representative integer coverage bps (`0..=10_000`) for display & progress bars.
+    #[serde(default)]
+    pub coverage_bps: u16,
+    /// Machine-readable per-check results.
+    #[serde(default)]
+    pub checks: Vec<GateCheckResult>,
     /// Machine-readable blocking reasons (empty when `Pass`).
     pub blocking_reasons: Vec<String>,
     /// Evaluation timestamp.
@@ -242,11 +286,12 @@ mod tests {
         assert_eq!(CoverageBps::new(9_850).expect("valid").0, 9_850);
         assert!(CoverageBps::new(10_001).is_err());
         assert_eq!(CoverageBps::from_ratio(375, 375).0, 10_000);
-        assert_eq!(CoverageBps::from_ratio(400, 375).0, 10_000); // clamped
+        assert_eq!(CoverageBps::from_ratio(400, 375).0, 10_000);
         assert_eq!(CoverageBps::from_ratio(368, 375).0, 9_813);
         assert_eq!(
             PipelineStage::LiveTrading.valkey_key(),
-            "tf:c23:readiness:live_trading"
+            "tf:readiness:live_trading"
         );
+        assert_eq!(ReadinessVerdict::FailClosed.as_sql(), "BLOCKED");
     }
 }

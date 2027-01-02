@@ -137,7 +137,7 @@ impl DhanBinaryDecoder {
             });
         }
 
-        metrics::counter!("tf_c01_decode_errors_total", "broker" => "dhan").increment(1);
+        metrics::counter!("tf_broker_decode_errors_total", "broker" => "dhan").increment(1);
         Err(BrokerWireError::InvalidFrameLength {
             expected: DHAN_FULL_PACKET_BYTES,
             actual: frame.len(),

@@ -1,6 +1,6 @@
 //! Versioned tagged [`CheckpointCursor`] schemas for all 8 long-running TrueFill job types
 //! with strict `#[serde(deny_unknown_fields)]`, bounded JSON size (`<= 65_536` bytes), and
-//! monotonic progress checks used by the C11 poison-pill reaper.
+//! monotonic progress checks used by the job engine poison-pill reaper.
 
 use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
@@ -53,7 +53,7 @@ pub enum MedallionTier {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "job_type", rename_all = "snake_case", deny_unknown_fields)]
 pub enum CheckpointCursor {
-    /// 1. C01/C13 Historical L5 & Option-Chain Backfill.
+    /// 1. Broker gateway/Data Pipeline Historical L5 & Option-Chain Backfill.
     Backfill {
         /// Schema version (`1`).
         schema_version: u16,
@@ -68,7 +68,7 @@ pub enum CheckpointCursor {
         /// Cumulative rows persisted.
         rows_written: u64,
     },
-    /// 2. C13 Medallion Bronze -> Silver -> Gold Parquet Compaction.
+    /// 2. Medallion Bronze -> Silver -> Gold Parquet Compaction.
     Compaction {
         /// Schema version (`1`).
         schema_version: u16,
@@ -83,7 +83,7 @@ pub enum CheckpointCursor {
         /// Cumulative output bytes written.
         bytes_written: u64,
     },
-    /// 3. C02 Walk-Forward & Parameter Optimization Sweep.
+    /// 3. OMS Walk-Forward & Parameter Optimization Sweep.
     BacktestOptSweep {
         /// Schema version (`1`).
         schema_version: u16,
@@ -98,8 +98,8 @@ pub enum CheckpointCursor {
         /// Best Sharpe ratio scaled by `10_000`.
         best_sharpe_1e4: i64,
     },
-    /// 4. C04 Automated Strategy Discovery Evolutionary Search.
-    C04Discovery {
+    /// 4. Automated Strategy Discovery Evolutionary Search.
+    StrategyDiscovery {
         /// Schema version (`1`).
         schema_version: u16,
         /// Discovery campaign identifier.
@@ -115,8 +115,8 @@ pub enum CheckpointCursor {
         /// Monotonic global trial counter snapshot for DSR adjustment.
         global_trial_n_snapshot: u64,
     },
-    /// 5. C05 ML / Meta-Labeling / Offline RL Model Training.
-    C05Training {
+    /// 5. ML / Meta-Labeling / Offline RL Model Training.
+    MlTraining {
         /// Schema version (`1`).
         schema_version: u16,
         /// Model family identifier (e.g. `gbdt_meta`, `rl_exit`).
@@ -132,8 +132,8 @@ pub enum CheckpointCursor {
         /// Atomic staging path for intermediate weights.
         temp_weights_path: String,
     },
-    /// 6. C08 Post-Exit Counterfactual Horizon Evaluator (`+5m..Expiry`).
-    C08PostExit {
+    /// 6. Decision Ledger Post-Exit Counterfactual Horizon Evaluator (`+5m..Expiry`).
+    LedgerPostExit {
         /// Schema version (`1`).
         schema_version: u16,
         /// Last evaluated decision identifier.
@@ -145,8 +145,8 @@ pub enum CheckpointCursor {
         /// Total decisions scheduled in batch.
         total_decisions: u64,
     },
-    /// 7. C17 7-Stage Autonomous Alpha Loop (AutoFactory).
-    C17AutoFactory {
+    /// 7. 7-Stage Autonomous Alpha Loop (AutoFactory).
+    AutoFactory {
         /// Schema version (`1`).
         schema_version: u16,
         /// Overnight AutoFactory campaign identifier.
@@ -160,8 +160,8 @@ pub enum CheckpointCursor {
         /// Strategies promoted to `PAPER_SHADOW`.
         shadow_promoted_count: u32,
     },
-    /// 8. C21 Multi-Broker Financial Year Tax Reconciliation & FIFO Rebuild.
-    C21TaxReconcile {
+    /// 8. Tax Engine Multi-Broker Financial Year Tax Reconciliation & FIFO Rebuild.
+    TaxReconcile {
         /// Schema version (`1`).
         schema_version: u16,
         /// PAN legal entity UUID.
@@ -187,11 +187,11 @@ impl CheckpointCursor {
             Self::Backfill { schema_version, .. }
             | Self::Compaction { schema_version, .. }
             | Self::BacktestOptSweep { schema_version, .. }
-            | Self::C04Discovery { schema_version, .. }
-            | Self::C05Training { schema_version, .. }
-            | Self::C08PostExit { schema_version, .. }
-            | Self::C17AutoFactory { schema_version, .. }
-            | Self::C21TaxReconcile { schema_version, .. } => *schema_version,
+            | Self::StrategyDiscovery { schema_version, .. }
+            | Self::MlTraining { schema_version, .. }
+            | Self::LedgerPostExit { schema_version, .. }
+            | Self::AutoFactory { schema_version, .. }
+            | Self::TaxReconcile { schema_version, .. } => *schema_version,
         }
     }
 
@@ -280,13 +280,13 @@ impl CheckpointCursor {
                 },
             ) => c1 > c0,
             (
-                Self::C04Discovery {
+                Self::StrategyDiscovery {
                     generation: g1,
                     candidate_cursor: c1,
                     global_trial_n_snapshot: n1,
                     ..
                 },
-                Self::C04Discovery {
+                Self::StrategyDiscovery {
                     generation: g0,
                     candidate_cursor: c0,
                     global_trial_n_snapshot: n0,
@@ -294,44 +294,44 @@ impl CheckpointCursor {
                 },
             ) => (*g1, *c1, *n1) > (*g0, *c0, *n0),
             (
-                Self::C05Training {
+                Self::MlTraining {
                     fold_idx: f1,
                     epoch: e1,
                     ..
                 },
-                Self::C05Training {
+                Self::MlTraining {
                     fold_idx: f0,
                     epoch: e0,
                     ..
                 },
             ) => (*f1, *e1) > (*f0, *e0),
             (
-                Self::C08PostExit {
+                Self::LedgerPostExit {
                     processed_decisions: p1,
                     ..
                 },
-                Self::C08PostExit {
+                Self::LedgerPostExit {
                     processed_decisions: p0,
                     ..
                 },
             ) => p1 > p0,
             (
-                Self::C17AutoFactory {
+                Self::AutoFactory {
                     stage_num: s1,
                     stage_item_cursor: c1,
                     ..
                 },
-                Self::C17AutoFactory {
+                Self::AutoFactory {
                     stage_num: s0,
                     stage_item_cursor: c0,
                     ..
                 },
             ) => (*s1, *c1) > (*s0, *c0),
             (
-                Self::C21TaxReconcile {
+                Self::TaxReconcile {
                     last_fill_seq: s1, ..
                 },
-                Self::C21TaxReconcile {
+                Self::TaxReconcile {
                     last_fill_seq: s0, ..
                 },
             ) => s1 > s0,
@@ -405,7 +405,7 @@ mod tests {
                 },
             ),
             (
-                CheckpointCursor::C04Discovery {
+                CheckpointCursor::StrategyDiscovery {
                     schema_version: CHECKPOINT_SCHEMA_VERSION,
                     campaign_id: Uuid::now_v7(),
                     generation: 2,
@@ -414,7 +414,7 @@ mod tests {
                     passed_gauntlet: 3,
                     global_trial_n_snapshot: 450,
                 },
-                CheckpointCursor::C04Discovery {
+                CheckpointCursor::StrategyDiscovery {
                     schema_version: CHECKPOINT_SCHEMA_VERSION,
                     campaign_id: Uuid::now_v7(),
                     generation: 2,
@@ -425,7 +425,7 @@ mod tests {
                 },
             ),
             (
-                CheckpointCursor::C05Training {
+                CheckpointCursor::MlTraining {
                     schema_version: CHECKPOINT_SCHEMA_VERSION,
                     model_family: "gbdt_meta".to_string(),
                     fold_idx: 1,
@@ -434,7 +434,7 @@ mod tests {
                     best_val_brier_1e6: 185_000,
                     temp_weights_path: "/tmp/stage-fold1.bin".to_string(),
                 },
-                CheckpointCursor::C05Training {
+                CheckpointCursor::MlTraining {
                     schema_version: CHECKPOINT_SCHEMA_VERSION,
                     model_family: "gbdt_meta".to_string(),
                     fold_idx: 1,
@@ -445,14 +445,14 @@ mod tests {
                 },
             ),
             (
-                CheckpointCursor::C08PostExit {
+                CheckpointCursor::LedgerPostExit {
                     schema_version: CHECKPOINT_SCHEMA_VERSION,
                     last_decision_id: Uuid::now_v7(),
                     horizon_code: "+5m".to_string(),
                     processed_decisions: 120,
                     total_decisions: 500,
                 },
-                CheckpointCursor::C08PostExit {
+                CheckpointCursor::LedgerPostExit {
                     schema_version: CHECKPOINT_SCHEMA_VERSION,
                     last_decision_id: Uuid::now_v7(),
                     horizon_code: "+15m".to_string(),
@@ -461,7 +461,7 @@ mod tests {
                 },
             ),
             (
-                CheckpointCursor::C17AutoFactory {
+                CheckpointCursor::AutoFactory {
                     schema_version: CHECKPOINT_SCHEMA_VERSION,
                     campaign_id: Uuid::now_v7(),
                     stage_num: 3,
@@ -469,7 +469,7 @@ mod tests {
                     survivors_count: 4,
                     shadow_promoted_count: 0,
                 },
-                CheckpointCursor::C17AutoFactory {
+                CheckpointCursor::AutoFactory {
                     schema_version: CHECKPOINT_SCHEMA_VERSION,
                     campaign_id: Uuid::now_v7(),
                     stage_num: 4,
@@ -479,7 +479,7 @@ mod tests {
                 },
             ),
             (
-                CheckpointCursor::C21TaxReconcile {
+                CheckpointCursor::TaxReconcile {
                     schema_version: CHECKPOINT_SCHEMA_VERSION,
                     pan_entity_id: Uuid::now_v7(),
                     fy_label: "FY2026-27".to_string(),
@@ -488,7 +488,7 @@ mod tests {
                     reconciled_paise: Paise(12_500_000),
                     diff_records_flagged: 0,
                 },
-                CheckpointCursor::C21TaxReconcile {
+                CheckpointCursor::TaxReconcile {
                     schema_version: CHECKPOINT_SCHEMA_VERSION,
                     pan_entity_id: Uuid::now_v7(),
                     fy_label: "FY2026-27".to_string(),

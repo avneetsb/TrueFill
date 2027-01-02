@@ -16,7 +16,7 @@ pub const SPAN_SCENARIO_COUNT: usize = 16;
 pub const SPAN_STALE_1_TO_2D_BUFFER_BPS: u16 = 1_500;
 /// MWPL soft-ban threshold (`>= 85%` = `8_500 bps`) when morning ban CSV passes `08:45 IST`.
 pub const MWPL_SOFT_BAN_THRESHOLD_BPS: u16 = 8_500;
-/// Lot/freeze delta threshold (`>= 20%` = `2_000 bps`) flagging `requires_c18_regate = true`.
+/// Lot/freeze delta threshold (`>= 20%` = `2_000 bps`) flagging `requires_governance_regate = true`.
 pub const LOT_DELTA_REGATE_THRESHOLD_BPS: u16 = 2_000;
 
 /// Parsed 16-scenario SPAN risk array for one underlying (`<ra>` values scaled to integer paise).
@@ -214,14 +214,14 @@ pub struct LotConsensusResult {
     pub symbol: String,
     /// Agreed lot size (2-of-3 consensus across Dhan/Zerodha/Fyers when XLS drifts).
     pub agreed_lot_size: u32,
-    /// `true` iff `|new - old| / old >= 20%`, requiring C18 re-gating (`circular_impact_reports`).
-    pub requires_c18_regate: bool,
+    /// `true` iff `|new - old| / old >= 20%`, requiring approval gates re-gating (`circular_impact_reports`).
+    pub requires_governance_regate: bool,
     /// Percentage delta in integer bps.
     pub delta_bps: u32,
 }
 
 /// Cross-vote lot size across 3 broker masters (`Dhan`, `Zerodha`, `Fyers`) requiring at least
-/// 2-of-3 agreement, and flag `>= 20%` (`2_000 bps`) changes for `requires_c18_regate`.
+/// 2-of-3 agreement, and flag `>= 20%` (`2_000 bps`) changes for `requires_governance_regate`.
 pub fn resolve_lot_size_consensus(
     symbol: &str,
     prior_lot_size: u32,
@@ -251,7 +251,7 @@ pub fn resolve_lot_size_consensus(
     Ok(LotConsensusResult {
         symbol: symbol.to_string(),
         agreed_lot_size: agreed,
-        requires_c18_regate: delta_bps >= u32::from(LOT_DELTA_REGATE_THRESHOLD_BPS),
+        requires_governance_regate: delta_bps >= u32::from(LOT_DELTA_REGATE_THRESHOLD_BPS),
         delta_bps,
     })
 }
@@ -296,7 +296,7 @@ mod tests {
         assert_eq!(fallback_bans.get("SAIL"), Some(&FnoBanKind::SoftBanMwpl85));
         assert!(!fallback_bans.contains_key("RELIANCE"));
 
-        // 3. 2-of-3 broker lot consensus flags >= 20% delta for C18 re-gate.
+        // 3. 2-of-3 broker lot consensus flags >= 20% delta for re-gate.
         let lot = resolve_lot_size_consensus(
             "NIFTY",
             50,
@@ -308,7 +308,7 @@ mod tests {
         )
         .expect("2-of-3 consensus");
         assert_eq!(lot.agreed_lot_size, 75);
-        assert!(lot.requires_c18_regate);
+        assert!(lot.requires_governance_regate);
         assert_eq!(lot.delta_bps, 5_000);
     }
 }

@@ -1,23 +1,23 @@
 #![forbid(unsafe_code)]
-//! TrueFill C22 autonomous dynamic universe screener (`#![forbid(unsafe_code)]`).
+//! TrueFill autonomous dynamic universe screener (`#![forbid(unsafe_code)]`).
 //!
 //! Uses strictly pure-integer scoring fields (no binary floating-point types)
-//! and consumes lakehouse/rules inputs independently of the C14 research trial registry (`ARCH-13`).
+//! and consumes lakehouse/rules inputs independently of the research trial registry (`ARCH-13`).
 
 use serde::{Deserialize, Serialize};
 
 /// Three-tier storage-budget allocator with `min_dwell_days = 10` hysteresis & `RACE-20` pinning.
 pub mod allocator;
-/// C11 Lane 2 daily (`16:45 IST`) & weekly (`18:00 IST` Sunday) screener DAGs + atomic publish.
+/// Lane 2 daily (`16:45 IST`) & weekly (`18:00 IST` Sunday) screener DAGs + atomic publish.
 pub mod dag;
-/// Hard disqualifier engine (C10 surveillance bans, margin feasibility, liquidity/spread floors).
+/// Hard disqualifier engine (market rules surveillance bans, margin feasibility, liquidity/spread floors).
 pub mod disqualify;
-/// Zero-tuning parameterless diagnostic signal probe isolated from C14 trial counters.
+/// Zero-tuning parameterless diagnostic signal probe isolated from trial counters.
 pub mod edge_probe;
 /// Deterministic 7-factor integer bps composite scorer + BLAKE3 symbol-hash tie-breaker.
 pub mod scorer;
 
-/// Subscription priority tier assigned by C22 dynamic screening.
+/// Subscription priority tier assigned by screener dynamic screening.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 #[repr(u8)]
@@ -30,10 +30,10 @@ pub enum UniverseTier {
     TierC1mBars = 3,
 }
 
-/// Hard-coded maximum Tier-A elite L5 underlyings per C22 specification.
+/// Hard-coded maximum Tier-A elite L5 underlyings per screener specification.
 pub const MAX_TIER_A_UNDERLYINGS: usize = 12;
 
-/// Hard-coded maximum Tier-B 1s L1 runner-up underlyings per C22 specification.
+/// Hard-coded maximum Tier-B 1s L1 runner-up underlyings per screener specification.
 pub const MAX_TIER_B_UNDERLYINGS: usize = 30;
 
 /// Pure-integer score entry for a single screened underlying (`score_bps` in `0..=10_000`).

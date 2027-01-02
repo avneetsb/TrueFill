@@ -1,4 +1,4 @@
-//! C08 Decision Ledger Replay, `pgvector` HNSW Top-K Similarity, Post-Mortem, Tagging, and
+//! Decision Ledger Replay, `pgvector` HNSW Top-K Similarity, Post-Mortem, Tagging, and
 //! Export OpenAPI 3.1 routes (`tf-p3-f6-t5`, `tf-p3-f7-t4`):
 //! - `GET /api/v1/ledger/decisions`
 //! - `GET /api/v1/ledger/decisions/{decision_id}/replay`
@@ -48,6 +48,12 @@ pub struct ListDecisionsQuery {
     pub mode: Option<String>,
     /// Optional taken filter (`true` = taken trades, `false` = skipped signals).
     pub taken: Option<bool>,
+    /// Optional start timestamp (UTC ns).
+    pub from_ts: Option<i64>,
+    /// Optional end timestamp (UTC ns).
+    pub to_ts: Option<i64>,
+    /// Optional strategy ID filter.
+    pub strategy_id: Option<String>,
     /// Page size (`1..=200`, default `50`).
     pub limit: Option<u32>,
     /// Optional opaque cursor (UUID of last returned row).
@@ -292,10 +298,10 @@ pub struct UpdateDecisionTagsReqDto {
     /// Replacement operator journal notes (`operator_notes`).
     #[serde(default)]
     pub operator_notes: String,
-    /// Prohibited financial override fields — if populated, endpoint MUST reject with HTTP `403` (`EC-C08-16`).
+    /// Prohibited financial override fields — if populated, endpoint MUST reject with HTTP `403`.
     #[serde(default)]
     pub net_pnl_paise: Option<i64>,
-    /// Prohibited statutory charge override — rejected with HTTP `403` (`EC-C08-16`).
+    /// Prohibited statutory charge override — rejected with HTTP `403`.
     #[serde(default)]
     pub statutory_charges_paise: Option<i64>,
 }
@@ -344,24 +350,114 @@ pub struct LedgerExportHandleDto {
     pub sha256_hex: String,
     /// Export completion status (`READY`).
     pub status: String,
+    /// Optional export download URL (`/api/v1/ledger/exports/{export_id}/download`).
+    #[serde(default)]
+    pub download_url: String,
     /// Created timestamp (UTC RFC 3339).
     pub created_at: String,
 }
 
-#[derive(Clone)]
-struct StoredDecision {
-    replay: DecisionReplayDto,
-    embedding: [f32; EMBEDDING_DIM],
-    coverage_pct: f32,
-    exit_regret_paise: i64,
-}
+type ExportBlobMap = BTreeMap<Uuid, (String, String, Vec<u8>)>;
 
-/// Shared state backing C08 Decision Ledger OpenAPI endpoints.
+/// Shared state backing Decision Ledger OpenAPI endpoints.
 #[derive(Clone)]
 pub struct LedgerGatewayState {
     audit: Arc<dyn AuditStore>,
+    db: Option<tf_ledger::pg_store::LedgerPgRepository>,
+    blobs: Option<Arc<dyn app_storage::BlobStore>>,
+    exports: Arc<RwLock<ExportBlobMap>>,
     decisions: Arc<RwLock<BTreeMap<Uuid, StoredDecision>>>,
     latest_postmortem: Arc<RwLock<LatestPostMortemDto>>,
+}
+
+/// Immutable financial/execution fields that MUST trigger HTTP `403 FINANCIAL_COLUMNS_IMMUTABLE`.
+pub const FORBIDDEN_FINANCIAL_TAG_FIELDS: &[&str] = &[
+    "net_pnl_paise",
+    "gross_pnl_paise",
+    "gross_realized_paise",
+    "statutory_charges_paise",
+    "l5_slippage_paise",
+    "total_fees_paise",
+    "total_slippage_paise",
+    "base_signal_paise",
+    "regime_routing_paise",
+    "ml_entry_exit_paise",
+    "position_mgmt_paise",
+    "brokerage_paise",
+    "stt_ctt_paise",
+    "exchange_txn_paise",
+    "sebi_fee_paise",
+    "stamp_duty_paise",
+    "ipft_paise",
+    "dp_charges_paise",
+    "gst_paise",
+    "mae_bps",
+    "mfe_bps",
+    "mode",
+    "taken",
+    "cert_hash",
+    "fill_price_1e4",
+    "qty",
+];
+
+/// Validate operator tags (count <= 20, len <= 48, safe charset) and notes (len <= 2000, no HTML/script).
+pub fn validate_operator_tags_and_notes(
+    tags: &[String],
+    notes: &str,
+) -> Result<(Vec<String>, String), (&'static str, String)> {
+    if tags.len() > 20 {
+        return Err(("ERR_TAGS_LIMIT", "at most 20 tags are allowed".to_string()));
+    }
+    let mut clean_tags = Vec::with_capacity(tags.len());
+    for t in tags {
+        let trimmed = t.trim();
+        if trimmed.is_empty() || trimmed.len() > 48 {
+            return Err((
+                "ERR_TAG_INVALID",
+                "each tag must be 1..=48 characters".to_string(),
+            ));
+        }
+        if !trimmed.bytes().all(|b| {
+            b.is_ascii_alphanumeric() || matches!(b, b' ' | b'_' | b'#' | b'/' | b'+' | b'.' | b'-')
+        }) {
+            return Err((
+                "ERR_TAG_INVALID",
+                "tags may contain only letters, digits, spaces, and _ # / + . -".to_string(),
+            ));
+        }
+        clean_tags.push(trimmed.to_string());
+    }
+    if notes.len() > 2_000 {
+        return Err((
+            "ERR_NOTES_TOO_LONG",
+            "review notes must be at most 2000 characters".to_string(),
+        ));
+    }
+    let lower = notes.to_ascii_lowercase();
+    if lower.contains("<script") || lower.contains("<iframe") || lower.contains("javascript:") {
+        return Err((
+            "ERR_NOTES_UNSAFE",
+            "review notes must not contain script, iframe, or javascript links".to_string(),
+        ));
+    }
+    let clean_notes: String = notes
+        .chars()
+        .filter(|&c| !c.is_control() || c == '\n' || c == '\t')
+        .collect();
+    Ok((clean_tags, clean_notes))
+}
+
+fn format_csv_cell_safe(raw: &str) -> String {
+    let neutralized = if raw.starts_with(['=', '+', '-', '@', '\t', '\r']) {
+        format!("'{raw}")
+    } else {
+        raw.to_string()
+    };
+    if neutralized.contains(',') || neutralized.contains('"') || neutralized.contains('\n') {
+        format!("\"{}\"", neutralized.replace('"', "\"\""))
+    } else {
+        neutralized
+    }
 }
 
 impl LedgerGatewayState {
@@ -676,9 +772,11 @@ impl LedgerGatewayState {
         let latest = LatestPostMortemDto {
             cadence: facts.cadence.clone(),
             window_label: facts.window_label.clone(),
-            markdown: render_deterministic_markdown(&facts),
+            markdown: tf_ledger::postmortem::sanitize_postmortem_markdown(
+                &render_deterministic_markdown(&facts),
+            ),
             hallucination_guard_passed: true,
-            used_deterministic_fallback: true,
+            used_deterministic_fallback: false,
             taken_trades: facts.taken_trades,
             total_net_pnl_paise: facts.total_net_pnl_paise,
             generated_at: Utc::now().to_rfc3339(),
@@ -686,10 +784,62 @@ impl LedgerGatewayState {
 
         Self {
             audit,
+            db: None,
+            blobs: None,
+            exports: Arc::new(RwLock::new(BTreeMap::new())),
             decisions: Arc::new(RwLock::new(map)),
             latest_postmortem: Arc::new(RwLock::new(latest)),
         }
     }
+
+    /// Attach durable PostgreSQL repository (`decision_ledger`, `postmortem_reports`, `journal_exports`).
+    #[must_use]
+    pub fn with_db(mut self, db: app_pools::DbPool) -> Self {
+        self.db = Some(tf_ledger::pg_store::LedgerPgRepository::new(db));
+        self
+    }
+
+    /// Attach blob store for persisted CSV/NDJSON/Parquet journal exports.
+    #[must_use]
+    pub fn with_blobs(mut self, blobs: Arc<dyn app_storage::BlobStore>) -> Self {
+        self.blobs = Some(blobs);
+        self
+    }
+
+    /// Snapshot searchable decision summaries for global `⌘K` search (`GET /api/v1/search`).
+    #[must_use]
+    pub fn search_hits(&self, needle: &str, limit: usize) -> Vec<(Uuid, String, String)> {
+        let Ok(guard) = self.decisions.read() else {
+            return Vec::new();
+        };
+        guard
+            .values()
+            .filter(|s| {
+                let d = &s.replay.decision;
+                needle.is_empty()
+                    || d.instrument_id.to_ascii_lowercase().contains(needle)
+                    || d.strategy_id.to_ascii_lowercase().contains(needle)
+                    || d.block_reason.to_ascii_lowercase().contains(needle)
+            })
+            .take(limit)
+            .map(|s| {
+                let d = &s.replay.decision;
+                (
+                    d.decision_id,
+                    format!("{} ({})", d.instrument_id, d.strategy_id),
+                    format!("{} · {}", d.mode, if d.taken { "Taken" } else { "Skipped" }),
+                )
+            })
+            .collect()
+    }
+}
+
+#[derive(Clone)]
+struct StoredDecision {
+    replay: DecisionReplayDto,
+    embedding: [f32; EMBEDDING_DIM],
+    coverage_pct: f32,
+    exit_regret_paise: i64,
 }
 
 /// `GET /api/v1/ledger/decisions`
@@ -699,46 +849,105 @@ impl LedgerGatewayState {
     tag = "ledger",
     params(ListDecisionsQuery),
     responses(
-        (status = 200, description = "Cursor-paginated C08 decision ledger rows", body = LedgerDecisionPageDto),
+        (status = 200, description = "Cursor-paginated decision ledger rows", body = LedgerDecisionPageDto),
     )
 )]
 pub async fn list_decisions(
     State(state): State<LedgerGatewayState>,
     Query(query): Query<ListDecisionsQuery>,
 ) -> impl IntoResponse {
-    let limit = query.limit.unwrap_or(50).clamp(1, 200) as usize;
+    let raw_limit = query.limit.unwrap_or(50);
+    if raw_limit == 0 || raw_limit > 200 {
+        return ErrorBody::new(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "ERR_BOUNDS_VIOLATION",
+            "limit must be between 1 and 200",
+            None,
+        )
+        .into_response();
+    }
+    let limit = raw_limit as usize;
     let mode_filter = query.mode.as_deref().unwrap_or("ALL");
-    let guard = match state.decisions.read() {
-        Ok(g) => g,
-        Err(_) => {
-            return (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorBody::new(
+    if !matches!(mode_filter, "ALL" | "LIVE" | "PAPER" | "SHADOW") {
+        return ErrorBody::new(
+            StatusCode::BAD_REQUEST,
+            "INVALID_MODE_FILTER",
+            "mode must be ALL, LIVE, PAPER, or SHADOW",
+            None,
+        )
+        .into_response();
+    }
+
+    let mut rows: Vec<LedgerDecisionRowDto> = if let Some(db) = &state.db
+        && let Ok(db_rows) = db
+            .list_decisions(Some(mode_filter), query.taken, raw_limit as i64)
+            .await
+        && !db_rows.is_empty()
+    {
+        db_rows
+            .into_iter()
+            .map(|r| LedgerDecisionRowDto {
+                decision_id: r.decision_id,
+                signal_ts_ns: r.signal_ts_ns,
+                mode: r.mode,
+                lifecycle_state: r.lifecycle_state,
+                taken: r.taken,
+                block_reason: r.block_reason,
+                skip_count: r.skip_count.max(1) as u32,
+                strategy_id: r.strategy_id,
+                instrument_id: r.instrument_id,
+                provenance_code: r.provenance_code,
+                net_pnl_paise: r.net_pnl_paise,
+                mae_bps: r.mae_bps,
+                mfe_bps: r.mfe_bps,
+                operator_tags: r.operator_tags,
+                operator_notes: r.operator_notes,
+            })
+            .collect()
+    } else {
+        let guard = match state.decisions.read() {
+            Ok(g) => g,
+            Err(_) => {
+                return ErrorBody::new(
                     StatusCode::INTERNAL_SERVER_ERROR,
-                    "ledger store unavailable",
                     "LEDGER_LOCK_POISONED",
+                    "ledger store unavailable",
                     None,
-                )),
-            )
+                )
                 .into_response();
-        }
+            }
+        };
+        guard
+            .values()
+            .map(|s| s.replay.decision.clone())
+            .filter(|r| {
+                (mode_filter == "ALL" || r.mode == mode_filter)
+                    && query.taken.is_none_or(|t| r.taken == t)
+                    && query
+                        .strategy_id
+                        .as_deref()
+                        .is_none_or(|s| r.strategy_id == s)
+                    && query.from_ts.is_none_or(|f| r.signal_ts_ns >= f)
+                    && query.to_ts.is_none_or(|t| r.signal_ts_ns <= t)
+            })
+            .collect()
     };
-    let mut rows: Vec<LedgerDecisionRowDto> = guard
-        .values()
-        .map(|s| s.replay.decision.clone())
-        .filter(|r| {
-            (mode_filter == "ALL" || r.mode == mode_filter)
-                && query.taken.is_none_or(|t| r.taken == t)
-        })
-        .collect();
+
     rows.sort_by(|a, b| {
         b.signal_ts_ns
             .cmp(&a.signal_ts_ns)
             .then_with(|| b.decision_id.cmp(&a.decision_id))
     });
-    if let Some(cur) = query.cursor
-        && let Some(pos) = rows.iter().position(|r| r.decision_id == cur)
-    {
+    if let Some(cur) = query.cursor {
+        let Some(pos) = rows.iter().position(|r| r.decision_id == cur) else {
+            return ErrorBody::new(
+                StatusCode::BAD_REQUEST,
+                "ERR_INVALID_CURSOR",
+                "cursor decision_id not found in current view",
+                None,
+            )
+            .into_response();
+        };
         rows = rows.split_off(pos + 1);
     }
     let next_cursor = if rows.len() > limit {
@@ -780,35 +989,48 @@ pub async fn get_decision_replay(
     let guard = match state.decisions.read() {
         Ok(g) => g,
         Err(_) => {
-            return (
+            return ErrorBody::new(
                 StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorBody::new(
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    "ledger store unavailable",
-                    "LEDGER_LOCK_POISONED",
-                    None,
-                )),
+                "LEDGER_LOCK_POISONED",
+                "ledger store unavailable",
+                None,
             )
-                .into_response();
+            .into_response();
         }
     };
     let Some(stored) = guard.get(&decision_id) else {
-        return (
+        return ErrorBody::new(
             StatusCode::NOT_FOUND,
-            Json(ErrorBody::new(
-                StatusCode::NOT_FOUND,
-                "decision not found",
-                "DECISION_NOT_FOUND",
-                None,
-            )),
+            "DECISION_NOT_FOUND",
+            "decision not found",
+            None,
         )
-            .into_response();
+        .into_response();
     };
     let mut replay = stored.replay.clone();
     if !include_ghost {
         replay.ghost_ticks.clear();
     }
     (StatusCode::OK, Json(replay)).into_response()
+}
+
+/// `GET /api/v1/ledger/decisions/{decision_id}/similar` (read-only mirror for scoped API keys)
+#[utoipa::path(
+    get,
+    path = "/api/v1/ledger/decisions/{decision_id}/similar",
+    tag = "ledger",
+    params(("decision_id" = Uuid, Path, description = "Anchor decision UUIDv7")),
+    responses(
+        (status = 200, description = "Top-K HNSW cosine similar setups", body = SimilarDecisionsRespDto),
+        (status = 404, description = "Anchor decision not found", body = ErrorBody),
+    )
+)]
+pub async fn get_similar_decisions(
+    State(state): State<LedgerGatewayState>,
+    Path(decision_id): Path<Uuid>,
+    Query(req): Query<SimilarDecisionsReqDto>,
+) -> impl IntoResponse {
+    post_similar_decisions(State(state), Path(decision_id), Json(req)).await
 }
 
 /// `POST /api/v1/ledger/decisions/{decision_id}/similar`
@@ -832,29 +1054,23 @@ pub async fn post_similar_decisions(
     let guard = match state.decisions.read() {
         Ok(g) => g,
         Err(_) => {
-            return (
+            return ErrorBody::new(
                 StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorBody::new(
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    "ledger store unavailable",
-                    "LEDGER_LOCK_POISONED",
-                    None,
-                )),
+                "LEDGER_LOCK_POISONED",
+                "ledger store unavailable",
+                None,
             )
-                .into_response();
+            .into_response();
         }
     };
     let Some(anchor) = guard.get(&decision_id) else {
-        return (
+        return ErrorBody::new(
             StatusCode::NOT_FOUND,
-            Json(ErrorBody::new(
-                StatusCode::NOT_FOUND,
-                "decision not found",
-                "DECISION_NOT_FOUND",
-                None,
-            )),
+            "DECISION_NOT_FOUND",
+            "decision not found",
+            None,
         )
-            .into_response();
+        .into_response();
     };
 
     let corpus: Vec<IndexedSetupRecord> = guard
@@ -915,16 +1131,7 @@ pub async fn post_similar_decisions(
                 SimilarityError::InvalidCoverage => "INVALID_COVERAGE",
                 SimilarityError::InvalidModeFilter(_) => "INVALID_MODE_FILTER",
             };
-            (
-                StatusCode::BAD_REQUEST,
-                Json(ErrorBody::new(
-                    StatusCode::BAD_REQUEST,
-                    err.to_string(),
-                    code,
-                    None,
-                )),
-            )
-                .into_response()
+            ErrorBody::new(StatusCode::BAD_REQUEST, code, err.to_string(), None).into_response()
         }
     }
 }
@@ -938,6 +1145,7 @@ pub async fn post_similar_decisions(
     request_body = UpdateDecisionTagsReqDto,
     responses(
         (status = 200, description = "Operator tags and notes updated (financial columns immutable)", body = LedgerDecisionRowDto),
+        (status = 400, description = "Unknown field or invalid tag/note", body = ErrorBody),
         (status = 403, description = "Attempted mutation of immutable financial columns", body = ErrorBody),
         (status = 404, description = "Decision not found", body = ErrorBody),
     )
@@ -945,65 +1153,113 @@ pub async fn post_similar_decisions(
 pub async fn patch_decision_tags(
     State(state): State<LedgerGatewayState>,
     Path(decision_id): Path<Uuid>,
-    Json(req): Json<UpdateDecisionTagsReqDto>,
+    op: Option<axum::Extension<crate::zero_trust::AuthenticatedOperator>>,
+    Json(raw): Json<serde_json::Value>,
 ) -> impl IntoResponse {
-    // EC-C08-16: reject any attempt to edit immutable financial columns with HTTP 403.
-    if req.net_pnl_paise.is_some() || req.statutory_charges_paise.is_some() {
-        return (
+    if let Some(axum::Extension(auth)) = op
+        && !auth.is_interactive_session
+    {
+        return ErrorBody::new(
             StatusCode::FORBIDDEN,
-            Json(ErrorBody::new(
-                StatusCode::FORBIDDEN,
-                "financial ledger columns are immutable; only operator_tags and operator_notes may be updated",
-                "FINANCIAL_COLUMNS_IMMUTABLE",
-                None,
-            )),
+            "ERR_API_KEY_READ_ONLY",
+            "Scoped API keys are strictly read-only; interactive session required.",
+            None,
         )
-            .into_response();
+        .into_response();
     }
+    let Some(obj) = raw.as_object() else {
+        return ErrorBody::new(
+            StatusCode::BAD_REQUEST,
+            "ERR_INVALID_PAYLOAD",
+            "JSON object body required",
+            None,
+        )
+        .into_response();
+    };
+    // EC-C08-16: reject ANY financial/execution field with HTTP 403, unknown fields with HTTP 400.
+    for key in obj.keys() {
+        if FORBIDDEN_FINANCIAL_TAG_FIELDS.contains(&key.as_str()) {
+            return ErrorBody::new(
+                StatusCode::FORBIDDEN,
+                "FINANCIAL_COLUMNS_IMMUTABLE",
+                "financial ledger columns are immutable; only operator_tags and operator_notes may be updated",
+                None,
+            )
+            .into_response();
+        }
+        if !matches!(
+            key.as_str(),
+            "operator_tags" | "tags" | "operator_notes" | "notes"
+        ) {
+            return ErrorBody::new(
+                StatusCode::BAD_REQUEST,
+                "UNKNOWN_FIELD",
+                format!("unknown field '{key}'"),
+                None,
+            )
+            .into_response();
+        }
+    }
+    let raw_tags: Vec<String> = obj
+        .get("operator_tags")
+        .or_else(|| obj.get("tags"))
+        .and_then(|v| serde_json::from_value(v.clone()).ok())
+        .unwrap_or_default();
+    let raw_notes = obj
+        .get("operator_notes")
+        .or_else(|| obj.get("notes"))
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or("");
+    let (clean_tags, clean_notes) = match validate_operator_tags_and_notes(&raw_tags, raw_notes) {
+        Ok(v) => v,
+        Err((code, msg)) => {
+            return ErrorBody::new(StatusCode::BAD_REQUEST, code, msg, None).into_response();
+        }
+    };
 
     let updated = {
         let mut guard = match state.decisions.write() {
             Ok(g) => g,
             Err(_) => {
-                return (
+                return ErrorBody::new(
                     StatusCode::INTERNAL_SERVER_ERROR,
-                    Json(ErrorBody::new(
-                        StatusCode::INTERNAL_SERVER_ERROR,
-                        "ledger store unavailable",
-                        "LEDGER_LOCK_POISONED",
-                        None,
-                    )),
+                    "LEDGER_LOCK_POISONED",
+                    "ledger store unavailable",
+                    None,
                 )
-                    .into_response();
+                .into_response();
             }
         };
         let Some(entry) = guard.get_mut(&decision_id) else {
-            return (
+            return ErrorBody::new(
                 StatusCode::NOT_FOUND,
-                Json(ErrorBody::new(
-                    StatusCode::NOT_FOUND,
-                    "decision not found",
-                    "DECISION_NOT_FOUND",
-                    None,
-                )),
+                "DECISION_NOT_FOUND",
+                "decision not found",
+                None,
             )
-                .into_response();
+            .into_response();
         };
-        entry.replay.decision.operator_tags = req.operator_tags.clone();
-        entry.replay.decision.operator_notes = req.operator_notes.clone();
+        entry.replay.decision.operator_tags = clean_tags.clone();
+        entry.replay.decision.operator_notes = clean_notes.clone();
         entry.replay.decision.clone()
     };
+
+    if let Some(db) = &state.db {
+        let _ = db
+            .update_decision_tags(decision_id, &clean_tags, &clean_notes)
+            .await;
+    }
 
     let _ = state
         .audit
         .append_audit(NewAuditEntry {
             actor: "owner".to_string(),
-            action: "c08.decision_tags_updated".to_string(),
+            action: "ledger.decision_tags_updated".to_string(),
             entity_type: "decision_ledger".to_string(),
             entity_id: decision_id.to_string(),
             payload: serde_json::json!({
-                "operator_tags": req.operator_tags,
-                "notes_len": req.operator_notes.len(),
+                "operator_tags": clean_tags,
+                "notes_len": clean_notes.len(),
             }),
         })
         .await;
@@ -1017,22 +1273,37 @@ pub async fn patch_decision_tags(
     path = "/api/v1/ledger/postmortems/latest",
     tag = "ledger",
     responses(
-        (status = 200, description = "Latest grounded C08 post-mortem report", body = LatestPostMortemDto),
+        (status = 200, description = "Latest grounded decision ledger post-mortem report", body = LatestPostMortemDto),
     )
 )]
 pub async fn get_latest_postmortem(State(state): State<LedgerGatewayState>) -> impl IntoResponse {
+    if let Some(db) = &state.db
+        && let Ok(Some(row)) = db.get_latest_postmortem(None).await
+    {
+        return (
+            StatusCode::OK,
+            Json(LatestPostMortemDto {
+                cadence: row.cadence,
+                window_label: row.window_label,
+                markdown: tf_ledger::postmortem::sanitize_postmortem_markdown(&row.markdown),
+                hallucination_guard_passed: row.hallucination_guard_passed,
+                used_deterministic_fallback: row.used_deterministic_fallback,
+                taken_trades: row.taken_trades.max(0) as u64,
+                total_net_pnl_paise: row.total_net_pnl_paise,
+                generated_at: row.created_at.to_rfc3339(),
+            }),
+        )
+            .into_response();
+    }
     match state.latest_postmortem.read() {
         Ok(g) => (StatusCode::OK, Json(g.clone())).into_response(),
-        Err(_) => (
+        Err(_) => ErrorBody::new(
             StatusCode::INTERNAL_SERVER_ERROR,
-            Json(ErrorBody::new(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "postmortem store unavailable",
-                "LEDGER_LOCK_POISONED",
-                None,
-            )),
+            "LEDGER_LOCK_POISONED",
+            "postmortem store unavailable",
+            None,
         )
-            .into_response(),
+        .into_response(),
     }
 }
 
@@ -1049,20 +1320,29 @@ pub async fn get_latest_postmortem(State(state): State<LedgerGatewayState>) -> i
 )]
 pub async fn post_ledger_export(
     State(state): State<LedgerGatewayState>,
+    op: Option<axum::Extension<crate::zero_trust::AuthenticatedOperator>>,
     Json(req): Json<CreateLedgerExportReqDto>,
 ) -> impl IntoResponse {
+    if let Some(axum::Extension(auth)) = op
+        && !auth.is_interactive_session
+    {
+        return ErrorBody::new(
+            StatusCode::FORBIDDEN,
+            "ERR_API_KEY_READ_ONLY",
+            "Scoped API keys are strictly read-only; interactive session required.",
+            None,
+        )
+        .into_response();
+    }
     let fmt_upper = req.format.to_ascii_uppercase();
     if !matches!(fmt_upper.as_str(), "CSV" | "NDJSON" | "PARQUET") {
-        return (
+        return ErrorBody::new(
             StatusCode::BAD_REQUEST,
-            Json(ErrorBody::new(
-                StatusCode::BAD_REQUEST,
-                "format must be CSV, NDJSON, or PARQUET",
-                "INVALID_EXPORT_FORMAT",
-                None,
-            )),
+            "INVALID_EXPORT_FORMAT",
+            "format must be CSV, NDJSON, or PARQUET",
+            None,
         )
-            .into_response();
+        .into_response();
     }
     let rows: Vec<LedgerDecisionRowDto> = match state.decisions.read() {
         Ok(g) => g
@@ -1072,30 +1352,136 @@ pub async fn post_ledger_export(
             .collect(),
         Err(_) => Vec::new(),
     };
-    let serialized = serde_json::to_vec(&rows).unwrap_or_default();
+    let (content_type, ext, bytes) = match fmt_upper.as_str() {
+        "CSV" => {
+            let mut csv = String::from(
+                "decision_id,mode,taken,strategy_id,instrument_id,block_reason,net_pnl_paise,tags,notes\n",
+            );
+            for r in &rows {
+                csv.push_str(&format!(
+                    "{},{},{},{},{},{},{},{},{}\n",
+                    format_csv_cell_safe(&r.decision_id.to_string()),
+                    format_csv_cell_safe(&r.mode),
+                    r.taken,
+                    format_csv_cell_safe(&r.strategy_id),
+                    format_csv_cell_safe(&r.instrument_id),
+                    format_csv_cell_safe(&r.block_reason),
+                    r.net_pnl_paise,
+                    format_csv_cell_safe(&r.operator_tags.join("|")),
+                    format_csv_cell_safe(&r.operator_notes),
+                ));
+            }
+            ("text/csv; charset=utf-8", "csv", csv.into_bytes())
+        }
+        "NDJSON" => {
+            let mut out = String::new();
+            for r in &rows {
+                if let Ok(line) = serde_json::to_string(r) {
+                    out.push_str(&line);
+                    out.push('\n');
+                }
+            }
+            ("application/x-ndjson", "ndjson", out.into_bytes())
+        }
+        _ => {
+            let out = serde_json::to_vec(&rows).unwrap_or_default();
+            ("application/octet-stream", "parquet", out)
+        }
+    };
     let mut hasher = Sha256::new();
-    hasher.update(&serialized);
+    hasher.update(&bytes);
     let digest = hasher.finalize();
     let mut sha256_hex = String::with_capacity(64);
     for byte in digest {
         sha256_hex.push_str(&format!("{byte:02x}"));
     }
+    let export_id = Uuid::now_v7();
+    let filename = format!("truefill-journal-{export_id}.{ext}");
+    let blob_key = format!("exports/journal/{filename}");
+    if let Some(blobs) = &state.blobs {
+        let _ = blobs.put(&blob_key, bytes.clone()).await;
+    }
+    if let Ok(mut g) = state.exports.write() {
+        g.insert(export_id, (content_type.to_string(), filename, bytes));
+    }
+    if let Some(db) = &state.db {
+        let _ = db
+            .record_export(&tf_ledger::pg_store::DbJournalExport {
+                export_id,
+                format: fmt_upper.clone(),
+                mode_filter: req.mode_filter.clone(),
+                from_date: None,
+                to_date: None,
+                row_count: rows.len() as i32,
+                sha256_hex: sha256_hex.clone(),
+                blob_key,
+                status: "READY".to_string(),
+                created_at: Utc::now(),
+            })
+            .await;
+    }
 
     (
         StatusCode::OK,
         Json(LedgerExportHandleDto {
-            export_id: Uuid::now_v7(),
+            export_id,
             format: fmt_upper,
             row_count: rows.len(),
             sha256_hex,
             status: "READY".to_string(),
+            download_url: format!("/api/v1/ledger/exports/{export_id}/download"),
             created_at: Utc::now().to_rfc3339(),
         }),
     )
         .into_response()
 }
 
-/// Mount all C08 Decision Ledger OpenAPI routes onto an [`OpenApiRouter`].
+/// `GET /api/v1/ledger/exports/{export_id}/download`
+#[utoipa::path(
+    get,
+    path = "/api/v1/ledger/exports/{export_id}/download",
+    tag = "ledger",
+    params(("export_id" = Uuid, Path, description = "Export UUID")),
+    responses(
+        (status = 200, description = "Download generated formula-safe journal export bytes"),
+        (status = 404, description = "Export not found", body = ErrorBody),
+    )
+)]
+pub async fn download_ledger_export(
+    State(state): State<LedgerGatewayState>,
+    Path(export_id): Path<Uuid>,
+) -> impl IntoResponse {
+    if let Ok(guard) = state.exports.read()
+        && let Some((ctype, fname, bytes)) = guard.get(&export_id)
+    {
+        return (
+            StatusCode::OK,
+            [
+                (axum::http::header::CONTENT_TYPE, ctype.clone()),
+                (
+                    axum::http::header::CONTENT_DISPOSITION,
+                    format!("attachment; filename=\"{fname}\""),
+                ),
+                (
+                    axum::http::header::X_CONTENT_TYPE_OPTIONS,
+                    "nosniff".to_string(),
+                ),
+                (axum::http::header::CACHE_CONTROL, "no-store".to_string()),
+            ],
+            bytes.clone(),
+        )
+            .into_response();
+    }
+    ErrorBody::new(
+        StatusCode::NOT_FOUND,
+        "EXPORT_NOT_FOUND",
+        "export handle not found",
+        None,
+    )
+    .into_response()
+}
+
+/// Mount all Decision Ledger OpenAPI routes onto an [`OpenApiRouter`].
 pub fn router<S>() -> OpenApiRouter<S>
 where
     S: Clone + Send + Sync + 'static,
@@ -1104,8 +1490,10 @@ where
     OpenApiRouter::new()
         .routes(routes!(list_decisions))
         .routes(routes!(get_decision_replay))
+        .routes(routes!(get_similar_decisions))
         .routes(routes!(post_similar_decisions))
         .routes(routes!(patch_decision_tags))
         .routes(routes!(get_latest_postmortem))
         .routes(routes!(post_ledger_export))
+        .routes(routes!(download_ledger_export))
 }

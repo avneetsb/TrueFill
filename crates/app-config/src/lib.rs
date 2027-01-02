@@ -97,6 +97,12 @@ pub struct AppConfig {
     pub openbao_hydrate_required: bool,
     /// Optional PEM CA certificate path for internal OpenBao TLS verification.
     pub openbao_ca_cert_path: Option<String>,
+    /// OpenBao Transit Ed25519 signing key name for promotion certificates.
+    pub openbao_cert_signer_key: String,
+    /// Require OpenBao Transit Ed25519 signer (fail closed 503 if sealed/unreachable, no local fallback).
+    pub governance_require_openbao_signer: bool,
+    /// Out-of-band emergency flatten URL invoked by approval gates drain deadline watcher.
+    pub oob_kill_url: String,
 
     /// Optional egress forward proxy URL (e.g. `http://egress:3128`).
     pub egress_proxy_url: Option<String>,
@@ -146,15 +152,65 @@ pub struct AppConfig {
     pub auth_session_ttl_secs: u64,
     /// Optional explicit override for session cookie `Secure` flag (`None` defaults to `is_production()`).
     pub auth_cookie_secure: Option<bool>,
+    /// WebAuthn Relying Party ID for Touch ID / Passkey ceremonies (`AUTH_RP_ID`).
+    pub auth_rp_id: String,
+    /// Comma-separated allowed WebAuthn & WebSocket origins (`AUTH_ALLOWED_ORIGINS`).
+    pub auth_allowed_origins: String,
+    /// Default browser idle auto-lock timeout in minutes (`AUTH_IDLE_LOCK_MINS`, `1..=240`).
+    pub auth_idle_lock_mins: u32,
+    /// Maximum interactive session lifetime in hours (`AUTH_SESSION_MAX_HOURS`, `1..=24`).
+    pub auth_session_max_hours: u32,
     /// Whether services hydrate runtime secrets from OpenBao KVv2 on startup.
     pub openbao_hydrate: bool,
     /// Retention horizon (days) for monthly `telemetry_events` partitions.
     pub telemetry_retention_days: u32,
     /// Local directory for `app-storage` blob files (backed by Docker volume).
     pub storage_local_dir: String,
-    /// Local directory for C26 hourly Zstd-19 rolling log archives (`<= 256 MiB` cap).
+    /// Local directory for portable encrypted USB vault bundles (`TF_USB_VAULT_DIR`).
+    pub tf_usb_vault_dir: String,
+    /// Local directory for backup archives and restore-drill staging (`TF_BACKUP_DIR`).
+    pub tf_backup_dir: String,
+    /// Output path for auto-generated non-secret host sizing env (`TF_HOST_ENV_AUTO_PATH`).
+    pub tf_host_env_auto_path: String,
+    /// Whether optional Google Drive 20 TB encrypted remote is enabled (`TF_GDRIVE_REMOTE_ENABLED`).
+    pub tf_gdrive_remote_enabled: bool,
+    /// Local directory for observability hourly Zstd-19 rolling log archives (`<= 256 MiB` cap).
     pub tf_log_archive_dir: String,
-    /// Optional configured SEBI static egress IPv4 for C24 dual-source verification (`HG-02`).
+    /// Local NVMe root directory for the Medallion lakehouse (`TF_LAKEHOUSE_ROOT`).
+    pub tf_lakehouse_root: String,
+    /// Local Bronze raw-buffer retention window in days (`TF_LAKEHOUSE_BRONZE_RETENTION_DAYS`, `3..=365`).
+    pub tf_lakehouse_bronze_retention_days: u32,
+    /// Amber NVMe free-space warning threshold percentage (`TF_LAKEHOUSE_NVME_WARN_FREE_PCT`, `10..=40`).
+    pub tf_lakehouse_nvme_warn_free_pct: u16,
+    /// Critical NVMe free-space pause threshold percentage (`TF_LAKEHOUSE_NVME_CRITICAL_FREE_PCT`, `5..=25`).
+    pub tf_lakehouse_nvme_critical_free_pct: u16,
+    /// Local staging directory for encrypted Vault snapshots (`VAULT_SNAPSHOT_DIR`).
+    pub vault_snapshot_dir: String,
+    /// External USB mount directory for encrypted Vault snapshots & recovery kits (`VAULT_USB_MOUNT_DIR`).
+    pub vault_usb_mount_dir: String,
+    /// Optional passphrase for unattended nightly vault encrypted Raft snapshots (`VAULT_SNAPSHOT_PASSPHRASE`).
+    pub vault_snapshot_passphrase: Option<SecretString>,
+    /// Local directory for Tempo trace blocks (`<= 256 MiB` cap) audited by observability.
+    pub tf_tempo_data_dir: String,
+    /// Local directory for Parquet lakehouse scanned read-only by Data Readiness (`TF_LAKEHOUSE_DIR`).
+    pub tf_lakehouse_dir: String,
+    /// Valkey readiness snapshot TTL ceiling in seconds (`READINESS_CACHE_TTL_SECS`, default `120`).
+    pub readiness_cache_ttl_secs: u64,
+    /// Internal Prometheus base URL (`PROMETHEUS_URL`).
+    pub prometheus_url: String,
+    /// Internal Tempo base URL (`TEMPO_URL`).
+    pub tempo_url: String,
+    /// Internal Alertmanager base URL (`ALERTMANAGER_URL`).
+    pub alertmanager_url: String,
+    /// Internal Grafana base URL (`GRAFANA_URL`).
+    pub grafana_url: String,
+    /// Internal NATS HTTP monitoring base URL (`NATS_MONITORING_URL`).
+    pub nats_monitoring_url: String,
+    /// Internal `event-worker` HTTP metrics/health base URL (`EVENT_WORKER_URL`).
+    pub event_worker_url: String,
+    /// Internal Envoy egress admin base URL (`EGRESS_ADMIN_URL`).
+    pub egress_admin_url: String,
+    /// Optional configured SEBI static egress IPv4 for broker hub dual-source verification (`HG-02`).
     pub sebi_static_ipv4: Option<String>,
     /// Optional `ntfy` push topic URL (e.g. `https://ntfy.sh/my-private-topic`).
     pub notify_ntfy_url: Option<String>,
@@ -234,6 +290,9 @@ struct DefaultConfig<'a> {
     openbao_cache_ttl_secs: u64,
     openbao_hydrate_required: bool,
     openbao_ca_cert_path: Option<&'a str>,
+    openbao_cert_signer_key: &'a str,
+    governance_require_openbao_signer: bool,
+    oob_kill_url: &'a str,
     egress_proxy_url: Option<&'a str>,
     http_pool_max_idle_per_host: usize,
     http_pool_idle_timeout_secs: u64,
@@ -256,10 +315,35 @@ struct DefaultConfig<'a> {
     auth_session_version: u32,
     auth_session_ttl_secs: u64,
     auth_cookie_secure: Option<bool>,
+    auth_rp_id: &'a str,
+    auth_allowed_origins: &'a str,
+    auth_idle_lock_mins: u32,
+    auth_session_max_hours: u32,
     openbao_hydrate: bool,
     telemetry_retention_days: u32,
     storage_local_dir: &'a str,
+    tf_usb_vault_dir: &'a str,
+    tf_backup_dir: &'a str,
+    tf_host_env_auto_path: &'a str,
+    tf_gdrive_remote_enabled: bool,
     tf_log_archive_dir: &'a str,
+    tf_lakehouse_root: &'a str,
+    tf_lakehouse_bronze_retention_days: u32,
+    tf_lakehouse_nvme_warn_free_pct: u16,
+    tf_lakehouse_nvme_critical_free_pct: u16,
+    vault_snapshot_dir: &'a str,
+    vault_usb_mount_dir: &'a str,
+    vault_snapshot_passphrase: Option<&'a str>,
+    tf_tempo_data_dir: &'a str,
+    tf_lakehouse_dir: &'a str,
+    readiness_cache_ttl_secs: u64,
+    prometheus_url: &'a str,
+    tempo_url: &'a str,
+    alertmanager_url: &'a str,
+    grafana_url: &'a str,
+    nats_monitoring_url: &'a str,
+    event_worker_url: &'a str,
+    egress_admin_url: &'a str,
     sebi_static_ipv4: Option<&'a str>,
     notify_ntfy_url: Option<&'a str>,
     notify_webhook_url: Option<&'a str>,
@@ -322,6 +406,9 @@ impl Default for DefaultConfig<'static> {
             openbao_cache_ttl_secs: 60,
             openbao_hydrate_required: false,
             openbao_ca_cert_path: None,
+            openbao_cert_signer_key: "truefill-cert-signer",
+            governance_require_openbao_signer: false,
+            oob_kill_url: "http://127.0.0.1:9199/oob-kill/trip",
             egress_proxy_url: None,
             http_pool_max_idle_per_host: 16,
             http_pool_idle_timeout_secs: 90,
@@ -344,10 +431,35 @@ impl Default for DefaultConfig<'static> {
             auth_session_version: 1,
             auth_session_ttl_secs: 86_400,
             auth_cookie_secure: None,
+            auth_rp_id: "localhost",
+            auth_allowed_origins: "http://localhost:8080,http://127.0.0.1:8080,https://app.truefill.local",
+            auth_idle_lock_mins: 15,
+            auth_session_max_hours: 12,
             openbao_hydrate: false,
             telemetry_retention_days: 90,
             storage_local_dir: "/data/blobs",
-            tf_log_archive_dir: "/tmp/truefill-log-archive",
+            tf_usb_vault_dir: "/data/usb_vault",
+            tf_backup_dir: "/data/backups",
+            tf_host_env_auto_path: "infra/.env.host-auto",
+            tf_gdrive_remote_enabled: false,
+            tf_log_archive_dir: "/data/log-archive",
+            tf_lakehouse_root: "/var/lib/truefill/lakehouse",
+            tf_lakehouse_bronze_retention_days: 14,
+            tf_lakehouse_nvme_warn_free_pct: 20,
+            tf_lakehouse_nvme_critical_free_pct: 15,
+            vault_snapshot_dir: "/data/blobs/vault-snapshots",
+            vault_usb_mount_dir: "/Volumes/TrueFillVault",
+            vault_snapshot_passphrase: None,
+            tf_tempo_data_dir: "/var/tempo",
+            tf_lakehouse_dir: "/var/lib/truefill/lakehouse",
+            readiness_cache_ttl_secs: 120,
+            prometheus_url: "http://prometheus:9090",
+            tempo_url: "http://tempo:3200",
+            alertmanager_url: "http://alertmanager:9093",
+            grafana_url: "http://grafana:3000",
+            nats_monitoring_url: "http://nats:8222",
+            event_worker_url: "http://event-worker:9092",
+            egress_admin_url: "http://egress:9901",
             sebi_static_ipv4: None,
             notify_ntfy_url: None,
             notify_webhook_url: None,
@@ -451,6 +563,9 @@ impl AppConfig {
                 openbao_cache_ttl_secs: 60,
                 openbao_hydrate_required: false,
                 openbao_ca_cert_path: None,
+                openbao_cert_signer_key: "truefill-cert-signer".to_string(),
+                governance_require_openbao_signer: false,
+                oob_kill_url: "http://127.0.0.1:9199/oob-kill/trip".to_string(),
                 egress_proxy_url: None,
                 http_pool_max_idle_per_host: 16,
                 http_pool_idle_timeout_secs: 90,
@@ -473,10 +588,37 @@ impl AppConfig {
                 auth_session_version: 1,
                 auth_session_ttl_secs: 86_400,
                 auth_cookie_secure: None,
+                auth_rp_id: "localhost".to_string(),
+                auth_allowed_origins:
+                    "http://localhost:8080,http://127.0.0.1:8080,https://app.truefill.local"
+                        .to_string(),
+                auth_idle_lock_mins: 15,
+                auth_session_max_hours: 12,
                 openbao_hydrate: false,
                 telemetry_retention_days: 90,
                 storage_local_dir: "/data/blobs".to_string(),
+                tf_usb_vault_dir: "/data/usb_vault".to_string(),
+                tf_backup_dir: "/data/backups".to_string(),
+                tf_host_env_auto_path: "infra/.env.host-auto".to_string(),
+                tf_gdrive_remote_enabled: false,
                 tf_log_archive_dir: "/tmp/truefill-log-archive".to_string(),
+                tf_lakehouse_root: "/var/lib/truefill/lakehouse".to_string(),
+                tf_lakehouse_bronze_retention_days: 14,
+                tf_lakehouse_nvme_warn_free_pct: 20,
+                tf_lakehouse_nvme_critical_free_pct: 15,
+                vault_snapshot_dir: "/data/blobs/vault-snapshots".to_string(),
+                vault_usb_mount_dir: "/Volumes/TrueFillVault".to_string(),
+                vault_snapshot_passphrase: None,
+                tf_tempo_data_dir: "/var/tempo".to_string(),
+                tf_lakehouse_dir: "/var/lib/truefill/lakehouse".to_string(),
+                readiness_cache_ttl_secs: 120,
+                prometheus_url: "http://prometheus:9090".to_string(),
+                tempo_url: "http://tempo:3200".to_string(),
+                alertmanager_url: "http://alertmanager:9093".to_string(),
+                grafana_url: "http://grafana:3000".to_string(),
+                nats_monitoring_url: "http://nats:8222".to_string(),
+                event_worker_url: "http://event-worker:9092".to_string(),
+                egress_admin_url: "http://egress:9901".to_string(),
                 sebi_static_ipv4: None,
                 notify_ntfy_url: None,
                 notify_webhook_url: None,
@@ -515,6 +657,16 @@ impl AppConfig {
     pub fn session_cookie_secure(&self) -> bool {
         self.auth_cookie_secure
             .unwrap_or_else(|| self.is_production())
+    }
+
+    /// Returns parsed, trimmed allowed origins for WebAuthn passkeys and WebSocket CSWSH checks.
+    #[must_use]
+    pub fn auth_allowed_origins_vec(&self) -> Vec<String> {
+        self.auth_allowed_origins
+            .split(',')
+            .map(|s| s.trim().trim_end_matches('/').to_string())
+            .filter(|s| !s.is_empty())
+            .collect()
     }
 
     /// Enforce invariants on pool sizing, timeouts, ML dimensions, and environment secrets.
@@ -591,8 +743,47 @@ impl AppConfig {
         if self.auth_session_ttl_secs == 0 {
             errors.push("AUTH_SESSION_TTL_SECS must be > 0".to_string());
         }
+        if self.auth_rp_id.trim().is_empty() {
+            errors.push("AUTH_RP_ID must be non-empty".to_string());
+        }
+        if !(1..=240).contains(&self.auth_idle_lock_mins) {
+            errors.push("AUTH_IDLE_LOCK_MINS must be between 1 and 240".to_string());
+        }
+        if !(1..=24).contains(&self.auth_session_max_hours) {
+            errors.push("AUTH_SESSION_MAX_HOURS must be between 1 and 24".to_string());
+        }
+        if !(15..=86_400).contains(&self.readiness_cache_ttl_secs) {
+            errors.push("READINESS_CACHE_TTL_SECS must be between 15 and 86400".to_string());
+        }
         if self.telemetry_retention_days == 0 {
             errors.push("TELEMETRY_RETENTION_DAYS must be > 0".to_string());
+        }
+        if self.tf_lakehouse_root.trim().is_empty() {
+            errors.push("TF_LAKEHOUSE_ROOT must be non-empty".to_string());
+        }
+        if self.tf_usb_vault_dir.trim().is_empty() || self.tf_usb_vault_dir.contains("..") {
+            errors.push("TF_USB_VAULT_DIR must be non-empty and must not contain '..'".to_string());
+        }
+        if self.tf_backup_dir.trim().is_empty() || self.tf_backup_dir.contains("..") {
+            errors.push("TF_BACKUP_DIR must be non-empty and must not contain '..'".to_string());
+        }
+        if self.tf_host_env_auto_path.trim().is_empty() {
+            errors.push("TF_HOST_ENV_AUTO_PATH must be non-empty".to_string());
+        }
+        if !(3..=365).contains(&self.tf_lakehouse_bronze_retention_days) {
+            errors.push("TF_LAKEHOUSE_BRONZE_RETENTION_DAYS must be between 3 and 365".to_string());
+        }
+        if !(10..=40).contains(&self.tf_lakehouse_nvme_warn_free_pct) {
+            errors.push("TF_LAKEHOUSE_NVME_WARN_FREE_PCT must be between 10 and 40".to_string());
+        }
+        if !(5..=25).contains(&self.tf_lakehouse_nvme_critical_free_pct) {
+            errors.push("TF_LAKEHOUSE_NVME_CRITICAL_FREE_PCT must be between 5 and 25".to_string());
+        }
+        if self.tf_lakehouse_nvme_warn_free_pct <= self.tf_lakehouse_nvme_critical_free_pct {
+            errors.push(
+                "TF_LAKEHOUSE_NVME_WARN_FREE_PCT must be strictly greater than TF_LAKEHOUSE_NVME_CRITICAL_FREE_PCT"
+                    .to_string(),
+            );
         }
         if self.ml_embedding_dim == 0 {
             errors.push("ML_EMBEDDING_DIM must be > 0".to_string());
@@ -828,5 +1019,27 @@ mod tests {
         let mut c = AppConfig::for_tests();
         c.write_pool_flush_interval_ms = 0;
         assert!(c.validate().is_err());
+    }
+
+    #[test]
+    fn validates_lakehouse_and_nvme_threshold_bounds() {
+        let mut c = AppConfig::for_tests();
+        c.tf_lakehouse_bronze_retention_days = 2;
+        assert!(c.validate().is_err());
+
+        let mut c = AppConfig::for_tests();
+        c.tf_lakehouse_bronze_retention_days = 400;
+        assert!(c.validate().is_err());
+
+        let mut c = AppConfig::for_tests();
+        c.tf_lakehouse_nvme_warn_free_pct = 15;
+        c.tf_lakehouse_nvme_critical_free_pct = 15;
+        assert!(c.validate().is_err());
+
+        let mut c = AppConfig::for_tests();
+        c.tf_lakehouse_nvme_warn_free_pct = 20;
+        c.tf_lakehouse_nvme_critical_free_pct = 15;
+        c.tf_lakehouse_bronze_retention_days = 14;
+        assert!(c.validate().is_ok());
     }
 }

@@ -1,6 +1,6 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 //! `ARCH-14`: Compile-Time Intraday `MIS`-Only Automated Execution & Zero Manual Trade Entry
-//! (`tf-p2-f13-t3`, `ADR-UI-06`).
+//! (`tf-p2-f13-t3`).
 //!
 //! Enforces two workspace-wide architectural invariants:
 //! 1. Zero non-test Rust code under `crates/tf-*` and `services/*` may construct automated
@@ -22,6 +22,9 @@ const FORBIDDEN_MANUAL_ROUTE_TOKENS: &[&str] = &[
     "/orders/manual",
     "/api/v1/orders/manual",
     "/orders/quick-ticket",
+    "orders/custom",
+    "buy-call",
+    "sell-call",
     "place_manual_order",
     "manual_buy_call",
     "manual_sell_call",
@@ -147,8 +150,16 @@ fn arch_14_mis_only_and_zero_manual_trade_endpoints() {
         scan_source_for_manual_routes(&file, &raw, &mut violations);
     }
 
-    let openapi_path = root.join("contracts/openapi.json");
-    if openapi_path.exists() {
+    for rel in [
+        "contracts/openapi/api-gateway.json",
+        "docs/openapi/truefill.v1.json",
+    ] {
+        let openapi_path = root.join(rel);
+        assert!(
+            openapi_path.exists(),
+            "missing OpenAPI spec required by ARCH-14: {}",
+            openapi_path.display()
+        );
         let spec = fs::read_to_string(&openapi_path).unwrap();
         scan_source_for_manual_routes(&openapi_path, &spec, &mut violations);
     }

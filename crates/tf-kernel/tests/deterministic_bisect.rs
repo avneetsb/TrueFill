@@ -1,5 +1,5 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-//! C09 Deterministic `100_000`-Frame `.tfwl` WAL `bisect` Verification (`tf-p3-f9-t6`).
+//! Kernel Deterministic `100_000`-Frame `.tfwl` WAL `bisect` Verification (`tf-p3-f9-t6`).
 //!
 //! Injects a single `1-paise` corruption at frame `k = 63_421` inside a `100_000`-frame
 //! `.tfwl` WAL fixture and proves `O(log N)` binary search (`bisect_first_divergence`)

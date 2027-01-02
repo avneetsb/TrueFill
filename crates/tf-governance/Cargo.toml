@@ -22,11 +22,11 @@ criterion.workspace = true
 proptest.workspace = true
 
 [[bench]]
-name = "c19_latch_clear"
+name = "kill_switch_latch_clear"
 harness = false
 
 [[bench]]
-name = "c18_cert_cache_hit"
+name = "governance_cert_cache_hit"
 harness = false
 
 [lints]

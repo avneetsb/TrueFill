@@ -1,6 +1,6 @@
 # TrueFill Implementation Plan — Phase 1 (`tf-p1-f12`): C23 Data Analytics, Coverage & 4-Stage Readiness Gates (`m0022`)
 
-[Home](../../README.md) | [Plan Root](../README.md) | [Phase Index](README.md) | [Bead Ledger](../BEAD_DEPENDENCY_LEDGER.md) | [Architecture](../../ARCHITECTURE.md) | [Libraries Registry](../../pillars/libraries/README.md) | [Solo Runbook](../../pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md)
+[Home](../../README.md) | [Plan Root](../README.md) | [Phase Index](README.md) | [Bead Ledger](../BEAD_DEPENDENCY_LEDGER.md) | [Architecture](../../ARCHITECTURE.md) | [Libraries Registry](../../spec/pillars/libraries/README.md) | [Solo Runbook](../../spec/pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md)
 
 > **Split Module:** Focused recursive slice containing `tf-p1-f12` (C23 Data Analytics, Coverage & 4-Stage Readiness Gates, `m0022` creating 8 tables across C08 + C23, `#![forbid(unsafe_code)]` `crates/tf-analytics`, zero-copy Parquet footer scanner, holiday-aware gap classifier & C11 backfill trigger, `ATM ± 10` option-chain health & `Float16` saturation monitor, 4-stage fail-closed readiness gates + Valkey cache, `02:45 IST` & `08:40 IST` DAGs, `tf-cli analytics`, 10 `/api/v1/analytics/*` endpoints, and **View 13 · Data Analytics** UI).
 
@@ -11,7 +11,7 @@ flowchart LR
   T1["t1: m0022 Migration\n(8 Tables: 3 C08 + 5 C23\n+ 4 SQL Roles)"]
   T2["t2: crates/tf-analytics\n(#![forbid(unsafe_code)]\nInteger DTOs)"]
   T3["t3: Zero-Copy Parquet\nFooter & Manifest Scanner\n(0 Duplicated Ticks)"]
-  T4["t4: Gap Classifier &\nC11 Backfill Trigger\n(C10 Holiday-Aware)"]
+  T4["t4: Gap Classifier &\nWorkflow Backfill Trigger\n(C10 Holiday-Aware)"]
   T5["t5: Option Chain ATM±10\n& Feed Quality / Float16\nSaturation Monitor"]
   T6["t6: 4-Stage Fail-Closed\nReadiness Evaluator\n+ Valkey Cache"]
   T7["t7: C11 02:45 & 08:40 IST\nDAGs + tf-cli analytics"]
@@ -52,7 +52,7 @@ Deliver TrueFill's `m0022` schema (`8` new tables: `3` C08 rollup/counterfactual
 Gives the solo operator a single, truthful, metadata-only control plane (`< 100 MB/yr` permanent PG metadata; `0` duplicated ticks alongside the `~14 GB/yr` lakehouse) answering whether captured market data is complete, holiday-adjusted, free of `Float16` saturation or option-chain holes, and safe to feed into each of TrueFill's four downstream stages (**Backtesting**, **Model Training**, **Paper Trading**, **Live Trading**). Every stage gate fails closed whenever coverage drops, unresolved critical gaps remain, or freshness thresholds expire.
 
 ##### Context
-Grounded in [C23 Data Analytics & Readiness](../../components/C23_data_analytics_and_readiness.md), [C23 Coverage, Gap & Readiness Gates Sub-Spec](../../components/subspecs/C23_coverage_gap_and_readiness_gates_spec.md), [C08 Decision Ledger & Post-Exit RL](../../components/C08_decision_ledger_post_exit_rl.md), [DATABASE_AND_SCHEMA_DESIGN.md](../../pillars/DATABASE_AND_SCHEMA_DESIGN.md) (`m0022`: 8 tables), [P1_f6_f7_c13_lakehouse_and_updaters.md](P1_f6_f7_c13_lakehouse_and_updaters.md) (`tf-p1-f6`), and [P1_f10_c22_screener_and_fleet_storage.md](P1_f10_c22_screener_and_fleet_storage.md) (`tf-p1-f10`).
+Grounded in [C23 Data Analytics & Readiness](../../spec/components/C23_data_analytics_and_readiness.md), [C23 Coverage, Gap & Readiness Gates Sub-Spec](../../spec/subspecs/C23_coverage_gap_and_readiness_gates_spec.md), [C08 Decision Ledger & Post-Exit RL](../../spec/components/C08_decision_ledger_post_exit_rl.md), [DATABASE_AND_SCHEMA_DESIGN.md](../../spec/pillars/DATABASE_AND_SCHEMA_DESIGN.md) (`m0022`: 8 tables), [P1_f6_f7_c13_lakehouse_and_updaters.md](P1_f6_f7_c13_lakehouse_and_updaters.md) (`tf-p1-f6`), and [P1_f10_c22_screener_and_fleet_storage.md](P1_f10_c22_screener_and_fleet_storage.md) (`tf-p1-f10`).
 
 ##### Priority
 `P1` (Required for automated daily data-quality observability, C13 backfill closure, Phase 3 C08 journal rollups/counterfactuals via `m0022`, and fail-closed readiness gating across all 4 pipeline stages).
@@ -87,20 +87,20 @@ Grounded in [C23 Data Analytics & Readiness](../../components/C23_data_analytics
 
 ---
 
-#### `tf-p1-f12-t1` — Author `m0022_tf_c23_data_analytics_and_journal_rollups.rs` Migration
+#### `tf-p1-f12-t1` — Author `m0022_tf_data_analytics_and_journal_rollups.rs` Migration
 
 - **Bead ID:** `tf-p1-f12-t1`
 - **Parent:** `tf-p1-f12`
 - **Type:** `task`
 - **Estimated Effort:** `< 5 min`
 - **Research Completed:** `yes`
-- **Owning Component(s):** C23, C08 (`crates/app-migrations/src/m0022_tf_c23_data_analytics_and_journal_rollups.rs`)
+- **Owning Component(s):** C23, C08 (`crates/app-migrations/src/m0022_tf_data_analytics_and_journal_rollups.rs`)
 
 ##### Objective
-Create reversible SeaORM 2.0 migration `m0022_tf_c23_data_analytics_and_journal_rollups.rs` creating all 8 new tables (`3` C08 + `5` C23), indexes, integrity `CHECK` constraints, RBAC grants across all 4 SQL roles (`tf_live_role`, `tf_paper_role`, `tf_autofactory_role`, `tf_tax_role`), and clean `down()`.
+Create reversible SeaORM 2.0 migration `m0022_tf_data_analytics_and_journal_rollups.rs` creating all 8 new tables (`3` C08 + `5` C23), indexes, integrity `CHECK` constraints, RBAC grants across all 4 SQL roles (`tf_live_role`, `tf_paper_role`, `tf_autofactory_role`, `tf_tax_role`), and clean `down()`.
 
 ##### Description
-Register `m0022_tf_c23_data_analytics_and_journal_rollups` at `// FACTORY_ANCHOR:migration_mods` and `// FACTORY_ANCHOR:migration_list`. Create:
+Register `m0022_tf_data_analytics_and_journal_rollups` at `// FACTORY_ANCHOR:migration_mods` and `// FACTORY_ANCHOR:migration_list`. Create:
 **3 C08 tables:**
 1. `journal_period_rollups` (PK `(period_type, period_key, calendar_basis, group_by_dim, group_key, mode)`, exact integer `Paise(i64)` / `bps` aggregates for Daily/Weekly/Monthly/Yearly & FY/Cal rollups grouped by Broker/Strategy/Symbol/Regime/DOW/Hour/Side/Tag).
 2. `trade_timing_counterfactuals` (PK `decision_id`, compact `108 B/trade` fixed-width row holding bidirectional Entry Earlier/Later `-15m..+15m` & risk-bounded Exit Earlier/Later `-15m..EOD` integer delta-paise offsets + stop-out bitmask).
@@ -363,7 +363,7 @@ Protects option-strategy research and ML feature integrity from silent missing w
 - **Owning Component(s):** C23 (`crates/tf-analytics/src/readiness.rs`)
 
 ##### Objective
-Implement the 4-stage fail-closed readiness evaluator (`Backtesting`, `Model Training`, `Paper Trading`, `Live Trading`) persisting immutable `pipeline_readiness_gates` rows and caching active verdicts in Valkey (`tf:c23:readiness:{stage}`).
+Implement the 4-stage fail-closed readiness evaluator (`Backtesting`, `Model Training`, `Paper Trading`, `Live Trading`) persisting immutable `pipeline_readiness_gates` rows and caching active verdicts in Valkey (`tf:readiness:{stage}`).
 
 ##### Description
 Evaluate each downstream stage strictly in integer basis points against `AnalyticsConfig` thresholds, returning `Pass`, `Warn`, or `FailClosed` with machine-readable `blocking_reasons_json`:
@@ -371,7 +371,7 @@ Evaluate each downstream stage strictly in integer basis points against `Analyti
 2. **`Model Training`:** Requires `Backtesting` pass + `>= 9800 bps` `LIVE_REAL`/`HIST_REAL` share (zero `FULL_SYNTH`), `ATM ± 10` `>= 9500 bps`, and `0` unacknowledged `Float16` saturations.
 3. **`Paper Trading`:** Requires fresh `08:40 IST` pre-market readiness check, active C22 `ActiveUniverseSnapshot`, and `<= 30 s` broker WS heartbeat health.
 4. **`Live Trading`:** Requires `Paper Trading` pass + `0` unresolved `P0`/`P1` data gaps across all 3 brokers (`Dhan`, `Zerodha`, `Fyers`), valid `host_session_locks`, and zero stale `LiveBrokerAccountState`.
-Write immutable `pipeline_readiness_gates` row first, then atomically `SET` Valkey cache `tf:c23:readiness:{stage}` (TTL bounded to staleness ceiling so expired cache fails closed automatically).
+Write immutable `pipeline_readiness_gates` row first, then atomically `SET` Valkey cache `tf:readiness:{stage}` (TTL bounded to staleness ceiling so expired cache fails closed automatically).
 
 ##### Context
 Provides a single fail-closed contract consumed by C04/C05/C09/C17/C18/UI so no stage silently runs on broken, incomplete, or synthetic-polluted data.
@@ -526,4 +526,4 @@ Completes View 13 across TrueFill's `13` UI views (`64` base boards expanded to 
 
 - **Phase Index:** [README.md](README.md) | **Master Ledger:** [BEAD_DEPENDENCY_LEDGER.md](../BEAD_DEPENDENCY_LEDGER.md)
 - **Sibling Slice(s):** [P1_f6_f7_c13_lakehouse_and_updaters](P1_f6_f7_c13_lakehouse_and_updaters.md) | [P1_f8_f9_api_gateway_and_ui1](P1_f8_f9_api_gateway_and_ui1.md) | [P1_f10_c22_screener_and_fleet_storage](P1_f10_c22_screener_and_fleet_storage.md)
-- **Engineering Deep-Dives:** [Libraries Registry](../../pillars/libraries/README.md) | [Scaffold Guide](../../pillars/SCAFFOLD_INTEGRATION_GUIDE.md) | [Solo Runbook](../../pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md)
+- **Engineering Deep-Dives:** [Libraries Registry](../../spec/pillars/libraries/README.md) | [Scaffold Guide](../../spec/pillars/SCAFFOLD_INTEGRATION_GUIDE.md) | [Solo Runbook](../../spec/pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md)

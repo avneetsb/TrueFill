@@ -1,6 +1,6 @@
-//! Pure historical C08 decision stream dry-run simulator (`tf-p2-f3-t5`, `FR-C16-06`).
+//! Pure historical decision ledger decision stream dry-run simulator (`tf-p2-f3-t5`).
 //!
-//! Decoupled behind [`DecisionRecordSource`] so Phase 3 C08 (`m0016`) plugs in with zero API break.
+//! Decoupled behind [`DecisionRecordSource`] so Phase 3 decision ledger (`m0016`) plugs in with zero API break.
 
 use serde::{Deserialize, Serialize};
 use tf_core::{BrokerId, OrderIntent, Paise, Price, Segment};
@@ -12,7 +12,7 @@ use crate::runtime_state::PolicyRuntimeState;
 use crate::schema::PolicySet;
 use crate::validate::{PolicyValidationError, ShadowedRuleWarning};
 
-/// Single historical decision record fetched from C08 (`m0016`) or an in-memory test fixture.
+/// Single historical decision record fetched from decision ledger (`m0016`) or an in-memory test fixture.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HistoricalDecisionRow {
     /// Decision identifier string (UUIDv7).
@@ -33,7 +33,7 @@ pub struct HistoricalDecisionRow {
     pub intent: OrderIntent,
     /// Requested quantity.
     pub qty: u32,
-    /// C10 contract lot size.
+    /// Market rules contract lot size.
     pub lot_size: u32,
     /// Reference price in `1e-4` INR.
     pub limit_price: Price,
@@ -63,13 +63,13 @@ pub struct HistoricalDecisionRow {
     pub realized_pnl_paise: Paise,
 }
 
-/// Read-only source of historical C08 decisions for dry-run policy simulation.
+/// Read-only source of historical decision ledger decisions for dry-run policy simulation.
 pub trait DecisionRecordSource: Send + Sync {
     /// Load historical decision rows within the past `lookback_days` trading days.
     fn load_decisions(&self, lookback_days: u16) -> Vec<HistoricalDecisionRow>;
 }
 
-/// Default pre-Phase-3 empty decision source returning a clean zero-row summary before C08 lands.
+/// Default pre-Phase-3 empty decision source returning a clean zero-row summary before decision ledger lands.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct EmptyDecisionRecordSource;
 
@@ -111,7 +111,7 @@ pub struct ImpactedDecisionSummary {
     pub realized_pnl_paise: Paise,
 }
 
-/// Complete C16 dry-run diff report (`C16 §6.4`).
+/// Complete policy engine dry-run diff report.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PolicyDryRunReport {
     /// Active baseline policy version.
@@ -146,7 +146,7 @@ pub struct PolicyDryRunReport {
 pub fn run_policy_dry_run(
     baseline: &PolicySet,
     candidate: &PolicySet,
-    c03: &RmsBaselinePolicy,
+    rms: &RmsBaselinePolicy,
     lookback_days: u16,
     source: &dyn DecisionRecordSource,
 ) -> Result<PolicyDryRunReport, PolicyValidationError> {
@@ -160,7 +160,7 @@ pub fn run_policy_dry_run(
 
     let shadowed_warnings = candidate.validate()?;
     let loosening_report = is_loosening(baseline, candidate);
-    let cand_table = EffectivePolicyTable::compile(c03, candidate);
+    let cand_table = EffectivePolicyTable::compile(rms, candidate);
     let rows = source.load_decisions(lookback_days);
     let base_state =
         PolicyRuntimeState::new(candidate.global.capital.backtest_initial_capital_paise);

@@ -2,7 +2,7 @@
 //! (`SPLIT`, `BONUS`, `EXTRA_DIV`, `ORDINARY_DIV`, `RENAME`, `MERGER`, `DEMERGER`).
 //!
 //! Zero floating-point monetary arithmetic: all price, strike, lot, and extraordinary-dividend
-//! checks use exact `i128` cross-multiplication and half-up rounding (`FR-C10-05`, `ARCH-09`).
+//! checks use exact `i128` cross-multiplication and half-up rounding (`ARCH-09`).
 
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -72,7 +72,7 @@ pub struct CorporateActionRecord {
     pub source_ref: String,
 }
 
-/// Pure-integer corporate action adjustment outputs (`FR-C10-05`).
+/// Pure-integer corporate action adjustment outputs.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CorporateActionAdjustment {
     /// Issuer entity UUID.

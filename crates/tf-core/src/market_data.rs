@@ -1,6 +1,6 @@
 //! Cache-aligned `256 B` `TickL5` market data structure and provenance tags.
 //!
-//! Layout frozen verbatim in C01 Sub-Spec §1.1 so Apple Silicon P-cores pack
+//! Layout frozen verbatim in Broker Gateway Sub-Spec §1.1 so Apple Silicon P-cores pack
 //! the header (`0..96`) and top 2 bid levels (`96..128`) into Cache Line 0.
 
 use core::mem::{align_of, offset_of, size_of};

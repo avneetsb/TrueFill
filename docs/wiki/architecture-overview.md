@@ -35,4 +35,4 @@ flowchart TB
 - **Strict Perimeter Isolation:** Only `truefill-ingress` (Caddy 2 over private Tailscale HTTPS) terminates external operator traffic, and only `truefill-egress` (Envoy 1.40 `:3128` static SEBI-whitelisted IP) dials external brokers (`Dhan`, `Zerodha`, `Fyers`), Indian exchanges (`NSE`, `BSE`, `MCX`), and alerting endpoints (`Telegram`, `ntfy`).
 - **Storage & Hardware Envelope:** `~15 GB/yr` live capture / `~29 GB` 5-yr bootstrap (`<= 45 GB` cap on `256 GB` SSD) with zero-hardware-lock-in auto-sizing via `tf-cli host detect` (`infra/.env.host-auto`).
 
-For full deep-dive architecture specs, see [docs/ARCHITECTURE.md](https://github.com/avneetsb/TrueFill/blob/main/docs/ARCHITECTURE.md) and [docs/pillars/NAMING_AND_TOPOLOGY_REGISTRY.md](https://github.com/avneetsb/TrueFill/blob/main/docs/pillars/NAMING_AND_TOPOLOGY_REGISTRY.md).
+For full deep-dive architecture specs, see [docs/ARCHITECTURE.md](https://github.com/avneetsb/TrueFill/blob/main/docs/ARCHITECTURE.md) and [docs/spec/pillars/NAMING_AND_TOPOLOGY_REGISTRY.md](https://github.com/avneetsb/TrueFill/blob/main/docs/spec/pillars/NAMING_AND_TOPOLOGY_REGISTRY.md).

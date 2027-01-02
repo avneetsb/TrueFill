@@ -1,5 +1,5 @@
-//! C18 exact 283-byte big-endian `TRUEFILL-CERT-V1` canonical encoding and Ed25519 verification
-//! (`tf-p2-f6-t2`, `FR-C18-04`, `PRE-C18-04`).
+//! Approval gates exact 283-byte big-endian `TRUEFILL-CERT-V1` canonical encoding and Ed25519 verification
+//! (`tf-p2-f6-t2`).
 //!
 //! Exact byte layout (`283` bytes total):
 //! - `0..16`:   domain separator `b"TRUEFILL-CERT-V1"`
@@ -45,13 +45,13 @@ pub struct ArtifactHashes {
     pub strategy_ir_hash: [u8; 32],
     /// BLAKE3 digest of compiled ML model weights (or zeroed if rules-only).
     pub ml_model_hash: [u8; 32],
-    /// BLAKE3 digest of C07 position management configuration.
+    /// BLAKE3 digest of position management configuration.
     pub position_mgmt_hash: [u8; 32],
-    /// BLAKE3 digest of deterministic C09 kernel build version.
+    /// BLAKE3 digest of deterministic kernel build version.
     pub kernel_version_hash: [u8; 32],
 }
 
-/// Unsigned canonical C18 promotion certificate payload (`283 B`).
+/// Unsigned canonical promotion certificate payload (`283 B`).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PromotionCert {
     /// Canonical schema version (`1`).
@@ -82,7 +82,7 @@ pub struct PromotionCert {
     pub key_version: u32,
 }
 
-/// Signed C18 certificate pairing [`PromotionCert`] with its `64 B` Ed25519 signature.
+/// Signed certificate pairing [`PromotionCert`] with its `64 B` Ed25519 signature.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SignedPromotionCert {
     /// Canonical payload.
@@ -128,7 +128,7 @@ pub fn hash_utf8_field(domain: &[u8], value: &str) -> [u8; 32] {
     *h.finalize().as_bytes()
 }
 
-/// Canonical `BLAKE3(broker_account_id)` helper matching C18 byte offsets `51..83`.
+/// Canonical `BLAKE3(broker_account_id)` helper matching approval gates byte offsets `51..83`.
 #[must_use]
 pub fn hash_broker_account_id(broker_account_id: &str) -> [u8; 32] {
     *blake3::hash(broker_account_id.as_bytes()).as_bytes()

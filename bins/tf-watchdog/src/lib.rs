@@ -1,5 +1,5 @@
 #![forbid(unsafe_code)]
-//! Standalone minimal C19 dead-man's watchdog & out-of-band kill HTTP server (`tf-p2-f5-t5`).
+//! Standalone minimal dead-man's watchdog & out-of-band kill HTTP server (`tf-p2-f5-t5`).
 //!
 //! Enforces:
 //! - `#![forbid(unsafe_code)]` (all POSIX SHM FFI quarantined in `tf-shm`)

@@ -1,4 +1,4 @@
-//! Zero-allocation compiled stack-VM evaluator for [`StrategyIr`] (`tf-p3-f4-t3`, `SUB-C04 §2.4`).
+//! Zero-allocation compiled stack-VM evaluator for [`StrategyIr`] (`tf-p3-f4-t3`).
 //!
 //! Flattens canonical `StrategyIr` predicates into a fixed `[VmOp; 64]` bytecode buffer and
 //! evaluates against fixed stack arrays (`[f64; 32]`, `[bool; 16]`) with `0` heap allocations
@@ -31,10 +31,10 @@ pub enum SignalDirection {
     Short = -1,
 }
 
-/// Canonical strategy signal handed downstream to C05 ML, C06 Regime, and C07 Position Mgmt.
+/// Canonical strategy signal handed downstream to ML, Regime, and Position Mgmt.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BaseSignal {
-    /// Bit-exact C14 `canonical_ast_hash`.
+    /// Bit-exact search registry `canonical_ast_hash`.
     pub strategy_ir_hash: [u8; 32],
     /// Directional intent (`Long` / `Short`).
     pub direction: SignalDirection,
@@ -188,7 +188,7 @@ impl FeatureHistoryRing {
 /// Compiled zero-allocation `StrategyIr` stack virtual machine (`Copy`).
 #[derive(Clone, Copy, Debug)]
 pub struct CompiledStrategyVm {
-    /// Bit-exact C14 `canonical_ast_hash`.
+    /// Bit-exact search registry `canonical_ast_hash`.
     pub strategy_ir_hash: [u8; 32],
     /// Target Indian payoff template.
     pub payoff: PayoffTemplate,
@@ -201,7 +201,7 @@ pub struct CompiledStrategyVm {
 pub struct StrategyCompiler;
 
 impl StrategyCompiler {
-    /// Type-check, canonicalize via C14, and compile `ir` into fixed `[VmOp; 64]` bytecode.
+    /// Type-check, canonicalize via search registry, and compile `ir` into fixed `[VmOp; 64]` bytecode.
     pub fn compile(ir: &StrategyIr) -> Result<CompiledStrategyVm, VmCompileError> {
         let canon = canonicalize_strategy_ir(ir)?;
         let regime_prog = match &ir.regime_filter {

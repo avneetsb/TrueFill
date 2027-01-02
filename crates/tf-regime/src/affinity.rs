@@ -1,5 +1,5 @@
-//! C06 Normal-Inverse-Gamma Bayesian `(Strategy x ML x Regime)` Affinity Matrix and weekly
-//! `UnderservedRegimeReport` builder for C17 Stage 1 (`tf-p4-f3-t4`, `FR-C06-05`).
+//! Regime Engine Normal-Inverse-Gamma Bayesian `(Strategy x ML x Regime)` Affinity Matrix and weekly
+//! `UnderservedRegimeReport` builder for Alpha Loop Stage 1 (`tf-p4-f3-t4`).
 
 use std::collections::BTreeMap;
 
@@ -26,13 +26,13 @@ pub const UNDERSERVED_FREQ_THRESHOLD: f64 = 0.05;
 pub struct AffinityCell {
     /// Strategy UUID.
     pub strategy_id: Uuid,
-    /// 32-byte `ml_model_hash` (or all-zero for base C04 without ML).
+    /// 32-byte `ml_model_hash` (or all-zero for base strategy discovery without ML).
     pub ml_model_hash: [u8; 32],
     /// Canonical regime key (`MacroRegime::as_str()`).
     pub regime_key: String,
     /// Raw OOS backtest trade count (capped at `30` with `0.5x` weight).
     pub n_oos: u32,
-    /// Live / shadow trade count from C08.
+    /// Live / shadow trade count from decision ledger.
     pub n_live: u32,
     /// Posterior mean `mu_n`.
     pub mu_n: f64,
@@ -111,7 +111,7 @@ impl AffinityCell {
     }
 }
 
-/// Single regime row inside [`UnderservedRegimeReport`] consumed by C17 Stage 1 `gap_scorer`.
+/// Single regime row inside [`UnderservedRegimeReport`] consumed by Alpha Loop Stage 1 `gap_scorer`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct UnderservedRegimeRow {
     /// Canonical regime label.
@@ -124,11 +124,11 @@ pub struct UnderservedRegimeRow {
     pub max_active_affinity_lcb: f64,
     /// Portfolio diversification bonus weight (`[0.0, 1.0]`).
     pub diversification_weight: f64,
-    /// True when regime coverage is weak OR `regime_freq < 0.05` (signals special C17 handling).
+    /// True when regime coverage is weak OR `regime_freq < 0.05` (signals special alpha loop handling).
     pub underserved: bool,
 }
 
-/// Weekly report emitted by C06 feeding C17 AutoFactory Stage 1 objective selection.
+/// Weekly report emitted by regime engine feeding AutoFactory Stage 1 objective selection.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct UnderservedRegimeReport {
     /// Deterministic ordered rows by regime key.

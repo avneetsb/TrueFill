@@ -1,4 +1,4 @@
-//! Single-host unknown-hardware auto-detection (`ADR-C15-04`).
+//! Single-host unknown-hardware auto-detection.
 //!
 //! Probes host RAM, CPU cores, free disk, OS/architecture, and battery state via
 //! `sysinfo` with zero raw environment reads, rendering the non-secret
@@ -26,7 +26,7 @@ impl ComputeBackendKind {
     }
 }
 
-/// Selected host-native or container local AI engine mode (`ADR-C15-05`, `tf-p3-f10-t2`).
+/// Selected host-native or container local AI engine mode (`tf-p3-f10-t2`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LocalAiEngineMode {
     /// Host-native Apple Silicon OpenAI-compatible engine (`Splash` or `oMLX`) on `:8000/v1`.
@@ -49,7 +49,7 @@ impl LocalAiEngineMode {
     }
 }
 
-/// Hardware-tiered shared MLX checkpoint recommendation (`ADR-C15-05`).
+/// Hardware-tiered shared MLX checkpoint recommendation.
 #[must_use]
 pub const fn recommended_shared_mlx_model(
     total_ram_gb: u64,
@@ -91,8 +91,8 @@ pub struct HostRuntimeProfile {
     pub docker_ram_gb: u64,
     /// `floor(usable_free_disk_gb * 0.65)` GiB active lakehouse cap.
     pub active_disk_cap_gb: u64,
-    /// `clamp(floor(usable_free_disk_gb * 0.03), 2, 16)` GiB C14 memo blob cap.
-    pub c14_memo_gib: u64,
+    /// `clamp(floor(usable_free_disk_gb * 0.03), 2, 16)` GiB search registry memo blob cap.
+    pub registry_memo_gib: u64,
     /// Disk-tiered Bronze retention (`7`, `14`, or `30` days).
     pub bronze_retention_days: u64,
     /// Selected compute backend (`metal` vs `cpu_simd`).
@@ -120,7 +120,7 @@ impl HostRuntimeProfile {
 
         let disk = inputs.usable_free_disk_gb;
         let active_disk_cap_gb = disk.saturating_mul(65) / 100;
-        let c14_memo_gib = (disk.saturating_mul(3) / 100).clamp(2, 16);
+        let registry_memo_gib = (disk.saturating_mul(3) / 100).clamp(2, 16);
         let bronze_retention_days = if disk >= 450 {
             30
         } else if disk >= 200 {
@@ -147,7 +147,7 @@ impl HostRuntimeProfile {
         Self {
             docker_ram_gb,
             active_disk_cap_gb,
-            c14_memo_gib,
+            registry_memo_gib,
             bronze_retention_days,
             compute_backend,
             ac_only_lane3: inputs.has_battery,
@@ -191,7 +191,7 @@ impl HostRuntimeProfile {
 # Zero secrets are permitted in this file; regenerate via `make host-detect`.\n\
 TF_DOCKER_RAM_GB={}\n\
 TF_ACTIVE_DISK_CAP_GB={}\n\
-TF_C14_MEMO_GIB={}\n\
+TF_REGISTRY_MEMO_GIB={}\n\
 TF_BRONZE_RETENTION_DAYS={}\n\
 TF_COMPUTE_BACKEND={}\n\
 TF_AC_ONLY_LANE3={}\n\
@@ -201,7 +201,7 @@ TF_RECOMMENDED_MLX_MODEL={}\n\
 TF_HOST_CPU_CORES={}\n",
             self.docker_ram_gb,
             self.active_disk_cap_gb,
-            self.c14_memo_gib,
+            self.registry_memo_gib,
             self.bronze_retention_days,
             self.compute_backend.as_env_str(),
             self.ac_only_lane3,
@@ -228,7 +228,7 @@ mod tests {
         });
         assert_eq!(laptop.docker_ram_gb, 5);
         assert_eq!(laptop.active_disk_cap_gb, 166);
-        assert_eq!(laptop.c14_memo_gib, 7);
+        assert_eq!(laptop.registry_memo_gib, 7);
         assert_eq!(laptop.bronze_retention_days, 14);
         assert_eq!(laptop.compute_backend, ComputeBackendKind::Metal);
         assert!(laptop.ac_only_lane3);
@@ -272,7 +272,7 @@ mod tests {
         });
         assert_eq!(vm.docker_ram_gb, 14);
         assert_eq!(vm.active_disk_cap_gb, 332);
-        assert_eq!(vm.c14_memo_gib, 15);
+        assert_eq!(vm.registry_memo_gib, 15);
         assert_eq!(vm.bronze_retention_days, 30);
         assert_eq!(vm.compute_backend, ComputeBackendKind::CpuSimd);
         assert!(!vm.ac_only_lane3);

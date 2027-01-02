@@ -1,4 +1,4 @@
-//! C03 exchange SPAN parser, calibration fallback, 16-scenario portfolio calculator, and
+//! exchange SPAN parser, calibration fallback, 16-scenario portfolio calculator, and
 //! incremental hedge-close margin guard (`tf-p2-f2-t2..t4`).
 
 /// 16-scenario SPAN + Exposure margin portfolio calculator.

@@ -1,4 +1,4 @@
-//! Deterministic C09 Intraday Hard Auto-Flat Coordinator (`tf-p2-f13-t5`, `ARCH-01` pure).
+//! Deterministic Kernel Intraday Hard Auto-Flat Coordinator (`tf-p2-f13-t5`, `ARCH-01` pure).
 //!
 //! Enforces strict broker-isolated intraday square-off ahead of exchange closing auctions
 //! and broker RMS auto-square-off fees:
@@ -6,7 +6,7 @@
 //!   positions strictly **short-leg-first** (preserving protective long hedges until shorts close)
 //!   using escalating collared MPP limit prices (`mpp_collar`).
 //! - `15:05 IST`: Zerodha EQ (`BrokerId::Zerodha`) — cancels working entries and flattens MIS equities.
-//! - `22:55 IST`: Fyers MCX (`BrokerId::Fyers`, US-DST aware via C10/jiff) — flattens intraday MCX legs.
+//! - `22:55 IST`: Fyers MCX (`BrokerId::Fyers`, US-DST aware via market rules/jiff) — flattens intraday MCX legs.
 
 use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
@@ -43,7 +43,7 @@ pub struct OpenAutoFlatLeg {
     pub circuit_high_1e4: Price,
 }
 
-/// Ordered auto-flat execution command emitted by C09 clock step.
+/// Ordered auto-flat execution command emitted by kernel clock step.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AutoFlatOrderInstruction {
     /// Owning broker.
@@ -91,7 +91,7 @@ pub fn is_mcx_us_dst_active(date: NaiveDate) -> bool {
     MarketCalendar::mcx_evening_close_ist_sec(date) == hms(23, 30, 0)
 }
 
-/// Evaluate the deterministic C09 intraday auto-flat trigger for `broker_id` at `utc_ts_ns`.
+/// Evaluate the deterministic kernel intraday auto-flat trigger for `broker_id` at `utc_ts_ns`.
 ///
 /// When triggered:
 /// - Cancels all working entry orders on `broker_id`.

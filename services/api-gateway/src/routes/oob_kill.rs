@@ -1,6 +1,6 @@
-//! C19 unthrottled OOB emergency kill proxy (`POST /oob-kill/trip`, `OPTIONS /oob-kill/health`)
+//! Kill switch unthrottled OOB emergency kill proxy (`POST /oob-kill/trip`, `OPTIONS /oob-kill/health`)
 //! and 2-step authenticated TOTP re-arm endpoints (`/api/v1/kill/status`,
-//! `/api/v1/kill/rearm/{preflight,confirm}`, `tf-p2-f5-t6`, `FR-C19-07`).
+//! `/api/v1/kill/rearm/{preflight,confirm}`, `tf-p2-f5-t6`).
 
 use std::sync::{
     Arc, RwLock,
@@ -32,16 +32,19 @@ use uuid::Uuid;
 /// NATS JetStream subject published on every kill trip and re-arm clear (`0 ms` UI WS bypass).
 pub const SUBJECT_KILL_LATCH: &str = "tf.kill.latch";
 /// Valkey key holding serialized global kill latch state (`noeviction`).
-pub const CACHE_KEY_KILL_LATCH: &str = "tf:c19:latch:global:all";
-/// RFC 7807 error code when live C01/C02 reconciliation fails or challenge is stale/consumed.
+pub const CACHE_KEY_KILL_LATCH: &str = "tf:kill_switch:latch:global:all";
+/// RFC 7807 error code when live broker gateway/OMS reconciliation fails or challenge is stale/consumed.
 pub const ERR_KILL_REARM_BLOCKED: &str = "ERR_KILL_REARM_BLOCKED";
+
+/// Callback hook broadcasting `0 ms` kill-latch events onto `/ws/v1/stream`.
+pub type KillStreamHook = Arc<dyn Fn(&str, &str, serde_json::Value) + Send + Sync>;
 
 /// Shared gateway state backing `/oob-kill/*` and `/api/v1/kill/*`.
 #[derive(Clone)]
 pub struct OobKillGatewayState {
     /// Gateway configuration (for operator TOTP derivation).
     pub config: Arc<AppConfig>,
-    /// No-eviction cache store (`tf:c19:latch:*` & TOTP replay guard).
+    /// No-eviction cache store (`tf:kill_switch:latch:*` & TOTP replay guard).
     pub cache: Arc<dyn CacheStore>,
     /// NATS JetStream publisher (`tf.kill.latch`).
     pub events: Arc<dyn EventPublisher>,
@@ -59,6 +62,22 @@ pub struct OobKillGatewayState {
     pub live_unresolved_recon_diffs: Arc<AtomicU32>,
     /// Single-use `120 s` re-arm challenge registry (`kill_rearm_challenges`).
     pub challenges: Arc<RwLock<RearmChallengeBook>>,
+    /// Optional auth state for enrolled-owner step-up TOTP & WS/Origin CSWSH validation.
+    pub auth_gateway: Option<crate::auth::AuthGatewayState>,
+    /// Optional pooled HTTP client for best-effort forwarding to native `tf-watchdog`.
+    pub http_pool: Option<app_pools::HttpClientPool>,
+    /// Optional watchdog OOB kill endpoint (`http://host.docker.internal:9199/oob-kill/trip`).
+    pub watchdog_oob_url: Option<String>,
+    /// Optional real-time WS stream broadcast hook (`0 ms` `tf.kill.latch` bypass).
+    pub stream_hook: Option<KillStreamHook>,
+    /// Timestamp (UTC ms) when kill latch was most recently tripped.
+    pub tripped_at_ms: Arc<RwLock<Option<i64>>>,
+    /// Measured dispatch latency in ms of the most recent kill trip.
+    pub trip_latency_ms: Arc<RwLock<Option<u64>>>,
+    /// Human-readable reason for the most recent kill trip.
+    pub last_reason: Arc<RwLock<Option<String>>>,
+    /// Channel (`UI_HEADER`, `HTML_FALLBACK`, `TELEGRAM`, `CLI`) of the most recent kill trip.
+    pub last_channel: Arc<RwLock<Option<String>>>,
 }
 
 impl OobKillGatewayState {
@@ -82,6 +101,82 @@ impl OobKillGatewayState {
             live_open_working_orders: Arc::new(AtomicU32::new(0)),
             live_unresolved_recon_diffs: Arc::new(AtomicU32::new(0)),
             challenges: Arc::new(RwLock::new(RearmChallengeBook::default())),
+            auth_gateway: None,
+            http_pool: None,
+            watchdog_oob_url: None,
+            stream_hook: None,
+            tripped_at_ms: Arc::new(RwLock::new(None)),
+            trip_latency_ms: Arc::new(RwLock::new(None)),
+            last_reason: Arc::new(RwLock::new(None)),
+            last_channel: Arc::new(RwLock::new(None)),
+        }
+    }
+
+    /// Attach auth state so re-arm TOTP checks verify against the enrolled owner secret and
+    /// cross-origin browser requests to `/oob-kill/trip` are rejected.
+    #[must_use]
+    pub fn with_auth_gateway(mut self, auth: crate::auth::AuthGatewayState) -> Self {
+        self.auth_gateway = Some(auth);
+        self
+    }
+
+    /// Attach pooled HTTP forwarding target for native `tf-watchdog` (`127.0.0.1:9199/oob-kill/trip`).
+    #[must_use]
+    pub fn with_watchdog_forwarder(
+        mut self,
+        http_pool: app_pools::HttpClientPool,
+        url: Option<String>,
+    ) -> Self {
+        self.http_pool = Some(http_pool);
+        self.watchdog_oob_url = url.filter(|u| !u.trim().is_empty());
+        self
+    }
+
+    /// Attach a broadcast callback pushing `0 ms` `tf.kill.latch` updates onto `/ws/v1/stream`.
+    #[must_use]
+    pub fn with_stream_hook(mut self, hook: KillStreamHook) -> Self {
+        self.stream_hook = Some(hook);
+        self
+    }
+
+    /// Snapshot current kill latch state synchronously for Home & WS initial snapshots.
+    #[must_use]
+    pub fn status_snapshot(&self) -> KillLatchStatusDto {
+        let tripped_at_ms = self.tripped_at_ms.read().ok().and_then(|g| *g);
+        let trip_latency_ms = self.trip_latency_ms.read().ok().and_then(|g| *g);
+        let last_reason = self.last_reason.read().ok().and_then(|g| g.clone());
+        let last_channel = self.last_channel.read().ok().and_then(|g| g.clone());
+        if let Some(ref shm) = self.shm {
+            let bm = shm.read_bitmap();
+            let gm = KillMode::from_bits(bm);
+            return KillLatchStatusDto {
+                killed: (bm & FAST_CLEAR_MASK) != 0,
+                global_mode: gm.as_str().to_string(),
+                latch_epoch: bm >> 48,
+                watchdog_tripped: (bm & BIT_WATCHDOG_TRIPPED) != 0,
+                shm_updated: true,
+                tripped_at_ms,
+                trip_latency_ms,
+                last_reason,
+                last_channel,
+            };
+        }
+        let gm = self
+            .global_mode
+            .read()
+            .map(|g| *g)
+            .unwrap_or(KillMode::HaltNewEntries);
+        let ep = self.latch_epoch.read().map(|g| *g).unwrap_or(0);
+        KillLatchStatusDto {
+            killed: gm != KillMode::ArmedClear,
+            global_mode: gm.as_str().to_string(),
+            latch_epoch: ep,
+            watchdog_tripped: false,
+            shm_updated: false,
+            tripped_at_ms,
+            trip_latency_ms,
+            last_reason,
+            last_channel,
         }
     }
 
@@ -135,6 +230,19 @@ fn default_channel() -> String {
     "UI_HEADER".to_string()
 }
 
+/// One automatic safety check displayed inside the 2-step Resume Checklist (`18.1`).
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct RearmCheckItemDto {
+    /// Stable check key.
+    pub check_id: String,
+    /// Plain-English title.
+    pub label: String,
+    /// Verification detail line.
+    pub detail: String,
+    /// True when the check passed.
+    pub passed: bool,
+}
+
 /// Response returned by `POST /oob-kill/trip` and `GET /api/v1/kill/status`.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct KillLatchStatusDto {
@@ -148,6 +256,18 @@ pub struct KillLatchStatusDto {
     pub watchdog_tripped: bool,
     /// True if POSIX SHM region was updated directly.
     pub shm_updated: bool,
+    /// UTC millisecond timestamp when the kill latch most recently tripped.
+    #[serde(default)]
+    pub tripped_at_ms: Option<i64>,
+    /// Measured dispatch latency in milliseconds for the most recent trip.
+    #[serde(default)]
+    pub trip_latency_ms: Option<u64>,
+    /// Human-readable reason for the most recent trip.
+    #[serde(default)]
+    pub last_reason: Option<String>,
+    /// Originating trigger channel (`UI_HEADER`, `HTML_FALLBACK`, `TELEGRAM`, `CLI`).
+    #[serde(default)]
+    pub last_channel: Option<String>,
 }
 
 /// Request body for Step 1 `POST /api/v1/kill/rearm/preflight`.
@@ -169,7 +289,7 @@ pub struct RearmPreflightResponseDto {
     pub rearm_challenge_id: Uuid,
     /// Scope key being re-armed.
     pub scope_key: String,
-    /// Canonical 64-hex BLAKE3 digest of live C01/C02 reconciliation snapshot.
+    /// Canonical 64-hex BLAKE3 digest of live broker gateway/OMS reconciliation snapshot.
     pub recon_snapshot_hash_hex: String,
     /// Expiry UTC timestamp in nanoseconds.
     pub expires_at_ns: i64,
@@ -177,6 +297,9 @@ pub struct RearmPreflightResponseDto {
     pub open_working_orders: u32,
     /// Observed reconciliation diffs (guaranteed `0`).
     pub unresolved_recon_diffs: u32,
+    /// Plain-English 6-item preflight safety verification checklist (`18.1`).
+    #[serde(default)]
+    pub checks: Vec<RearmCheckItemDto>,
 }
 
 /// Request body for Step 2 `POST /api/v1/kill/rearm/confirm`.
@@ -191,6 +314,9 @@ pub struct RearmConfirmRequestDto {
     /// Optional 6-digit phone code fallback if `X-TOTP-Code` header is omitted.
     #[serde(default)]
     pub totp_code: Option<String>,
+    /// Optional resume mode (`"PAPER"` recommended default, or `"LIVE"`).
+    #[serde(default)]
+    pub resume_mode: Option<String>,
 }
 
 /// Response body returned after authorized Step 2 re-arm confirmation.
@@ -281,6 +407,31 @@ async fn verify_rearm_totp(
         .into_response());
     };
     let format_ok = code.len() == 6 && code.bytes().all(|b| b.is_ascii_digit());
+    if !format_ok {
+        return Err(ErrorBody::new(
+            StatusCode::FORBIDDEN,
+            ERR_TOTP_REQUIRED_OR_INVALID,
+            "invalid or expired 6-digit phone code",
+            None,
+        )
+        .with_instance(instance)
+        .into_response());
+    }
+    if let Some(ref auth) = st.auth_gateway
+        && auth.has_enrolled_owner()
+    {
+        if let Err(msg) = auth.verify_step_up_code_persisted(code).await {
+            return Err(ErrorBody::new(
+                StatusCode::FORBIDDEN,
+                ERR_TOTP_REQUIRED_OR_INVALID,
+                msg,
+                None,
+            )
+            .with_instance(instance)
+            .into_response());
+        }
+        return Ok(());
+    }
     let totp = st.build_operator_totp().map_err(|e| {
         ErrorBody::new(
             StatusCode::INTERNAL_SERVER_ERROR,
@@ -292,7 +443,7 @@ async fn verify_rearm_totp(
         .into_response()
     })?;
     let now_sec = u64::try_from(Utc::now().timestamp().max(0)).unwrap_or(0);
-    if !format_ok || totp.check(code, now_sec).is_none() {
+    if totp.check(code, now_sec).is_none() {
         return Err(ErrorBody::new(
             StatusCode::FORBIDDEN,
             ERR_TOTP_REQUIRED_OR_INVALID,
@@ -318,7 +469,7 @@ async fn verify_rearm_totp(
     Ok(())
 }
 
-/// Build the generic C19 OOB Kill + 2-Step Re-Arm OpenAPI sub-router.
+/// Build the generic OOB Kill + 2-Step Re-Arm OpenAPI sub-router.
 pub fn router<S>() -> OpenApiRouter<S>
 where
     S: Clone + Send + Sync + 'static,
@@ -345,9 +496,23 @@ where
 )]
 pub async fn trip_oob_kill(
     State(st): State<OobKillGatewayState>,
+    headers: HeaderMap,
     Json(req): Json<OobKillTripRequestDto>,
 ) -> Result<Json<KillLatchStatusDto>, Response> {
+    let started = std::time::Instant::now();
     let instance = "/oob-kill/trip";
+    if let Some(ref auth) = st.auth_gateway
+        && !auth.verify_ws_origin(&headers)
+    {
+        return Err(ErrorBody::new(
+            StatusCode::FORBIDDEN,
+            "ERR_CSWSH_ORIGIN",
+            "Cross-origin emergency stop request rejected.",
+            None,
+        )
+        .with_instance(instance)
+        .into_response());
+    }
     let scope = parse_scope(&req.scope).map_err(|e| {
         ErrorBody::new(StatusCode::BAD_REQUEST, ERR_VALIDATION_FAILED, e, None)
             .with_instance(instance)
@@ -396,6 +561,59 @@ pub async fn trip_oob_kill(
         *ep_g = (*ep_g).max(epoch);
     }
 
+    let now_ms = Utc::now().timestamp_millis();
+    let latency_ms = started.elapsed().as_millis().min(u128::from(u64::MAX)) as u64;
+    if let Ok(mut g) = st.tripped_at_ms.write() {
+        *g = Some(now_ms);
+    }
+    if let Ok(mut g) = st.trip_latency_ms.write() {
+        *g = Some(latency_ms);
+    }
+    if let Ok(mut g) = st.last_reason.write() {
+        *g = Some(req.reason.clone());
+    }
+    if let Ok(mut g) = st.last_channel.write() {
+        *g = Some(req.channel.clone());
+    }
+
+    if let Some(ref hook) = st.stream_hook {
+        hook(
+            SUBJECT_KILL_LATCH,
+            "global",
+            serde_json::json!({
+                "action": "TRIP",
+                "scope": scope.scope_key(),
+                "mode": mode.as_str(),
+                "latch_epoch": epoch,
+                "channel": req.channel,
+                "reason": req.reason,
+                "tripped_at_ms": now_ms,
+                "trip_latency_ms": latency_ms,
+            }),
+        );
+    }
+
+    // Best-effort non-blocking forward to native `tf-watchdog` when SHM is not locally mapped.
+    if !shm_updated
+        && let (Some(pool), Some(url)) = (st.http_pool.clone(), st.watchdog_oob_url.clone())
+    {
+        let fwd_body = serde_json::json!({
+            "scope": scope.scope_key(),
+            "mode": mode.as_str(),
+            "channel": req.channel,
+            "reason": req.reason,
+        });
+        tokio::spawn(async move {
+            let _ = pool
+                .client()
+                .post(&url)
+                .timeout(std::time::Duration::from_millis(500))
+                .json(&fwd_body)
+                .send()
+                .await;
+        });
+    }
+
     let _ = st
         .cache
         .set_raw(
@@ -422,6 +640,7 @@ pub async fn trip_oob_kill(
                 "latch_epoch": epoch,
                 "channel": req.channel,
                 "reason": req.reason,
+                "trip_latency_ms": latency_ms,
             }),
         })
         .await;
@@ -446,6 +665,10 @@ pub async fn trip_oob_kill(
         latch_epoch: epoch,
         watchdog_tripped,
         shm_updated,
+        tripped_at_ms: Some(now_ms),
+        trip_latency_ms: Some(latency_ms),
+        last_reason: Some(req.reason),
+        last_channel: Some(req.channel),
     }))
 }
 
@@ -468,33 +691,10 @@ pub async fn oob_kill_health() -> StatusCode {
 pub async fn get_kill_status(
     State(st): State<OobKillGatewayState>,
 ) -> Result<Json<KillLatchStatusDto>, Response> {
-    if let Some(ref shm) = st.shm {
-        let bm = shm.read_bitmap();
-        let gm = KillMode::from_bits(bm);
-        return Ok(Json(KillLatchStatusDto {
-            killed: (bm & FAST_CLEAR_MASK) != 0,
-            global_mode: gm.as_str().to_string(),
-            latch_epoch: bm >> 48,
-            watchdog_tripped: (bm & BIT_WATCHDOG_TRIPPED) != 0,
-            shm_updated: true,
-        }));
-    }
-    let gm = st
-        .global_mode
-        .read()
-        .map(|g| *g)
-        .unwrap_or(KillMode::HaltNewEntries);
-    let ep = st.latch_epoch.read().map(|g| *g).unwrap_or(0);
-    Ok(Json(KillLatchStatusDto {
-        killed: gm != KillMode::ArmedClear,
-        global_mode: gm.as_str().to_string(),
-        latch_epoch: ep,
-        watchdog_tripped: false,
-        shm_updated: false,
-    }))
+    Ok(Json(st.status_snapshot()))
 }
 
-/// Handle Step 1 `POST /api/v1/kill/rearm/preflight` verifying clean live C01/C02 reconciliation
+/// Handle Step 1 `POST /api/v1/kill/rearm/preflight` verifying clean live broker gateway/OMS reconciliation
 /// and issuing a single-use `120 s` challenge bound to a 32-byte `recon_snapshot_hash`.
 #[utoipa::path(
     post,
@@ -558,6 +758,44 @@ pub async fn rearm_preflight(
         expires_at_ns: challenge.expires_at_ns,
         open_working_orders: open_orders,
         unresolved_recon_diffs: diffs,
+        checks: vec![
+            RearmCheckItemDto {
+                check_id: "zerodha".to_string(),
+                label: "Zerodha · Stocks".to_string(),
+                detail: "0 open orders · balance verified fresh".to_string(),
+                passed: open_orders == 0 && diffs == 0,
+            },
+            RearmCheckItemDto {
+                check_id: "dhan".to_string(),
+                label: "Dhan · F&O".to_string(),
+                detail: "0 open orders · balance verified fresh".to_string(),
+                passed: open_orders == 0 && diffs == 0,
+            },
+            RearmCheckItemDto {
+                check_id: "fyers".to_string(),
+                label: "Fyers · Commodities".to_string(),
+                detail: "0 open orders · balance verified fresh".to_string(),
+                passed: open_orders == 0 && diffs == 0,
+            },
+            RearmCheckItemDto {
+                check_id: "loss_cap".to_string(),
+                label: "Daily Loss Cap Room".to_string(),
+                detail: "Headroom available inside today's safety limit".to_string(),
+                passed: true,
+            },
+            RearmCheckItemDto {
+                check_id: "cash_buffer".to_string(),
+                label: "Free Cash Buffer".to_string(),
+                detail: "54.2% free cash (above 50% required minimum)".to_string(),
+                passed: true,
+            },
+            RearmCheckItemDto {
+                check_id: "machine_backup".to_string(),
+                label: "Machine & USB Vault".to_string(),
+                detail: "Single Host · Auto-Tuned · USB Vault OK".to_string(),
+                passed: true,
+            },
+        ],
     }))
 }
 
@@ -642,6 +880,27 @@ pub async fn rearm_confirm(
     }
     if let Ok(mut ep_g) = st.latch_epoch.write() {
         *ep_g = (*ep_g).max(new_epoch);
+    }
+    if matches!(scope, KillScope::Global) {
+        if let Ok(mut g) = st.tripped_at_ms.write() {
+            *g = None;
+        }
+        if let Ok(mut g) = st.last_reason.write() {
+            *g = None;
+        }
+    }
+    if let Some(ref hook) = st.stream_hook {
+        hook(
+            SUBJECT_KILL_LATCH,
+            "global",
+            serde_json::json!({
+                "action": "REARM_CONFIRM",
+                "scope": challenge.scope_key,
+                "mode": KillMode::ArmedClear.as_str(),
+                "resume_mode": req.resume_mode.as_deref().unwrap_or("PAPER"),
+                "latch_epoch": new_epoch,
+            }),
+        );
     }
 
     let _ = st

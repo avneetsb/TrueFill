@@ -3,7 +3,7 @@
 //!
 //! Blocks any `Opening`, `ScaleIn`, or non-emergency order during exchange Pre-Open CAS
 //! (`09:00–09:15 IST`), Closing CAS (`15:30–15:45 IST`), or MCX pre-open (`< 09:00 IST`)
-//! sourced from C10 `ContiguousTradingWindow` / `market_session_slots`, returning
+//! sourced from Market Rules `ContiguousTradingWindow` / `market_session_slots`, returning
 //! [`BlockReason::CasWindowLockout`].
 //!
 //! `OrderIntent::RiskReducing` and `OrderIntent::EmergencyFlatten` are NEVER blocked by the
@@ -15,7 +15,7 @@ use tf_rules::{ContiguousTradingWindow, MarketSegment, RulesExchange};
 
 use crate::evaluator::BlockReason;
 
-/// Evaluate the hard zero-CAS window lockout against C10 `ContiguousTradingWindow`.
+/// Evaluate the hard zero-CAS window lockout against Market Rules `ContiguousTradingWindow`.
 ///
 /// - `RiskReducing` & `EmergencyFlatten` ALWAYS pass (`Ok(())`).
 /// - Any non-emergency order inside Pre-Open CAS, Closing CAS, or outside the contiguous
@@ -34,7 +34,7 @@ pub fn check_cas_window_gate(
     Ok(())
 }
 
-/// Convenience wrapper deriving the broker's C10 `ContiguousTradingWindow` for `date` and
+/// Convenience wrapper deriving the broker's Market Rules `ContiguousTradingWindow` for `date` and
 /// evaluating the zero-CAS lockout gate.
 #[allow(clippy::too_many_arguments)]
 pub fn check_broker_cas_lockout(

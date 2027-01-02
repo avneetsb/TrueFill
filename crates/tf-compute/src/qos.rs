@@ -12,11 +12,11 @@ use crate::backend::ComputeError;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum ThreadQosRole {
-    /// P-core highest priority (`0x21`, C09 live kernel, C01 WS aggregator, C19 watchdog).
+    /// P-core highest priority (`0x21`, live kernel, WS aggregator, watchdog).
     UserInteractive,
     /// Interactive priority (`0x19`, API gateway queries & UI analytics).
     UserInitiated,
-    /// E-core background priority (`0x11`, C11 Lane 3 research / backtest sweeps).
+    /// E-core background priority (`0x11`, Lane 3 research / backtest sweeps).
     UtilityEcore,
 }
 

@@ -1,6 +1,5 @@
-//! Standalone C19 out-of-band HTTP kill server (`127.0.0.1:9199/oob-kill/{trip,status,health}`)
-//! and `CLOCK_MONOTONIC` `250 ms` heartbeat supervisor (`tf-p2-f5-t5`, `FR-C19-03`, `FR-C19-05`,
-//! `PRE-C19-04`).
+//! Standalone out-of-band HTTP kill server (`127.0.0.1:9199/oob-kill/{trip,status,health}`)
+//! and `CLOCK_MONOTONIC` `250 ms` heartbeat supervisor (`tf-p2-f5-t5`).
 
 use core::sync::atomic::Ordering;
 use std::net::{IpAddr, SocketAddr};
@@ -32,7 +31,7 @@ pub const DEFAULT_WATCHDOG_TIMEOUT_MS: u64 = 3_000;
 pub const MAX_WATCHDOG_DB_CONNECTIONS: u32 = 2;
 
 /// Validate that `addr` binds strictly to loopback (`127.0.0.0/8`, `::1`) or Tailnet CGNAT
-/// (`100.64.0.0/10`) so the OOB kill server is never exposed to public interfaces (`PRE-C19-04`).
+/// (`100.64.0.0/10`) so the OOB kill server is never exposed to public interfaces.
 pub fn validate_oob_bind_addr(addr: &str) -> Result<SocketAddr, String> {
     let parsed: SocketAddr = addr
         .parse()
@@ -143,7 +142,7 @@ pub fn poll_engine_heartbeat(
 pub struct WatchdogOobState {
     /// Mapped POSIX shared-memory kill latch (`384 B`).
     pub shm: Arc<ShmKillLatch>,
-    /// Bearer secret loaded from `secret/truefill/c19/emergency_token`.
+    /// Bearer secret loaded from `secret/truefill/kill_switch/emergency_token`.
     pub emergency_token: SecretString,
 }
 

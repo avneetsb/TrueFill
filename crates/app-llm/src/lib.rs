@@ -19,12 +19,12 @@ use tokio::sync::Mutex;
 
 /// Default loopback OpenAI-compatible base URL for host-native Splash and oMLX engines.
 pub const DEFAULT_HOST_OPENAI_BASE_URL: &str = "http://127.0.0.1:8000/v1";
-/// Primary shared MLX checkpoint for `>= 64 GB` Apple Silicon hosts (`ADR-C15-05`).
+/// Primary shared MLX checkpoint for `>= 64 GB` Apple Silicon hosts.
 pub const DEFAULT_HOST_MLX_MODEL: &str = "mlx-community/Qwen3.6-35B-A3B-6bit";
 /// Optional Splash DFlash2 speculative drafter for `Qwen3.6-35B-A3B`.
 pub const DEFAULT_SPLASH_DRAFTER_MODEL: &str = "incoai/Qwen3.6-35B-A3B-DFlash2";
 
-/// Supported local and OpenAI-compatible LLM engine presets (`ADR-C15-05`, `tf-p3-f10-t1`).
+/// Supported local and OpenAI-compatible LLM engine presets (`tf-p3-f10-t1`).
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum LlmEnginePreset {
@@ -85,7 +85,7 @@ pub struct LlmProbeStatus {
 }
 
 /// Deterministically strip `<think>...</think>` blocks emitted by hybrid-thinking
-/// `Qwen3.5`/`Qwen3.6` models before strict JSON Schema parsing (`ADR-C15-05`).
+/// `Qwen3.5`/`Qwen3.6` models before strict JSON Schema parsing.
 #[must_use]
 pub fn strip_thinking_blocks(raw: &str) -> String {
     let mut out = String::with_capacity(raw.len());
@@ -316,7 +316,7 @@ pub trait LlmClient: Send + Sync {
         Ok(vec![self.default_model().to_string()])
     }
 
-    /// Non-throwing health & model discovery probe (`ADR-C15-05`).
+    /// Non-throwing health & model discovery probe.
     async fn probe_health(&self) -> LlmProbeStatus {
         let started = std::time::Instant::now();
         match self.list_models().await {

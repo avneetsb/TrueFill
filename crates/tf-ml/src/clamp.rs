@@ -1,4 +1,4 @@
-//! C05 non-widening safety clamp (`FR-C05-06`) and C09 `5_000 µs` ML timeout/response bridge
+//! ML runtime non-widening safety clamp and kernel `5_000 µs` ML timeout/response bridge
 //! (`tf-p4-f1-t5`, `#![forbid(unsafe_code)]`, `ARCH-01` pure deterministic).
 
 use serde::{Deserialize, Serialize};
@@ -6,28 +6,28 @@ use tf_core::Price;
 
 use crate::calibration::{ExecStyle, MlDecision, Side};
 
-/// Hard C09 synchronous ML inference latency budget (`5_000 µs`).
+/// Hard kernel synchronous ML inference latency budget (`5_000 µs`).
 pub const ML_INFERENCE_TIMEOUT_US: u64 = 5_000;
 
-/// Base C04 strategy signal envelope passed into [`apply_safety_clamp`].
+/// Base strategy signal envelope passed into [`apply_safety_clamp`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BaseSignalEnvelope {
     /// Locked trade direction (ML may NEVER flip this).
     pub side: Side,
     /// Reference entry price (`1e-4`).
     pub entry_price: Price,
-    /// Base C04 hard stop-loss (`1e-4`).
+    /// Base strategy discovery hard stop-loss (`1e-4`).
     pub base_sl_1e4: Price,
-    /// Base C04 take-profit (`1e-4`).
+    /// Base strategy discovery take-profit (`1e-4`).
     pub base_tp_1e4: Price,
 }
 
-/// Safe clamped execution decision emitted back to C09 kernel.
+/// Safe clamped execution decision emitted back to kernel.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ClampedMlDecision {
     /// Preserved trade direction (strictly identical to `BaseSignalEnvelope::side`).
     pub side: Side,
-    /// Safe sizing multiplier strictly in `[0.0, min(1.0, c03_c16_max_mult)]`.
+    /// Safe sizing multiplier strictly in `[0.0, min(1.0, rms_policy_max_mult)]`.
     pub size_final: f64,
     /// Non-widening stop-loss (`>= base_sl` for `Buy`, `<= base_sl` for `Sell`).
     pub sl_final_1e4: Price,
@@ -35,11 +35,11 @@ pub struct ClampedMlDecision {
     pub tp_final_1e4: Price,
     /// Chosen execution style.
     pub exec_style: ExecStyle,
-    /// True when ML fell back cleanly to base C04 rules (timeout / degraded / veto).
+    /// True when ML fell back cleanly to base strategy discovery rules (timeout / degraded / veto).
     pub fell_back_to_base: bool,
 }
 
-/// C09 binary `TFWL` WAL outcome record for an ML evaluation call.
+/// Kernel binary `TFWL` WAL outcome record for an ML evaluation call.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub enum KernelMlWalEvent {
     /// Synchronous ML decision returned within `5_000 µs` and safety-clamped.
@@ -49,28 +49,28 @@ pub enum KernelMlWalEvent {
         /// Clamped decision applied by kernel.
         decision: ClampedMlDecision,
     },
-    /// Inference exceeded `5_000 µs` (or engine degraded); kernel reverted to clean C04 base rules.
+    /// Inference exceeded `5_000 µs` (or engine degraded); kernel reverted to clean strategy discovery base rules.
     MlTimeout {
         /// Observed latency in microseconds (`> 5_000`).
         elapsed_us: u64,
-        /// Clean base C04 fallback decision (`size_final = min(1.0, c03_c16_max_mult)`).
+        /// Clean base strategy discovery fallback decision (`size_final = min(1.0, rms_policy_max_mult)`).
         fallback: ClampedMlDecision,
     },
 }
 
-/// Apply unconditional C05 safety clamps (`FR-C05-06`):
+/// Apply unconditional ML runtime safety clamps:
 /// 1. Direction lock: `side` is ALWAYS `base.side` (never flipped).
-/// 2. Sizing cap: `size_final = clamp(size_multiplier, 0.0, min(1.0, c03_c16_max_mult))`.
+/// 2. Sizing cap: `size_final = clamp(size_multiplier, 0.0, min(1.0, rms_policy_max_mult))`.
 /// 3. Non-widening SL: `max(base.base_sl_1e4, proposed)` for `Side::Buy`, `min(...)` for `Side::Sell`,
 ///    further bounded so SL never crosses `entry_price` in the wrong direction unless `base_sl` did.
 #[must_use]
 pub fn apply_safety_clamp(
     base: BaseSignalEnvelope,
     ml: &MlDecision,
-    c03_c16_max_mult: f64,
+    rms_policy_max_mult: f64,
 ) -> ClampedMlDecision {
-    let cap = if c03_c16_max_mult.is_finite() {
-        c03_c16_max_mult.clamp(0.0, 1.0)
+    let cap = if rms_policy_max_mult.is_finite() {
+        rms_policy_max_mult.clamp(0.0, 1.0)
     } else {
         0.0
     };
@@ -122,11 +122,14 @@ pub fn apply_safety_clamp(
     }
 }
 
-/// Clean base C04 fallback decision when ML times out (`> 5_000 µs`) or enters `FallbackDegraded`.
+/// Clean base strategy discovery fallback decision when ML times out (`> 5_000 µs`) or enters `FallbackDegraded`.
 #[must_use]
-pub fn base_c04_fallback(base: BaseSignalEnvelope, c03_c16_max_mult: f64) -> ClampedMlDecision {
-    let cap = if c03_c16_max_mult.is_finite() {
-        c03_c16_max_mult.clamp(0.0, 1.0)
+pub fn base_discovery_fallback(
+    base: BaseSignalEnvelope,
+    rms_policy_max_mult: f64,
+) -> ClampedMlDecision {
+    let cap = if rms_policy_max_mult.is_finite() {
+        rms_policy_max_mult.clamp(0.0, 1.0)
     } else {
         0.0
     };
@@ -140,28 +143,28 @@ pub fn base_c04_fallback(base: BaseSignalEnvelope, c03_c16_max_mult: f64) -> Cla
     }
 }
 
-/// Resolve a C09 kernel ML call against the hard `5_000 µs` SLA producing a WAL-ready event.
+/// Resolve a kernel ML call against the hard `5_000 µs` SLA producing a WAL-ready event.
 #[must_use]
 pub fn resolve_kernel_ml_call(
     base: BaseSignalEnvelope,
     response: Option<&MlDecision>,
     elapsed_us: u64,
-    c03_c16_max_mult: f64,
+    rms_policy_max_mult: f64,
 ) -> KernelMlWalEvent {
     if elapsed_us > ML_INFERENCE_TIMEOUT_US {
         return KernelMlWalEvent::MlTimeout {
             elapsed_us,
-            fallback: base_c04_fallback(base, c03_c16_max_mult),
+            fallback: base_discovery_fallback(base, rms_policy_max_mult),
         };
     }
     match response {
         Some(ml) => KernelMlWalEvent::MlResponse {
             latency_us: elapsed_us,
-            decision: apply_safety_clamp(base, ml, c03_c16_max_mult),
+            decision: apply_safety_clamp(base, ml, rms_policy_max_mult),
         },
         None => KernelMlWalEvent::MlTimeout {
             elapsed_us,
-            fallback: base_c04_fallback(base, c03_c16_max_mult),
+            fallback: base_discovery_fallback(base, rms_policy_max_mult),
         },
     }
 }

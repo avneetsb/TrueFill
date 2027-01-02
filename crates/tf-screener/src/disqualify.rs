@@ -1,7 +1,7 @@
-//! C22 hard disqualifier engine (`tf-p1-f10-t2`, `#![forbid(unsafe_code)]`, pure integer math).
+//! Screener hard disqualifier engine (`tf-p1-f10-t2`, `#![forbid(unsafe_code)]`, pure integer math).
 //!
-//! Rejects instruments failing C10 surveillance bans (`ASM`/`GSM`/`ESM`/`T2T`/`FNO_BAN`/
-//! `MWPL >= 95%`), lot-margin feasibility against C16 capital caps, or liquidity/spread/depth
+//! Rejects instruments failing market rules surveillance bans (`ASM`/`GSM`/`ESM`/`T2T`/`FNO_BAN`/
+//! `MWPL >= 95%`), lot-margin feasibility against policy engine capital caps, or liquidity/spread/depth
 //! floors, while preserving [`DisqualifyAction::FreezeOpenOnly`] for already-pinned open
 //! positions so exits are never blocked when a symbol enters a surveillance ban.
 
@@ -14,9 +14,9 @@ use tf_rules::lookup::{SurveillanceEntry, SurveillanceFlag};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum DisqualifyReason {
-    /// Active C10 surveillance restriction (`ASM`, `GSM`, `ESM`, `T2T`, `FNO_BAN`, or `MWPL >= 95%`).
+    /// Active market rules surveillance restriction (`ASM`, `GSM`, `ESM`, `T2T`, `FNO_BAN`, or `MWPL >= 95%`).
     SurveillanceBan,
-    /// Single-lot initial margin exceeds the C16 single-trade capital envelope.
+    /// Single-lot initial margin exceeds the policy engine single-trade capital envelope.
     LotMarginInfeasible,
     /// 20-day average daily turnover below configured paise floor.
     AdvTurnoverBelowFloor,
@@ -26,6 +26,33 @@ pub enum DisqualifyReason {
     ShallowTop5Depth,
     /// Master metadata stale or zero traded volume over lookback window.
     StaleMasterOrZeroVolume,
+    /// Periodic Call Auction (PCA) permanent exclusion.
+    PcaRestricted,
+    /// Trade-to-Trade (BE/T2T) segment — intraday MIS illegal.
+    T2tSegment,
+    /// Additional Surveillance Measure (Stage I–IV) active.
+    AsmStageActive,
+    /// Graded Surveillance Measure active.
+    GsmActive,
+    /// Enhanced Surveillance Measure active.
+    EsmActive,
+    /// MCX agricultural contract permanent exclusion (early close & thin liquidity).
+    McxAgriExcluded,
+    /// Chronic F&O MWPL ban (`>= 3` ban days in trailing 60 trading days).
+    ChronicMwplBan60d,
+    /// Unresolved corporate action adjustment gap (split/bonus/demerger/rename).
+    UnresolvedCorpActionGap,
+    /// Insufficient trading history (fewer than `min_history_days`).
+    InsufficientHistory,
+    /// Explicit solo-operator manual exclusion (`MANUAL_EXCLUDE`).
+    ManualExclude,
+}
+
+/// Returns `true` for regulatory, eligibility, margin, liquidity, or corporate-action
+/// disqualifiers that an operator pin (`OPERATOR_PIN`) may NEVER override.
+#[must_use]
+pub const fn is_hard_non_overridable(reason: DisqualifyReason) -> bool {
+    !matches!(reason, DisqualifyReason::ManualExclude)
 }
 
 /// Decision emitted by the hard disqualifier engine.
@@ -53,6 +80,10 @@ pub struct DisqualifierConfig {
     pub min_top5_depth_paise: Paise,
     /// MWPL hard ban cutoff in basis points (default `9_500` = `95%`).
     pub max_mwpl_bps: u16,
+    /// Maximum allowed F&O MWPL ban days in trailing 60 trading days (default `3`).
+    pub max_chronic_mwpl_ban_days_60d: u8,
+    /// Minimum trailing trading history days required (default `10`).
+    pub min_history_days: u16,
 }
 
 impl Default for DisqualifierConfig {
@@ -63,6 +94,58 @@ impl Default for DisqualifierConfig {
             max_median_spread_bps: 35,
             min_top5_depth_paise: Paise(50_000_000), // ₹5L
             max_mwpl_bps: 9_500,
+            max_chronic_mwpl_ban_days_60d: 3,
+            min_history_days: 10,
+        }
+    }
+}
+
+impl DisqualifierConfig {
+    /// Canonical disqualifier preset for NSE/BSE Cash Equity (`EQ`):
+    /// `₹50 Cr` turnover floor, `15 bps` median spread ceiling, `35%` of `deployable_cap_paise`.
+    #[must_use]
+    pub const fn for_segment_eq(deployable_cap_paise: i64) -> Self {
+        let cap = (deployable_cap_paise as i128 * 3_500) / 10_000;
+        Self {
+            max_single_trade_margin_paise: Paise(cap as i64),
+            min_adv_turnover_paise: Paise(50_000_000_000), // ₹50 Cr
+            max_median_spread_bps: 15,
+            min_top5_depth_paise: Paise(25_000_000), // ₹2.5L (5× ₹50k target lot)
+            max_mwpl_bps: 9_500,
+            max_chronic_mwpl_ban_days_60d: 3,
+            min_history_days: 10,
+        }
+    }
+
+    /// Canonical disqualifier preset for Index/Stock F&O:
+    /// `₹250 Cr` turnover floor, `80 bps` ATM option spread ceiling, `35%` of `deployable_cap_paise`.
+    #[must_use]
+    pub const fn for_segment_fno(deployable_cap_paise: i64) -> Self {
+        let cap = (deployable_cap_paise as i128 * 3_500) / 10_000;
+        Self {
+            max_single_trade_margin_paise: Paise(cap as i64),
+            min_adv_turnover_paise: Paise(250_000_000_000), // ₹250 Cr
+            max_median_spread_bps: 80,
+            min_top5_depth_paise: Paise(50_000_000),
+            max_mwpl_bps: 9_500,
+            max_chronic_mwpl_ban_days_60d: 3,
+            min_history_days: 10,
+        }
+    }
+
+    /// Canonical disqualifier preset for MCX Non-Agri Commodities:
+    /// `₹150 Cr` turnover floor, `15 bps` futures spread ceiling, `35%` of `deployable_cap_paise`.
+    #[must_use]
+    pub const fn for_segment_mcx(deployable_cap_paise: i64) -> Self {
+        let cap = (deployable_cap_paise as i128 * 3_500) / 10_000;
+        Self {
+            max_single_trade_margin_paise: Paise(cap as i64),
+            min_adv_turnover_paise: Paise(150_000_000_000), // ₹150 Cr
+            max_median_spread_bps: 15,
+            min_top5_depth_paise: Paise(50_000_000),
+            max_mwpl_bps: 9_500,
+            max_chronic_mwpl_ban_days_60d: 3,
+            min_history_days: 10,
         }
     }
 }
@@ -72,7 +155,7 @@ impl Default for DisqualifierConfig {
 pub struct DisqualifierInput {
     /// Instrument key.
     pub instrument_key: InstrumentKey,
-    /// Active C10 surveillance flags at `as_of_ts_ns`.
+    /// Active market rules surveillance flags at `as_of_ts_ns`.
     pub surveillance_entries: Vec<SurveillanceEntry>,
     /// Current MWPL utilization in integer bps (`0..=10_000`).
     pub mwpl_bps: u16,
@@ -109,7 +192,7 @@ fn has_blocking_surveillance(entries: &[SurveillanceEntry]) -> bool {
     })
 }
 
-/// Evaluate all C22 hard disqualifier gates using pure integer arithmetic.
+/// Evaluate all screener hard disqualifier gates using pure integer arithmetic.
 #[must_use]
 pub fn evaluate_disqualification(
     input: &DisqualifierInput,
@@ -144,6 +227,116 @@ pub fn evaluate_disqualification(
         return DisqualifyAction::Disqualified(DisqualifyReason::ShallowTop5Depth);
     }
 
+    DisqualifyAction::Eligible
+}
+
+/// Extended screener disqualifier input covering permanent `PCA`/`T2T`/`ASM`/`GSM`/`ESM`/
+/// `MCX_AGRI` exclusions, chronic 60-day MWPL bans, unresolved corporate actions, history length,
+/// manual excludes, and all `RACE-20` active-risk lock flags.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FullDisqualifierInput {
+    /// Base screening input (surveillance flags, MWPL, margin, turnover, spread, depth, volume).
+    pub base: DisqualifierInput,
+    /// `true` iff contract is an MCX agricultural commodity (permanently excluded).
+    pub is_mcx_agri: bool,
+    /// Number of MWPL F&O ban days observed in trailing 60 trading days.
+    pub mwpl_ban_days_60d: u8,
+    /// `true` iff an unverified corporate action adjustment gap exists.
+    pub unresolved_corp_action_gap: bool,
+    /// Trailing trading sessions of verified Silver history available.
+    pub history_days: u16,
+    /// `true` iff operator explicitly excluded this symbol (`MANUAL_EXCLUDE`).
+    pub manual_excluded: bool,
+    /// `true` iff an active live certificate pins this symbol.
+    pub has_active_cert: bool,
+    /// `true` iff an active alpha loop paper-shadow slot pins this symbol.
+    pub has_paper_shadow: bool,
+    /// `true` iff an open pending approval order holds a lock on this symbol.
+    pub has_pending_approval: bool,
+}
+
+impl FullDisqualifierInput {
+    fn has_active_risk_lock(&self) -> bool {
+        self.base.has_open_position
+            || self.has_active_cert
+            || self.has_paper_shadow
+            || self.has_pending_approval
+    }
+}
+
+fn specific_surveillance_reason(entries: &[SurveillanceEntry]) -> Option<DisqualifyReason> {
+    for e in entries {
+        match e.flag {
+            SurveillanceFlag::Pca => return Some(DisqualifyReason::PcaRestricted),
+            SurveillanceFlag::T2t => return Some(DisqualifyReason::T2tSegment),
+            SurveillanceFlag::Asm1 | SurveillanceFlag::Asm2 => {
+                return Some(DisqualifyReason::AsmStageActive);
+            }
+            SurveillanceFlag::Gsm1 | SurveillanceFlag::Gsm2 => {
+                return Some(DisqualifyReason::GsmActive);
+            }
+            SurveillanceFlag::Esm1 | SurveillanceFlag::Esm2 => {
+                return Some(DisqualifyReason::EsmActive);
+            }
+            SurveillanceFlag::FnoBan => return Some(DisqualifyReason::SurveillanceBan),
+            SurveillanceFlag::CircuitBand => {}
+        }
+    }
+    None
+}
+
+/// Evaluate all hard disqualifier gates with specific reason codes and `RACE-20`
+/// `FreezeOpenOnly` preservation whenever active risk or a pending approval holds a lock.
+#[must_use]
+pub fn evaluate_full_disqualification(
+    input: &FullDisqualifierInput,
+    cfg: &DisqualifierConfig,
+) -> DisqualifyAction {
+    let locked = input.has_active_risk_lock();
+    let protect_if_locked = |reason: DisqualifyReason| {
+        if locked {
+            DisqualifyAction::FreezeOpenOnly(reason)
+        } else {
+            DisqualifyAction::Disqualified(reason)
+        }
+    };
+
+    if input.is_mcx_agri {
+        return protect_if_locked(DisqualifyReason::McxAgriExcluded);
+    }
+    if let Some(reason) = specific_surveillance_reason(&input.base.surveillance_entries) {
+        return protect_if_locked(reason);
+    }
+    if input.mwpl_ban_days_60d >= cfg.max_chronic_mwpl_ban_days_60d {
+        return protect_if_locked(DisqualifyReason::ChronicMwplBan60d);
+    }
+    if input.base.mwpl_bps >= cfg.max_mwpl_bps {
+        return protect_if_locked(DisqualifyReason::SurveillanceBan);
+    }
+    if input.manual_excluded {
+        return protect_if_locked(DisqualifyReason::ManualExclude);
+    }
+    if input.unresolved_corp_action_gap {
+        return protect_if_locked(DisqualifyReason::UnresolvedCorpActionGap);
+    }
+    if input.history_days < cfg.min_history_days {
+        return DisqualifyAction::Disqualified(DisqualifyReason::InsufficientHistory);
+    }
+    if input.base.master_stale || input.base.lookback_volume == 0 {
+        return DisqualifyAction::Disqualified(DisqualifyReason::StaleMasterOrZeroVolume);
+    }
+    if input.base.one_lot_margin_paise.0 > cfg.max_single_trade_margin_paise.0 {
+        return DisqualifyAction::Disqualified(DisqualifyReason::LotMarginInfeasible);
+    }
+    if input.base.adv_turnover_paise.0 < cfg.min_adv_turnover_paise.0 {
+        return DisqualifyAction::Disqualified(DisqualifyReason::AdvTurnoverBelowFloor);
+    }
+    if input.base.median_spread_bps > cfg.max_median_spread_bps {
+        return DisqualifyAction::Disqualified(DisqualifyReason::WideMedianSpreadBps);
+    }
+    if input.base.median_top5_depth_paise.0 < cfg.min_top5_depth_paise.0 {
+        return DisqualifyAction::Disqualified(DisqualifyReason::ShallowTop5Depth);
+    }
     DisqualifyAction::Eligible
 }
 
@@ -249,5 +442,105 @@ mod tests {
             evaluate_disqualification(&stale, &cfg),
             DisqualifyAction::Disqualified(DisqualifyReason::StaleMasterOrZeroVolume)
         );
+    }
+
+    #[test]
+    fn full_disqualification_checks_all_gates_and_segment_presets() {
+        let deployable_cap_paise = 250_000_000_i64; // ₹25,00,000
+        let eq_cfg = DisqualifierConfig::for_segment_eq(deployable_cap_paise);
+        assert_eq!(eq_cfg.max_single_trade_margin_paise, Paise(87_500_000)); // ₹8.75L (35%)
+        assert_eq!(eq_cfg.min_adv_turnover_paise, Paise(50_000_000_000)); // ₹50 Cr
+        assert_eq!(eq_cfg.max_median_spread_bps, 15);
+
+        let fno_cfg = DisqualifierConfig::for_segment_fno(deployable_cap_paise);
+        assert_eq!(fno_cfg.min_adv_turnover_paise, Paise(250_000_000_000)); // ₹250 Cr
+        assert_eq!(fno_cfg.max_median_spread_bps, 80);
+
+        let mcx_cfg = DisqualifierConfig::for_segment_mcx(deployable_cap_paise);
+        assert_eq!(mcx_cfg.min_adv_turnover_paise, Paise(150_000_000_000)); // ₹150 Cr
+        assert_eq!(mcx_cfg.max_median_spread_bps, 15);
+
+        let mut clean = FullDisqualifierInput {
+            base: base_input(),
+            is_mcx_agri: false,
+            mwpl_ban_days_60d: 0,
+            unresolved_corp_action_gap: false,
+            history_days: 20,
+            manual_excluded: false,
+            has_active_cert: false,
+            has_paper_shadow: false,
+            has_pending_approval: false,
+        };
+        clean.base.adv_turnover_paise = Paise(100_000_000_000);
+        assert_eq!(
+            evaluate_full_disqualification(&clean, &eq_cfg),
+            DisqualifyAction::Eligible
+        );
+
+        // PCA, T2T, ASM, GSM, ESM, MCX Agri, Chronic MWPL, Corp Action, History, Manual Exclude
+        let mut pca = clean.clone();
+        pca.base
+            .surveillance_entries
+            .push(ban_entry(SurveillanceFlag::Pca));
+        assert_eq!(
+            evaluate_full_disqualification(&pca, &eq_cfg),
+            DisqualifyAction::Disqualified(DisqualifyReason::PcaRestricted)
+        );
+        assert!(is_hard_non_overridable(DisqualifyReason::PcaRestricted));
+
+        let mut t2t = clean.clone();
+        t2t.base
+            .surveillance_entries
+            .push(ban_entry(SurveillanceFlag::T2t));
+        assert_eq!(
+            evaluate_full_disqualification(&t2t, &eq_cfg),
+            DisqualifyAction::Disqualified(DisqualifyReason::T2tSegment)
+        );
+
+        let mut asm = clean.clone();
+        asm.base
+            .surveillance_entries
+            .push(ban_entry(SurveillanceFlag::Asm2));
+        asm.has_pending_approval = true;
+        assert_eq!(
+            evaluate_full_disqualification(&asm, &eq_cfg),
+            DisqualifyAction::FreezeOpenOnly(DisqualifyReason::AsmStageActive)
+        );
+
+        let mut agri = clean.clone();
+        agri.is_mcx_agri = true;
+        assert_eq!(
+            evaluate_full_disqualification(&agri, &mcx_cfg),
+            DisqualifyAction::Disqualified(DisqualifyReason::McxAgriExcluded)
+        );
+
+        let mut chronic = clean.clone();
+        chronic.mwpl_ban_days_60d = 3;
+        assert_eq!(
+            evaluate_full_disqualification(&chronic, &fno_cfg),
+            DisqualifyAction::Disqualified(DisqualifyReason::ChronicMwplBan60d)
+        );
+
+        let mut corp = clean.clone();
+        corp.unresolved_corp_action_gap = true;
+        assert_eq!(
+            evaluate_full_disqualification(&corp, &eq_cfg),
+            DisqualifyAction::Disqualified(DisqualifyReason::UnresolvedCorpActionGap)
+        );
+
+        let mut hist = clean.clone();
+        hist.history_days = 5;
+        assert_eq!(
+            evaluate_full_disqualification(&hist, &eq_cfg),
+            DisqualifyAction::Disqualified(DisqualifyReason::InsufficientHistory)
+        );
+
+        let mut manual = clean;
+        manual.manual_excluded = true;
+        assert_eq!(
+            evaluate_full_disqualification(&manual, &eq_cfg),
+            DisqualifyAction::Disqualified(DisqualifyReason::ManualExclude)
+        );
+        assert!(!is_hard_non_overridable(DisqualifyReason::ManualExclude));
     }
 }

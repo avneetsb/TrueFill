@@ -1,4 +1,4 @@
-//! C05 training modules inside `ml-service`.
+//! ML runtime training modules inside `ml-service`.
 
 /// `candle-nn 0.11.1` Metal/CPU CQL Offline RL trainer (`tf-p4-f2-t1`).
 pub mod cql_offline_rl;
@@ -47,18 +47,18 @@ mod forust_meta_gbdt {
     }
 
     #[test]
-    fn pre_c05_01_rejects_bad_origin_trains_and_enforces_pool_cap() {
+    fn rejects_bad_origin_trains_and_enforces_pool_cap() {
         let mut cfg = AppConfig::for_tests();
         cfg.db_pool_max_connections = 6;
         assert!(validate_ml_service_db_pool_cap(&cfg).is_ok());
         cfg.db_pool_max_connections = 12;
         assert!(validate_ml_service_db_pool_cap(&cfg).is_err());
 
-        // PRE-C05-01 rejects non-C09_RECORD_L5 dataset origin
+        // rejects non-KERNEL_RECORD_L5 dataset origin
         let bad_ds = make_dataset("SYNTH_OHLCV_ONLY");
         assert!(train_meta_gbdt(&bad_ds, &MetaGbdtConfig::default()).is_err());
 
-        // Valid C09_RECORD_L5 trains deterministic LogLoss + SquaredLoss + save/load round-trip
+        // Valid KERNEL_RECORD_L5 trains deterministic LogLoss + SquaredLoss + save/load round-trip
         let good_ds = make_dataset(REQUIRED_DATASET_ORIGIN);
         let trained = train_meta_gbdt(&good_ds, &MetaGbdtConfig::default());
         assert!(trained.is_ok(), "meta GBDT fit failed: {trained:?}");

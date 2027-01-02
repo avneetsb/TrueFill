@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   BookOpen,
   Calendar,
@@ -10,6 +10,26 @@ import {
   ShieldCheck,
   Tag,
 } from "lucide-react";
+import { JournalCalendarHeatmap } from "@/components/journal/JournalCalendarHeatmap";
+import { JournalGroupViews } from "@/components/journal/JournalGroupViews";
+import { JournalKpiStrip } from "@/components/journal/JournalKpiStrip";
+import { JournalLeaksAndReconcile, type JournalLeaksData } from "@/components/journal/JournalLeaksAndReconcile";
+import { JournalModelAndRlViews } from "@/components/journal/JournalModelAndRlViews";
+import { ContractNoteDiffModal, JournalExportModal } from "@/components/journal/JournalOverlays";
+import { JournalPeriodViews } from "@/components/journal/JournalPeriodViews";
+import { JournalResponsiveViews } from "@/components/journal/JournalResponsiveViews";
+import { JournalSkippedAndReplay } from "@/components/journal/JournalSkippedAndReplay";
+import { JournalStatesGallery } from "@/components/journal/JournalStatesGallery";
+import {
+  LOSS_COLOR,
+  MUTED_COLOR,
+  PROFIT_COLOR,
+  humanBroker,
+  humanCadence,
+  humanSkipReason,
+  humanStrategy,
+  pnlColor,
+} from "@/components/journal/journalFormatters";
 import {
   SimilarSetupsPanel,
   type SimilarSetupNeighbor,
@@ -30,7 +50,23 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { formatBpsPct, formatPaiseInr } from "@/lib/api";
+import {
+  formatBpsPct,
+  formatPaiseInr,
+  journalGetAnalyticsSummary,
+  journalGetCalendar,
+  journalGetLeaksAndReconciliation,
+  journalGetModelComparisons,
+  journalGetRlEvolution,
+  journalGetRollups,
+  journalGetStrategyComparisons,
+  journalResyncReconciliation,
+  ledgerCreateExport,
+  ledgerGetLatestPostmortem,
+  ledgerListDecisions,
+  ledgerPatchDecisionTags,
+  type JournalAnalyticsSummaryApi,
+} from "@/lib/api";
 
 export interface DecisionBlotterItem {
   decision_id: string;
@@ -110,6 +146,8 @@ export interface RlEvolutionItem {
 }
 
 export interface DecisionReplayProps {
+  /** When true, fetches live data from `/api/v1/journal/*` and `/api/v1/ledger/*`. Defaults to false for deterministic unit tests. */
+  liveMode?: boolean;
   initialDecisions?: DecisionBlotterItem[];
   initialWaterfall?: AttributionWaterfallData;
   initialGhostTicks?: GhostTickItem[];
@@ -295,7 +333,7 @@ const DEFAULT_RL: RlEvolutionItem[] = [
     win_rate_bps: 5_900,
     rl_episodes_trained: 12_500,
     net_pnl_paise: 420_000,
-    top_learned_adjustments: ["Skip breakout entries when quoted spread exceeds 15 bps"],
+    top_learned_adjustments: ["Skip breakout entries when quoted spread exceeds 0.15%"],
   },
   {
     generation_num: 2,
@@ -311,8 +349,113 @@ const DEFAULT_RL: RlEvolutionItem[] = [
 const DEFAULT_POSTMORTEM = {
   cadence: "DAILY_NSE_BSE",
   window_label: "2026-12-30",
-  markdown: "Daily Review: 2 taken trades, 2 winners, 14 skipped wide-spread alerts, exact net profit ₹7,767.00.",
+  markdown:
+    "Daily Review: 2 taken trades, 2 winners, 14 skipped wide-spread alerts, exact net profit ₹7,767.00.",
   hallucination_guard_passed: true,
+};
+
+const DEFAULT_SUMMARY: JournalAnalyticsSummaryApi = {
+  period: "monthly",
+  calendar: "fy",
+  mode: "PAPER",
+  trade_count: 34,
+  win_count: 23,
+  loss_count: 11,
+  win_rate_bps: 6_764,
+  gross_pnl_paise: 692_000,
+  total_fees_paise: 13_700,
+  total_slippage_paise: 11_300,
+  net_pnl_paise: 678_300,
+  profit_factor_bps: 24_100,
+  max_drawdown_paise: 98_400,
+  avg_entry_efficiency_bps: 8_100,
+  avg_exit_efficiency_bps: 7_900,
+  avg_conviction_bps: 8_340,
+  cas_compliant_100pct: true,
+  storage_footer: "Journal Rollups & Timing: < 20 MB/yr · Archive: ~15 GB/yr live",
+  itemized_waterfall: [
+    { label: "Gross", paise: 692_000 },
+    { label: "Broker", paise: -1_200 },
+    { label: "STT/CTT", paise: -6_900 },
+    { label: "Exchange", paise: -2_100 },
+    { label: "SEBI", paise: -200 },
+    { label: "Stamp", paise: -1_400 },
+    { label: "GST", paise: -1_900 },
+    { label: "Slippage", paise: -11_300 },
+    { label: "Net Profit", paise: 678_300 },
+  ],
+  broker_scorecards: [
+    { broker: "Zerodha", segment: "Stocks (Same-Day)", live_funds_paise: 42_000_000, trades: 64, conviction_bps: 8_210, fees_paise: 1_248_000, slip_bps: 14, rate_limit: "1.8 / 10 ord/s", tax_bucket: "Speculative Business" },
+    { broker: "Dhan", segment: "F&O (Same-Day)", live_funds_paise: 68_000_000, trades: 48, conviction_bps: 8_450, fees_paise: 2_491_000, slip_bps: 26, rate_limit: "2.1 / 10 ord/s", tax_bucket: "Non-Speculative F&O" },
+    { broker: "Fyers", segment: "Commodities (Same-Day)", live_funds_paise: 31_000_000, trades: 32, conviction_bps: 8_090, fees_paise: 1_012_000, slip_bps: 29, rate_limit: "24% of 200/min cap", tax_bucket: "Non-Speculative Commodities" },
+  ],
+  symbol_breakdown: [
+    { symbol: "NIFTY", broker: "Dhan", long_paise: 1_840_000, short_paise: 1_374_000, slip_bps: 21, short_margin: "SPAN+ELM (+2% expiry)", total_paise: 3_214_000 },
+    { symbol: "RELIANCE", broker: "Zerodha", long_paise: 911_000, short_paise: 842_000, slip_bps: 13, short_margin: "max(VaR+ELM, 20%)", total_paise: 1_753_000 },
+    { symbol: "CRUDEOILM", broker: "Fyers", long_paise: 842_000, short_paise: 618_000, slip_bps: 28, short_margin: "~31% energy margin", total_paise: 1_460_000 },
+  ],
+  mood_breakdown: [
+    { mood: "Steady Uptrend", trades: 42, win_rate_bps: 7_400, net_paise: 48_210_000 },
+    { mood: "Calm Range", trades: 61, win_rate_bps: 6_800, net_paise: 31_940_000 },
+    { mood: "High Volatility Spike", trades: 11, win_rate_bps: 3_600, net_paise: -4_820_000 },
+  ],
+  monthly_matrix: [
+    { month: "APR 26", net_paise: 3_420_000, win_rate_bps: 6_100, note: "STT 2026 start" },
+    { month: "MAY 26", net_paise: 5_890_000, win_rate_bps: 6_600, note: "Steady trend" },
+    { month: "JUN 26", net_paise: -1_460_000, win_rate_bps: 4_400, note: "Event swings" },
+    { month: "JUL 26", net_paise: 6_240_000, win_rate_bps: 6_800, note: "Strong F&O" },
+    { month: "DEC 26", net_paise: 678_300, win_rate_bps: 6_764, note: "Current month" },
+  ],
+};
+
+const DEFAULT_LEAKS: JournalLeaksData = {
+  timing_leaks_paise: 1_864_000,
+  timing_leaks_count: 7,
+  if_followed_plan_paise: 14_349_000,
+  slippage_spikes_count: 1,
+  max_statement_diff_paise: 450,
+  open_mcx_count: 1,
+  plan_bridge: [
+    { label: "Actual Net Profit", paise: 12_485_000 },
+    { label: "Fix Chased Entries (3 trades)", paise: 751_000 },
+    { label: "Fix Early Exits (3 trades)", paise: 895_000 },
+    { label: "Opening Limit Rule (1 trade)", paise: 218_000 },
+    { label: "Plan-Disciplined Net Profit", paise: 14_349_000 },
+  ],
+  statement_diffs: [
+    {
+      broker: "Zerodha",
+      symbol: "RELIANCE",
+      trade_id: "TF-2041",
+      truefill_net_paise: 784_000,
+      broker_note_net_paise: 783_550,
+      diff_paise: 450,
+      likely_cause: "Rounding difference in Stamp Duty & GST on split partial fills",
+    },
+  ],
+  exceptions: [
+    {
+      kind: "CHASED_ENTRY",
+      title: "Chased Entry Leak — BANKNIFTY 52200 PE",
+      score: "52 / 100",
+      delta_paise: -492_000,
+      detail: "Filled 4 min 15 sec after breakout signal when option premium was +14.8% higher.",
+    },
+    {
+      kind: "PREMATURE_EXIT",
+      title: "Premature Exit Leak — BANKNIFTY 52200 PE",
+      score: "38 / 100",
+      delta_paise: -895_000,
+      detail: "Exited early before trailing stop was touched. Holding +15 min captured extra profit.",
+    },
+    {
+      kind: "SLIPPAGE_SPIKE",
+      title: "Slippage Spike Alert — NIFTY 24500 CE",
+      score: "2.4× Expected",
+      delta_paise: -218_000,
+      detail: "Opening-minute fill crossed wider book; switch to protective limit orders.",
+    },
+  ],
 };
 
 function TimingSvgCurve({ title, points }: { title: string; points: TimingPointItem[] }) {
@@ -348,7 +491,13 @@ function TimingSvgCurve({ title, points }: { title: string; points: TimingPointI
               cx={c.x}
               cy={c.y}
               r={c.stopped_out ? 5 : 3.5}
-              fill={c.stopped_out ? "#e11d48" : c.delta_paise >= 0 ? "#10b981" : "#64748b"}
+              style={{
+                fill: c.stopped_out
+                  ? LOSS_COLOR
+                  : c.delta_paise >= 0
+                    ? PROFIT_COLOR
+                    : MUTED_COLOR,
+              }}
             />
             <text x={c.x} y={h - 4} textAnchor="middle" fontSize="9" fill="currentColor">
               {c.stopped_out ? `${c.label} ✕` : c.label}
@@ -361,6 +510,7 @@ function TimingSvgCurve({ title, points }: { title: string; points: TimingPointI
 }
 
 export function DecisionReplay({
+  liveMode = false,
   initialDecisions = DEFAULT_DECISIONS,
   initialWaterfall = DEFAULT_WATERFALL,
   initialGhostTicks = DEFAULT_GHOST,
@@ -380,6 +530,17 @@ export function DecisionReplay({
   onExport,
   onNotify,
 }: DecisionReplayProps) {
+  const [decisions, setDecisions] = useState<DecisionBlotterItem[]>(initialDecisions);
+  const [rollups, setRollups] = useState<JournalRollupItem[]>(initialRollups);
+  const [calendarDays, setCalendarDays] = useState<CalendarDayItem[]>(initialCalendarDays);
+  const [models, setModels] = useState<ModelMatrixItem[]>(initialModelComparison);
+  const [strategies, setStrategies] = useState<StrategyMatrixItem[]>(initialStrategyComparison);
+  const [rlEvolution, setRlEvolution] = useState<RlEvolutionItem[]>(initialRlEvolution);
+  const [postMortem, setPostMortem] = useState(initialPostMortem);
+  const [summary, setSummary] = useState<JournalAnalyticsSummaryApi>(DEFAULT_SUMMARY);
+  const [leaks, setLeaks] = useState<JournalLeaksData>(DEFAULT_LEAKS);
+  const [loading, setLoading] = useState(false);
+
   const [filterTaken, setFilterTaken] = useState<"ALL" | "TAKEN" | "SKIPPED">("ALL");
   const [selectedId, setSelectedId] = useState<string>(initialDecisions[0]?.decision_id ?? "");
   const [scrubIndex, setScrubIndex] = useState<number>(0);
@@ -392,13 +553,77 @@ export function DecisionReplay({
     initialDecisions[0]?.operator_tags.join(", ") ?? "",
   );
   const [noteDraft, setNoteDraft] = useState<string>(initialDecisions[0]?.operator_notes ?? "");
+  const [exportOpen, setExportOpen] = useState(false);
+  const [lastExportSha, setLastExportSha] = useState<string | null>(null);
+  const [lastExportUrl, setLastExportUrl] = useState<string | null>(null);
+  const [diffTradeId, setDiffTradeId] = useState<string | null>(null);
 
-  const visibleDecisions = initialDecisions.filter((d) =>
+  useEffect(() => {
+    if (!liveMode) return;
+    let active = true;
+    setLoading(true);
+    Promise.allSettled([
+      ledgerListDecisions({ limit: 50 }),
+      journalGetRollups({ period, calendar: calendarMode, group_by: groupBy }),
+      journalGetCalendar(),
+      journalGetAnalyticsSummary({ period, calendar: calendarMode }),
+      journalGetLeaksAndReconciliation(),
+      journalGetModelComparisons(),
+      journalGetStrategyComparisons(),
+      journalGetRlEvolution(),
+      ledgerGetLatestPostmortem(),
+    ]).then((res) => {
+      if (!active) return;
+      if (res[0].status === "fulfilled" && res[0].value.items.length > 0) {
+        const items = res[0].value.items;
+        setDecisions(items);
+        setSelectedId((prev) => prev || items[0].decision_id);
+      }
+      if (res[1].status === "fulfilled" && res[1].value.rows.length > 0) {
+        setRollups(res[1].value.rows);
+      }
+      if (res[2].status === "fulfilled" && res[2].value.days.length > 0) {
+        setCalendarDays(res[2].value.days);
+      }
+      if (res[3].status === "fulfilled") setSummary(res[3].value);
+      if (res[4].status === "fulfilled") setLeaks(res[4].value);
+      if (res[5].status === "fulfilled" && res[5].value.rows.length > 0) {
+        setModels(res[5].value.rows);
+      }
+      if (res[6].status === "fulfilled" && res[6].value.rows.length > 0) {
+        setStrategies(res[6].value.rows);
+      }
+      if (res[7].status === "fulfilled" && res[7].value.snapshots.length > 0) {
+        setRlEvolution(res[7].value.snapshots);
+      }
+      if (res[8].status === "fulfilled") setPostMortem(res[8].value);
+      setLoading(false);
+    });
+    return () => {
+      active = false;
+    };
+  }, [liveMode, period, calendarMode, groupBy]);
+
+  useEffect(() => {
+    if (!playing || initialGhostTicks.length <= 1) return;
+    const id = window.setInterval(() => {
+      setScrubIndex((cur) => {
+        if (cur + 1 >= initialGhostTicks.length) {
+          setPlaying(false);
+          return cur;
+        }
+        return cur + 1;
+      });
+    }, 900);
+    return () => window.clearInterval(id);
+  }, [playing, initialGhostTicks.length]);
+
+  const visibleDecisions = decisions.filter((d) =>
     filterTaken === "ALL" ? true : filterTaken === "TAKEN" ? d.taken : !d.taken,
   );
   const activeTick = initialGhostTicks[scrubIndex] ?? initialGhostTicks[0];
+  const activeDiff = leaks.statement_diffs.find((d) => d.trade_id === diffTradeId) ?? null;
 
-  // Scope Space / ArrowLeft / ArrowRight strictly to the focused replay canvas!
   const handleReplayKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (e.key === " ") {
       e.preventDefault();
@@ -412,14 +637,39 @@ export function DecisionReplay({
     }
   };
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     const tags = tagDraft
       .split(",")
       .map((s) => s.trim())
       .filter(Boolean);
     onSaveTags?.(selectedId, tags, noteDraft);
+    if (liveMode && selectedId) {
+      try {
+        await ledgerPatchDecisionTags(selectedId, {
+          operator_tags: tags,
+          operator_notes: noteDraft,
+        });
+      } catch {
+        onNotify?.("Could not save tags right now. Please try again.");
+        return;
+      }
+    }
     onNotify?.("Saved trade tags and review notes (financial ledger amounts stay immutable).");
+  };
+
+  const handleExport = async (fmt: "CSV" | "NDJSON" | "PARQUET") => {
+    onExport?.(fmt);
+    onNotify?.(`Started ${fmt} journal export.`);
+    if (liveMode) {
+      try {
+        const res = await ledgerCreateExport({ format: fmt, mode_filter: "ALL" });
+        setLastExportSha(res.sha256_hex);
+        setLastExportUrl(res.download_url ?? `/api/v1/ledger/exports/${res.export_id}/download`);
+      } catch {
+        onNotify?.(`Could not create ${fmt} export right now.`);
+      }
+    }
   };
 
   const effX = 20 + Math.round((Math.min(10_000, Math.max(0, initialEntryEffBps)) * 160) / 10_000);
@@ -439,22 +689,44 @@ export function DecisionReplay({
         </div>
         <div className="flex flex-wrap gap-2">
           {(["CSV", "NDJSON", "PARQUET"] as const).map((fmt) => (
-            <Button
-              key={fmt}
-              size="sm"
-              variant="outline"
-              onClick={() => {
-                onExport?.(fmt);
-                onNotify?.(`Started ${fmt} journal export.`);
-              }}
-            >
+            <Button key={fmt} size="sm" variant="outline" onClick={() => void handleExport(fmt)}>
               <Download className="h-3.5 w-3.5" /> Export {fmt}
             </Button>
           ))}
+          <Button size="sm" variant="secondary" onClick={() => setExportOpen(true)}>
+            Export Checksum
+          </Button>
         </div>
       </div>
 
-      {/* Period, Calendar (FY vs Cal), and 8-Dimension Group Switchers */}
+      {loading && <JournalStatesGallery state="loading" />}
+
+      {/* KPI Strip (08.1) */}
+      <JournalKpiStrip
+        netPnlPaise={summary.net_pnl_paise}
+        winRateBps={summary.win_rate_bps}
+        profitFactorBps={summary.profit_factor_bps}
+        maxDrawdownPaise={summary.max_drawdown_paise}
+        tradeCount={summary.trade_count}
+        winCount={summary.win_count}
+        lossCount={summary.loss_count}
+        avgEntryEffBps={summary.avg_entry_efficiency_bps}
+        avgExitEffBps={summary.avg_exit_efficiency_bps}
+        totalFeesPaise={summary.total_fees_paise}
+        casCompliant={summary.cas_compliant_100pct}
+      />
+
+      {/* Responsive Mobile Feed (08.16, 08.17, 19.6, 19.8) */}
+      <JournalResponsiveViews
+        netPnlPaise={summary.net_pnl_paise}
+        winRateBps={summary.win_rate_bps}
+        tradeCount={summary.trade_count}
+        feesPaise={summary.total_fees_paise}
+        decisions={visibleDecisions}
+        brokers={summary.broker_scorecards}
+      />
+
+      {/* Period, Calendar (FY vs Cal), and Group Switchers */}
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
@@ -530,17 +802,20 @@ export function DecisionReplay({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {initialRollups.map((r) => (
+                {rollups.map((r) => (
                   <TableRow key={`${r.period_key}-${r.group_by_val}`}>
                     <TableCell className="font-mono text-xs">{r.period_key}</TableCell>
-                    <TableCell className="font-medium">{r.group_by_val}</TableCell>
+                    <TableCell className="font-medium">{humanBroker(r.group_by_val)}</TableCell>
                     <TableCell className="font-mono text-xs">
                       {r.trade_count} · {formatBpsPct(r.win_rate_bps)}
                     </TableCell>
                     <TableCell className="font-mono text-xs">
                       {formatPaiseInr(r.total_fees_paise)} / {formatPaiseInr(r.total_slippage_paise)}
                     </TableCell>
-                    <TableCell className="text-right font-mono font-semibold">
+                    <TableCell
+                      className="text-right font-mono font-semibold"
+                      style={{ color: pnlColor(r.net_pnl_paise) }}
+                    >
                       {formatPaiseInr(r.net_pnl_paise)}
                     </TableCell>
                   </TableRow>
@@ -548,41 +823,46 @@ export function DecisionReplay({
               </TableBody>
             </Table>
 
-            <div className="space-y-2 rounded-lg border p-3">
-              <div className="flex items-center justify-between text-xs font-medium">
-                <span>Daily P&amp;L Calendar Heatmap</span>
-                {selectedDate && (
-                  <Button size="sm" variant="ghost" onClick={() => setSelectedDate(null)}>
-                    Clear Day Filter ({selectedDate})
-                  </Button>
-                )}
-              </div>
-              <div className="grid grid-cols-3 gap-2">
-                {initialCalendarDays.map((day) => (
-                  <button
-                    key={day.date}
-                    type="button"
-                    onClick={() => setSelectedDate(day.date)}
-                    className={`rounded-md border p-2 text-left text-xs ${
-                      day.net_pnl_paise >= 0
-                        ? "border-emerald-500/50 bg-emerald-500/15"
-                        : "border-rose-500/50 bg-rose-500/15"
-                    }`}
-                  >
-                    <div className="font-mono">{day.date}</div>
-                    <div className="font-mono font-semibold">
-                      {formatPaiseInr(day.net_pnl_paise)}
-                    </div>
-                    <div className="text-[10px] text-muted-foreground">
-                      {day.trade_count} trade(s)
-                    </div>
-                  </button>
-                ))}
-              </div>
-            </div>
+            <JournalCalendarHeatmap
+              days={calendarDays}
+              selectedDate={selectedDate}
+              onSelectDate={setSelectedDate}
+            />
           </div>
         </CardContent>
       </Card>
+
+      {/* Period & Group Matrix Views (08.5–08.10, 08.15) */}
+      <JournalPeriodViews
+        period={period}
+        calendarMode={calendarMode}
+        rollups={rollups}
+        monthlyMatrix={summary.monthly_matrix}
+        itemizedWaterfall={summary.itemized_waterfall}
+        storageFooter={summary.storage_footer}
+      />
+
+      <JournalGroupViews
+        brokers={summary.broker_scorecards}
+        symbols={summary.symbol_breakdown}
+        moods={summary.mood_breakdown}
+        strategies={strategies}
+      />
+
+      {/* Leaks, Exceptions & Reconciliation (08.2) */}
+      <JournalLeaksAndReconcile
+        data={leaks}
+        onResync={() => {
+          if (liveMode) {
+            void journalResyncReconciliation().then(() =>
+              onNotify?.("Re-checked broker contract notes."),
+            );
+          } else {
+            onNotify?.("Re-checked broker contract notes.");
+          }
+        }}
+        onInspectDiff={(id) => setDiffTradeId(id)}
+      />
 
       {/* Taken / Skipped Blotter + Focused Replay Canvas */}
       <div className="grid gap-6 lg:grid-cols-2">
@@ -620,15 +900,17 @@ export function DecisionReplay({
               >
                 <div>
                   <div className="font-medium">
-                    {d.instrument_id} · {d.strategy_id}
+                    {d.instrument_id} · {humanStrategy(d.strategy_id)}
                   </div>
                   <div className="text-xs text-muted-foreground">
                     {d.taken
                       ? `Taken (${d.mode})`
-                      : `Skipped ×${d.skip_count}: ${d.block_reason}`}
+                      : `Skipped ×${d.skip_count}: ${humanSkipReason(d.block_reason)}`}
                   </div>
                 </div>
-                <span className="font-mono font-semibold">{formatPaiseInr(d.net_pnl_paise)}</span>
+                <span className="font-mono font-semibold" style={{ color: pnlColor(d.net_pnl_paise) }}>
+                  {formatPaiseInr(d.net_pnl_paise)}
+                </span>
               </button>
             ))}
           </CardContent>
@@ -654,7 +936,7 @@ export function DecisionReplay({
                   Frame: <span className="font-mono">{activeTick?.label ?? "ENTRY"}</span>
                 </div>
                 <div className="font-mono text-sm font-semibold">
-                  Ghost P&amp;L: {formatPaiseInr(activeTick?.ghost_pnl_paise ?? 0)}
+                  Simulated P&amp;L: {formatPaiseInr(activeTick?.ghost_pnl_paise ?? 0)}
                 </div>
               </div>
               <div className="mt-3 flex items-center gap-2">
@@ -704,6 +986,19 @@ export function DecisionReplay({
         </Card>
       </div>
 
+      {/* Skipped Signals Counterfactuals & Speed-Controlled Replay (08.11, 08.14) */}
+      <JournalSkippedAndReplay
+        skippedSummary={{
+          losses_dodged_paise: 1_840_000,
+          dodged_spread_paise: 960_000,
+          winners_missed_paise: -810_000,
+          manual_skips_paise: -570_000,
+          net_filter_value_paise: 1_420_000,
+        }}
+        skippedCount={decisions.filter((d) => !d.taken).reduce((acc, d) => acc + d.skip_count, 0) || 14}
+        ticks={initialGhostTicks}
+      />
+
       {/* Entry/Exit Timing SVG Curves + Execution Efficiency Quadrant */}
       <div className="grid gap-6 lg:grid-cols-3">
         <TimingSvgCurve title="Entry Timing Counterfactual (-15m to +15m)" points={initialEntryCurve} />
@@ -720,7 +1015,7 @@ export function DecisionReplay({
               <rect x="20" y="20" width="160" height="160" fill="none" stroke="currentColor" strokeOpacity="0.25" />
               <line x1="116" y1="20" x2="116" y2="180" stroke="currentColor" strokeDasharray="3 3" strokeOpacity="0.4" />
               <line x1="20" y1="84" x2="180" y2="84" stroke="currentColor" strokeDasharray="3 3" strokeOpacity="0.4" />
-              <circle cx={effX} cy={effY} r="6" fill="#10b981" />
+              <circle cx={effX} cy={effY} r="6" style={{ fill: PROFIT_COLOR }} />
               <text x="150" y="34" fontSize="9" fill="currentColor">Optimal</text>
             </svg>
           </CardContent>
@@ -736,18 +1031,18 @@ export function DecisionReplay({
             <CardHeader>
               <div className="flex items-center justify-between gap-2">
                 <CardTitle>Daily &amp; Weekly Verified Review</CardTitle>
-                <Badge variant={initialPostMortem.hallucination_guard_passed ? "success" : "warning"}>
+                <Badge variant={postMortem.hallucination_guard_passed ? "success" : "warning"}>
                   <ShieldCheck className="mr-1 h-3.5 w-3.5" />
-                  {initialPostMortem.hallucination_guard_passed
+                  {postMortem.hallucination_guard_passed
                     ? "Verified Facts Shield"
-                    : "Deterministic Rust Fallback"}
+                    : "Verified Template Summary"}
                 </Badge>
               </div>
               <CardDescription>
-                {initialPostMortem.cadence} · {initialPostMortem.window_label}
+                {humanCadence(postMortem.cadence)} · {postMortem.window_label}
               </CardDescription>
             </CardHeader>
-            <CardContent className="text-sm">{initialPostMortem.markdown}</CardContent>
+            <CardContent className="text-sm">{postMortem.markdown}</CardContent>
           </Card>
 
           <Card>
@@ -758,7 +1053,7 @@ export function DecisionReplay({
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <form onSubmit={handleSave} className="space-y-2.5">
+              <form onSubmit={(e) => void handleSave(e)} className="space-y-2.5">
                 <Input
                   aria-label="Playbook and mistake tags"
                   value={tagDraft}
@@ -780,115 +1075,8 @@ export function DecisionReplay({
         </div>
       </div>
 
-      {/* Model vs Model vs Rule-Only, Strategy Comparison, and RL Evolution Timeline */}
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>Model vs Model vs Rule-Only Matrix</CardTitle>
-            <CardDescription>
-              Exact rupee comparison isolating AI overlay value against pure deterministic rules.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Model</TableHead>
-                  <TableHead>Win Rate</TableHead>
-                  <TableHead>AI Uplift</TableHead>
-                  <TableHead className="text-right">Net P&amp;L</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {initialModelComparison.map((m) => (
-                  <TableRow key={m.model_id}>
-                    <TableCell className="font-medium">
-                      {m.is_rule_only_baseline ? "Rule-Only Baseline" : m.model_id}
-                    </TableCell>
-                    <TableCell className="font-mono text-xs">
-                      {formatBpsPct(m.win_rate_bps)}
-                    </TableCell>
-                    <TableCell className="font-mono text-xs">
-                      {formatPaiseInr(m.ml_alpha_over_rule_only_paise)}
-                    </TableCell>
-                    <TableCell className="text-right font-mono font-semibold">
-                      {formatPaiseInr(m.net_pnl_paise)}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Strategy Comparison &amp; Fees/Slippage Drag</CardTitle>
-            <CardDescription>
-              Side-by-side strategy net profit, statutory fees, and order book slippage.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Strategy</TableHead>
-                  <TableHead>Win Rate</TableHead>
-                  <TableHead>Fees / Slippage</TableHead>
-                  <TableHead className="text-right">Net P&amp;L</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {initialStrategyComparison.map((s) => (
-                  <TableRow key={s.strategy_id}>
-                    <TableCell className="font-medium">{s.strategy_id}</TableCell>
-                    <TableCell className="font-mono text-xs">
-                      {formatBpsPct(s.win_rate_bps)}
-                    </TableCell>
-                    <TableCell className="font-mono text-xs">
-                      {formatPaiseInr(s.total_fees_paise)} / {formatPaiseInr(s.total_slippage_paise)}
-                    </TableCell>
-                    <TableCell className="text-right font-mono font-semibold">
-                      {formatPaiseInr(s.net_pnl_paise)}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
-      </div>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Learning Evolution Timeline</CardTitle>
-          <CardDescription>
-            Generation-by-generation improvements learned from past trades and skipped setups.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-3 md:grid-cols-2">
-          {initialRlEvolution.map((snap) => (
-            <div key={snap.generation_num} className="rounded-lg border p-3 text-sm">
-              <div className="flex items-center justify-between">
-                <strong>
-                  {snap.version_label} · {snap.eval_window_end}
-                </strong>
-                <Badge variant="secondary" className="font-mono">
-                  {snap.rl_episodes_trained.toLocaleString("en-IN")} episodes
-                </Badge>
-              </div>
-              <div className="mt-1 font-mono text-xs">
-                Win Rate {formatBpsPct(snap.win_rate_bps)} · Net {formatPaiseInr(snap.net_pnl_paise)}
-              </div>
-              <ul className="mt-2 list-disc pl-4 text-xs text-muted-foreground">
-                {snap.top_learned_adjustments.map((adj, i) => (
-                  <li key={i}>{adj}</li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </CardContent>
-      </Card>
+      {/* Model vs Rules-Only & Learning Timeline (08.12, 08.13) */}
+      <JournalModelAndRlViews models={models} rlSnapshots={rlEvolution} />
 
       <SimilarSetupsPanel
         activeHeaderMode="PAPER"
@@ -901,6 +1089,25 @@ export function DecisionReplay({
           onNotify?.(`Loaded similar setup ${id.slice(0, 8)} for comparison.`);
         }}
       />
+
+      {/* Overlays (08.4) */}
+      <ContractNoteDiffModal
+        open={Boolean(activeDiff)}
+        tradeId={activeDiff?.trade_id ?? null}
+        broker={activeDiff?.broker ?? ""}
+        truefillNetPaise={activeDiff?.truefill_net_paise ?? 0}
+        brokerNoteNetPaise={activeDiff?.broker_note_net_paise ?? 0}
+        likelyCause={activeDiff?.likely_cause ?? ""}
+        onClose={() => setDiffTradeId(null)}
+      />
+      <JournalExportModal
+        open={exportOpen}
+        lastSha256={lastExportSha}
+        lastDownloadUrl={lastExportUrl}
+        onExport={(fmt) => void handleExport(fmt)}
+        onClose={() => setExportOpen(false)}
+      />
     </div>
   );
 }
+

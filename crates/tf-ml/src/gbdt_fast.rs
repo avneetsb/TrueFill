@@ -1,19 +1,19 @@
-//! Zero-allocation `16 B FlatTreeNode` evaluator and `PRE-C05-02` BLAKE3-256 `ml_model_hash`
+//! Zero-allocation `16 B FlatTreeNode` evaluator and BLAKE3-256 `ml_model_hash`
 //! verification (`tf-p4-f1-t3`, `#![forbid(unsafe_code)]`, `ARCH-01` pure deterministic).
 
 use serde::{Deserialize, Serialize};
 
 use crate::{FlatEnsemble, FlatTreeNode, MlError, STATE_DIM};
 
-/// Domain separator bound into `PRE-C05-02` compiled GBDT artifact hashes.
-pub const FLAT_ENSEMBLE_HASH_DOMAIN: &str = "truefill:c05:flat_gbdt:v1";
+/// Domain separator bound into compiled GBDT artifact hashes.
+pub const FLAT_ENSEMBLE_HASH_DOMAIN: &str = "truefill:ml:flat_gbdt:v1";
 
 /// Serializable manifest paired with a compiled [`FlatEnsemble`] for tamper-proof loading.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FlatEnsembleManifest {
     /// Expected 32-byte BLAKE3-256 hash (`ml_model_hash`).
     pub ml_model_hash: [u8; 32],
-    /// Expected 32-byte BLAKE3 feature-schema hash (`PRE-C05-03`).
+    /// Expected 32-byte BLAKE3 feature-schema hash.
     pub feature_schema_hash: [u8; 32],
     /// Number of trees compiled.
     pub tree_count: usize,
@@ -65,8 +65,8 @@ pub fn build_manifest(
     }
 }
 
-/// Verify `PRE-C05-02` (`ml_model_hash` integrity) and `PRE-C05-03` (`feature_schema_hash` exact
-/// match) before admitting a compiled ensemble onto the live C09 evaluation path.
+/// Verify (`ml_model_hash` integrity) and (`feature_schema_hash` exact
+/// match) before admitting a compiled ensemble onto the live kernel evaluation path.
 pub fn load_verified_ensemble(
     ensemble: FlatEnsemble,
     manifest: &FlatEnsembleManifest,

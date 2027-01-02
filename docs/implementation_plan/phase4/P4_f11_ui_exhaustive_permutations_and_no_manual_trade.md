@@ -1,6 +1,6 @@
 # TrueFill Implementation Plan — Phase 4 (`tf-p4-f11`): Exhaustive UI Permutations (`102` Screens) & Zero-Manual-Trade Enforcement
 
-[Home](../../README.md) | [Plan Root](../README.md) | [Phase Index](README.md) | [Bead Ledger](../BEAD_DEPENDENCY_LEDGER.md) | [Architecture](../../ARCHITECTURE.md) | [Libraries Registry](../../pillars/libraries/README.md) | [Solo Runbook](../../pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md)
+[Home](../../README.md) | [Plan Root](../README.md) | [Phase Index](README.md) | [Bead Ledger](../BEAD_DEPENDENCY_LEDGER.md) | [Architecture](../../ARCHITECTURE.md) | [Libraries Registry](../../spec/pillars/libraries/README.md) | [Solo Runbook](../../spec/pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md)
 
 > **Split Module:** Focused recursive slice containing `tf-p4-f11` (OpenAPI 3.1 routes for all `38` new UI permutations + automated contract test rejecting `POST /api/v1/orders/manual`; UI shell upgrade stripping every manual trade button/ticket across Option Chain/Approvals/Home & wiring `08:45 IST` pre-market risk & CAS lockout banners; Trade Journal 13-screen permutation suite; Top-20 Conviction Queue, Pre-Market Risk Sheet, Contiguous Windows & Rate-Limit Governor, Autonomous 5-Yr Rules Ledger views; Data Analytics 5-Yr Coverage & 4-Lane WS Health, Symbol Picker Exclusions & F&O History, Speculative vs Non-Speculative Tax & AIS/TIS views; and Mobile/Tablet 8-screen responsive suite + Playwright E2E + visual regression matching all **`102` Paper screens** + `design/paper/README.md` sync).
 
@@ -49,7 +49,7 @@ Expose OpenAPI 3.1 API contracts for all `38` new operator UI permutations, remo
 Brings TrueFill's Operator Command Center from `64` initial Paper boards to the full `102`-screen specification (`+38` permutation screens covering every period/grouping/counterfactual/exclusion/risk/regulatory/tax/responsive state) with zero internal `C01..C23` codes exposed to users and zero discretionary manual trade buttons anywhere in the DOM or API surface. Every numeric field renders strictly from typed OpenAPI integer DTOs (`Paise(i64)` / `Price(i64)` / `bps`) with zero trading or risk calculations in TypeScript.
 
 ##### Context
-Grounded in [UI Operator Command Center](../../components/UI_operator_command_center.md), [API_DESIGN_AND_CONTRACTS.md](../../pillars/API_DESIGN_AND_CONTRACTS.md), [design/paper/README.md](../../design/paper/README.md), [P1_f14](../phase1/P1_f14_c10_5yr_historical_rules_and_auto_updater.md), [P2_f13](../phase2/P2_f13_premarket_risk_mis_short_top20_and_ratelimits.md), [P4_f8_f9](P4_f8_f9_ui4_cockpit_and_golive.md), and [P4_f10](P4_f10_closed_loop_rl_ope_and_tax_complete.md).
+Grounded in [UI Operator Command Center](../../spec/components/UI_operator_command_center.md), [API_DESIGN_AND_CONTRACTS.md](../../spec/pillars/API_DESIGN_AND_CONTRACTS.md), [design/paper/README.md](../../design/paper/README.md), [P1_f14](../phase1/P1_f14_c10_5yr_historical_rules_and_auto_updater.md), [P2_f13](../phase2/P2_f13_premarket_risk_mis_short_top20_and_ratelimits.md), [P4_f8_f9](P4_f8_f9_ui4_cockpit_and_golive.md), and [P4_f10](P4_f10_closed_loop_rl_ope_and_tax_complete.md).
 
 ##### Priority
 `P0` (Required final UI parity, zero-manual-trade guarantee, and `102`-screen visual verification before `HG-08` go-live).

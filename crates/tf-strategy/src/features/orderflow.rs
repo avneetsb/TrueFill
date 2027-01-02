@@ -1,6 +1,6 @@
 //! Family 4: Zero-allocation L5 Order Flow & Microstructure (`OBI_L1..L5`, `MicroPrice`,
 //! `DepthDelta`, `CVD`, `SpreadZScore`, `AggressiveSweep`) operating directly on `TickL5`
-//! (`SUB-C04 §1.5`, slots `[40..47]` of `state_vec`).
+//! (slots `[40..47]` of `state_vec`).
 
 use tf_core::TickL5;
 

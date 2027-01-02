@@ -1,6 +1,6 @@
 # TrueFill Background Jobs & C11 Resumable Scheduler (`crates/app-jobs`)
 
-`crates/app-jobs` provides TrueFill's durable, pure-Rust **hexagonal (Ports & Adapters)** engine for long-running asynchronous tasks and recurring scheduled jobs (`once`, `interval`, `cron`) with `FOR UPDATE SKIP LOCKED`, monotonic lease heartbeats, stale-lock recovery, and clean `SIGTERM` shutdown. In Phase 1, Component **C11** extends `app-jobs` with checkpoint cursors, fenced lease tokens, DAG edges, DLQ inspection, and strict 3-lane execution priority (see [components/C11_resumable_job_workflow_engine.md](components/C11_resumable_job_workflow_engine.md) and [pillars/ASYNC_EVENTING_JOBS_AND_EXTERNAL_UPDATERS.md](pillars/ASYNC_EVENTING_JOBS_AND_EXTERNAL_UPDATERS.md)).
+`crates/app-jobs` provides TrueFill's durable, pure-Rust **hexagonal (Ports & Adapters)** engine for long-running asynchronous tasks and recurring scheduled jobs (`once`, `interval`, `cron`) with `FOR UPDATE SKIP LOCKED`, monotonic lease heartbeats, stale-lock recovery, and clean `SIGTERM` shutdown. In Phase 1, Component **C11** extends `app-jobs` with checkpoint cursors, fenced lease tokens, DAG edges, DLQ inspection, and strict 3-lane execution priority (see [spec/components/C11_resumable_job_workflow_engine.md](spec/components/C11_resumable_job_workflow_engine.md) and [spec/pillars/ASYNC_EVENTING_JOBS_AND_EXTERNAL_UPDATERS.md](spec/pillars/ASYNC_EVENTING_JOBS_AND_EXTERNAL_UPDATERS.md)).
 
 ## Job Lifecycle State Machine
 
@@ -39,7 +39,7 @@ stateDiagram-v2
 ## Database Tables (`m0005` + Planned `m0010`)
 
 - `background_jobs` & `job_runs` (`m0005_create_jobs_tables.rs`) — active foundation job definitions, schedules, progress (`0..=100`), attempts, cancellation flags, and per-attempt run history.
-- `job_dag_runs`, `jobs`, `job_dag_edges`, `job_dlq` (`m0010_tf_c11_jobs_and_c12_alerts.rs`) — planned C11 DAG & checkpoint tables.
+- `job_dag_runs`, `jobs`, `job_dag_edges`, `job_dlq` (`m0010_tf_workflow_jobs_and_alerts.rs`) — planned C11 DAG & checkpoint tables.
 
 ## Prometheus Metrics
 

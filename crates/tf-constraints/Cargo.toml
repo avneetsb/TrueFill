@@ -20,7 +20,7 @@ criterion.workspace = true
 proptest.workspace = true
 
 [[bench]]
-name = "c16_eval"
+name = "policy_eval"
 harness = false
 
 [lints]

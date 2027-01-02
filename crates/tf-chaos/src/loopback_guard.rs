@@ -1,4 +1,4 @@
-//! Loopback-Only DNS-Resolved Endpoint Guard (`tf-p2-f8-t2`, `FR-C20-01`).
+//! Loopback-Only DNS-Resolved Endpoint Guard (`tf-p2-f8-t2`).
 //!
 //! Guarantees that `tf-chaos` mock clients and drills can NEVER open a TCP socket to any
 //! external broker, public IP, or `https://`/`wss://` production endpoint:

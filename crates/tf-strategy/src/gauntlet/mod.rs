@@ -1,4 +1,4 @@
-//! Sequential 6-stage Anti-Overfitting Gauntlet (`tf-p3-f4-t5`, `SUB-C04 §4`).
+//! Sequential 6-stage Anti-Overfitting Gauntlet (`tf-p3-f4-t5`).
 
 /// Stage 2: Combinatorial Purged Cross-Validation (`N = 6, k = 2`, `15` paths + `1%` embargo).
 pub mod cpcv;

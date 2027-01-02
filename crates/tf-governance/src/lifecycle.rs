@@ -1,4 +1,4 @@
-//! C18 9-stage `DeploymentStage` lifecycle FSM (`tf-p2-f6-t4`, `tf-p2-f6-t5`).
+//! 9-stage `DeploymentStage` lifecycle FSM (`tf-p2-f6-t4`, `tf-p2-f6-t5`).
 
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
@@ -85,7 +85,7 @@ impl DeploymentStage {
     }
 
     /// Returns `true` if moving `self -> target` is a safety brake / downward transition
-    /// (zero-TOTP permitted per C18 decision).
+    /// (zero-TOTP permitted per approval gates decision).
     #[must_use]
     pub const fn is_downward_brake(self, target: Self) -> bool {
         matches!(
@@ -131,7 +131,7 @@ impl TryFrom<u8> for DeploymentStage {
 
 /// Lifecycle transition validation error.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Error)]
-#[error("illegal C18 deployment stage transition: {from:?} -> {to:?}")]
+#[error("illegal approval gates deployment stage transition: {from:?} -> {to:?}")]
 pub struct IllegalStageTransition {
     /// Current stage.
     pub from: DeploymentStage,
@@ -139,7 +139,7 @@ pub struct IllegalStageTransition {
     pub to: DeploymentStage,
 }
 
-/// Validate whether `(from -> to)` is a permitted C18 lifecycle transition.
+/// Validate whether `(from -> to)` is a permitted lifecycle transition.
 ///
 /// Key safety invariants:
 /// - `Retired` is strictly absorbing (zero outgoing transitions).

@@ -1,6 +1,6 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 //! Criterion microbenchmark proving `< 100 ns` lock-free binary-search lookup on an immutable
-//! 10-year `Arc<RulesSnapshot>` (`tf-p1-f1-t4`, `NFR-C10-01`).
+//! 10-year `Arc<RulesSnapshot>` (`tf-p1-f1-t4`).
 
 use std::hint::black_box;
 

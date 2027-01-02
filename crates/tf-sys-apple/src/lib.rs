@@ -105,7 +105,7 @@ pub enum AppleSysError {
     MemoryPressureInitFailed,
 }
 
-/// Alias matching C15 spec naming (`SysAppleError`).
+/// Alias matching compute engine spec naming (`SysAppleError`).
 pub type SysAppleError = AppleSysError;
 
 /// Returns the canonical crate identifier.

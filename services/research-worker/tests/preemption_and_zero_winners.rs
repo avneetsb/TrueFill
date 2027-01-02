@@ -1,7 +1,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 //! `tf-p4-f4-t6`: Verify simulated-clock `08:40 IST` (`< 08:45 IST`) cooperative preemption
 //! transitioning cleanly to `PAUSED_MARKET_HOURS` AND pure-noise random-walk run producing
-//! `gauntlet_passed == 0`, `dossiers_opened == 0`, and `C17_ZERO_WINNERS_REPORT` on `tf.alerts.emit.p3`.
+//! `gauntlet_passed == 0`, `dossiers_opened == 0`, and `AUTOFACTORY_ZERO_WINNERS_REPORT` on `tf.alerts.emit.p3`.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -15,8 +15,8 @@ use tf_research_worker::autofactory::budget::BudgetTracker;
 use tf_research_worker::autofactory::config::AutoFactoryConfig;
 use tf_research_worker::autofactory::shadow_slots::ShadowSlotCandidate;
 use tf_research_worker::autofactory::{
-    ALERT_C17_ZERO_WINNERS, AutoFactoryCheckpoint, CACHE_KEY_AUTONOMY_ENABLED, CampaignState,
-    SUBJECT_ALERT_P3, StartupPreconditions, SyntheticStageCandidate,
+    ALERT_AUTOFACTORY_ZERO_WINNERS, AutoFactoryCheckpoint, CACHE_KEY_AUTONOMY_ENABLED,
+    CampaignState, SUBJECT_ALERT_P3, StartupPreconditions, SyntheticStageCandidate,
     is_market_hours_preemption_due, run_autofactory_cycle,
 };
 use uuid::Uuid;
@@ -41,7 +41,7 @@ fn noise_candidate(i: u8) -> SyntheticStageCandidate {
         strategy_id: format!("noise-{i}"),
         strategy_ir_hash: [i; 32],
         position_mgmt_hash: [i; 32],
-        passed_c04_gauntlet: false, // Pure random-walk fails 6-stage gauntlet (0 threshold relaxation)
+        passed_discovery_gauntlet: false, // Pure random-walk fails 6-stage gauntlet (0 threshold relaxation)
         ablation: AblationInput {
             raw_oos_sharpe: -0.05,
             enhanced_oos_sharpe: -0.02,
@@ -84,10 +84,10 @@ async fn preemption_at_0840_ist_and_pure_noise_zero_winners_verified() {
 
     // (a) Clock at 08:40 IST preempts cleanly into PAUSED_MARKET_HOURS
     let pre_0840 = StartupPreconditions {
-        c13_data_sla_pct: 99.8,
-        c14_trigger_active: true,
+        lakehouse_data_sla_pct: 99.8,
+        registry_trigger_active: true,
         db_role_is_autofactory: true,
-        c22_universe_count: 12,
+        screener_universe_count: 12,
         host_hw: host_ac(),
         current_ist_hm: (8, 40),
     };
@@ -117,7 +117,7 @@ async fn preemption_at_0840_ist_and_pure_noise_zero_winners_verified() {
     .unwrap();
     assert_eq!(d_preempt.state, CampaignState::PausedMarketHours);
 
-    // (b) Pure random-walk run at 23:00 IST outputs strictly 0 winners & C17_ZERO_WINNERS_REPORT
+    // (b) Pure random-walk run at 23:00 IST outputs strictly 0 winners & AUTOFACTORY_ZERO_WINNERS_REPORT
     let pre_night = StartupPreconditions {
         current_ist_hm: (23, 0),
         ..pre_0840
@@ -151,7 +151,7 @@ async fn preemption_at_0840_ist_and_pure_noise_zero_winners_verified() {
     assert_eq!(d_noise.trials_evaluated, 32);
     assert_eq!(d_noise.gauntlet_passed, 0);
     assert_eq!(d_noise.dossiers_opened, 0);
-    assert_eq!(d_noise.alert_code, ALERT_C17_ZERO_WINNERS);
+    assert_eq!(d_noise.alert_code, ALERT_AUTOFACTORY_ZERO_WINNERS);
 
     let published = events.events.lock().await;
     assert!(published.iter().any(|(s, _)| s == SUBJECT_ALERT_P3));

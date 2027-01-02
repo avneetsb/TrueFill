@@ -7,7 +7,7 @@ use tf_core::{BrokerId, InstrumentId, Paise, Segment};
 
 /// Schema version frozen for v1 `PolicySet` documents.
 pub const POLICY_SCHEMA_VERSION_V1: u16 = 1;
-/// Hard Top-20 ranked intraday `MIS` candidate ideas cap per segment-locked broker (`ADR-C16-05`).
+/// Hard Top-20 ranked intraday `MIS` candidate ideas cap per segment-locked broker.
 pub const MAX_CANDIDATE_IDEAS_PER_BROKER: u8 = 20;
 /// Default strict high-conviction selectivity floor (`75%` = `7_500 bps`).
 pub const DEFAULT_MIN_CONVICTION_BPS: u16 = 7_500;
@@ -57,7 +57,7 @@ impl TimeWindowIst {
     }
 }
 
-/// Drawdown step-down sizing ladder tier (`RFC-C16-01`).
+/// Drawdown step-down sizing ladder tier.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct DrawdownTier {
     /// Trigger when rolling drawdown from peak `>= drawdown_bps`.
@@ -71,7 +71,7 @@ pub struct DrawdownTier {
 pub struct CapitalPolicy {
     /// Offline backtest/sim initial capital ONLY (ignored in Live).
     pub backtest_initial_capital_paise: Paise,
-    /// Optional hard operator ceiling over C03 `LiveBrokerAccountState`.
+    /// Optional hard operator ceiling over RMS `LiveBrokerAccountState`.
     pub optional_max_deploy_cap_paise: Option<Paise>,
     /// Maximum ranked intraday `MIS` candidate ideas per segment-locked broker (`<= 20`).
     pub max_candidate_ideas_per_broker: u8,
@@ -112,7 +112,7 @@ pub struct RiskLossPolicy {
     pub max_trailing_drawdown_bps: u16,
     /// Consecutive losing closed trades triggering cool-off (`[1..=20]`).
     pub consec_loss_cooloff_trigger: u8,
-    /// Cool-off duration in seconds evaluated on deterministic C09 Clock (`[300..=86_400]`).
+    /// Cool-off duration in seconds evaluated on deterministic Kernel Clock (`[300..=86_400]`).
     pub consec_loss_cooloff_secs: u32,
     /// Number of daily cool-off triggers that escalate to EOD lock (`[1..=5]`).
     pub cooloff_eod_after_triggers: u8,
@@ -120,7 +120,7 @@ pub struct RiskLossPolicy {
     pub max_overnight_exposure_paise: Paise,
     /// Maximum naked short option notional in paise.
     pub max_naked_short_notional: Paise,
-    /// When `true`, hard daily/DD breach trips C19 `FLATTEN_ALL`; otherwise `HALT_NEW_ENTRIES`.
+    /// When `true`, hard daily/DD breach trips `FLATTEN_ALL`; otherwise `HALT_NEW_ENTRIES`.
     pub hard_loss_triggers_flatten: bool,
     /// Drawdown step-down sizing tiers sorted ascending by `drawdown_bps`.
     pub drawdown_step_down: Vec<DrawdownTier>,
@@ -212,7 +212,7 @@ pub struct PolicySet {
     pub schema_version: u16,
     /// Monotonic policy version number (`>= 1`).
     pub version: u64,
-    /// When `true`, rejects mid-session loosening edits (`ERR_C16_ANTI_TILT_ACTIVE`).
+    /// When `true`, rejects mid-session loosening edits (`ERR_POLICY_ANTI_TILT_ACTIVE`).
     pub anti_tilt_enabled: bool,
     /// Global baseline constitution.
     pub global: PolicyRule,
@@ -248,7 +248,7 @@ impl PolicySet {
         };
         let bytes = serde_json::to_vec(&payload).unwrap_or_default();
         let mut hasher = blake3::Hasher::new();
-        hasher.update(b"TF_C16_POLICY_V1\0");
+        hasher.update(b"TF_POLICY_V1\0");
         hasher.update(&bytes);
         *hasher.finalize().as_bytes()
     }
@@ -260,7 +260,7 @@ impl PolicySet {
         self
     }
 
-    /// Return a safe, C16-spec-compliant default Trading Constitution (`version = 1`).
+    /// Return a safe, policy engine-spec-compliant default Trading Constitution (`version = 1`).
     #[must_use]
     pub fn default_constitution() -> Self {
         let mut seg_caps = BTreeMap::new();

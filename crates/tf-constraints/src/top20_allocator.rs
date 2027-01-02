@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 use tf_core::{BrokerId, InstrumentKey, Paise};
 use thiserror::Error;
 
-/// Maximum ranked slots per broker (`ADR-C16-05`).
+/// Maximum ranked slots per broker.
 pub const MAX_TOP20_SLOTS: usize = 20;
 
 /// Allocation outcome per ranked candidate (`broker_conviction_rankings.allocation_state`).
@@ -46,7 +46,7 @@ pub struct AllocationCandidate {
     pub conviction_bps: u16,
     /// Required margin in exact paise (`> 0`, verified by `tf-rms::short_margin`).
     pub required_margin_paise: Paise,
-    /// Whether symbol passed all pre-trade C10/C16 rules (`false` -> `SkippedRule`).
+    /// Whether symbol passed all pre-trade /policy engine rules (`false` -> `SkippedRule`).
     pub rule_eligible: bool,
 }
 

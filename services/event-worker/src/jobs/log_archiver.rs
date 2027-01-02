@@ -1,223 +1,263 @@
-//! C26 capped Zstd-19 rolling log archive worker & hourly trimmer (`tf-p5-f4-t04`).
+//! Observability capped Zstd-19 rolling log archive worker & hourly trimmer (`tf-p5-f4-t04`).
 //!
-//! Batches scrubbed `TF_LOGS` JSONL entries into hourly `zstd(19)` `.jsonl.zst` archive
-//! segments using atomic temp-file write + rename under `config.tf_log_archive_dir`, prunes
-//! files older than `14 days` OR oldest files whenever cumulative bytes exceed `256 MiB`
-//! (`268_435_456` B), and records storage totals for `monitor_storage_audits`.
+//! - Reuses shared symlink-safe [`app_telemetry::log_archive`] helpers (zero duplicated code).
+//! - Runs durable JetStream pull consumer `monitor-log-archiver` on stream `TF_LOGS` (`tf.logs.>`)
+//!   with **post-commit ACK** (ACK strictly after `zstd(19)` `.tmp -> sync_all -> rename`).
+//! - Hourly `sys.monitor_log_archiver_trim` job measures real 4-bucket storage bytes (Prometheus,
+//!   NATS `TF_LOGS`, Zstd-19 archive, Tempo), enforces `<= 14d` & `<= 256 MiB`, persists an audit
+//!   row into `monitor_storage_audits`, updates Prometheus gauges, and dispatches a alerting/owner P2
+//!   warning when combined storage reaches `>= 90%` of `1.28 GB`.
 
-use std::fs::{self, File};
-use std::io::{Read, Write};
-use std::path::{Path, PathBuf};
-use std::time::{Duration, SystemTime};
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::Duration;
 
 use app_core::{AppError, AppResult};
 use app_jobs::{JobContext, JobHandler};
-use app_telemetry::log_layer::LogEntry;
-use app_telemetry::support_bundle::{StorageBudgetDto, StorageCapAuditor};
+use app_notify::{Notification, Notifier, NotifySeverity};
+use app_pools::async_nats::jetstream::{self, AckKind};
+use app_pools::{DbPool, HttpClientPool, QueuePool};
+#[cfg(test)]
+use app_telemetry::log_archive::read_zstd_segment;
+pub use app_telemetry::log_archive::{
+    ARCHIVE_MAX_AGE_DAYS, ARCHIVE_MAX_BYTES, trim_log_archive_dir, write_hourly_zstd_segment,
+};
+use app_telemetry::log_layer::{LogEntry, ensure_tf_logs_stream, query_tf_logs_stream_bytes};
+use app_telemetry::pg_store::MonitorPgRepository;
+use app_telemetry::promql_proxy::PromQlProxy;
+use app_telemetry::support_bundle::StorageCapAuditor;
 use async_trait::async_trait;
-use chrono::{DateTime, Utc};
-use serde::{Deserialize, Serialize};
+use chrono::Utc;
+use futures::StreamExt as _;
+use tokio::sync::watch;
 
-/// Hard rolling Zstd-19 archive directory cap (`256 MiB` = `268_435_456` bytes).
-pub const ARCHIVE_MAX_BYTES: u64 = 268_435_456;
-/// Maximum archive age in days (`14 days`).
-pub const ARCHIVE_MAX_AGE_DAYS: u64 = 14;
-/// Zstd compression level (`19` for ~15:1–20:1 structured JSONL compression).
-#[allow(dead_code)]
-pub const ZSTD_ARCHIVE_LEVEL: i32 = 19;
+/// Canonical scheduled job kind for hourly observability log archive trimming & storage auditing.
+pub const JOB_MONITOR_LOG_ARCHIVER_TRIM: &str = "sys.monitor_log_archiver_trim";
+/// Durable JetStream consumer name on stream `TF_LOGS`.
+pub const MONITOR_LOG_ARCHIVER_CONSUMER: &str = "monitor-log-archiver";
+/// Max messages batched per `.jsonl.zst` segment flush.
+const BATCH_MAX_LINES: usize = 500;
+/// Periodic flush cadence for active log batches (`60 s`).
+const BATCH_FLUSH_INTERVAL: Duration = Duration::from_secs(60);
 
-/// Report produced by a trim / audit pass (`monitor_storage_audits`).
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct ArchiveTrimReport {
-    /// Number of `.jsonl.zst` files deleted due to age (`> 14d`) or cap (`> 256 MiB`).
-    pub files_pruned: usize,
-    /// Bytes freed during this pass.
-    pub bytes_freed: u64,
-    /// Remaining archive bytes after trimming (`<= cap_bytes`).
-    pub remaining_archive_bytes: u64,
-    /// Computed 1.28 GB observability storage audit snapshot.
-    pub storage_audit: StorageBudgetDto,
+struct PendingArchivedLog {
+    entry: LogEntry,
+    msg: jetstream::Message,
 }
 
-/// Write a batch of scrubbed [`LogEntry`] lines into an hourly `zstd(19)` `.jsonl.zst` segment
-/// atomically (write `.tmp` -> rename).
-#[allow(dead_code)]
-pub fn write_hourly_zstd_segment(
-    archive_dir: &Path,
-    bucket_hour: DateTime<Utc>,
-    entries: &[LogEntry],
-) -> AppResult<PathBuf> {
-    fs::create_dir_all(archive_dir)
-        .map_err(|e| AppError::Internal(format!("create log archive dir failed: {e}")))?;
-    let mut jsonl = Vec::new();
-    for entry in entries {
-        let line = serde_json::to_string(entry)
-            .map_err(|e| AppError::Internal(format!("serialize log entry: {e}")))?;
-        jsonl.extend_from_slice(line.as_bytes());
-        jsonl.push(b'\n');
+/// Flush pending scrubbed log lines to a `zstd(19)` segment and ACK strictly AFTER durable rename.
+#[allow(clippy::ptr_arg)]
+async fn flush_pending_batch(archive_dir: &PathBuf, pending: &mut Vec<PendingArchivedLog>) {
+    if pending.is_empty() {
+        return;
     }
+    let entries: Vec<LogEntry> = pending.iter().map(|p| p.entry.clone()).collect();
+    let dir = archive_dir.clone();
+    let write_res =
+        tokio::task::spawn_blocking(move || write_hourly_zstd_segment(&dir, Utc::now(), &entries))
+            .await;
 
-    let compressed = zstd::bulk::compress(&jsonl, ZSTD_ARCHIVE_LEVEL)
-        .map_err(|e| AppError::Internal(format!("zstd(19) compress failed: {e}")))?;
-    let filename = format!("tf-logs-{}.jsonl.zst", bucket_hour.format("%Y%m%d-%H%M%S"));
-    let final_path = archive_dir.join(&filename);
-    let tmp_path = archive_dir.join(format!(".{filename}.tmp"));
-
-    {
-        let mut f = File::create(&tmp_path)
-            .map_err(|e| AppError::Internal(format!("create temp archive segment failed: {e}")))?;
-        f.write_all(&compressed)
-            .map_err(|e| AppError::Internal(format!("write temp archive segment failed: {e}")))?;
-        f.sync_all()
-            .map_err(|e| AppError::Internal(format!("sync temp archive segment failed: {e}")))?;
-    }
-    fs::rename(&tmp_path, &final_path)
-        .map_err(|e| AppError::Internal(format!("atomic rename archive segment failed: {e}")))?;
-    Ok(final_path)
-}
-
-/// Read and decompress a `.jsonl.zst` archive segment into [`LogEntry`] lines.
-#[allow(dead_code)]
-pub fn read_zstd_segment(path: &Path) -> AppResult<Vec<LogEntry>> {
-    let mut f =
-        File::open(path).map_err(|e| AppError::Internal(format!("open archive failed: {e}")))?;
-    let mut compressed = Vec::new();
-    f.read_to_end(&mut compressed)
-        .map_err(|e| AppError::Internal(format!("read archive failed: {e}")))?;
-    let decoded = zstd::stream::decode_all(&compressed[..])
-        .map_err(|e| AppError::Internal(format!("zstd decode failed: {e}")))?;
-    let text = String::from_utf8(decoded)
-        .map_err(|e| AppError::Internal(format!("utf8 decode failed: {e}")))?;
-    let mut out = Vec::new();
-    for line in text.lines() {
-        if line.trim().is_empty() {
-            continue;
-        }
-        let entry: LogEntry = serde_json::from_str(line)
-            .map_err(|e| AppError::Internal(format!("parse archived log line: {e}")))?;
-        out.push(entry);
-    }
-    Ok(out)
-}
-
-/// Idempotent hourly trimmer enforcing BOTH `<= max_age_days` (`14 d`) AND cumulative size
-/// `<= max_bytes` (`256 MiB`), deleting oldest `.jsonl.zst` segments first.
-pub fn trim_log_archive_dir(
-    archive_dir: &Path,
-    max_bytes: u64,
-    max_age_days: u64,
-    prometheus_bytes: u64,
-    nats_tf_logs_bytes: u64,
-    tempo_bytes: u64,
-) -> AppResult<ArchiveTrimReport> {
-    if !archive_dir.exists() {
-        let audit = StorageCapAuditor::evaluate(
-            prometheus_bytes,
-            nats_tf_logs_bytes,
-            0,
-            tempo_bytes,
-            Utc::now(),
-        );
-        return Ok(ArchiveTrimReport {
-            files_pruned: 0,
-            bytes_freed: 0,
-            remaining_archive_bytes: 0,
-            storage_audit: audit,
-        });
-    }
-
-    let cutoff = SystemTime::now()
-        .checked_sub(Duration::from_secs(max_age_days.saturating_mul(86_400)))
-        .unwrap_or(SystemTime::UNIX_EPOCH);
-
-    let mut segments: Vec<(PathBuf, u64, SystemTime, String)> = Vec::new();
-    for entry in fs::read_dir(archive_dir)
-        .map_err(|e| AppError::Internal(format!("read archive dir failed: {e}")))?
-        .flatten()
-    {
-        let path = entry.path();
-        let Some(name) = path
-            .file_name()
-            .and_then(|n| n.to_str())
-            .map(ToString::to_string)
-        else {
-            continue;
-        };
-        if !name.ends_with(".jsonl.zst") {
-            continue;
-        }
-        let Ok(meta) = entry.metadata() else {
-            continue;
-        };
-        let modified = meta.modified().unwrap_or(SystemTime::UNIX_EPOCH);
-        segments.push((path, meta.len(), modified, name));
-    }
-
-    // Deterministic oldest-first order (by mtime, then lexicographical timestamp filename)
-    segments.sort_by(|a, b| a.2.cmp(&b.2).then_with(|| a.3.cmp(&b.3)));
-
-    let mut files_pruned = 0_usize;
-    let mut bytes_freed = 0_u64;
-    let mut kept = Vec::new();
-    for (path, len, modified, name) in segments {
-        if modified < cutoff {
-            if fs::remove_file(&path).is_ok() {
-                files_pruned += 1;
-                bytes_freed = bytes_freed.saturating_add(len);
+    let batch = std::mem::take(pending);
+    match write_res {
+        Ok(Ok(path)) => {
+            for item in batch {
+                let _ = item.msg.ack().await;
             }
-        } else {
-            kept.push((path, len, modified, name));
+            metrics::counter!("tf_log_archive_segments_written_total").increment(1);
+            tracing::debug!(segment = %path.display(), "flushed observability zstd(19) log archive segment");
+        }
+        Ok(Err(err)) => {
+            metrics::counter!("tf_log_archive_write_errors_total").increment(1);
+            tracing::warn!(error = %err, "failed to write zstd(19) log archive segment; NAKing batch");
+            for item in batch {
+                let _ = item
+                    .msg
+                    .ack_with(AckKind::Nak(Some(Duration::from_secs(5))))
+                    .await;
+            }
+        }
+        Err(join_err) => {
+            metrics::counter!("tf_log_archive_write_errors_total").increment(1);
+            tracing::warn!(error = %join_err, "blocking archive flush panicked; NAKing batch");
+            for item in batch {
+                let _ = item
+                    .msg
+                    .ack_with(AckKind::Nak(Some(Duration::from_secs(5))))
+                    .await;
+            }
         }
     }
+}
 
-    let mut remaining: u64 = kept.iter().map(|s| s.1).sum();
-    for (path, len, _, _) in kept {
-        if remaining <= max_bytes {
-            break;
-        }
-        if fs::remove_file(&path).is_ok() {
-            files_pruned += 1;
-            bytes_freed = bytes_freed.saturating_add(len);
-            remaining = remaining.saturating_sub(len);
-        }
-    }
+/// Spawn the durable JetStream pull consumer `monitor-log-archiver` draining `TF_LOGS` (`tf.logs.>`)
+/// into atomic `zstd(19)` `.jsonl.zst` segments with post-commit ACKs.
+#[must_use]
+pub fn spawn_tf_logs_archiver_consumer(
+    queue: QueuePool,
+    archive_dir: PathBuf,
+    mut shutdown_rx: watch::Receiver<bool>,
+) -> tokio::task::JoinHandle<()> {
+    tokio::spawn(async move {
+        let stream = loop {
+            match ensure_tf_logs_stream(&queue).await {
+                Ok(s) => break s,
+                Err(err) => {
+                    tracing::warn!(error = %err, "TF_LOGS stream not ready yet; retrying in 5s");
+                    tokio::select! {
+                        _ = shutdown_rx.changed() => {
+                            if *shutdown_rx.borrow() { return; }
+                        }
+                        () = tokio::time::sleep(Duration::from_secs(5)) => {}
+                    }
+                }
+            }
+        };
 
-    let storage_audit = StorageCapAuditor::evaluate(
-        prometheus_bytes,
-        nats_tf_logs_bytes,
-        remaining,
-        tempo_bytes,
-        Utc::now(),
-    );
-    Ok(ArchiveTrimReport {
-        files_pruned,
-        bytes_freed,
-        remaining_archive_bytes: remaining,
-        storage_audit,
+        let consumer = match stream
+            .get_or_create_consumer(
+                MONITOR_LOG_ARCHIVER_CONSUMER,
+                jetstream::consumer::pull::Config {
+                    durable_name: Some(MONITOR_LOG_ARCHIVER_CONSUMER.to_string()),
+                    filter_subject: "tf.logs.>".to_string(),
+                    max_deliver: 5,
+                    ..Default::default()
+                },
+            )
+            .await
+        {
+            Ok(c) => c,
+            Err(err) => {
+                tracing::warn!(error = %err, "failed to create monitor-log-archiver consumer");
+                return;
+            }
+        };
+
+        let mut messages = match consumer.messages().await {
+            Ok(m) => m,
+            Err(err) => {
+                tracing::warn!(error = %err, "failed to open monitor-log-archiver message stream");
+                return;
+            }
+        };
+
+        let mut pending: Vec<PendingArchivedLog> = Vec::with_capacity(BATCH_MAX_LINES);
+        let mut flush_tick = tokio::time::interval(BATCH_FLUSH_INTERVAL);
+        flush_tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+
+        loop {
+            tokio::select! {
+                _ = shutdown_rx.changed() => {
+                    if *shutdown_rx.borrow() {
+                        flush_pending_batch(&archive_dir, &mut pending).await;
+                        break;
+                    }
+                }
+                _ = flush_tick.tick() => {
+                    flush_pending_batch(&archive_dir, &mut pending).await;
+                }
+                maybe_msg = messages.next() => {
+                    match maybe_msg {
+                        Some(Ok(msg)) => {
+                            match serde_json::from_slice::<LogEntry>(&msg.payload) {
+                                Ok(entry) => {
+                                    pending.push(PendingArchivedLog { entry, msg });
+                                    if pending.len() >= BATCH_MAX_LINES {
+                                        flush_pending_batch(&archive_dir, &mut pending).await;
+                                    }
+                                }
+                                Err(_) => {
+                                    // Malformed log payload: drop cleanly without retry loop.
+                                    metrics::counter!("tf_log_archive_malformed_total").increment(1);
+                                    let _ = msg.ack().await;
+                                }
+                            }
+                        }
+                        Some(Err(err)) => {
+                            tracing::warn!(error = %err, "TF_LOGS pull stream error");
+                            tokio::time::sleep(Duration::from_secs(1)).await;
+                        }
+                        None => {
+                            flush_pending_batch(&archive_dir, &mut pending).await;
+                            break;
+                        }
+                    }
+                }
+            }
+        }
     })
 }
 
-/// Registered `event-worker` `JobHandler` (`sys.c26_log_archiver_trim`).
+/// Registered `event-worker` `JobHandler` (`sys.monitor_log_archiver_trim`).
 pub struct LogArchiverJobHandler {
     archive_dir: PathBuf,
     max_bytes: u64,
+    db: Option<DbPool>,
+    http: Option<HttpClientPool>,
+    queue: Option<QueuePool>,
+    notifier: Option<Arc<dyn Notifier>>,
+    prometheus_url: String,
+    tempo_data_dir: PathBuf,
 }
 
 impl LogArchiverJobHandler {
-    /// Create a new [`LogArchiverJobHandler`] bound to `config.tf_log_archive_dir`.
+    /// Create a minimal [`LogArchiverJobHandler`] bound to `config.tf_log_archive_dir`.
     #[must_use]
     pub fn new(archive_dir: PathBuf) -> Self {
         Self {
             archive_dir,
             max_bytes: ARCHIVE_MAX_BYTES,
+            db: None,
+            http: None,
+            queue: None,
+            notifier: None,
+            prometheus_url: "http://prometheus:9090".to_string(),
+            tempo_data_dir: PathBuf::from("/var/tempo"),
         }
+    }
+
+    /// Attach live DB, HTTP pool, NATS queue, notifier, and service URLs for real 4-bucket
+    /// storage measurement, `monitor_storage_audits` persistence, and `>= 90%` P2 alerts.
+    #[must_use]
+    #[allow(clippy::too_many_arguments)]
+    pub fn with_runtime(
+        mut self,
+        db: DbPool,
+        http: HttpClientPool,
+        queue: QueuePool,
+        notifier: Arc<dyn Notifier>,
+        prometheus_url: String,
+        tempo_data_dir: PathBuf,
+    ) -> Self {
+        self.db = Some(db);
+        self.http = Some(http);
+        self.queue = Some(queue);
+        self.notifier = Some(notifier);
+        self.prometheus_url = prometheus_url;
+        self.tempo_data_dir = tempo_data_dir;
+        self
+    }
+
+    async fn measure_prometheus_bytes(&self) -> u64 {
+        let Some(http) = &self.http else {
+            return 0;
+        };
+        let cache = Arc::new(app_cache::InMemoryCache::default());
+        let proxy = PromQlProxy::new(http.clone(), cache, &self.prometheus_url);
+        proxy.query_tsdb_storage_bytes().await.unwrap_or(0)
+    }
+
+    async fn measure_nats_bytes(&self) -> u64 {
+        let Some(queue) = &self.queue else {
+            return 0;
+        };
+        query_tf_logs_stream_bytes(queue).await.unwrap_or(0)
     }
 }
 
 #[async_trait]
 impl JobHandler for LogArchiverJobHandler {
     fn kind(&self) -> &str {
-        "sys.c26_log_archiver_trim"
+        JOB_MONITOR_LOG_ARCHIVER_TRIM
     }
 
     async fn execute(
@@ -225,20 +265,62 @@ impl JobHandler for LogArchiverJobHandler {
         _ctx: JobContext,
         _payload: serde_json::Value,
     ) -> AppResult<serde_json::Value> {
+        let (prometheus_bytes, nats_tf_logs_bytes) =
+            tokio::join!(self.measure_prometheus_bytes(), self.measure_nats_bytes());
+        let tempo_bytes = StorageCapAuditor::dir_size_bytes(&self.tempo_data_dir);
+
         let report = trim_log_archive_dir(
             &self.archive_dir,
             self.max_bytes,
             ARCHIVE_MAX_AGE_DAYS,
-            0,
-            0,
-            0,
+            prometheus_bytes,
+            nats_tf_logs_bytes,
+            tempo_bytes,
         )?;
+
+        metrics::gauge!("tf_observability_storage_bytes", "bucket" => "prometheus")
+            .set(report.storage_audit.prometheus_bytes as f64);
+        metrics::gauge!("tf_observability_storage_bytes", "bucket" => "nats_tf_logs")
+            .set(report.storage_audit.nats_tf_logs_bytes as f64);
+        metrics::gauge!("tf_observability_storage_bytes", "bucket" => "zstd_archive")
+            .set(report.storage_audit.zstd_archive_bytes as f64);
+        metrics::gauge!("tf_observability_storage_bytes", "bucket" => "tempo")
+            .set(report.storage_audit.tempo_bytes as f64);
+        metrics::gauge!("tf_observability_storage_bytes", "bucket" => "total")
+            .set(report.storage_audit.total_bytes as f64);
+        metrics::gauge!("tf_observability_storage_utilization_pct")
+            .set(report.storage_audit.utilization_pct);
+
+        if let Some(db) = &self.db {
+            let repo = MonitorPgRepository::new(db.clone());
+            if let Err(err) = repo.insert_storage_audit(&report.storage_audit).await {
+                tracing::warn!(error = %err, "failed to persist monitor_storage_audits row");
+            }
+        }
+
         if report.storage_audit.auto_trim_recommended {
             tracing::warn!(
                 utilization_pct = report.storage_audit.utilization_pct,
-                "C26 observability storage reached >= 90% of 1.28 GB cap (P2 alert)"
+                total_bytes = report.storage_audit.total_bytes,
+                "observability storage reached >= 90% of 1.28 GB cap (P2 alert)"
             );
+            if let Some(notifier) = &self.notifier {
+                let _ = notifier
+                    .send(&Notification {
+                        title: "Monitoring Storage Near 1.28 GB Cap".to_string(),
+                        message: format!(
+                            "Observability disk usage is at {:.1}% ({} bytes / {} bytes). Oldest compressed archive files were pruned ({} removed).",
+                            report.storage_audit.utilization_pct,
+                            report.storage_audit.total_bytes,
+                            report.storage_audit.cap_bytes,
+                            report.files_pruned,
+                        ),
+                        severity: NotifySeverity::Warning,
+                    })
+                    .await;
+            }
         }
+
         serde_json::to_value(report)
             .map_err(|e| AppError::Internal(format!("serialize trim report: {e}")))
     }
@@ -251,14 +333,14 @@ pub mod tests {
     use super::*;
     use chrono::Duration as ChronoDuration;
     use std::collections::BTreeMap;
+    use std::fs;
 
     #[test]
     fn zstd19_roundtrip_strict_cap_pruning_and_storage_audit() {
         let dir =
-            std::env::temp_dir().join(format!("tf_c26_archive_test_{}", uuid::Uuid::now_v7()));
+            std::env::temp_dir().join(format!("tf_monitor_archive_test_{}", uuid::Uuid::now_v7()));
         let now = Utc::now();
 
-        // 1. Write 4 synthetic hourly zstd(19) segments with unique non-compressible payloads
         let mut paths = Vec::new();
         for h in 0..4_i64 {
             let entries: Vec<LogEntry> = (0..120)
@@ -267,7 +349,7 @@ pub mod tests {
                     ts: now - ChronoDuration::hours(4 - h),
                     service: "api-gateway".to_string(),
                     level: "INFO".to_string(),
-                    target: "c26".to_string(),
+                    target: "monitor".to_string(),
                     message: format!("segment-{h}-line-{i}-uid-{}", uuid::Uuid::new_v4()),
                     trace_id: None,
                     fields: BTreeMap::new(),
@@ -275,7 +357,7 @@ pub mod tests {
                 .collect();
             let p = write_hourly_zstd_segment(&dir, now - ChronoDuration::hours(4 - h), &entries)
                 .unwrap();
-            let decoded = read_zstd_segment(&p).unwrap();
+            let decoded = read_zstd_segment(&dir, &p).unwrap();
             assert_eq!(decoded.len(), 120);
             assert_eq!(decoded[0].seq, entries[0].seq);
             paths.push(p);
@@ -284,7 +366,6 @@ pub mod tests {
         let before_bytes = StorageCapAuditor::dir_size_bytes(&dir);
         assert!(before_bytes > 0);
 
-        // 2. Enforce strict synthetic cap smaller than 4 segments -> prunes oldest back <= cap
         let synthetic_cap = before_bytes / 2;
         let report =
             trim_log_archive_dir(&dir, synthetic_cap, 14, 100_000, 50_000, 25_000).unwrap();
@@ -296,7 +377,6 @@ pub mod tests {
             report.remaining_archive_bytes
         );
 
-        // Idempotent second run deletes 0 more files
         let second =
             trim_log_archive_dir(&dir, synthetic_cap, 14, 100_000, 50_000, 25_000).unwrap();
         assert_eq!(second.files_pruned, 0);

@@ -1,5 +1,5 @@
 //! Per-broker underlying lock guard (`BrokerSymbolLockGuard`) & Top-20 ranked idea cap
-//! (`MAX_CANDIDATE_IDEAS_PER_BROKER = 20`, `ADR-C16-05`, superseding legacy `= 1`, `tf-p2-f7-t3`).
+//! (`MAX_CANDIDATE_IDEAS_PER_BROKER = 20`, superseding legacy `= 1`, `tf-p2-f7-t3`).
 //!
 //! Pure deterministic (`ARCH-01`: `BTreeMap`/`BTreeSet` only, zero clocks/IO). Releasing a
 //! broker's active underlying lock strictly requires `net_qty == 0` AND `0` working/ambiguous
@@ -10,15 +10,15 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::{Deserialize, Serialize};
 use tf_core::{BrokerId, OrderIntent};
 
-/// Maximum active candidate ideas tracked per segment-locked broker (`ADR-C16-05`, supersedes `1`).
+/// Maximum active candidate ideas tracked per segment-locked broker (supersedes `1`).
 pub const MAX_CANDIDATE_IDEAS_PER_BROKER: usize = 20;
 
 /// Operating lock mode for [`BrokerSymbolLockGuard`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum BrokerLockMode {
-    /// Strict single active underlying per broker account (`ADR-C16-04` baseline).
+    /// Strict single active underlying per broker account (baseline).
     SingleUnderlying,
-    /// Multi-idea ranked allocator up to [`MAX_CANDIDATE_IDEAS_PER_BROKER`] (`ADR-C16-05`).
+    /// Multi-idea ranked allocator up to [`MAX_CANDIDATE_IDEAS_PER_BROKER`].
     Top20RankedIdeas,
 }
 
@@ -50,8 +50,8 @@ pub struct UnderlyingActivity {
     pub net_qty: i32,
     /// Number of working or ambiguous (`PendingSubmit`/`Open`/`Ambiguous`) orders.
     pub working_or_ambiguous_orders: u32,
-    /// Active C18 certified deployments targeting this underlying.
-    pub active_c18_deployments: u32,
+    /// Active approval gates certified deployments targeting this underlying.
+    pub active_governance_deployments: u32,
 }
 
 impl UnderlyingActivity {
@@ -92,7 +92,7 @@ impl BrokerSymbolLockGuard {
         }
     }
 
-    /// Update position/order/C18 activity for `(broker_id, account_slot, underlying)`.
+    /// Update position/order/approval gates activity for `(broker_id, account_slot, underlying)`.
     ///
     /// Automatically releases `active_underlying` ONLY when both `net_qty == 0` AND
     /// `working_or_ambiguous_orders == 0`.
@@ -230,7 +230,7 @@ mod tests {
             UnderlyingActivity {
                 net_qty: 75,
                 working_or_ambiguous_orders: 1,
-                active_c18_deployments: 1,
+                active_governance_deployments: 1,
             },
         );
 
@@ -276,7 +276,7 @@ mod tests {
             UnderlyingActivity {
                 net_qty: 0,
                 working_or_ambiguous_orders: 1,
-                active_c18_deployments: 1,
+                active_governance_deployments: 1,
             },
         );
         assert!(
@@ -293,7 +293,7 @@ mod tests {
             UnderlyingActivity {
                 net_qty: 0,
                 working_or_ambiguous_orders: 0,
-                active_c18_deployments: 1,
+                active_governance_deployments: 1,
             },
         );
         assert_eq!(guard.active_underlying(BrokerId::Dhan, 0), None);

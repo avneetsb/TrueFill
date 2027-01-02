@@ -1,4 +1,4 @@
-//! C08 Unified Weighted Offline RL Replay Buffer (`tf-p4-f10-t1`, `m0023` `rl_replay_manifests`).
+//! Decision Ledger Unified Weighted Offline RL Replay Buffer (`tf-p4-f10-t1`, `m0023` `rl_replay_manifests`).
 //!
 //! Assembles transition tuples with fixed provenance weights (`LIVE = 10_000 bps`,
 //! `PAPER = 6_500 bps`, `JOURNAL_CF = 4_000 bps`), mandates `>= 5%` (`>= 500 bps`) skipped-signal
@@ -59,7 +59,7 @@ impl ReplaySource {
     }
 }
 
-/// Errors raised when validating or sealing the C08 unified weighted offline RL replay buffer.
+/// Errors raised when validating or sealing the decision ledger unified weighted offline RL replay buffer.
 #[derive(Debug, Error)]
 pub enum LedgerError {
     /// Manifest rejected because skipped-signal representation fell below `500 bps` (`5%`).
@@ -114,7 +114,7 @@ pub struct WeightedReplayTransition {
     pub source: ReplaySource,
     /// Behavior-policy action propensity in bps (`1..=10_000`) for unbiased DR-OPE.
     pub propensity_bps: u16,
-    /// Canonical C06 regime id (`0..=4`).
+    /// Canonical regime id (`0..=4`).
     pub regime_id: u8,
     /// True iff this tuple represents a skipped candidate signal (`action == 0` / counterfactual).
     pub is_skipped_signal: bool,

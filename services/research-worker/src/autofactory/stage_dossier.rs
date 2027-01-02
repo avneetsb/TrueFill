@@ -1,4 +1,4 @@
-//! Stage 7 C18 `PromotionDossierHandoff` compiler (`tf-p4-f4-t4`, `FR-C17-01` Stage 7):
+//! Stage 7 Approval Gates `PromotionDossierHandoff` compiler (`tf-p4-f4-t4`, Stage 7):
 //! Strictly opens `status = "OPEN"` dossiers with `auto_approve_eligible = false` and 4 BLAKE3
 //! artifact hashes; NEVER signs certificates or places live orders (`ARCH-04`).
 
@@ -7,7 +7,7 @@ use uuid::Uuid;
 
 use super::config::AutoFactoryConfig;
 
-/// Shadow performance & risk metrics checked before Stage 7 opens a C18 Promotion Dossier.
+/// Shadow performance & risk metrics checked before Stage 7 opens a Promotion Dossier.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ShadowGraduationMetrics {
     /// Strategy UUID.
@@ -16,11 +16,11 @@ pub struct ShadowGraduationMetrics {
     pub broker_account_id: String,
     /// 32-byte canonical Strategy IR BLAKE3 hash.
     pub strategy_ir_hash: [u8; 32],
-    /// 32-byte ML model BLAKE3 hash (all zeros if raw C04).
+    /// 32-byte ML model BLAKE3 hash (all zeros if raw strategy discovery).
     pub ml_model_hash: [u8; 32],
     /// 32-byte Position Mgmt Spec BLAKE3 hash.
     pub position_mgmt_hash: [u8; 32],
-    /// 32-byte C16 PolicySet BLAKE3 hash.
+    /// 32-byte Policy Engine PolicySet BLAKE3 hash.
     pub policy_hash: [u8; 32],
     /// Trading days completed in `PAPER_SHADOW` (`>= 10`).
     pub shadow_days: u16,
@@ -40,7 +40,7 @@ pub struct ShadowGraduationMetrics {
     pub broker_cash_headroom_pct: f64,
 }
 
-/// Immutable C18 Gate-1 Promotion Dossier payload handed off by AutoFactory Stage 7.
+/// Immutable Gate-1 Promotion Dossier payload handed off by AutoFactory Stage 7.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PromotionDossierHandoff {
     /// Newly generated dossier UUIDv7.
@@ -63,7 +63,7 @@ pub struct PromotionDossierHandoff {
     pub machine_checks_passed: bool,
 }
 
-/// Evaluate all 8 Stage 7 / C18 Gate-1 graduation prerequisites and compile an `OPEN` dossier.
+/// Evaluate all 8 Stage 7 / Gate-1 graduation prerequisites and compile an `OPEN` dossier.
 #[must_use]
 pub fn compile_stage7_dossier_handoff(
     cfg: &AutoFactoryConfig,

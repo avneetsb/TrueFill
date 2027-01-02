@@ -59,7 +59,7 @@ pub fn split_freeze_order(
     Ok(slices)
 }
 
-/// Convenience helper pulling `lot_size` and `freeze_qty` directly from a C10 [`ContractRule`].
+/// Convenience helper pulling `lot_size` and `freeze_qty` directly from a Market Rules [`ContractRule`].
 pub fn split_from_contract_rule(
     total_qty: u32,
     rule: &ContractRule,

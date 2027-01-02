@@ -1,5 +1,5 @@
 //! Offline Income Tax Portal AIS/TIS JSON + Dividend Reconciliation Helper (`tf-p4-f10-t9`,
-//! promoted former `RFC-C21-02`, `ARCH-09` 100% float-free, strictly zero outbound tax-portal HTTP).
+//! promoted, `ARCH-09` 100% float-free, strictly zero outbound tax-portal HTTP).
 
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
@@ -66,7 +66,7 @@ pub struct AisTisDocument {
     pub reported_fno_turnover_paise: i64,
 }
 
-/// Entity-scoped TrueFill C21 ledger summary compared against the uploaded AIS/TIS JSON.
+/// Entity-scoped TrueFill tax engine ledger summary compared against the uploaded AIS/TIS JSON.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TrueFillBookTotals {
     /// Owning PAN entity UUID.
@@ -123,7 +123,7 @@ pub struct AisTisReconReport {
 
 /// Parses an offline uploaded AIS/TIS JSON byte slice (`<= 50 MiB`, strict schema check)
 /// and reconciles dividends, STCG, LTCG, TDS credits, and F&O turnover against entity-scoped
-/// TrueFill C21 books with exact `i64` paise arithmetic and `±₹1.00` (`±100 paise`) tolerance.
+/// TrueFill tax engine books with exact `i64` paise arithmetic and `±₹1.00` (`±100 paise`) tolerance.
 ///
 /// # Errors
 /// Returns [`AisTisError`] on oversized payload, invalid JSON/schema, or FY mismatch.
@@ -131,14 +131,22 @@ pub fn parse_and_reconcile_ais_tis_json(
     json_bytes: &[u8],
     books: &TrueFillBookTotals,
 ) -> Result<AisTisReconReport, AisTisError> {
-    if json_bytes.len() > MAX_CSV_IMPORT_BYTES {
+    if json_bytes.is_empty() || json_bytes.len() > MAX_CSV_IMPORT_BYTES {
         return Err(AisTisError::PayloadTooLarge {
             size: json_bytes.len(),
             limit: MAX_CSV_IMPORT_BYTES,
         });
     }
-    let doc: AisTisDocument = serde_json::from_slice(json_bytes)
-        .map_err(|e| AisTisError::InvalidSchema(e.to_string()))?;
+    let json_text = std::str::from_utf8(json_bytes)
+        .map_err(|e| AisTisError::InvalidSchema(format!("invalid UTF-8 JSON payload: {e}")))?;
+    let trimmed = json_text.trim_start();
+    if !trimmed.starts_with('{') {
+        return Err(AisTisError::InvalidSchema(
+            "expected JSON object root for AIS/TIS document".to_string(),
+        ));
+    }
+    let doc: AisTisDocument =
+        serde_json::from_str(trimmed).map_err(|e| AisTisError::InvalidSchema(e.to_string()))?;
     if !doc.schema_version.starts_with("ITD_AIS_TIS_") {
         return Err(AisTisError::InvalidSchema(format!(
             "unsupported schema_version '{}'; expected prefix 'ITD_AIS_TIS_'",

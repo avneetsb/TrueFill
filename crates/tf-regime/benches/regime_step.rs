@@ -1,5 +1,5 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-//! Criterion benchmark verifying C06 online HMM+BOCPD step `< 50 µs` and `M=16` allocator `< 200 µs`.
+//! Criterion benchmark verifying regime engine online HMM+BOCPD step `< 50 µs` and `M=16` allocator `< 200 µs`.
 
 use std::hint::black_box;
 
@@ -15,7 +15,7 @@ fn bench_regime_step(c: &mut Criterion) {
     let mut bocpd = BocpdTracker::intraday();
     let obs = [0.25_f64, -0.30_f64, 0.45_f64];
 
-    c.bench_function("c06_online_hmm_bocpd_step", |b| {
+    c.bench_function("regime_online_hmm_bocpd_step", |b| {
         b.iter(|| {
             let m = macro_hmm.step(black_box(&obs), 0).unwrap();
             let i = intra_hmm.step(black_box(&obs), 0).unwrap();
@@ -29,14 +29,14 @@ fn bench_regime_step(c: &mut Criterion) {
         .map(|s| StrategyAllocationInput {
             strategy_id: Uuid::from_bytes([s + 1; 16]),
             affinity_lcb: 0.40 + f64::from(s) * 0.02,
-            c18_approved_live: true,
+            governance_approved_live: true,
             daily_returns: (0..40)
                 .map(|r| (((r as f64) * (0.2 + f64::from(s) * 0.07)).sin()) * 0.015)
                 .collect(),
         })
         .collect();
 
-    c.bench_function("c06_faer_allocator_16_strats", |b| {
+    c.bench_function("regime_faer_allocator_16_strats", |b| {
         b.iter(|| black_box(allocate_portfolio(&backend, black_box(&inputs), 1.0).unwrap()));
     });
 }

@@ -1,6 +1,7 @@
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatPaiseInr } from "@/lib/api";
+import { LOSS_COLOR, PROFIT_COLOR } from "./journalFormatters";
 
 export interface AttributionWaterfallData {
   base_signal_paise: number;
@@ -35,9 +36,9 @@ export function WaterfallChart({ waterfall }: WaterfallChartProps) {
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <CardTitle>6-Term Exact P&amp;L Waterfall</CardTitle>
+            <CardTitle>Exact Rupee P&amp;L Breakdown</CardTitle>
             <CardDescription>
-              Server-verified integer paise breakdown from raw signal to settled rupee profit.
+              Step-by-step integer rupee breakdown from raw signal to settled profit after fees.
             </CardDescription>
           </div>
           <Badge variant={waterfall.discrepancy_paise === 0 ? "success" : "destructive"}>
@@ -57,10 +58,11 @@ export function WaterfallChart({ waterfall }: WaterfallChartProps) {
               </div>
               <div className="h-2.5 w-full overflow-hidden rounded-full bg-muted">
                 <div
-                  className={`h-full rounded-full ${
-                    positive ? "bg-emerald-500" : "bg-rose-500"
-                  }`}
-                  style={{ width: `${widthPct}%` }}
+                  className="h-full rounded-full"
+                  style={{
+                    width: `${widthPct}%`,
+                    backgroundColor: positive ? PROFIT_COLOR : LOSS_COLOR,
+                  }}
                 />
               </div>
             </div>

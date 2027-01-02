@@ -1,5 +1,5 @@
 //! Deterministic field-by-field Anti-Tilt `is_loosening(old, new) -> LooseningReport` comparator
-//! (`tf-p2-f3-t4`, `FR-C16-05`).
+//! (`tf-p2-f3-t4`).
 
 use std::collections::BTreeSet;
 
@@ -595,10 +595,10 @@ fn compare_rules(
     }
 }
 
-/// Pure, side-effect-free field-by-field comparator powering the Anti-Tilt Lock (`FR-C16-05`).
+/// Pure, side-effect-free field-by-field comparator powering the Anti-Tilt Lock.
 ///
 /// Compares `anti_tilt_enabled`, `global`, and the effective intersected rules across all broker
-/// and strategy keys in `old ∪ new`, guaranteeing deleted stricter overrides (`EC-C16-03`) are
+/// and strategy keys in `old ∪ new`, guaranteeing deleted stricter overrides are
 /// detected with zero false negatives.
 #[must_use]
 pub fn is_loosening(old: &PolicySet, new: &PolicySet) -> LooseningReport {

@@ -1,6 +1,6 @@
-//! Pure deterministic 10-stage C09 `step()` pipeline (`tf-p2-f4-t2`, `FR-C09-01`, `FR-C09-02`):
-//! `C19 (<10 ns) -> C10 -> C02(In) -> C04 -> C06 -> C05 -> C07 -> C16 (<5 µs) -> C03 (<20 µs)
-//!  -> C18 (<200 ns) -> C02(Out) -> C08` returning `SmallVec<[KernelCommand; 8]>`.
+//! Pure deterministic 10-stage kernel `step()` pipeline (`tf-p2-f4-t2`):
+//! `Kill switch (<10 ns) -> Market rules -> OMS(In) -> Strategy discovery -> Regime engine -> ML runtime -> Position manager -> Policy engine (<5 µs) -> RMS (<20 µs)
+//!  -> Approval gates (<200 ns) -> OMS(Out) -> Decision ledger` returning `SmallVec<[KernelCommand; 8]>`.
 
 use smallvec::SmallVec;
 use tf_constraints::{ConstraintDecision, OrderEvalCtx, evaluate_order_intent};
@@ -17,7 +17,7 @@ use crate::command::KernelCommand;
 use crate::event::KernelEvent;
 use crate::state::{BrokerRiskAllowance, KernelRunMode, KernelState};
 
-/// Candidate signal emitted by a pure C04/C05/C06/C07 strategy slot inside Stage 4–7.
+/// Candidate signal emitted by a pure strategy discovery/ML runtime/regime engine/position manager strategy slot inside Stage 4–7.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct CandidateSignal {
     /// Owning strategy slot (`0..255`).
@@ -40,11 +40,11 @@ pub struct CandidateSignal {
     pub required_margin_paise: Paise,
     /// Order intent classification.
     pub intent: OrderIntent,
-    /// Signed runtime artifact hashes checked by C18 `CertCache`.
+    /// Signed runtime artifact hashes checked by Approval Gates `CertCache`.
     pub runtime_hashes: ArtifactHashes,
 }
 
-/// Pure deterministic trait hook for C04 Strategy / C06 Regime / C05 ML / C07 Position stages
+/// Pure deterministic trait hook for Strategy / Regime / ML / Position stages
 /// (ready for Phase 3–4 crates without altering `tf-kernel`'s pure signature).
 pub trait StrategyPipelineHook {
     /// Evaluate a `TickL5` inside Stages 4–7 returning an optional candidate order signal.
@@ -74,15 +74,15 @@ impl StrategyPipelineHook for NoopStrategyHook {
 
 /// External immutable read-only references supplied to the 10-stage pipeline on each `step()`.
 pub struct StepContext<'a, H: StrategyPipelineHook = NoopStrategyHook> {
-    /// Live C19 kill bitmap snapshot (read atomically `< 10 ns` from `WatchdogShmRegion`).
+    /// Live kill bitmap snapshot (read atomically `< 10 ns` from `WatchdogShmRegion`).
     pub shm_kill_bitmap: u64,
-    /// Verified C18 `CertCache` consulted at Stage 10a (`< 200 ns`) for `Live` mode openings.
+    /// Verified Approval Gates `CertCache` consulted at Stage 10a (`< 200 ns`) for `Live` mode openings.
     pub cert_cache: Option<&'a CertCache>,
-    /// Live C03 broker account capital state consulted at Stage 9 (`< 20 µs`).
+    /// Live RMS broker account capital state consulted at Stage 9 (`< 20 µs`).
     pub live_broker_account: Option<&'a LiveBrokerAccountState>,
-    /// Pure C04/C05/C06/C07 strategy evaluation hook.
+    /// Pure strategy discovery/ML runtime/regime engine/position manager strategy evaluation hook.
     pub strategy_hook: &'a mut H,
-    /// True when the current IST clock is inside a C10 `CONTINUOUS` session outside CAS windows.
+    /// True when the current IST clock is inside a Market Rules `CONTINUOUS` session outside CAS windows.
     pub session_open_non_cas: bool,
 }
 
@@ -147,18 +147,18 @@ fn apply_fill_to_state(
         .saturating_add(charges_paise.0);
 }
 
-/// Pure deterministic 10-stage C09 event step (`SmallVec<[KernelCommand; 8]>` zero-alloc on ticks).
+/// Pure deterministic 10-stage kernel event step (`SmallVec<[KernelCommand; 8]>` zero-alloc on ticks).
 ///
 /// Exact stage order:
 /// 1. `CLAMP_TS_AND_TAG` monotonic clock check
-/// 2. Stage 1 (`C19`): `< 10 ns` kill latch bitmap check
-/// 3. Stage 2 (`C10`): market session / non-CAS eligibility
-/// 4. Stage 3 (`C02 In`): apply inbound fills / acks / policy / rules / risk-plan updates
-/// 5. Stages 4–7 (`C04 -> C06 -> C05 -> C07`): strategy/regime/ML/position candidate evaluation
-/// 6. Stage 8 (`C16`): `< 5 µs` `EffectivePolicyTable` evaluation
-/// 7. Stage 9 (`C03`): `< 20 µs` 5-level hard RMS pre-trade gate
-/// 8. Stage 10a (`C18`): `< 200 ns` `CertCache::authorize` (Live mode openings)
-/// 9. Stage 10b (`C02 Out` + `C08`): emit `SubmitOrder` & `PersistDecisionLedger`
+/// 2. Stage 1: `< 10 ns` kill latch bitmap check
+/// 3. Stage 2 (market rules): market session / non-CAS eligibility
+/// 4. Stage 3 (`OMS In`): apply inbound fills / acks / policy / rules / risk-plan updates
+/// 5. Stages 4–7 (`strategy discovery -> Regime engine -> ML runtime -> Position manager`): strategy/regime/ML/position candidate evaluation
+/// 6. Stage 8 (policy engine): `< 5 µs` `EffectivePolicyTable` evaluation
+/// 7. Stage 9 (RMS): `< 20 µs` 5-level hard RMS pre-trade gate
+/// 8. Stage 10a (approval gates): `< 200 ns` `CertCache::authorize` (Live mode openings)
+/// 9. Stage 10b (`OMS Out` + decision ledger): emit `SubmitOrder` & `PersistDecisionLedger`
 /// 10. Rolling BLAKE3 hash update (`b"TF_ROLL_V1"`) + periodic checkpoint command every 10k events.
 pub fn step<H: StrategyPipelineHook>(
     state: &mut KernelState,
@@ -167,7 +167,7 @@ pub fn step<H: StrategyPipelineHook>(
 ) -> SmallVec<[KernelCommand; 8]> {
     let mut cmds: SmallVec<[KernelCommand; 8]> = SmallVec::new();
 
-    // 0. Monotonic clock & CLAMP_TS_AND_TAG (`EC-C09-11`).
+    // 0. Monotonic clock & CLAMP_TS_AND_TAG.
     let raw_ts = event.ts_ns();
     if raw_ts < state.snap.clock_ns {
         state.snap.late_ticks_clamped = state.snap.late_ticks_clamped.saturating_add(1);
@@ -176,7 +176,7 @@ pub fn step<H: StrategyPipelineHook>(
     }
     state.snap.seq_processed = state.snap.seq_processed.saturating_add(1);
 
-    // Stage 1 (C19 < 10 ns): inspect SHM kill bitmap and mirror escalation.
+    // Stage 1 (kill switch < 10 ns): inspect SHM kill bitmap and mirror escalation.
     let shm_mode = KillMode::from_bits(ctx.shm_kill_bitmap);
     if shm_mode > state.snap.kill_mode {
         state.snap.kill_mode = shm_mode;
@@ -191,7 +191,7 @@ pub fn step<H: StrategyPipelineHook>(
             if *mode == KillMode::FlattenAll {
                 cmds.push(KernelCommand::FlattenScope {
                     scope_key: "global:all".to_string(),
-                    reason: format!("C19 KillLatch epoch {latch_epoch}"),
+                    reason: format!("Kill Switch KillLatch epoch {latch_epoch}"),
                 });
             }
         }
@@ -272,7 +272,7 @@ pub fn step<H: StrategyPipelineHook>(
                 state.snap.last_ltp.insert(inst_key.0, Price(tick.ltp));
             }
 
-            // Stages 4–7 (C04 -> C06 -> C05 -> C07): query pure strategy pipeline hook.
+            // Stages 4–7 (strategy discovery -> Regime engine -> ML runtime -> Position manager): query pure strategy pipeline hook.
             if let Some(sig) = ctx.strategy_hook.on_tick(state, *segment, tick) {
                 evaluate_candidate_through_safety_gates(state, ctx, sig, *segment, tick, &mut cmds);
             }
@@ -308,29 +308,29 @@ fn evaluate_candidate_through_safety_gates<H: StrategyPipelineHook>(
             as i64,
     );
 
-    // Stage 1 (C19): Kill latch blocks risk-increasing intents; RiskReducing/EmergencyFlatten pass!
+    // Stage 1: Kill latch blocks risk-increasing intents; RiskReducing/EmergencyFlatten pass!
     if sig.intent.increases_risk() && state.snap.kill_mode != KillMode::ArmedClear {
         cmds.push(KernelCommand::PersistDecisionLedger {
             seq_id: state.snap.seq_processed,
             instrument_key: sig.instrument_key,
-            verdict: "BLOCK_C19".to_string(),
+            verdict: "BLOCK_KILL_SWITCH".to_string(),
             notional_paise,
         });
         return;
     }
 
-    // Stage 2 (C10): Session & non-CAS window check for risk-increasing entries.
+    // Stage 2 (market rules): Session & non-CAS window check for risk-increasing entries.
     if sig.intent.increases_risk() && !ctx.session_open_non_cas {
         cmds.push(KernelCommand::PersistDecisionLedger {
             seq_id: state.snap.seq_processed,
             instrument_key: sig.instrument_key,
-            verdict: "BLOCK_C10_SESSION".to_string(),
+            verdict: "BLOCK_RULES_SESSION".to_string(),
             notional_paise,
         });
         return;
     }
 
-    // Stage 8 (C16 < 5 µs): EffectivePolicyTable check.
+    // Stage 8 (policy engine < 5 µs): EffectivePolicyTable check.
     let current_pos = state.net_position_qty(sig.instrument_key);
     let eff_rule = state
         .policy_table
@@ -346,7 +346,7 @@ fn evaluate_candidate_through_safety_gates<H: StrategyPipelineHook>(
     } else {
         tick.ltp.saturating_add(500)
     };
-    let c16_in = OrderEvalCtx {
+    let policy_in = OrderEvalCtx {
         strategy_id: u32::from(sig.strategy_slot),
         broker_id: sig.broker_id,
         segment,
@@ -376,7 +376,7 @@ fn evaluate_candidate_through_safety_gates<H: StrategyPipelineHook>(
     if matches!(
         evaluate_order_intent(
             eff_rule,
-            &c16_in,
+            &policy_in,
             &state.snap.policy_runtime,
             state.snap.clock_ns
         ),
@@ -385,13 +385,13 @@ fn evaluate_candidate_through_safety_gates<H: StrategyPipelineHook>(
         cmds.push(KernelCommand::PersistDecisionLedger {
             seq_id: state.snap.seq_processed,
             instrument_key: sig.instrument_key,
-            verdict: "BLOCK_C16".to_string(),
+            verdict: "BLOCK_POLICY".to_string(),
             notional_paise,
         });
         return;
     }
 
-    // Stage 9 (C03 < 20 µs): Hard 5-level RMS pre-trade gate.
+    // Stage 9 (RMS < 20 µs): Hard 5-level RMS pre-trade gate.
     if let Some(broker_acct) = ctx.live_broker_account {
         let collar_class = match segment {
             Segment::Opt => CollarAssetClass::OptionStandard,
@@ -419,14 +419,14 @@ fn evaluate_candidate_through_safety_gates<H: StrategyPipelineHook>(
             cmds.push(KernelCommand::PersistDecisionLedger {
                 seq_id: state.snap.seq_processed,
                 instrument_key: sig.instrument_key,
-                verdict: "BLOCK_C03".to_string(),
+                verdict: "BLOCK_RMS".to_string(),
                 notional_paise,
             });
             return;
         }
     }
 
-    // Stage 10a (C18 < 200 ns): Live-mode openings MUST hold a verified Ed25519 PromotionCert.
+    // Stage 10a (approval gates < 200 ns): Live-mode openings MUST hold a verified Ed25519 PromotionCert.
     if state.snap.config.run_mode == KernelRunMode::Live
         && sig.intent.increases_risk()
         && let Some(cc) = ctx.cert_cache
@@ -445,14 +445,14 @@ fn evaluate_candidate_through_safety_gates<H: StrategyPipelineHook>(
             cmds.push(KernelCommand::PersistDecisionLedger {
                 seq_id: state.snap.seq_processed,
                 instrument_key: sig.instrument_key,
-                verdict: "BLOCK_C18".to_string(),
+                verdict: "BLOCK_GOVERNANCE".to_string(),
                 notional_paise,
             });
             return;
         }
     }
 
-    // Stage 10b (C02 Out + C08): Emit collared order command + decision ledger record.
+    // Stage 10b (OMS Out + decision ledger): Emit collared order command + decision ledger record.
     cmds.push(KernelCommand::SubmitOrder {
         strategy_slot: sig.strategy_slot,
         broker_id: sig.broker_id,
@@ -549,7 +549,7 @@ mod tests {
     }
 
     #[test]
-    fn clamps_late_ticks_enforces_c19_kill_and_computes_exact_fill_pnl() {
+    fn clamps_late_ticks_enforces_kill_and_computes_exact_fill_pnl() {
         let mut st = make_state(KernelRunMode::Paper);
 
         // 1. Advance clock to 10_000 ns then inject late tick at 9_000 ns -> CLAMP_TS_AND_TAG!
@@ -582,7 +582,7 @@ mod tests {
         assert_eq!(st.snap.clock_ns, 10_000);
         assert_eq!(st.snap.late_ticks_clamped, 1);
 
-        // 2. C19 kill latch blocks Opening signal while permitting RiskReducing!
+        // 2. kill latch blocks Opening signal while permitting RiskReducing!
         let mut hook_open = SingleShotHook {
             fired: false,
             intent: OrderIntent::Opening,
@@ -611,7 +611,7 @@ mod tests {
         );
         assert!(cmds_blocked.iter().any(|c| matches!(
             c,
-            KernelCommand::PersistDecisionLedger { verdict, .. } if verdict == "BLOCK_C19"
+            KernelCommand::PersistDecisionLedger { verdict, .. } if verdict == "BLOCK_KILL_SWITCH"
         )));
 
         // RiskReducing still passes under HaltNewEntries!

@@ -1,35 +1,35 @@
-//! C24–C27 live control-plane Stage-4 (`LIVE_TRADING`) fail-closed readiness evaluator
+//! broker hub, vault, observability and auth live control-plane Stage-4 (`LIVE_TRADING`) fail-closed readiness evaluator
 //! (`tf-p5-f5-t03`).
 
 use serde::{Deserialize, Serialize};
 
 use crate::GateVerdict;
 
-/// Inputs collected from C24 Broker Hub, C25 Secret Vault, C26 Observability, and C27 Auth.
+/// Inputs collected from Broker Hub, Secret Vault, Observability, and Auth.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ControlPlaneHealthInputs {
-    /// True iff OpenBao is reachable & unsealed (`C25`).
+    /// True iff OpenBao is reachable & unsealed (vault).
     pub vault_unsealed: bool,
     /// True iff OpenBao uses persistent Raft storage (`false` when `LocalDevMemoryOnly`).
     pub vault_persistent_raft: bool,
-    /// True iff primary F&O (`dhan`) & EQ (`zerodha`) broker 24h tokens are active & healthy (`C24`).
+    /// True iff primary F&O (`dhan`) & EQ (`zerodha`) broker 24h tokens are active & healthy (broker hub).
     pub primary_brokers_authenticated: bool,
     /// True iff `broker_egress_ip_checks.is_match = true` (`HG-02`).
     pub static_egress_ip_verified: bool,
     /// True iff `autofactory.hcl` & `vault-admin.hcl` ACL drift audit passed (`ARCH-04`).
     pub vault_acl_policy_clean: bool,
-    /// True iff C27 operator auth lockout is NOT currently triggered.
+    /// True iff operator auth lockout is NOT currently triggered.
     pub auth_lockout_clear: bool,
     /// Combined observability storage utilization in integer basis points (`0..=10_000+`, `9000` = 90%, `9800` = 98%).
     pub observability_storage_bps: u32,
 }
 
-/// Verdict for a single C24–C27 control-plane readiness check.
+/// Verdict for a single broker hub, vault, observability and auth control-plane readiness check.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ControlPlaneCheckVerdict {
     /// Machine-readable check key.
     pub check_key: String,
-    /// Plain-English operator label (`ADR-UI-04`).
+    /// Plain-English operator label.
     pub label: String,
     /// Fail-closed gate verdict (`PASS`, `WARN`, `BLOCK`).
     pub verdict: GateVerdict,
@@ -42,13 +42,13 @@ pub struct ControlPlaneCheckVerdict {
 pub struct ControlPlaneReadinessReport {
     /// Overall Stage-4 `LIVE_TRADING` verdict (`BLOCK` if any check blocks, else `WARN`/`PASS`).
     pub overall_verdict: GateVerdict,
-    /// All 4 deterministic C24–C27 checks.
+    /// All 4 deterministic broker hub, vault, observability and auth checks.
     pub checks: Vec<ControlPlaneCheckVerdict>,
     /// Blocking reasons propagated into `LIVE_TRADING` readiness snapshot.
     pub blocking_reasons: Vec<String>,
 }
 
-/// Deterministically evaluate the 4 C24–C27 Stage-4 (`LIVE_TRADING`) readiness gates.
+/// Deterministically evaluate the 4 broker hub, vault, observability and auth Stage-4 (`LIVE_TRADING`) readiness gates.
 #[must_use]
 pub fn evaluate_control_plane_readiness(
     inputs: &ControlPlaneHealthInputs,

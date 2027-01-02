@@ -1,6 +1,6 @@
 //! Fyers v3 (`broker-fyers`, `BrokerId = 3`, strictly locked to **MCX Commodities**)
 //! dual-transport market-data decoder, segment lock, margin split parser, OTP/TOTP/PIN auth
-//! descriptors, and 18-char `orderTag` validator (`tf-p2-f7-t1`, C01 Sub-Spec §1.5 & §2.2).
+//! descriptors, and 18-char `orderTag` validator (`tf-p2-f7-t1`, Broker Gateway Sub-Spec §1.5 & §2.2).
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -90,7 +90,7 @@ pub enum BrokerError {
     FundsParse(String),
 }
 
-/// Static capability contract for each of TrueFill's 3 segment-locked brokers (`C01 FR-C01-01`).
+/// Static capability contract for each of TrueFill's 3 segment-locked brokers (`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BrokerCapabilities {
     /// Canonical broker identifier (`Dhan=1`, `Zerodha=2`, `Fyers=3`).
@@ -423,7 +423,7 @@ impl FyersHsmDecoder {
         F: FnMut(&TickL5),
     {
         if frame.len() < 5 {
-            metrics::counter!("tf_c01_decode_errors_total", "broker" => "fyers").increment(1);
+            metrics::counter!("tf_broker_decode_errors_total", "broker" => "fyers").increment(1);
             return Err(BrokerWireError::InvalidFrameLength {
                 expected: 5,
                 actual: frame.len(),
@@ -432,7 +432,7 @@ impl FyersHsmDecoder {
         }
         let msg_len = usize::from(u16::from_be_bytes([frame[0], frame[1]]));
         if msg_len != frame.len() {
-            metrics::counter!("tf_c01_decode_errors_total", "broker" => "fyers").increment(1);
+            metrics::counter!("tf_broker_decode_errors_total", "broker" => "fyers").increment(1);
             return Err(BrokerWireError::InvalidFrameLength {
                 expected: msg_len,
                 actual: frame.len(),
@@ -441,7 +441,7 @@ impl FyersHsmDecoder {
         }
         let msg_type = frame[2];
         if msg_type != FYERS_HSM_MSG_TYPE_DATA {
-            metrics::counter!("tf_c01_decode_errors_total", "broker" => "fyers").increment(1);
+            metrics::counter!("tf_broker_decode_errors_total", "broker" => "fyers").increment(1);
             return Err(BrokerWireError::InvalidResponseCode(msg_type).into());
         }
         let scrip_count = usize::from(u16::from_be_bytes([frame[3], frame[4]]));
@@ -450,7 +450,8 @@ impl FyersHsmDecoder {
 
         for idx in 0..scrip_count {
             if cursor + 4 > frame.len() {
-                metrics::counter!("tf_c01_decode_errors_total", "broker" => "fyers").increment(1);
+                metrics::counter!("tf_broker_decode_errors_total", "broker" => "fyers")
+                    .increment(1);
                 return Err(BrokerWireError::InvalidFrameLength {
                     expected: cursor + 4,
                     actual: frame.len(),
@@ -459,7 +460,8 @@ impl FyersHsmDecoder {
             }
             let data_type = frame[cursor];
             if data_type != FYERS_HSM_SNAPSHOT && data_type != FYERS_HSM_UPDATE {
-                metrics::counter!("tf_c01_decode_errors_total", "broker" => "fyers").increment(1);
+                metrics::counter!("tf_broker_decode_errors_total", "broker" => "fyers")
+                    .increment(1);
                 return Err(BrokerWireError::InvalidResponseCode(data_type).into());
             }
             let topic_id = u16::from_be_bytes([frame[cursor + 1], frame[cursor + 2]]);
@@ -468,7 +470,8 @@ impl FyersHsmDecoder {
 
             let fields_bytes = field_count.saturating_mul(5);
             if cursor + fields_bytes > frame.len() {
-                metrics::counter!("tf_c01_decode_errors_total", "broker" => "fyers").increment(1);
+                metrics::counter!("tf_broker_decode_errors_total", "broker" => "fyers")
+                    .increment(1);
                 return Err(BrokerWireError::InvalidFrameLength {
                     expected: cursor + fields_bytes,
                     actual: frame.len(),
@@ -509,7 +512,8 @@ impl FyersHsmDecoder {
             }
 
             if slot.cached.ltp <= 0 {
-                metrics::counter!("tf_c01_decode_errors_total", "broker" => "fyers").increment(1);
+                metrics::counter!("tf_broker_decode_errors_total", "broker" => "fyers")
+                    .increment(1);
                 return Err(BrokerWireError::InvalidPrice.into());
             }
             slot.cached.recv_ts_ns = recv_ts_ns;
@@ -741,7 +745,7 @@ impl FyersTbtDecoder {
         F: FnMut(&TickL5),
     {
         if frame.is_empty() {
-            metrics::counter!("tf_c01_decode_errors_total", "broker" => "fyers").increment(1);
+            metrics::counter!("tf_broker_decode_errors_total", "broker" => "fyers").increment(1);
             return Err(BrokerWireError::InvalidFrameLength {
                 expected: 1,
                 actual: 0,
@@ -753,7 +757,8 @@ impl FyersTbtDecoder {
             let mut msg = cell.borrow_mut();
             msg.clear();
             msg.merge(frame).map_err(|e| {
-                metrics::counter!("tf_c01_decode_errors_total", "broker" => "fyers").increment(1);
+                metrics::counter!("tf_broker_decode_errors_total", "broker" => "fyers")
+                    .increment(1);
                 BrokerError::ProtoDecode(e.to_string())
             })?;
 
@@ -769,7 +774,7 @@ impl FyersTbtDecoder {
                     book.asks = [DepthLevel::default(); FYERS_TBT_MAX_DEPTH];
                 }
                 if feed.ltp_paise < 0 {
-                    metrics::counter!("tf_c01_decode_errors_total", "broker" => "fyers")
+                    metrics::counter!("tf_broker_decode_errors_total", "broker" => "fyers")
                         .increment(1);
                     return Err(BrokerWireError::InvalidPrice.into());
                 }
@@ -812,7 +817,7 @@ impl FyersTbtDecoder {
                 }
 
                 if book.last_tick.ltp <= 0 {
-                    metrics::counter!("tf_c01_decode_errors_total", "broker" => "fyers")
+                    metrics::counter!("tf_broker_decode_errors_total", "broker" => "fyers")
                         .increment(1);
                     return Err(BrokerWireError::InvalidPrice.into());
                 }

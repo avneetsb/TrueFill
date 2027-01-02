@@ -1,7 +1,11 @@
-const CACHE_NAME = "rust-platform-shell-v2";
+const CACHE_NAME = "truefill-shell-v3";
 const SHELL_ASSETS = ["/", "/manifest.webmanifest", "/icon.svg"];
 const BYPASS_PREFIXES = [
   "/api/",
+  "/ws/",
+  "/oob-kill/",
+  "/auth/",
+  "/webhooks/",
   "/ml/",
   "/demo/",
   "/studio-api/",

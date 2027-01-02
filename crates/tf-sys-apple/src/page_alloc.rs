@@ -1,4 +1,4 @@
-//! RAII `16 KiB` page-aligned buffer (`tf-p3-f1-t1`, `ADR-C15-03`) for zero-copy Apple
+//! RAII `16 KiB` page-aligned buffer (`tf-p3-f1-t1`) for zero-copy Apple
 //! Silicon Unified Memory (`newBufferWithBytesNoCopy`) with identical alignment invariants on
 //! Linux CI. Zero raw pointers escape this module.
 

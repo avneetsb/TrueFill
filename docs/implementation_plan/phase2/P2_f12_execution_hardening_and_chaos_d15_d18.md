@@ -1,6 +1,6 @@
 # TrueFill Implementation Plan — Phase 2 (`tf-p2-f12`): Execution Hardening & Chaos Drills `D15..D18`
 
-[Home](../../README.md) | [Plan Root](../README.md) | [Phase Index](README.md) | [Bead Ledger](../BEAD_DEPENDENCY_LEDGER.md) | [Architecture](../../ARCHITECTURE.md) | [Libraries Registry](../../pillars/libraries/README.md) | [Solo Runbook](../../pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md)
+[Home](../../README.md) | [Plan Root](../README.md) | [Phase Index](README.md) | [Bead Ledger](../BEAD_DEPENDENCY_LEDGER.md) | [Architecture](../../ARCHITECTURE.md) | [Libraries Registry](../../spec/pillars/libraries/README.md) | [Solo Runbook](../../spec/pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md)
 
 > **Split Module:** Focused recursive slice containing `tf-p2-f12` (mandatory SEBI-compliant Collared Marketable Limit Orders `MPP`; Exchange-Resident `Disaster SL-L` mirror + `RACE-21` double-exit guard; `RACE-22` partial-fill resize ordering; 3-step Partial-Fill Chase Ladder; SEBI `OTR 35:1` hard brake with options `±40%` / `±₹20` exemption; 4-step Disconnect Reconnect Barrier, orphan-hedge unwind, NTP clock-skew probe & Indian expiry/MIS cutoffs; Realized Slippage Circuit Breaker + C19 external cloud dead-man heartbeat; 2 execution-protection REST endpoints + C12 alerts; Chaos Drills `D15..D18`; and `cargo-mutants` safety-crate mutation gate + incident-to-drill WAL sanitizer).
 
@@ -15,7 +15,7 @@ flowchart LR
   T5["t5: SEBI OTR 35:1\nHard Brake"]
   T6["t6: Reconnect Barrier,\nNTP & Cutoffs"]
   T7["t7: Slippage Breaker,\nLog & Cloud Heartbeat"]
-  T8["t8: Protection APIs &\nC12 P0-P2 Alerts"]
+  T8["t8: Protection APIs &\nAlert P0-P2 Alerts"]
   T9["t9: Drills D15 & D16"]
   T10["t10: Drills D17 & D18"]
   T11["t11: cargo-mutants &\nWAL Sanitizer"]
@@ -58,7 +58,7 @@ Harden live Indian order execution against slippage spikes, blind market orders,
 Layered directly onto `m0023` (`oms_disaster_sl_links`, `oms_otr_and_slippage_guards`, `oms_execution_incident_log`) and C02/C09/C19/C20. Guarantees zero uncollared `MARKET` orders ever exit TrueFill, every live risk-opening position maintains an exchange-resident `Disaster SL-L` mirror protected against double exits (`RACE-21`) and stale quantities (`RACE-22`), and every execution incident can be sanitized into a deterministic loopback chaos drill inside `fixtures/regressions/`.
 
 ##### Context
-Grounded in [C02 OMS & L5 Sim](../../components/C02_oms_l5_simulator.md), [C09 Deterministic Kernel](../../components/C09_unified_deterministic_kernel.md), [C19 Kill Switch](../../components/C19_failsafe_kill_switch.md), [C20 Chaos Harness](../../components/C20_chaos_verification_harness.md), [CONCURRENCY_RACE_CONDITIONS_AND_CONTINUITY.md](../../pillars/CONCURRENCY_RACE_CONDITIONS_AND_CONTINUITY.md) (`RACE-21`, `RACE-22`, `RACE-23`), and [P1_f13](../phase1/P1_f13_segregated_ws_lanes_and_storage_v2.md) (`m0023`).
+Grounded in [C02 OMS & L5 Sim](../../spec/components/C02_oms_l5_simulator.md), [C09 Deterministic Kernel](../../spec/components/C09_unified_deterministic_kernel.md), [C19 Kill Switch](../../spec/components/C19_failsafe_kill_switch.md), [C20 Chaos Harness](../../spec/components/C20_chaos_verification_harness.md), [CONCURRENCY_RACE_CONDITIONS_AND_CONTINUITY.md](../../spec/pillars/CONCURRENCY_RACE_CONDITIONS_AND_CONTINUITY.md) (`RACE-21`, `RACE-22`, `RACE-23`), and [P1_f13](../phase1/P1_f13_segregated_ws_lanes_and_storage_v2.md) (`m0023`).
 
 ##### Priority
 `P0` (Capital-protection hard requirement before autonomous live scaling).

@@ -1,8 +1,11 @@
 import { useMemo, useState } from "react";
-import { Grid3X3, Info, Layers, Search } from "lucide-react";
+import { Grid3X3, Info, Layers, RotateCcw, Search } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { fetchRegistryTrial, invalidateRegistryBucket } from "@/lib/api";
+import type { RegistryTrialDetail } from "@/pages/strategy/types";
+import { StepUpReAuthModal } from "@/shell/StepUpReAuthModal";
 
 export type CoverageCellStatus =
   | "UNEXPLORED"
@@ -40,6 +43,7 @@ export interface CoverageMatrixPanelProps {
   memoStats: MemoCacheStatsItem;
   colorblindPalette?: boolean;
   onInspectTrial?: (trialId: string) => void;
+  onNotify?: (msg: string) => void;
 }
 
 const STATUS_LABELS: Record<CoverageCellStatus, string> = {
@@ -91,6 +95,7 @@ export function CoverageMatrixPanel({
   memoStats,
   colorblindPalette = false,
   onInspectTrial,
+  onNotify,
 }: CoverageMatrixPanelProps) {
   const [underlyingFilter, setUnderlyingFilter] = useState<string>("ALL");
   const [familyFilter, setFamilyFilter] = useState<string>("ALL");
@@ -98,6 +103,10 @@ export function CoverageMatrixPanel({
   const [posMgmtFilter, setPosMgmtFilter] = useState<string>("ALL");
   const [cbMode, setCbMode] = useState<boolean>(colorblindPalette);
   const [selectedCell, setSelectedCell] = useState<CoverageCellItem | null>(null);
+  const [liveTrial, setLiveTrial] = useState<RegistryTrialDetail | null>(null);
+  const [trialLoading, setTrialLoading] = useState(false);
+  const [invalidateOpen, setInvalidateOpen] = useState(false);
+  const [invalidateStatus, setInvalidateStatus] = useState<string | null>(null);
 
   const underlyings = useMemo(
     () => Array.from(new Set(cells.map((c) => c.underlying))).sort(),
@@ -247,8 +256,15 @@ export function CoverageMatrixPanel({
               type="button"
               onClick={() => {
                 setSelectedCell(cell);
+                setLiveTrial(null);
+                setInvalidateStatus(null);
                 if (cell.latest_trial_id) {
                   onInspectTrial?.(cell.latest_trial_id);
+                  setTrialLoading(true);
+                  fetchRegistryTrial(cell.latest_trial_id)
+                    .then((detail) => setLiveTrial(detail))
+                    .catch(() => setLiveTrial(null))
+                    .finally(() => setTrialLoading(false));
                 }
               }}
               data-cell-status={cell.status}
@@ -288,9 +304,19 @@ export function CoverageMatrixPanel({
                 <Search className="h-4 w-4" />
                 Trial Inspector: {selectedCell.underlying} ({selectedCell.strategy_family})
               </div>
-              <Button size="sm" variant="ghost" onClick={() => setSelectedCell(null)}>
-                Close
-              </Button>
+              <div className="flex items-center gap-1.5">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setInvalidateOpen(true)}
+                >
+                  <RotateCcw className="h-3.5 w-3.5 mr-1" />
+                  Mark Stale
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => setSelectedCell(null)}>
+                  Close
+                </Button>
+              </div>
             </div>
             <div className="mt-2 grid gap-2 text-xs sm:grid-cols-3">
               <div>
@@ -308,8 +334,48 @@ export function CoverageMatrixPanel({
                 <code className="font-mono">{selectedCell.latest_trial_id ?? "None yet"}</code>
               </div>
             </div>
+            {trialLoading ? (
+              <p className="mt-2 text-xs text-muted-foreground">Loading trial details…</p>
+            ) : liveTrial ? (
+              <div className="mt-2 rounded border bg-background/60 p-2 text-xs font-mono flex flex-wrap gap-3">
+                <span>Verdict: {liveTrial.verdict}</span>
+                <span>Trades: {liveTrial.trade_count ?? "n/a"}</span>
+                <span>Stale: {liveTrial.is_stale ? "Yes" : "No"}</span>
+                <span>ID: {liveTrial.fingerprint_hex.slice(0, 12)}</span>
+              </div>
+            ) : null}
+            {invalidateStatus ? (
+              <p className="mt-2 text-xs text-emerald-400">{invalidateStatus}</p>
+            ) : null}
           </div>
         )}
+
+        <StepUpReAuthModal
+          open={invalidateOpen}
+          actionLabel={`Mark ${selectedCell?.underlying ?? "bucket"} stale`}
+          onCancel={() => setInvalidateOpen(false)}
+          onConfirm={(code) => {
+            setInvalidateOpen(false);
+            if (!selectedCell) return;
+            invalidateRegistryBucket(
+              {
+                underlying: selectedCell.underlying,
+                reason: `Operator marked ${selectedCell.underlying} (${selectedCell.strategy_family}) stale for re-check.`,
+              },
+              code,
+            )
+              .then((ack) => {
+                const msg = `Marked ${ack.trials_invalidated} checks stale (${ack.cache_keys_purged} cached slices cleared). Total count never decreases.`;
+                setInvalidateStatus(msg);
+                onNotify?.(msg);
+              })
+              .catch((err) => {
+                setInvalidateStatus(
+                  err instanceof Error ? err.message : "Could not mark bucket stale.",
+                );
+              });
+          }}
+        />
 
         <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
           <Info className="h-3.5 w-3.5" />

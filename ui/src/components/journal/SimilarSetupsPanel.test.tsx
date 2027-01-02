@@ -2,10 +2,11 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { SimilarSetupsPanel } from "./SimilarSetupsPanel";
 
-const INTERNAL_SPEC_CODE_RE = /\bC(?:0[1-9]|1[0-9]|2[0-3])\b/;
+const JARGON_RE =
+  /\b(?:C(?:0[1-9]|1[0-9]|2[0-7])|DR-OPE|LCB|Vector similarity|SPREAD_TOO_WIDE|DAILY_NSE_BSE|Rust)\b/i;
 
 describe("SimilarSetupsPanel", () => {
-  it("renders ranked similar setups, mode toggle, KPI pills, cross-mode badge, and zero jargon", () => {
+  it("renders ranked similar setups, mode toggle, KPI pills, match %, Okabe-Ito vars, and zero jargon", () => {
     const html = renderToStaticMarkup(
       <SimilarSetupsPanel
         activeHeaderMode="PAPER"
@@ -37,8 +38,10 @@ describe("SimilarSetupsPanel", () => {
     expect(html).toContain("Median Net: ₹3,120.00");
     expect(html).toContain("Latency: 4 ms");
     expect(html).toContain("Cross-Mode Analogues Included");
-    expect(html).toContain("0.0142");
+    expect(html).toContain("99% match");
+    expect(html).toContain("NIFTY Opening Breakout");
     expect(html).toContain("Side-by-Side");
-    expect(html).not.toMatch(INTERNAL_SPEC_CODE_RE);
+    expect(html).toContain("var(--color-profit)");
+    expect(html).not.toMatch(JARGON_RE);
   });
 });

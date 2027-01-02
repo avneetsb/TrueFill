@@ -1,10 +1,11 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-//! `tf-p4-f2-t1`: Verify CQL reward formula alignment with C08, `PRE-C05-05` manifest rejection
+//! `tf-p4-f2-t1`: Verify CQL reward formula alignment with decision ledger, manifest rejection
 //! (`coverage_pct < 98.0%` or `skipped_fraction < 0.05`), and `< 1e-4` Metal-vs-CPU parity.
 
 use ml_service::train::cql_offline_rl::run_cql_training_job;
 use tf_ml::cql::{
-    RlExitAction, RlTrajectoryManifest, RlTransition, compute_c08_aligned_reward, select_cql_action,
+    RlExitAction, RlTrajectoryManifest, RlTransition, compute_ledger_aligned_reward,
+    select_cql_action,
 };
 use tf_ml::{MlError, NUM_ACTIONS, STATE_DIM};
 
@@ -29,11 +30,11 @@ fn sample_transitions() -> Vec<RlTransition> {
 }
 
 #[test]
-fn cql_reward_pre_c05_05_and_metal_cpu_parity_verified() {
-    // Exact C08 reward alignment: 40 - 0.50*10 - 0.25*8 = 33.0
-    assert!((compute_c08_aligned_reward(40.0, 10.0, 8.0) - 33.0).abs() < 1e-12);
+fn cql_reward_and_metal_cpu_parity_verified() {
+    // Exact decision ledger reward alignment: 40 - 0.50*10 - 0.25*8 = 33.0
+    assert!((compute_ledger_aligned_reward(40.0, 10.0, 8.0) - 33.0).abs() < 1e-12);
     // Negative regret clamped at 0
-    assert!((compute_c08_aligned_reward(40.0, 10.0, -25.0) - 35.0).abs() < 1e-12);
+    assert!((compute_ledger_aligned_reward(40.0, 10.0, -25.0) - 35.0).abs() < 1e-12);
 
     // Exit advantage min 0.05R suppresses marginal EarlyExit in favor of Hold
     assert_eq!(
@@ -47,7 +48,7 @@ fn cql_reward_pre_c05_05_and_metal_cpu_parity_verified() {
 
     let transitions = sample_transitions();
 
-    // PRE-C05-05 rejects < 98.0% coverage
+    // rejects < 98.0% coverage
     let low_cov = RlTrajectoryManifest {
         coverage_pct: 97.9,
         skipped_fraction: 0.08,
@@ -59,7 +60,7 @@ fn cql_reward_pre_c05_05_and_metal_cpu_parity_verified() {
         Err(MlError::PreconditionFailed(_))
     ));
 
-    // PRE-C05-05 rejects < 5.0% skipped fraction
+    // rejects < 5.0% skipped fraction
     let low_skip = RlTrajectoryManifest {
         coverage_pct: 99.5,
         skipped_fraction: 0.04,

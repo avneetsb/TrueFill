@@ -32,7 +32,10 @@ base64.workspace = true
 blake3.workspace = true
 chrono.workspace = true
 ed25519-dalek.workspace = true
+futures.workspace = true
+metrics.workspace = true
 metrics-exporter-prometheus.workspace = true
+sea-orm.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
@@ -50,6 +53,7 @@ tf-ml = { path = "../../crates/tf-ml" }
 tf-oms = { path = "../../crates/tf-oms" }
 tf-position = { path = "../../crates/tf-position" }
 tf-regime = { path = "../../crates/tf-regime" }
+tf-rms = { path = "../../crates/tf-rms" }
 tf-rules = { path = "../../crates/tf-rules" }
 tf-screener = { path = "../../crates/tf-screener" }
 tf-shm = { path = "../../crates/tf-shm" }
@@ -65,6 +69,7 @@ utoipa-axum.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
+p256.workspace = true
 tower = { version = "0.5", features = ["util"] }
 wiremock.workspace = true
 zip.workspace = true

@@ -1,7 +1,7 @@
 //! Pure-Rust RFC 4330 SNTP v4 NTP clock-skew probe (`tf-p2-f12-t6`, `#![forbid(unsafe_code)]`):
 //! - `<= 250 ms`: `Healthy`
-//! - `> 250 ms` and `<= 1_000 ms`: `WarnP2` (emit C12 P2 alert + log incident)
-//! - `> 1_000 ms`: `HaltNewEntriesP1` (block new entries + emit C12 P1 alert).
+//! - `> 250 ms` and `<= 1_000 ms`: `WarnP2` (emit P2 alert + log incident)
+//! - `> 1_000 ms`: `HaltNewEntriesP1` (block new entries + emit P1 alert).
 
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
@@ -31,7 +31,7 @@ pub enum ClockProbeError {
     },
 }
 
-/// Actionable clock-skew classification consumed by C09 reconnect barrier & C12 alerting.
+/// Actionable clock-skew classification consumed by kernel reconnect barrier & alerting.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum NtpSkewVerdict {
     /// `|offset_ms| <= 250 ms` — safe for live entries.
@@ -39,12 +39,12 @@ pub enum NtpSkewVerdict {
         /// Signed offset in milliseconds.
         offset_ms: i64,
     },
-    /// `250 ms < |offset_ms| <= 1_000 ms` — emit C12 P2 warning, continue monitoring.
+    /// `250 ms < |offset_ms| <= 1_000 ms` — emit Alerting P2 warning, continue monitoring.
     WarnP2 {
         /// Signed offset in milliseconds.
         offset_ms: i64,
     },
-    /// `|offset_ms| > 1_000 ms` — block new entries (`HALT_NEW_ENTRIES`) + emit C12 P1 alert!
+    /// `|offset_ms| > 1_000 ms` — block new entries (`HALT_NEW_ENTRIES`) + emit P1 alert!
     HaltNewEntriesP1 {
         /// Signed offset in milliseconds.
         offset_ms: i64,

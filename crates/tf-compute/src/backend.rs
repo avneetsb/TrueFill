@@ -1,5 +1,5 @@
 //! Hardware-agnostic 6-method `ComputeBackend` trait and stateless `Philox4x32-10` PRNG
-//! (`tf-p3-f2-t2`, `RFC-C15-02`, `#![forbid(unsafe_code)]`).
+//! (`tf-p3-f2-t2`, `#![forbid(unsafe_code)]`).
 
 use serde::{Deserialize, Serialize};
 use tf_black76::Black76Input;
@@ -60,7 +60,7 @@ impl ActiveComputeBackend {
     }
 }
 
-/// Stateless Philox4x32-10 bijection (`RFC-C15-02`) producing bit-identical 128-bit random words
+/// Stateless Philox4x32-10 bijection producing bit-identical 128-bit random words
 /// across Apple Silicon Metal shaders and Linux/macOS CPU SIMD backends.
 #[inline]
 #[must_use]

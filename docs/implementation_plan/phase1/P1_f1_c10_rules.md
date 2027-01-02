@@ -1,6 +1,6 @@
 # TrueFill Implementation Plan — Phase 1 (`tf-p1-f1`): C10 Bi-Temporal Market Rules Ledger (`m0007`)
 
-[Home](../../README.md) | [Plan Root](../README.md) | [Phase Index](README.md) | [Bead Ledger](../BEAD_DEPENDENCY_LEDGER.md) | [Architecture](../../ARCHITECTURE.md) | [Libraries Registry](../../pillars/libraries/README.md) | [Solo Runbook](../../pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md)
+[Home](../../README.md) | [Plan Root](../README.md) | [Phase Index](README.md) | [Bead Ledger](../BEAD_DEPENDENCY_LEDGER.md) | [Architecture](../../ARCHITECTURE.md) | [Libraries Registry](../../spec/pillars/libraries/README.md) | [Solo Runbook](../../spec/pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md)
 
 > **Split Module:** Focused recursive slice containing `tf-p1-f1` extracted cleanly from the original phase document to keep every file concise and reviewable.
 
@@ -34,7 +34,7 @@ Implement PostgreSQL 17 bi-temporal rule storage (`m0007`, 11 tables, 6 `EXCLUDE
 Delivers TrueFill's single source of truth for Indian exchange sessions, contract rules, statutory fees, tax rates, surveillance bans, corporate actions, symbol lineage, and Jan 31 2018 grandfathered FMV (`grandfathered_fmv_20180131`). Zero rule overlaps are physically possible in PostgreSQL, and runtime lookups execute lock-free against an immutable BLAKE3-hashed `Arc<RulesSnapshot>`.
 
 ##### Context
-Grounded in [`C10_bitemporal_market_rules_ledger.md`](../../components/C10_bitemporal_market_rules_ledger.md) and [`DATABASE_AND_SCHEMA_DESIGN.md`](../../pillars/DATABASE_AND_SCHEMA_DESIGN.md) (`m0007`). Blocks `tf-p1-f4`, `tf-p1-f5`, `tf-p1-f6`, `tf-p1-f7`, and `tf-p1-f9`.
+Grounded in [`C10_bitemporal_market_rules_ledger.md`](../../spec/components/C10_bitemporal_market_rules_ledger.md) and [`DATABASE_AND_SCHEMA_DESIGN.md`](../../spec/pillars/DATABASE_AND_SCHEMA_DESIGN.md) (`m0007`). Blocks `tf-p1-f4`, `tf-p1-f5`, `tf-p1-f6`, `tf-p1-f7`, and `tf-p1-f9`.
 
 ##### Priority
 `P0` (Critical Path for C01, C13, C03, C21).
@@ -76,13 +76,13 @@ Grounded in [`C10_bitemporal_market_rules_ledger.md`](../../components/C10_bitem
 - **Type:** `task`
 - **Estimated Effort:** `< 5 min`
 - **Research Completed:** `yes`
-- **Owning Component(s):** C10 (`crates/app-migrations/src/m0007_tf_extensions_and_c10_bitemporal_rules.rs`)
+- **Owning Component(s):** C10 (`crates/app-migrations/src/m0007_tf_extensions_and_bitemporal_rules.rs`)
 
 ##### Objective
-Create reversible SeaORM 2.0 migration `m0007_tf_extensions_and_c10_bitemporal_rules.rs` installing `btree_gist`, `vector`, and `pg_duckdb`, creating all 11 C10 tables, and adding all 6 `EXCLUDE USING gist` bi-temporal range constraints.
+Create reversible SeaORM 2.0 migration `m0007_tf_extensions_and_bitemporal_rules.rs` installing `btree_gist`, `vector`, and `pg_duckdb`, creating all 11 C10 tables, and adding all 6 `EXCLUDE USING gist` bi-temporal range constraints.
 
 ##### Description
-Register `m0007_tf_extensions_and_c10_bitemporal_rules` at `// FACTORY_ANCHOR:migration_mods` and `// FACTORY_ANCHOR:migration_list` in `crates/app-migrations/src/lib.rs`. Enable `CREATE EXTENSION IF NOT EXISTS` for `btree_gist`, `vector`, and `pg_duckdb`. Create exactly these 11 tables in FK order: `market_holidays`, `market_session_slots`, `broker_session_windows`, `bitemporal_contract_rules`, `bitemporal_fee_schedules`, `bitemporal_tax_rules`, `surveillance_lists`, `symbol_lineage`, `corporate_actions`, `grandfathered_fmv_20180131`, and `circular_impact_reports`. Install all 6 `EXCLUDE USING gist` constraints using half-open `[)` `TSTZRANGE` (`ex_holidays_no_overlap`, `ex_broker_win_no_overlap`, `ex_contract_rules_no_overlap`, `ex_fee_sched_no_overlap`, `ex_tax_rules_no_overlap`, `ex_symbol_lineage_no_overlap`). Implement `down()` dropping tables in reverse FK order while keeping shared extensions installed.
+Register `m0007_tf_extensions_and_bitemporal_rules` at `// FACTORY_ANCHOR:migration_mods` and `// FACTORY_ANCHOR:migration_list` in `crates/app-migrations/src/lib.rs`. Enable `CREATE EXTENSION IF NOT EXISTS` for `btree_gist`, `vector`, and `pg_duckdb`. Create exactly these 11 tables in FK order: `market_holidays`, `market_session_slots`, `broker_session_windows`, `bitemporal_contract_rules`, `bitemporal_fee_schedules`, `bitemporal_tax_rules`, `surveillance_lists`, `symbol_lineage`, `corporate_actions`, `grandfathered_fmv_20180131`, and `circular_impact_reports`. Install all 6 `EXCLUDE USING gist` constraints using half-open `[)` `TSTZRANGE` (`ex_holidays_no_overlap`, `ex_broker_win_no_overlap`, `ex_contract_rules_no_overlap`, `ex_fee_sched_no_overlap`, `ex_tax_rules_no_overlap`, `ex_symbol_lineage_no_overlap`). Implement `down()` dropping tables in reverse FK order while keeping shared extensions installed.
 
 ##### Context
 Matches `C10_bitemporal_market_rules_ledger.md` L372–L528 and `DATABASE_AND_SCHEMA_DESIGN.md` §2.2 verbatim. Zero destructive DDL in `up()`.
@@ -132,7 +132,7 @@ Matches `C10_bitemporal_market_rules_ledger.md` L372–L528 and `DATABASE_AND_SC
 Implement deterministic NSE, BSE, and MCX session-phase resolution in `crates/tf-rules/src/calendar.rs` with `America/New_York` US-DST switching across `2020–2030` (`23:30 IST` EDT vs `23:55 IST` EST) plus multi-slot Muhurat and Saturday DR windows.
 
 ##### Description
-Expose `C10Calendar::active_session_state(exchange, segment, broker_id, ts_ns)` returning exact phase (`PRE_OPEN`, `CONTINUOUS`, `CLOSING`, `POST_CLOSE`, `HOLIDAY`, `AMO_WINDOW`), `mcx_close_ist`, `next_transition_ns`, and `amo_eligibility`. Drive MCX evening close strictly from `America/New_York` UTC offset via `tf_core::time` (`jiff 1.1.1`): `-4h` (EDT) -> `23:30 IST`, `-5h` (EST) -> `23:55 IST`. Include boot self-test `PRE-C10-02` verifying every spring-forward and fall-back transition date from `2020-01-01` through `2030-12-31`.
+Expose `RulesCalendar::active_session_state(exchange, segment, broker_id, ts_ns)` returning exact phase (`PRE_OPEN`, `CONTINUOUS`, `CLOSING`, `POST_CLOSE`, `HOLIDAY`, `AMO_WINDOW`), `mcx_close_ist`, `next_transition_ns`, and `amo_eligibility`. Drive MCX evening close strictly from `America/New_York` UTC offset via `tf_core::time` (`jiff 1.1.1`): `-4h` (EDT) -> `23:30 IST`, `-5h` (EST) -> `23:55 IST`. Include boot self-test `PRE-C10-02` verifying every spring-forward and fall-back transition date from `2020-01-01` through `2030-12-31`.
 
 ##### Context
 Reuses `jiff 1.1.1` behind `tf_core::time` (retiring `chrono-tz`). Zero ambient `Utc::now()` or `jiff::Timestamp::now()` calls inside `tf-rules` (`ARCH-01`).
@@ -372,4 +372,4 @@ Proves `NFR-C10-04` (`0` overlapping rows physically possible) and `PRE-C10-05` 
 
 - **Phase Index:** [README.md](README.md) | **Master Ledger:** [BEAD_DEPENDENCY_LEDGER.md](../BEAD_DEPENDENCY_LEDGER.md)
 - **Sibling Slice(s):** [P1_f2_f3_c11_jobs_and_c12_alerts](P1_f2_f3_c11_jobs_and_c12_alerts.md)
-- **Engineering Deep-Dives:** [Libraries Registry](../../pillars/libraries/README.md) | [Scaffold Guide](../../pillars/SCAFFOLD_INTEGRATION_GUIDE.md) | [Solo Runbook](../../pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md)
+- **Engineering Deep-Dives:** [Libraries Registry](../../spec/pillars/libraries/README.md) | [Scaffold Guide](../../spec/pillars/SCAFFOLD_INTEGRATION_GUIDE.md) | [Solo Runbook](../../spec/pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md)

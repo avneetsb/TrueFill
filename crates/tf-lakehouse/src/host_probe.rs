@@ -2,9 +2,9 @@
 //! Apple Silicon Macs AND unknown Linux/macOS cloud VMs with zero hardcoded Mac model names.
 //!
 //! Emits `infra/.env.host-auto` (`Docker RAM = clamp(round(total_ram_gb * 0.22), 3, 16)`,
-//! `TF_OLLAMA_ENABLED = (total_ram_gb >= 64)`, `C14 memo = clamp(floor(usable_free_disk_gb * 0.03), 2, 16) GiB`),
+//! `TF_OLLAMA_ENABLED = (total_ram_gb >= 64)`, `search registry memo = clamp(floor(usable_free_disk_gb * 0.03), 2, 16) GiB`),
 //! applies battery/fanless `70%` duty-cycle throttling, and guards cold offload permanently
-//! excluding C21 statutory tax tables (`tax_*`, `grandfathered_fmv_20180131`).
+//! excluding statutory tax tables (`tax_*`, `grandfathered_fmv_20180131`).
 
 use std::fs;
 use std::path::Path;
@@ -13,7 +13,7 @@ use app_core::{AppError, AppResult};
 use serde::{Deserialize, Serialize};
 use sysinfo::{Disks, System};
 
-use crate::tiering_v2::is_c21_tax_protected;
+use crate::tiering_v2::is_tax_protected;
 
 /// Selected hardware compute backend.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -36,7 +36,7 @@ impl HostComputeBackend {
     }
 }
 
-/// Engine-agnostic local AI mode replacing Ollama-only `total_ram_gb >= 64` gating (`ADR-C15-05`).
+/// Engine-agnostic local AI mode replacing Ollama-only `total_ram_gb >= 64` gating.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum LocalAiEngineMode {
@@ -60,7 +60,7 @@ impl LocalAiEngineMode {
     }
 }
 
-/// Hardware-tiered shared MLX checkpoint ID for host-native Splash & oMLX (`ADR-C15-05`).
+/// Hardware-tiered shared MLX checkpoint ID for host-native Splash & oMLX.
 #[must_use]
 pub const fn recommended_mlx_model_for_host(
     total_ram_gb: u32,
@@ -110,8 +110,8 @@ pub struct HostRuntimeBudget {
     pub docker_ram_gb: u32,
     /// Active local lakehouse cap (`<= 45 GB` default envelope; `<= 125 GB` hard ceiling).
     pub active_disk_cap_gb: u32,
-    /// C14 memo cache size (`clamp(floor(usable_free_disk_gb * 0.03), 2, 16)` GiB, 90d losing-trial prune).
-    pub c14_memo_gib: u32,
+    /// Search registry memo cache size (`clamp(floor(usable_free_disk_gb * 0.03), 2, 16)` GiB, 90d losing-trial prune).
+    pub registry_memo_gib: u32,
     /// Bronze local retention days (`7..=30` scaled by free disk).
     pub bronze_retention_days: u32,
     /// Selected compute backend (`Metal` vs `CpuSimd`).
@@ -137,9 +137,9 @@ pub fn compute_host_budget(hw: &HostHardwareSnapshot) -> HostRuntimeBudget {
     let docker_ram_gb = ((u64::from(hw.total_ram_gb) * 22 + 50) / 100).clamp(3, 16) as u32;
     let ollama_enabled = hw.total_ram_gb >= 64;
 
-    // Usable free disk reserves 20 GiB OS safety margin; C14 memo = clamp(floor(usable * 0.03), 2, 16) GiB.
+    // Usable free disk reserves 20 GiB OS safety margin; search registry memo = clamp(floor(usable * 0.03), 2, 16) GiB.
     let usable_free = hw.free_disk_gb.saturating_sub(20);
-    let c14_memo_gib = ((u64::from(usable_free) * 3) / 100).clamp(2, 16) as u32;
+    let registry_memo_gib = ((u64::from(usable_free) * 3) / 100).clamp(2, 16) as u32;
 
     let active_disk_cap_gb = if hw.free_disk_gb >= 200 {
         45
@@ -178,7 +178,7 @@ pub fn compute_host_budget(hw: &HostHardwareSnapshot) -> HostRuntimeBudget {
     HostRuntimeBudget {
         docker_ram_gb,
         active_disk_cap_gb,
-        c14_memo_gib,
+        registry_memo_gib,
         bronze_retention_days,
         compute_backend,
         ac_only_lane3,
@@ -237,7 +237,7 @@ pub fn render_host_auto_env(budget: &HostRuntimeBudget) -> String {
          # Zero secrets are permitted in this file; regenerate via `make host-detect`.\n\
          TF_DOCKER_RAM_GB={}\n\
          TF_ACTIVE_DISK_CAP_GB={}\n\
-         TF_C14_MEMO_GIB={}\n\
+         TF_REGISTRY_MEMO_GIB={}\n\
          TF_BRONZE_RETENTION_DAYS={}\n\
          TF_COMPUTE_BACKEND={}\n\
          TF_AC_ONLY_LANE3={}\n\
@@ -248,7 +248,7 @@ pub fn render_host_auto_env(budget: &HostRuntimeBudget) -> String {
          TF_HOST_CPU_CORES={}\n",
         budget.docker_ram_gb,
         budget.active_disk_cap_gb,
-        budget.c14_memo_gib,
+        budget.registry_memo_gib,
         budget.bronze_retention_days,
         budget.compute_backend.as_env_str(),
         budget.ac_only_lane3,
@@ -282,7 +282,7 @@ pub struct ColdOffloadCandidate {
 }
 
 /// Filter tables/partitions eligible for cold offload/local prune, permanently EXCLUDING every
-/// C21 statutory tax table (`tax_*`, `grandfathered_fmv_20180131`) and every unverified partition.
+/// statutory tax table (`tax_*`, `grandfathered_fmv_20180131`) and every unverified partition.
 #[must_use]
 pub fn filter_cold_offload_candidates(
     candidates: &[ColdOffloadCandidate],
@@ -291,7 +291,7 @@ pub fn filter_cold_offload_candidates(
     candidates
         .iter()
         .filter(|c| {
-            !is_c21_tax_protected(&c.table_or_dataset)
+            !is_tax_protected(&c.table_or_dataset)
                 && c.offsite_verified
                 && c.age_days >= retention_days
         })
@@ -313,7 +313,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn continuous_scaling_macos_metal_linux_vm_fanless_and_c21_exclusion() {
+    fn continuous_scaling_macos_metal_linux_vm_fanless_and_tax_exclusion() {
         // 1. Constrained 24 GB fanless macOS laptop on battery
         let mac_fanless = HostHardwareSnapshot {
             os: "macos".to_string(),
@@ -328,7 +328,7 @@ mod tests {
         };
         let b_mac = compute_host_budget(&mac_fanless);
         assert_eq!(b_mac.docker_ram_gb, 5); // round(24 * 0.22) = 5
-        assert_eq!(b_mac.c14_memo_gib, 3); // floor((120-20) * 0.03) = 3 GiB
+        assert_eq!(b_mac.registry_memo_gib, 3); // floor((120-20) * 0.03) = 3 GiB
         assert_eq!(b_mac.compute_backend, HostComputeBackend::Metal);
         assert_eq!(b_mac.lane3_duty_cycle_pct, 70);
         assert!(!b_mac.ollama_enabled);
@@ -375,7 +375,7 @@ mod tests {
         };
         let b_vm = compute_host_budget(&linux_vm);
         assert_eq!(b_vm.docker_ram_gb, 16); // clamped at 16 GB
-        assert_eq!(b_vm.c14_memo_gib, 16); // clamped at 16 GiB
+        assert_eq!(b_vm.registry_memo_gib, 16); // clamped at 16 GiB
         assert_eq!(b_vm.compute_backend, HostComputeBackend::CpuSimd);
         assert_eq!(b_vm.lane3_duty_cycle_pct, 100);
         assert!(b_vm.ollama_enabled);
@@ -390,7 +390,7 @@ mod tests {
         assert!(env_str.contains("TF_LOCAL_AI_MODE=docker_ollama"));
         assert!(env_str.contains("TF_RECOMMENDED_MLX_MODEL=none"));
 
-        // 3. Cold offload permanently refuses to touch ANY C21 tax table or unverified partition.
+        // 3. Cold offload permanently refuses to touch ANY tax table or unverified partition.
         let eligible = filter_cold_offload_candidates(
             &[
                 ColdOffloadCandidate {

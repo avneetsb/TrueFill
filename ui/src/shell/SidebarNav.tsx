@@ -29,35 +29,70 @@ export interface SidebarNavProps {
   activeView: string;
   onSelect: (id: string) => void;
   compact?: boolean;
+  /** Fires when the operator toggles the collapse control or presses `[`. */
+  onToggleCompact?: () => void;
 }
 
-export function SidebarNav({ activeView, onSelect, compact = false }: SidebarNavProps) {
+const NAV_GROUPS = ["Access", "Live Operations", "Research & AI", "Tax & Universe", "Control Plane"];
+
+/** Sidebar: 220 px expanded / 64 px collapsed, grouped, with `aria-current` on the active view. */
+export function SidebarNav({ activeView, onSelect, compact = false, onToggleCompact }: SidebarNavProps) {
   return (
     <nav
       aria-label="TrueFill 17-View Command Navigation"
-      className={`rounded-xl border border-[#232730] bg-[#0E1014] p-2 text-[#F3F5F8] ${compact ? "w-16" : "w-56"}`}
+      data-testid="sidebar-nav"
+      data-collapsed={compact ? "true" : "false"}
+      className={`rounded-xl border border-[#232730] bg-[#0E1014] p-2 text-[#F3F5F8] transition-[width] motion-reduce:transition-none ${compact ? "w-16" : "w-[220px]"}`}
     >
-      <ul className="space-y-1">
-        {SEVENTEEN_VIEW_NAV.map((item) => {
-          const active = item.id === activeView;
-          return (
-            <li key={item.id}>
-              <button
-                type="button"
-                onClick={() => onSelect(item.id)}
-                className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs transition ${
-                  active
-                    ? "bg-[#262C38] font-semibold text-white"
-                    : "text-[#A0A8B8] hover:bg-[#181B22] hover:text-[#F3F5F8]"
-                }`}
-              >
-                <span className="truncate">{compact ? item.label.slice(0, 2) : item.label}</span>
-                {!compact && <span className="font-mono text-[10px] text-[#6E7788]">{item.shortcut}</span>}
-              </button>
-            </li>
-          );
-        })}
-      </ul>
+      {onToggleCompact && (
+        <button
+          type="button"
+          onClick={onToggleCompact}
+          aria-label={compact ? "Expand navigation" : "Collapse navigation"}
+          aria-expanded={!compact}
+          className="mb-2 flex min-h-[44px] w-full items-center justify-center rounded-lg border border-[#232730] text-xs text-[#A0A8B8] hover:text-white"
+        >
+          {compact ? "»" : "« Collapse ( [ )"}
+        </button>
+      )}
+      {NAV_GROUPS.map((group) => {
+        const items = SEVENTEEN_VIEW_NAV.filter((n) => n.group === group);
+        if (items.length === 0) return null;
+        return (
+          <div key={group} role="group" aria-label={group} className="mb-2">
+            {!compact && (
+              <p className="px-2.5 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-wider text-[#6E7788]">
+                {group}
+              </p>
+            )}
+            <ul className="space-y-1">
+              {items.map((item) => {
+                const active = item.id === activeView;
+                return (
+                  <li key={item.id}>
+                    <button
+                      type="button"
+                      onClick={() => onSelect(item.id)}
+                      aria-current={active ? "page" : undefined}
+                      title={item.label}
+                      className={`flex min-h-[36px] w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs transition ${
+                        active
+                          ? "bg-[#262C38] font-semibold text-white"
+                          : "text-[#A0A8B8] hover:bg-[#181B22] hover:text-[#F3F5F8]"
+                      }`}
+                    >
+                      <span className="truncate">{compact ? item.label.slice(0, 2) : item.label}</span>
+                      {!compact && (
+                        <span className="font-mono text-[10px] text-[#6E7788]">{item.shortcut}</span>
+                      )}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        );
+      })}
     </nav>
   );
 }

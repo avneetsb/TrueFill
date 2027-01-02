@@ -1,4 +1,4 @@
-//! C15 Unified Memory `<= 50%` cap, `256 MiB` tiling, and memory-pressure state machine
+//! Compute Engine Unified Memory `<= 50%` cap, `256 MiB` tiling, and memory-pressure state machine
 //! (`tf-p3-f2-t3`): halves tiles on `WARN` (`128 MiB`) and transitions to `DegradedCpu` +
 //! `P1` alert payload (`tf.compute.telemetry` + `tf.alerts.emit.p1`) on `CRITICAL`.
 
@@ -12,7 +12,7 @@ pub const DEFAULT_TILE_BYTES: usize = 256 * 1024 * 1024;
 /// Hard ceiling on unified GPU memory usage percentage (`<= 50%`).
 pub const MAX_UNIFIED_MEM_CAP_PCT: u8 = 50;
 /// Alert code emitted to `tf.alerts.emit.p1` on `PRESSURE_CRITICAL`.
-pub const ALERT_CODE_MEMORY_PRESSURE_CRITICAL: &str = "C15_MEMORY_PRESSURE_CRITICAL";
+pub const ALERT_CODE_MEMORY_PRESSURE_CRITICAL: &str = "COMPUTE_MEMORY_PRESSURE_CRITICAL";
 
 /// Compute execution health state derived from host memory pressure.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -35,7 +35,7 @@ pub struct MemoryPressureDirective {
     pub active_tile_bytes: usize,
     /// Maximum GPU unified memory allocation budget (`<= 50%` of total RAM).
     pub max_gpu_budget_bytes: u64,
-    /// `true` when C11 Lane 3 sweeps must pause and GPU buffers must drain immediately.
+    /// `true` when Lane 3 sweeps must pause and GPU buffers must drain immediately.
     pub pause_lane3_and_drain_gpu: bool,
     /// Optional `tf.alerts.emit.p1` code emitted on `CRITICAL`.
     pub p1_alert_code: Option<String>,

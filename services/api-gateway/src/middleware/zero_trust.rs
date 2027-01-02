@@ -1,4 +1,4 @@
-//! C27 global deny-by-default Axum authentication middleware (`tf-p5-f1-t09`, `ARCH-15`).
+//! Auth global deny-by-default Axum authentication middleware (`tf-p5-f1-t09`, `ARCH-15`).
 //!
 //! Enforcement rules:
 //! 1. Only paths matching `PUBLIC_AUTH_ALLOWLIST` may proceed without credentials.
@@ -34,6 +34,7 @@ pub const PUBLIC_AUTH_ALLOWLIST: &[&str] = &[
     "/oob-kill/trip",
     "/webhooks/v1/broker",
     "/api/v1/auth/bootstrap-state",
+    "/api/v1/auth/setup/init",
     "/api/v1/auth/setup",
     "/api/v1/auth/login",
     "/api/v1/auth/refresh",
@@ -52,6 +53,8 @@ pub struct AuthenticatedOperator {
     pub username: String,
     /// Active browser session UUID (None for API-key requests).
     pub session_id: Option<Uuid>,
+    /// Rotation family UUID (Some for interactive sessions; None otherwise).
+    pub family_id: Option<Uuid>,
     /// True if authenticated via interactive browser session (required for mutations).
     pub is_interactive_session: bool,
     /// True if session is currently idle-locked.
@@ -61,11 +64,11 @@ pub struct AuthenticatedOperator {
 /// Shared state passed to [`zero_trust_middleware`].
 #[derive(Clone)]
 pub struct ZeroTrustMiddlewareState {
-    /// Shared C27 auth gateway state (`SessionStore`, `ScopedApiKeyStore`, owner record).
+    /// Shared auth gateway state (`SessionStore`, `ScopedApiKeyStore`, owner record).
     pub auth: AuthGatewayState,
     /// Application config (supplies solo-owner API key fallback for internal/test harnesses).
     pub config: Arc<AppConfig>,
-    /// When true, rejects static `config.owner_api_key` and requires C27 cookies or `tf_ak_*` keys only.
+    /// When true, rejects static `config.owner_api_key` and requires auth cookies or `tf_ak_*` keys only.
     pub strict_session_only: bool,
 }
 
@@ -87,10 +90,14 @@ pub fn is_allowed_while_locked(path: &str) -> bool {
     matches!(
         path,
         "/oob-kill/trip"
+            | "/oob-kill/health"
             | "/api/v1/auth/unlock"
             | "/api/v1/auth/logout"
             | "/api/v1/auth/me"
             | "/api/v1/auth/verify-forward"
+            | "/api/v1/auth/passkey/unlock/start"
+            | "/api/v1/auth/passkey/unlock/finish"
+            | "/ws/v1/auth/session-events"
     )
 }
 
@@ -114,13 +121,19 @@ pub fn extract_cookie(headers: &HeaderMap, name: &str) -> Option<String> {
 pub fn required_read_scope_for_path(path: &str) -> ApiKeyScope {
     if path.starts_with("/api/v1/monitor/logs") || path.starts_with("/ws/v1/monitor/logs") {
         ApiKeyScope::ReadLogs
-    } else if path.starts_with("/api/v1/monitor/") {
+    } else if path.starts_with("/api/v1/monitor/")
+        || path == "/metrics"
+        || path.starts_with("/prometheus/")
+        || path.starts_with("/alerts/")
+    {
         ApiKeyScope::ReadMetrics
     } else if path.starts_with("/api/v1/tax/") {
         ApiKeyScope::ReadTax
     } else if path.starts_with("/api/v1/portfolio")
         || path.starts_with("/api/v1/positions")
         || path.starts_with("/api/v1/journal")
+        || path.starts_with("/api/v1/ledger")
+        || path.starts_with("/api/v1/rl")
     {
         ApiKeyScope::ReadPortfolio
     } else {
@@ -128,7 +141,7 @@ pub fn required_read_scope_for_path(path: &str) -> ApiKeyScope {
     }
 }
 
-/// Global deny-by-default C27 Axum middleware enforcing cookies, CSRF, idle-lock (`423`),
+/// Global deny-by-default Auth Axum middleware enforcing cookies, CSRF, idle-lock (`423`),
 /// scoped read-only `tf_ak_*` API keys, and `< 100 ms` locked Emergency Stop bypass.
 pub async fn zero_trust_middleware(
     State(state): State<ZeroTrustMiddlewareState>,
@@ -178,6 +191,7 @@ pub async fn zero_trust_middleware(
                     operator_id: claims.operator_id,
                     username: claims.username,
                     session_id: Some(claims.session_id),
+                    family_id: Some(claims.family_id),
                     is_interactive_session: true,
                     is_locked,
                 });
@@ -220,7 +234,7 @@ pub async fn zero_trust_middleware(
             return ErrorBody::new(
                 StatusCode::FORBIDDEN,
                 "ERR_API_KEY_READ_ONLY",
-                "Scoped API keys are strictly read-only (ADR-C27-04); interactive session required for mutations.",
+                "Scoped API keys are strictly read-only; interactive session required for mutations.",
                 None,
             )
             .into_response();
@@ -232,6 +246,7 @@ pub async fn zero_trust_middleware(
                     operator_id: verified.operator_id,
                     username: "api_key".to_string(),
                     session_id: None,
+                    family_id: None,
                     is_interactive_session: false,
                     is_locked: false,
                 });
@@ -266,6 +281,7 @@ pub async fn zero_trust_middleware(
                 operator_id: Uuid::nil(),
                 username: state.config.owner_username.clone(),
                 session_id: None,
+                family_id: None,
                 is_interactive_session: true,
                 is_locked: false,
             });
@@ -276,13 +292,13 @@ pub async fn zero_trust_middleware(
     ErrorBody::new(
         StatusCode::UNAUTHORIZED,
         "ERR_UNAUTHORIZED",
-        "Authentication required (C27 zero-trust perimeter).",
+        "Authentication required (zero-trust perimeter).",
         None,
     )
     .into_response()
 }
 
-/// Bridge middleware for `main.rs` that handles C27 `tf_access` dual-cookie sessions (enforcing
+/// Bridge middleware for `main.rs` that handles auth `tf_access` dual-cookie sessions (enforcing
 /// `423 Locked` and `403` double-submit CSRF) and `tf_ak_*` scoped read-only API keys before
 /// delegating legacy `app_session` / `x-api-key` requests to `require_auth_with_revocation`.
 pub async fn zero_trust_bridge_middleware(
@@ -294,7 +310,7 @@ pub async fn zero_trust_bridge_middleware(
     let method = req.method().clone();
     let is_mutation = !matches!(method, Method::GET | Method::HEAD | Method::OPTIONS);
 
-    if is_public_auth_path(&path) || !path.starts_with("/api/") {
+    if is_public_auth_path(&path) || (!path.starts_with("/api/") && !path.starts_with("/ws/v1/")) {
         return next.run(req).await;
     }
 
@@ -331,12 +347,13 @@ pub async fn zero_trust_bridge_middleware(
                     operator_id: claims.operator_id,
                     username: claims.username.clone(),
                     session_id: Some(claims.session_id),
+                    family_id: Some(claims.family_id),
                     is_interactive_session: true,
                     is_locked,
                 });
                 req.extensions_mut().insert(app_auth::AuthPrincipal {
                     subject: claims.username,
-                    method: "c27_session".to_string(),
+                    method: "auth_session".to_string(),
                     expires_at: None,
                 });
                 return next.run(req).await;
@@ -345,7 +362,7 @@ pub async fn zero_trust_bridge_middleware(
                 return ErrorBody::new(
                     StatusCode::UNAUTHORIZED,
                     "ERR_UNAUTHORIZED",
-                    "Invalid, expired, or revoked C27 operator session.",
+                    "Invalid, expired, or revoked operator session.",
                     None,
                 )
                 .into_response();
@@ -375,7 +392,7 @@ pub async fn zero_trust_bridge_middleware(
             return ErrorBody::new(
                 StatusCode::FORBIDDEN,
                 "ERR_API_KEY_READ_ONLY",
-                "Scoped API keys are strictly read-only (ADR-C27-04).",
+                "Scoped API keys are strictly read-only.",
                 None,
             )
             .into_response();
@@ -387,6 +404,7 @@ pub async fn zero_trust_bridge_middleware(
                     operator_id: verified.operator_id,
                     username: "api_key".to_string(),
                     session_id: None,
+                    family_id: None,
                     is_interactive_session: false,
                     is_locked: false,
                 });

@@ -27,8 +27,8 @@ describe("shell_no_manual_trade", () => {
     expect(headerHtml).toContain("Automated Only — Intraday MIS");
     expect(headerHtml).toContain("08:45 IST Pre-Market Risk:");
     expect(headerHtml).toContain("CAS Window Lockout Active");
-    expect(headerHtml).toContain("KILL SWITCH");
-    expect(mobileNavHtml).toContain("Risk &amp; Top-20");
+    expect(headerHtml).toContain("EMERGENCY STOP");
+    expect(mobileNavHtml).toContain("Approvals");
 
     for (const html of [headerHtml, chainHtml, approvalsHtml, mobileNavHtml]) {
       expect(html).not.toMatch(FORBIDDEN_MANUAL_TRADE_RE);

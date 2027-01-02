@@ -1,5 +1,5 @@
-//! 4× `128 B`-cache-line-aligned `rtrb 0.3.1` SPSC rings isolating the C09 P-core kernel thread
-//! from async I/O (`tf-p2-f4-t6`, C09 Sub-Spec §4.1, `#![forbid(unsafe_code)]`).
+//! 4× `128 B`-cache-line-aligned `rtrb 0.3.1` SPSC rings isolating the P-core kernel thread
+//! from async I/O (`tf-p2-f4-t6`, Kernel Sub-Spec §4.1, `#![forbid(unsafe_code)]`).
 
 use core::mem::align_of;
 use rtrb::{Consumer, Producer, RingBuffer};

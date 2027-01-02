@@ -11,6 +11,8 @@ COPY Cargo.toml Cargo.lock ./
 COPY crates ./crates
 COPY services ./services
 COPY bins ./bins
+# Compile-time include_str! inputs (OpenBao policy audit).
+COPY infra/openbao/policies ./infra/openbao/policies
 RUN --mount=type=cache,id=cargo-reg,sharing=locked,target=/usr/local/cargo/registry \
     --mount=type=cache,id=cargo-git,sharing=locked,target=/usr/local/cargo/git \
     --mount=type=cache,id=cargo-target-${BIN_NAME}-${TARGETARCH},target=/app/target \
@@ -28,8 +30,8 @@ LABEL org.opencontainers.image.source="${OCI_SOURCE}" \
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl \
     && rm -rf /var/lib/apt/lists/* \
     && useradd --system --uid 10001 --no-create-home appuser \
-    && mkdir -p /data/blobs \
-    && chown -R appuser:appuser /data/blobs
+    && mkdir -p /data/blobs /data/log-archive \
+    && chown -R appuser:appuser /data/blobs /data/log-archive
 COPY --from=builder /usr/local/bin/service /usr/local/bin/service
 STOPSIGNAL SIGTERM
 USER appuser

@@ -1,4 +1,4 @@
-# TrueFill C17 AutoFactory NATS ACL policy (`tf_autofactory_nats`, `tf-p4-f4-t5`).
+# TrueFill AutoFactory NATS ACL policy (`tf_autofactory_nats`, `tf-p4-f4-t5`).
 # Denies publish access to ALL live OMS, certificate signing, broker update, and live tax streams.
 user: "tf_autofactory_nats"
 permissions {

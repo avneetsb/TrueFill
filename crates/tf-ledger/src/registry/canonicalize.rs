@@ -1,6 +1,6 @@
 //! Seven-pass deterministic Strategy AST normalizer emitting RFC 8949 Deterministic CBOR
 //! (`ciborium` with explicit bytewise map-key sort) and domain-separated BLAKE3
-//! `canonical_ast_hash` (`"truefill:c14:ast:v1"`, `tf-p3-f3-t2`, `ADR-C14-02`).
+//! `canonical_ast_hash` (`"truefill:registry:ast:v1"`, `tf-p3-f3-t2`).
 
 use std::cmp::Ordering;
 
@@ -9,9 +9,9 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 /// Domain-separation prefix for canonical AST BLAKE3 hashing.
-pub const C14_AST_DOMAIN: &[u8] = b"truefill:c14:ast:v1";
+pub const REGISTRY_AST_DOMAIN: &[u8] = b"truefill:registry:ast:v1";
 /// Domain-separation prefix for parameter-stripped AST skeleton hashing.
-pub const C14_AST_SKELETON_DOMAIN: &[u8] = b"truefill:c14:ast-skel:v1";
+pub const REGISTRY_AST_SKELETON_DOMAIN: &[u8] = b"truefill:registry:ast-skel:v1";
 /// Hard AST node count ceiling preventing pathological expression trees (`256`).
 pub const MAX_AST_NODES: usize = 256;
 /// Default parameter quantization grid step (`1e-4`).
@@ -70,7 +70,7 @@ impl CmpOp {
     }
 }
 
-/// Strategy expression AST normalized across 7 passes before C14 fingerprinting.
+/// Strategy expression AST normalized across 7 passes before search registry fingerprinting.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum RegistryAst {
     /// Associative & commutative logical conjunction (`AND`).
@@ -121,9 +121,9 @@ pub struct CanonicalizedAst {
     pub normalized: RegistryAst,
     /// RFC 8949 deterministic CBOR bytes.
     pub canonical_cbor: Vec<u8>,
-    /// Domain-separated BLAKE3 digest (`"truefill:c14:ast:v1"`).
+    /// Domain-separated BLAKE3 digest (`"truefill:registry:ast:v1"`).
     pub canonical_ast_hash: [u8; 32],
-    /// Parameter-stripped structural skeleton hash (`"truefill:c14:ast-skel:v1"`).
+    /// Parameter-stripped structural skeleton hash (`"truefill:registry:ast-skel:v1"`).
     pub ast_skeleton_hash: [u8; 32],
     /// Normalized node count (`<= 256`).
     pub node_count: usize,
@@ -759,12 +759,12 @@ pub fn canonicalize_ast(
         .map_err(|e| CanonicalizeError::CborEncode(e.to_string()))?;
 
     let mut h_ast = blake3::Hasher::new();
-    h_ast.update(C14_AST_DOMAIN);
+    h_ast.update(REGISTRY_AST_DOMAIN);
     h_ast.update(&canonical_cbor);
     let canonical_ast_hash = *h_ast.finalize().as_bytes();
 
     let mut h_skel = blake3::Hasher::new();
-    h_skel.update(C14_AST_SKELETON_DOMAIN);
+    h_skel.update(REGISTRY_AST_SKELETON_DOMAIN);
     h_skel.update(&skel_cbor);
     let ast_skeleton_hash = *h_skel.finalize().as_bytes();
 

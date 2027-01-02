@@ -118,7 +118,7 @@ impl BocpdTracker {
 
     /// Ingest one causal scalar shock feature (e.g. bar return or volatility shock) with zero heap
     /// allocations. `is_adverse_shock` distinguishes negative drawdown/VIX-spike shocks from
-    /// benign positive ramps so upward risk ramping NEVER bypasses dwell (`FR-C06-03`).
+    /// benign positive ramps so upward risk ramping NEVER bypasses dwell.
     #[inline]
     pub fn update(&mut self, x: f64, is_adverse_shock: bool) -> BocpdStep {
         let obs = if x.is_finite() { x } else { 0.0 };

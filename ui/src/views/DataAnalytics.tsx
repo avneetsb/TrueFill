@@ -1,31 +1,37 @@
-import { useCallback, useEffect, useState } from "react";
-import { BarChart3, CheckCircle2, Download, Play, RefreshCw, ShieldAlert } from "lucide-react";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Progress } from "@/components/ui/progress";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   api,
-  formatBpsPct,
-  formatStorageBytes,
+  type AnalyticsExportReportDto,
   type AnalyticsGapDto,
+  type AnalyticsWsEvent,
   type CoverageSummaryDto,
+  type ExportAnalyticsReportOptions,
   type FeedQualityDto,
   type OptionChainHealthDto,
   type ReadinessGatesResponseDto,
+  type RulesReadinessMatrixDto,
   type StorageHealthDto,
   type StorageTieringBreakdownDto,
   type WsLaneHealthRowDto,
 } from "@/lib/api";
+import { CoverageHeatmapAndMix } from "./data-analytics/CoverageHeatmapAndMix";
+import { FiveYearRulesMatrixTab } from "./data-analytics/FiveYearRulesMatrixTab";
+import { GapsAndBackfillSection } from "./data-analytics/GapsAndBackfillSection";
+import { OptionChainStrikeGrid } from "./data-analytics/OptionChainStrikeGrid";
+import { ReadinessGatesSection } from "./data-analytics/ReadinessGatesSection";
+import {
+  AnalyticsLoadingSkeleton,
+  ErrorRecoveryCard,
+  FirstTimeScanWizard,
+  PartialArchiveBanner,
+} from "./data-analytics/StateCatalogViews";
+import {
+  ExportReportModal,
+  StorageBudgetSection,
+  SymbolStorageAuditDrawer,
+} from "./data-analytics/StorageAndExportModals";
+import { WsLanesAndFeedQualityTab } from "./data-analytics/WsLanesAndFeedQualityTab";
 
 export interface DataAnalyticsInitialData {
   readiness?: ReadinessGatesResponseDto;
@@ -36,6 +42,7 @@ export interface DataAnalyticsInitialData {
   storageHealth?: StorageHealthDto;
   wsLaneHealth?: WsLaneHealthRowDto[];
   tiering?: StorageTieringBreakdownDto;
+  rulesMatrix?: RulesReadinessMatrixDto;
 }
 
 export interface DataAnalyticsProps {
@@ -44,24 +51,8 @@ export interface DataAnalyticsProps {
   onNotify?: (msg: string) => void;
 }
 
-function verdictBadgeVariant(verdict: string): "success" | "warning" | "destructive" {
-  if (verdict === "PASS") return "success";
-  if (verdict === "WARN") return "warning";
-  return "destructive";
-}
-
-function verdictDisplayLabel(verdict: string): string {
-  if (verdict === "PASS") return "Ready";
-  if (verdict === "WARN") return "Warning";
-  return "Blocked (Fail-Closed)";
-}
-
-function ratioPct(used: number, cap: number): number {
-  if (cap <= 0) return 0;
-  return Math.min(100, Number((BigInt(Math.max(0, Math.trunc(used))) * 100n) / BigInt(cap)));
-}
-
 export function DataAnalytics({ initialData, onError, onNotify }: DataAnalyticsProps) {
+  const [tab, setTab] = useState("overview");
   const [readiness, setReadiness] = useState<ReadinessGatesResponseDto | null>(
     initialData?.readiness ?? null,
   );
@@ -84,16 +75,29 @@ export function DataAnalytics({ initialData, onError, onNotify }: DataAnalyticsP
   const [tiering, setTiering] = useState<StorageTieringBreakdownDto | null>(
     initialData?.tiering ?? null,
   );
+  const [rulesMatrix, setRulesMatrix] = useState<RulesReadinessMatrixDto | null>(
+    initialData?.rulesMatrix ?? null,
+  );
+
   const [loading, setLoading] = useState(false);
   const [recomputing, setRecomputing] = useState(false);
-  const [exportPreview, setExportPreview] = useState<string | null>(null);
+  const [scanning, setScanning] = useState(false);
+  const [rebalancing, setRebalancing] = useState(false);
+  const [busyGapId, setBusyGapId] = useState<string | null>(null);
+  const [busyAll, setBusyAll] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [lastReport, setLastReport] = useState<AnalyticsExportReportDto | null>(null);
+  const [symbolAuditOpen, setSymbolAuditOpen] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
+  const [liveConnected, setLiveConnected] = useState(false);
+  const wsRef = useRef<WebSocket | null>(null);
 
   const loadAll = useCallback(async () => {
     setLoading(true);
     setLocalError(null);
     try {
-      const [rRes, cRes, gRes, oRes, fRes, sRes, wRes, tRes] = await Promise.all([
+      const [rRes, cRes, gRes, oRes, fRes, sRes, wRes, tRes, mRes] = await Promise.all([
         api.analyticsReadiness(),
         api.analyticsCoverageSummary(),
         api.analyticsGaps(),
@@ -102,6 +106,7 @@ export function DataAnalytics({ initialData, onError, onNotify }: DataAnalyticsP
         api.analyticsStorageHealth(),
         api.analyticsWsLaneHealth(),
         api.storageTieringBreakdown(),
+        api.analyticsRulesReadinessMatrix(),
       ]);
       setReadiness(rRes);
       setCoverage(cRes);
@@ -111,6 +116,7 @@ export function DataAnalytics({ initialData, onError, onNotify }: DataAnalyticsP
       setStorageHealth(sRes);
       setWsLaneHealth(wRes);
       setTiering(tRes);
+      setRulesMatrix(mRes);
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Could not load data analytics";
       setLocalError(msg);
@@ -121,20 +127,65 @@ export function DataAnalytics({ initialData, onError, onNotify }: DataAnalyticsP
   }, [onError]);
 
   useEffect(() => {
-    if (initialData === undefined) {
+    if (!initialData) {
       void loadAll();
     }
   }, [initialData, loadAll]);
 
+  // Live readiness & backfill WebSocket subscription (progressive enhancement).
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof WebSocket === "undefined" || initialData) {
+      return;
+    }
+    const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
+    const url = `${proto}//${window.location.host}/ws/v1/analytics/readiness`;
+    let active = true;
+    try {
+      const ws = new WebSocket(url);
+      wsRef.current = ws;
+      ws.onopen = () => {
+        if (active) setLiveConnected(true);
+      };
+      ws.onclose = () => {
+        if (active) setLiveConnected(false);
+      };
+      ws.onerror = () => {
+        if (active) setLiveConnected(false);
+      };
+      ws.onmessage = (evt) => {
+        try {
+          const parsed = JSON.parse(String(evt.data)) as AnalyticsWsEvent;
+          if (
+            (parsed.event_type === "READINESS_SNAPSHOT" || parsed.event_type === "READINESS_UPDATED") &&
+            parsed.payload &&
+            Array.isArray((parsed.payload as { stages?: unknown[] }).stages)
+          ) {
+            setReadiness(parsed.payload as unknown as ReadinessGatesResponseDto);
+          } else if (parsed.event_type === "BACKFILL_PROGRESS" || parsed.event_type === "SCAN_COMPLETED") {
+            void loadAll();
+          }
+        } catch {
+          // Ignore malformed WS frame safely.
+        }
+      };
+    } catch {
+      setLiveConnected(false);
+    }
+    return () => {
+      active = false;
+      wsRef.current?.close();
+      wsRef.current = null;
+    };
+  }, [initialData, loadAll]);
+
   const handleRecompute = async () => {
     setRecomputing(true);
-    setLocalError(null);
     try {
-      const snap = await api.recomputeAnalyticsReadiness();
-      setReadiness(snap);
-      onNotify?.("Four-stage data readiness gates recomputed.");
+      const updated = await api.recomputeAnalyticsReadiness();
+      setReadiness(updated);
+      onNotify?.("Readiness gates recomputed");
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Readiness recompute failed";
+      const msg = err instanceof Error ? err.message : "Could not recompute readiness";
       setLocalError(msg);
       onError?.(msg);
     } finally {
@@ -142,387 +193,227 @@ export function DataAnalytics({ initialData, onError, onNotify }: DataAnalyticsP
     }
   };
 
-  const handleBackfill = async (gapId: string) => {
-    setLocalError(null);
+  const handleScan = async () => {
+    setScanning(true);
     try {
-      await api.triggerGapBackfill(gapId);
-      onNotify?.("Historical backfill job queued.");
+      const ack = await api.analyticsScan();
+      onNotify?.(`Archive scan finished (${ack.scan_state.toLowerCase()})`);
       await loadAll();
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Could not start historical backfill";
+      const msg = err instanceof Error ? err.message : "Could not scan archive";
       setLocalError(msg);
       onError?.(msg);
+    } finally {
+      setScanning(false);
     }
   };
 
-  const handleExport = async (format: "json" | "csv") => {
-    setLocalError(null);
+  const handleRestoreIntegrity = async () => {
+    setScanning(true);
     try {
-      const rep = await api.exportAnalyticsReport(format);
-      setExportPreview(`${rep.filename}\n${rep.content}`);
-      onNotify?.(`Generated ${rep.filename}.`);
+      const res = await api.analyticsIntegrityRestore();
+      setReadiness(res.readiness);
+      onNotify?.(res.message);
+      await loadAll();
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Report export failed";
+      const msg = err instanceof Error ? err.message : "Could not restore archive integrity";
       setLocalError(msg);
       onError?.(msg);
+    } finally {
+      setScanning(false);
     }
   };
+
+  const handleBackfillGap = async (gapId: string) => {
+    setBusyGapId(gapId);
+    try {
+      const ack = await api.triggerGapBackfill(gapId);
+      setGaps((prev) =>
+        prev.map((g) => (g.gap_id === gapId ? { ...g, status: ack.status, progress_pct: 25 } : g)),
+      );
+      onNotify?.("Historical backfill queued on background lane");
+      const r = await api.analyticsReadiness();
+      setReadiness(r);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Could not start backfill";
+      setLocalError(msg);
+      onError?.(msg);
+    } finally {
+      setBusyGapId(null);
+    }
+  };
+
+  const handleBackfillAll = async () => {
+    setBusyAll(true);
+    try {
+      const res = await api.analyticsBackfillAll();
+      onNotify?.(`Queued ${res.queued_count} missing-data backfill job(s)`);
+      await loadAll();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Could not queue backfills";
+      setLocalError(msg);
+      onError?.(msg);
+    } finally {
+      setBusyAll(false);
+    }
+  };
+
+  const handleRebalanceFyers = async (tier: "STANDARD" | "PRIME") => {
+    setRebalancing(true);
+    try {
+      await api.rebalanceBrokerWsLanes(tier);
+      const updated = await api.analyticsWsLaneHealth();
+      setWsLaneHealth(updated);
+      onNotify?.(`Live quote lanes rebalanced for Fyers ${tier}`);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Could not rebalance quote lanes";
+      setLocalError(msg);
+      onError?.(msg);
+    } finally {
+      setRebalancing(false);
+    }
+  };
+
+  const handleExport = async (opts: ExportAnalyticsReportOptions) => {
+    setExporting(true);
+    try {
+      const report = await api.exportAnalyticsReport(opts);
+      setLastReport(report);
+      onNotify?.(`Exported ${report.filename}`);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Could not export report";
+      setLocalError(msg);
+      onError?.(msg);
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const openGapCount = gaps.filter((g) => !g.holiday_exempt && g.status === "OPEN").length;
+  const corruptFiles = coverage?.last_scan_corrupt_files ?? 0;
+  const checkedPct = Math.round((coverage?.checked_pct_bps ?? 10_000) / 100);
+
+  if (loading && !readiness && !coverage) {
+    return <AnalyticsLoadingSkeleton />;
+  }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
-            <BarChart3 className="h-5 w-5" />
-            Data Analytics &amp; 4-Stage Readiness Gates
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            Fail-closed data readiness verdicts, historical coverage calendar, one-click gap
-            backfill, option chain completeness, feed numeric health, and annual storage budget.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => void loadAll()} disabled={loading}>
-            <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-            Refresh
-          </Button>
-          <Button size="sm" onClick={() => void handleRecompute()} disabled={recomputing}>
-            <CheckCircle2 className="h-3.5 w-3.5" />
-            {recomputing ? "Checking..." : "Recompute Readiness"}
-          </Button>
-          <Button variant="outline" size="sm" onClick={() => void handleExport("csv")}>
-            <Download className="h-3.5 w-3.5" />
-            Export CSV
-          </Button>
-        </div>
-      </div>
-
-      {localError && (
-        <Alert variant="destructive">
-          <AlertTitle>Data Analytics Notice</AlertTitle>
-          <AlertDescription>{localError}</AlertDescription>
-        </Alert>
+    <div className="space-y-4" data-testid="data-analytics-view">
+      {/* Unscanned First-Time Wizard (13.3) */}
+      {coverage?.scan_state === "UNSCANNED" && (
+        <FirstTimeScanWizard scanning={scanning} onStartScan={() => void handleScan()} />
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {(readiness?.stages ?? []).map((stage) => (
-          <Card key={stage.stage} data-stage={stage.stage} data-verdict={stage.verdict}>
-            <CardHeader className="pb-2">
-              <div className="flex items-center justify-between gap-2">
-                <CardTitle className="text-sm font-semibold">{stage.label}</CardTitle>
-                <Badge variant={verdictBadgeVariant(stage.verdict)}>
-                  {verdictDisplayLabel(stage.verdict)}
-                </Badge>
-              </div>
-              <CardDescription className="tabular-nums">
-                Coverage: {formatBpsPct(stage.coverage_bps)}
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="text-xs text-muted-foreground">
-              {stage.blocking_reasons.length === 0 ? (
-                <span>All automated checks passed.</span>
-              ) : (
-                <ul className="list-disc space-y-1 pl-4">
-                  {stage.blocking_reasons.map((r, i) => (
-                    <li key={i}>{r}</li>
-                  ))}
-                </ul>
-              )}
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-
-      {coverage && (
-        <Card>
-          <CardHeader>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <CardTitle className="text-base">Coverage Calendar Heatmap</CardTitle>
-                <CardDescription>
-                  Overall {formatBpsPct(coverage.overall_coverage_bps)} across{" "}
-                  {coverage.total_symbols_tracked} symbols · Metadata-only scan overhead{" "}
-                  {formatBpsPct(coverage.footer_scan_bytes_pct_bps)}.
-                </CardDescription>
-              </div>
-              <Badge variant={coverage.open_actionable_gaps === 0 ? "success" : "warning"}>
-                {coverage.open_actionable_gaps} Open Gap(s)
-              </Badge>
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              {coverage.calendar_days.map((day) => (
-                <div key={day.trade_date} className="rounded-md border p-3 text-xs">
-                  <div className="flex items-center justify-between">
-                    <span className="font-mono font-medium">{day.trade_date}</span>
-                    <Badge variant={day.coverage_bps >= 9_900 ? "success" : "warning"}>
-                      {formatBpsPct(day.coverage_bps)}
-                    </Badge>
-                  </div>
-                  <div className="mt-2 space-y-0.5 text-muted-foreground tabular-nums">
-                    <div>Live ticks: {day.live_real_rows.toLocaleString("en-IN")}</div>
-                    <div>Historical fills: {day.hist_real_rows.toLocaleString("en-IN")}</div>
-                    <div>Compressed: {formatStorageBytes(day.bytes_compressed)}</div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
+      {/* Partial Archive Check Progress Banner (13.3) */}
+      {checkedPct < 100 && coverage?.scan_state !== "UNSCANNED" && (
+        <PartialArchiveBanner
+          checkedPct={checkedPct}
+          detail="Live quotes continue flowing safely while historical archive headers finish verifying."
+        />
       )}
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <ShieldAlert className="h-4 w-4" />
-              Detected Data Gaps &amp; One-Click Backfill
-            </CardTitle>
-            <CardDescription>
-              Exchange holidays are marked exempt automatically; actionable broker drops can be
-              backfilled idempotently in one click.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Date</TableHead>
-                  <TableHead>Symbol</TableHead>
-                  <TableHead>Type</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Action</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {gaps.map((g) => (
-                  <TableRow key={g.gap_id}>
-                    <TableCell className="font-mono text-xs">{g.trade_date}</TableCell>
-                    <TableCell className="font-mono text-xs">{g.canonical_id}</TableCell>
-                    <TableCell className="text-xs">{g.gap_class}</TableCell>
-                    <TableCell>
-                      <Badge
-                        variant={
-                          g.holiday_exempt || g.status === "RESOLVED"
-                            ? "secondary"
-                            : g.status === "BACKFILL_QUEUED"
-                              ? "warning"
-                              : "destructive"
-                        }
-                      >
-                        {g.status}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      {!g.holiday_exempt && g.status === "OPEN" ? (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => void handleBackfill(g.gap_id)}
-                        >
-                          <Play className="h-3.5 w-3.5" />
-                          Backfill
-                        </Button>
-                      ) : (
-                        <span className="text-xs text-muted-foreground">
-                          {g.holiday_exempt ? "Holiday Exempt" : "Queued"}
-                        </span>
-                      )}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Option Chain ATM ± 10 Completeness</CardTitle>
-            <CardDescription>
-              Daily verification of surrounding Call/Put strike coverage, open interest, and quote
-              integrity.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Underlying</TableHead>
-                  <TableHead>Expiry</TableHead>
-                  <TableHead className="text-right">Strikes</TableHead>
-                  <TableHead className="text-right">Coverage</TableHead>
-                  <TableHead className="text-right">Crossed</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {optionHealth.map((row) => (
-                  <TableRow key={`${row.underlying}-${row.expiry_date}`}>
-                    <TableCell className="font-medium">{row.underlying}</TableCell>
-                    <TableCell className="font-mono text-xs">{row.expiry_date}</TableCell>
-                    <TableCell className="tabular-nums text-right">
-                      {row.atm_pm10_present} / {row.atm_pm10_expected}
-                    </TableCell>
-                    <TableCell className="tabular-nums text-right">
-                      {formatBpsPct(row.strike_coverage_bps)}
-                    </TableCell>
-                    <TableCell className="tabular-nums text-right">
-                      {row.crossed_book_count}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
-      </div>
-
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Feed Quality &amp; WebSocket Lane Health</CardTitle>
-            <CardDescription>
-              Broker decode latency, sequence integrity, and isolated execution lane zero-drop
-              health.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Broker</TableHead>
-                  <TableHead>Segment</TableHead>
-                  <TableHead className="text-right">p50 / p99</TableHead>
-                  <TableHead className="text-right">Seq Gaps</TableHead>
-                  <TableHead className="text-right">Clips</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {feedQuality.map((fq) => (
-                  <TableRow key={`${fq.broker_name}-${fq.segment}`}>
-                    <TableCell className="font-medium">{fq.broker_name}</TableCell>
-                    <TableCell className="text-xs">{fq.segment}</TableCell>
-                    <TableCell className="tabular-nums text-right">
-                      {fq.decode_p50_us} / {fq.decode_p99_us} µs
-                    </TableCell>
-                    <TableCell className="tabular-nums text-right">{fq.seq_gap_count}</TableCell>
-                    <TableCell className="tabular-nums text-right">
-                      {fq.float16_sat_count + fq.outlier_clamp_count}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-
-            {wsLaneHealth.length > 0 && (
-              <div className="grid gap-2 sm:grid-cols-2">
-                {wsLaneHealth.map((lane) => (
-                  <div
-                    key={`${lane.broker_name}-${lane.lane}`}
-                    className="rounded-md border p-2.5 text-xs"
-                  >
-                    <div className="flex items-center justify-between font-medium">
-                      <span>
-                        {lane.broker_name} · {lane.lane}
-                      </span>
-                      <Badge variant={lane.drop_count === 0 ? "success" : "destructive"}>
-                        {lane.drop_count} drops
-                      </Badge>
-                    </div>
-                    <div className="mt-1 text-muted-foreground tabular-nums">
-                      Shed: {lane.shed_count} · Failovers: {lane.failover_count} (max{" "}
-                      {lane.max_failover_ms} ms)
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Annual Storage Budget &amp; Tiering</CardTitle>
-            <CardDescription>
-              Projected annual compressed footprint vs 14.50 GB/yr target, 45.00 GB host cap, and
-              under-100 MB/yr database metadata ceiling.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {storageHealth && (
-              <div className="space-y-3 text-xs">
-                <div>
-                  <div className="mb-1 flex justify-between">
-                    <span>Annual Market Archive</span>
-                    <span className="tabular-nums font-medium">
-                      {formatStorageBytes(storageHealth.total_live_annual_bytes)} /{" "}
-                      {formatStorageBytes(storageHealth.target_annual_bytes)}
-                    </span>
-                  </div>
-                  <Progress
-                    value={ratioPct(
-                      storageHealth.total_live_annual_bytes,
-                      storageHealth.host_cap_bytes,
-                    )}
-                    aria-label="Annual market archive vs 45 GB cap"
-                  />
-                </div>
-                <div>
-                  <div className="mb-1 flex justify-between">
-                    <span>Database Metadata &amp; Statutory Tax Ledger</span>
-                    <span className="tabular-nums font-medium">
-                      {formatStorageBytes(storageHealth.pg_metadata_bytes)} /{" "}
-                      {formatStorageBytes(storageHealth.pg_metadata_target_bytes)}
-                    </span>
-                  </div>
-                  <Progress
-                    value={ratioPct(
-                      storageHealth.pg_metadata_bytes,
-                      storageHealth.pg_metadata_target_bytes,
-                    )}
-                    aria-label="Database metadata budget"
-                  />
-                </div>
-              </div>
-            )}
-
-            {tiering && (
-              <div className="space-y-1.5 text-xs">
-                {tiering.buckets.map((b) => (
-                  <div
-                    key={b.tier_name}
-                    className="flex items-center justify-between rounded border px-2.5 py-1.5"
-                  >
-                    <div>
-                      <div className="font-medium">{b.tier_name}</div>
-                      <div className="text-[11px] text-muted-foreground">
-                        {b.compression} · {b.retention_policy}
-                      </div>
-                    </div>
-                    <span className="tabular-nums font-medium">
-                      {formatStorageBytes(b.bytes_used)}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      </div>
-
-      {exportPreview && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-sm">Exported Audit Report Preview</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <pre className="max-h-60 overflow-auto rounded-md border bg-muted p-3 font-mono text-xs">
-              {exportPreview}
-            </pre>
-          </CardContent>
-        </Card>
+      {/* Error Recovery or Tamper Block Card (13.2 / 13.3) */}
+      {(localError || corruptFiles > 0) && (
+        <ErrorRecoveryCard
+          message={
+            corruptFiles > 0
+              ? `${corruptFiles} archive file(s) failed integrity verification. Live trading stays halted automatically until repaired.`
+              : (localError ?? "Unexpected error loading analytics")
+          }
+          corruptFiles={corruptFiles}
+          busy={scanning || loading}
+          onRetry={() => void loadAll()}
+          onRestore={() => void handleRestoreIntegrity()}
+        />
       )}
+
+      <ReadinessGatesSection
+        readiness={readiness}
+        coverage={coverage}
+        openGapCount={openGapCount}
+        loading={loading}
+        recomputing={recomputing}
+        scanning={scanning}
+        liveConnected={liveConnected}
+        onRecompute={() => void handleRecompute()}
+        onScan={() => void handleScan()}
+        onOpenExport={() => setExportOpen(true)}
+        onNavigateGaps={() => setTab("gaps")}
+        onRestoreIntegrity={() => void handleRestoreIntegrity()}
+      />
+
+      <Tabs value={tab} onValueChange={setTab} className="space-y-4">
+        <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1">
+          <TabsTrigger value="overview">Overview &amp; Heatmap</TabsTrigger>
+          <TabsTrigger value="gaps">Gaps &amp; Option Chains ({openGapCount})</TabsTrigger>
+          <TabsTrigger value="rules">5-Year Rules &amp; Archive</TabsTrigger>
+          <TabsTrigger value="feeds">Live Feeds &amp; Storage</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="overview" className="space-y-4">
+          <CoverageHeatmapAndMix
+            calendarDays={coverage?.calendar_days ?? []}
+            matrix={coverage?.symbol_calendar_matrix ?? []}
+            provenanceByBroker={coverage?.provenance_by_broker ?? []}
+            onSelectSymbol={() => setTab("gaps")}
+          />
+          <OptionChainStrikeGrid
+            chains={optionHealth}
+            onBackfillGap={(gid) => {
+              setTab("gaps");
+              if (gid) void handleBackfillGap(gid);
+            }}
+          />
+        </TabsContent>
+
+        <TabsContent value="gaps" className="space-y-4">
+          <GapsAndBackfillSection
+            gaps={gaps}
+            busyGapId={busyGapId}
+            busyAll={busyAll}
+            onConfirmBackfill={(gid) => void handleBackfillGap(gid)}
+            onBackfillAll={() => void handleBackfillAll()}
+          />
+          <OptionChainStrikeGrid
+            chains={optionHealth}
+            onBackfillGap={(gid) => {
+              if (gid) void handleBackfillGap(gid);
+            }}
+          />
+        </TabsContent>
+
+        <TabsContent value="rules" className="space-y-4">
+          <FiveYearRulesMatrixTab matrix={rulesMatrix} />
+        </TabsContent>
+
+        <TabsContent value="feeds" className="space-y-4">
+          <WsLanesAndFeedQualityTab
+            feedQuality={feedQuality}
+            wsLaneHealth={wsLaneHealth}
+            rebalancing={rebalancing}
+            onRebalanceFyers={(tier) => void handleRebalanceFyers(tier)}
+          />
+          <StorageBudgetSection
+            storageHealth={storageHealth}
+            tiering={tiering}
+            symbolAudit={coverage?.symbol_storage_audit ?? []}
+            onOpenSymbolAudit={() => setSymbolAuditOpen(true)}
+          />
+        </TabsContent>
+      </Tabs>
+
+      <SymbolStorageAuditDrawer
+        open={symbolAuditOpen}
+        rows={coverage?.symbol_storage_audit ?? []}
+        onClose={() => setSymbolAuditOpen(false)}
+      />
+      <ExportReportModal
+        open={exportOpen}
+        exporting={exporting}
+        lastReport={lastReport}
+        onClose={() => setExportOpen(false)}
+        onExport={(opts) => void handleExport(opts)}
+      />
     </div>
   );
 }

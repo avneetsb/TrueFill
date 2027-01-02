@@ -70,9 +70,9 @@ pub enum Validity {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum OrderState {
-    /// Rank 0: created inside kernel prior to RMS/C16 gate.
+    /// Rank 0: created inside kernel prior to RMS/policy engine gate.
     Created,
-    /// Rank 1: passed C03/C16/C18/C19 pre-trade checks.
+    /// Rank 1: passed RMS/policy engine/approval gates/kill switch pre-trade checks.
     RiskChecked,
     /// Rank 2: parked in semi-auto operator approval queue.
     PendingApproval,
@@ -166,7 +166,7 @@ pub enum OmsEvent {
         qty: u32,
         /// Execution price in `1e-4` INR.
         price: Price,
-        /// True when booked via `RFC-C02-02` internal STP netting.
+        /// True when booked internal STP netting.
         is_virtual_netting: bool,
     },
     /// Mark an in-flight modify request.

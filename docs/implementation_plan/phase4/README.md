@@ -1,6 +1,6 @@
 # TrueFill — Phase 4 Implementation Plan (`tf-p4`)
 
-[Plan Index](../README.md) | [Bead Dependency Ledger](../BEAD_DEPENDENCY_LEDGER.md) | [TrueFill Home](../../README.md) | [Architecture](../../ARCHITECTURE.md) | [Lifecycle](../../DEVELOPMENT_LIFECYCLE.md) | [Database Pillar](../../pillars/DATABASE_AND_SCHEMA_DESIGN.md) | [API Pillar](../../pillars/API_DESIGN_AND_CONTRACTS.md)
+[Plan Index](../README.md) | [Bead Dependency Ledger](../BEAD_DEPENDENCY_LEDGER.md) | [TrueFill Home](../../README.md) | [Architecture](../../ARCHITECTURE.md) | [Lifecycle](../../lifecycle/DEVELOPMENT_LIFECYCLE.md) | [Database Pillar](../../spec/pillars/DATABASE_AND_SCHEMA_DESIGN.md) | [API Pillar](../../spec/pillars/API_DESIGN_AND_CONTRACTS.md)
 
 ---
 
@@ -30,7 +30,7 @@ flowchart TB
   P3["Phase 3 Complete\n(tf-p3: C15, C14, C04, C07, C08, UI v3)"]
 
   subgraph T4A["Track 4A: C05 Strategy ML (m0014)"]
-    F1["tf-p4-f1\nC05 Schema, forust-ml,\n16B FlatTreeNode, Clamps"]
+    F1["tf-p4-f1\nMl Schema, forust-ml,\n16B FlatTreeNode, Clamps"]
     F2["tf-p4-f2\nCQL Metal RL, PSI/Brier,\nFallback, Ablation Gate"]
   end
 
@@ -93,7 +93,7 @@ flowchart TB
 
 ## 3. Phase 4 Quantitative Exit Gates
 
-All five quantitative gates from [DEVELOPMENT_LIFECYCLE.md](../../DEVELOPMENT_LIFECYCLE.md#L196-L207) plus the final release triad must pass with quoted verifier output before closing `tf-p4`:
+All five quantitative gates from [DEVELOPMENT_LIFECYCLE.md](../../lifecycle/DEVELOPMENT_LIFECYCLE.md#L196-L207) plus the final release triad must pass with quoted verifier output before closing `tf-p4`:
 
 | Gate ID | Component Scope | Exact Measurable Pass Condition | Blocking Verifier / Human Gate |
 |---|---|---|---|
@@ -123,7 +123,7 @@ Complete all Phase 4 capabilities across strategy-conditioned ML, causal regime 
 Decomposes Phase 4 into 11 feature beads (`tf-p4-f1..f11`) and 60 atomic leaves (`57` implementation/verification tasks plus `3` human decision gates `HG-06`, `HG-07`, `HG-08`) spanning migrations `m0014`, `m0015`, `m0018`, `m0019`, `m0020`, `m0023` (RL closed-loop tables), and consuming `m0024` (`18` migrations / `120` total tables), crates `tf-ml`, `tf-ledger`, `tf-regime`, `tf-governance`, `tf-tax`, services `ml-service`, `research-worker`, `api-gateway`, `event-worker`, and frontend `ui/`.
 
 ##### Context
-Grounded in [DEVELOPMENT_LIFECYCLE.md](../../DEVELOPMENT_LIFECYCLE.md), [C05](../../components/C05_strategy_ml_runtime_management.md), [C06](../../components/C06_market_regime_engine.md), [C17](../../components/C17_autonomous_alpha_loop.md), [C18](../../components/C18_lifecycle_broker_approval_gates.md), [C20](../../components/C20_chaos_verification_harness.md), [C21](../../components/C21_indian_itr_tax_accounting.md), [SUB-C21](../../components/subspecs/C21_indian_itr_fifo_112a_and_ca_pack_spec.md), [UI](../../components/UI_operator_command_center.md), [DATABASE_AND_SCHEMA_DESIGN.md](../../pillars/DATABASE_AND_SCHEMA_DESIGN.md), and [API_DESIGN_AND_CONTRACTS.md](../../pillars/API_DESIGN_AND_CONTRACTS.md).
+Grounded in [DEVELOPMENT_LIFECYCLE.md](../../lifecycle/DEVELOPMENT_LIFECYCLE.md), [C05](../../spec/components/C05_strategy_ml_runtime_management.md), [C06](../../spec/components/C06_market_regime_engine.md), [C17](../../spec/components/C17_autonomous_alpha_loop.md), [C18](../../spec/components/C18_lifecycle_broker_approval_gates.md), [C20](../../spec/components/C20_chaos_verification_harness.md), [C21](../../spec/components/C21_indian_itr_tax_accounting.md), [SUB-C21](../../spec/subspecs/C21_indian_itr_fifo_112a_and_ca_pack_spec.md), [UI](../../spec/components/UI_operator_command_center.md), [DATABASE_AND_SCHEMA_DESIGN.md](../../spec/pillars/DATABASE_AND_SCHEMA_DESIGN.md), and [API_DESIGN_AND_CONTRACTS.md](../../spec/pillars/API_DESIGN_AND_CONTRACTS.md).
 
 ##### Priority
 `P0` (release-critical final delivery phase for autonomous multi-strategy operation)

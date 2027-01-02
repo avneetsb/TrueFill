@@ -2,7 +2,7 @@
 //! heartbeat renewal (`90 s` TTL, `30 s` pulse) preventing zombie-worker state overwrites.
 
 use crate::checkpoint::{CheckpointCursor, CheckpointError};
-use crate::worker::{C11JobState, InMemoryC11JobStore, SeaOrmC11JobStore};
+use crate::worker::{InMemoryWorkflowJobStore, SeaOrmWorkflowJobStore, WorkflowJobState};
 use async_trait::async_trait;
 use chrono::{DateTime, Duration as ChronoDuration, Utc};
 use sea_orm::{FromQueryResult, Statement};
@@ -12,10 +12,10 @@ use thiserror::Error;
 use tokio::sync::watch;
 use uuid::Uuid;
 
-/// Default lease TTL in seconds (`c11.lease.ttl_secs = 90`).
+/// Default lease TTL in seconds (`workflow.lease.ttl_secs = 90`).
 pub const DEFAULT_LEASE_TTL_SECS: i32 = 90;
 
-/// Default heartbeat renewal cadence (`c11.lease.heartbeat_interval_secs = 30`, `<= 1/3` TTL).
+/// Default heartbeat renewal cadence (`workflow.lease.heartbeat_interval_secs = 30`, `<= 1/3` TTL).
 pub const DEFAULT_HEARTBEAT_INTERVAL_SECS: u64 = 30;
 
 /// Lease renewal timing configuration.
@@ -88,8 +88,11 @@ pub trait FencedLeaseStore: Send + Sync {
 
     /// Finalize a running job as `SUCCEEDED` (or `CANCELLED` if cancelled mid-flight)
     /// strictly when `lease_token` matches.
-    async fn complete_job(&self, job_id: Uuid, lease_token: i64)
-    -> Result<C11JobState, LeaseError>;
+    async fn complete_job(
+        &self,
+        job_id: Uuid,
+        lease_token: i64,
+    ) -> Result<WorkflowJobState, LeaseError>;
 
     /// Finalize a failed attempt as `RETRYING` (when `retry_at` is `Some`) or `DEAD_LETTER`
     /// strictly when `lease_token` matches.
@@ -99,7 +102,7 @@ pub trait FencedLeaseStore: Send + Sync {
         lease_token: i64,
         error: &str,
         retry_at: Option<DateTime<Utc>>,
-    ) -> Result<C11JobState, LeaseError>;
+    ) -> Result<WorkflowJobState, LeaseError>;
 }
 
 #[derive(Debug, FromQueryResult)]
@@ -140,7 +143,7 @@ RETURNING pause_requested, cancel_requested
 "#;
 
 #[async_trait]
-impl FencedLeaseStore for SeaOrmC11JobStore {
+impl FencedLeaseStore for SeaOrmWorkflowJobStore {
     async fn commit_checkpoint(
         &self,
         job_id: Uuid,
@@ -211,7 +214,7 @@ impl FencedLeaseStore for SeaOrmC11JobStore {
         &self,
         job_id: Uuid,
         lease_token: i64,
-    ) -> Result<C11JobState, LeaseError> {
+    ) -> Result<WorkflowJobState, LeaseError> {
         let backend = self.db.conn().get_database_backend();
         let stmt = Statement::from_sql_and_values(
             backend,
@@ -239,7 +242,7 @@ impl FencedLeaseStore for SeaOrmC11JobStore {
                 expected_token: lease_token,
             });
         };
-        Ok(C11JobState::parse(&res.state))
+        Ok(WorkflowJobState::parse(&res.state))
     }
 
     async fn fail_job(
@@ -248,12 +251,12 @@ impl FencedLeaseStore for SeaOrmC11JobStore {
         lease_token: i64,
         error: &str,
         retry_at: Option<DateTime<Utc>>,
-    ) -> Result<C11JobState, LeaseError> {
+    ) -> Result<WorkflowJobState, LeaseError> {
         let backend = self.db.conn().get_database_backend();
         let next_state = if retry_at.is_some() {
-            C11JobState::Retrying.as_str()
+            WorkflowJobState::Retrying.as_str()
         } else {
-            C11JobState::DeadLetter.as_str()
+            WorkflowJobState::DeadLetter.as_str()
         };
         let stmt = Statement::from_sql_and_values(
             backend,
@@ -287,12 +290,12 @@ impl FencedLeaseStore for SeaOrmC11JobStore {
                 expected_token: lease_token,
             });
         };
-        Ok(C11JobState::parse(&res.state))
+        Ok(WorkflowJobState::parse(&res.state))
     }
 }
 
 #[async_trait]
-impl FencedLeaseStore for InMemoryC11JobStore {
+impl FencedLeaseStore for InMemoryWorkflowJobStore {
     async fn commit_checkpoint(
         &self,
         job_id: Uuid,
@@ -309,7 +312,7 @@ impl FencedLeaseStore for InMemoryC11JobStore {
                 expected_token: lease_token,
             });
         };
-        if job.state != C11JobState::Running || job.lease_token != lease_token {
+        if job.state != WorkflowJobState::Running || job.lease_token != lease_token {
             return Err(LeaseError::StaleFenceToken {
                 job_id,
                 expected_token: lease_token,
@@ -340,7 +343,7 @@ impl FencedLeaseStore for InMemoryC11JobStore {
                 expected_token: lease_token,
             });
         };
-        if job.state != C11JobState::Running || job.lease_token != lease_token {
+        if job.state != WorkflowJobState::Running || job.lease_token != lease_token {
             return Err(LeaseError::StaleFenceToken {
                 job_id,
                 expected_token: lease_token,
@@ -360,7 +363,7 @@ impl FencedLeaseStore for InMemoryC11JobStore {
         &self,
         job_id: Uuid,
         lease_token: i64,
-    ) -> Result<C11JobState, LeaseError> {
+    ) -> Result<WorkflowJobState, LeaseError> {
         let mut map = self.jobs.write().await;
         let Some(job) = map.get_mut(&job_id) else {
             return Err(LeaseError::StaleFenceToken {
@@ -368,16 +371,16 @@ impl FencedLeaseStore for InMemoryC11JobStore {
                 expected_token: lease_token,
             });
         };
-        if job.state != C11JobState::Running || job.lease_token != lease_token {
+        if job.state != WorkflowJobState::Running || job.lease_token != lease_token {
             return Err(LeaseError::StaleFenceToken {
                 job_id,
                 expected_token: lease_token,
             });
         }
         job.state = if job.cancel_requested {
-            C11JobState::Cancelled
+            WorkflowJobState::Cancelled
         } else {
-            C11JobState::Succeeded
+            WorkflowJobState::Succeeded
         };
         job.progress_bps = 10_000;
         job.consecutive_crashes = 0;
@@ -392,7 +395,7 @@ impl FencedLeaseStore for InMemoryC11JobStore {
         lease_token: i64,
         error: &str,
         retry_at: Option<DateTime<Utc>>,
-    ) -> Result<C11JobState, LeaseError> {
+    ) -> Result<WorkflowJobState, LeaseError> {
         let mut map = self.jobs.write().await;
         let Some(job) = map.get_mut(&job_id) else {
             return Err(LeaseError::StaleFenceToken {
@@ -400,19 +403,19 @@ impl FencedLeaseStore for InMemoryC11JobStore {
                 expected_token: lease_token,
             });
         };
-        if job.state != C11JobState::Running || job.lease_token != lease_token {
+        if job.state != WorkflowJobState::Running || job.lease_token != lease_token {
             return Err(LeaseError::StaleFenceToken {
                 job_id,
                 expected_token: lease_token,
             });
         }
         job.state = if job.cancel_requested {
-            C11JobState::Cancelled
+            WorkflowJobState::Cancelled
         } else if let Some(next_at) = retry_at {
             job.run_after = next_at;
-            C11JobState::Retrying
+            WorkflowJobState::Retrying
         } else {
-            C11JobState::DeadLetter
+            WorkflowJobState::DeadLetter
         };
         job.last_error = Some(error.to_string());
         job.lease_expires_at = None;
@@ -515,18 +518,20 @@ pub fn spawn_fenced_heartbeat<S: FencedLeaseStore + 'static>(
 mod tests {
     use super::*;
     use crate::checkpoint::CHECKPOINT_SCHEMA_VERSION;
-    use crate::reaper::C11ReaperStore;
-    use crate::worker::{C11ClaimRequest, C11JobStore, CatchUpPolicy, NewC11JobSpec, PriorityLane};
+    use crate::reaper::WorkflowReaperStore;
+    use crate::worker::{
+        CatchUpPolicy, NewWorkflowJobSpec, PriorityLane, WorkflowClaimRequest, WorkflowJobStore,
+    };
 
     #[tokio::test]
     async fn stale_fence_token_aborts() {
-        let store = Arc::new(InMemoryC11JobStore::default());
+        let store = Arc::new(InMemoryWorkflowJobStore::default());
         let now = Utc::now();
         let job = store
-            .enqueue_c11(NewC11JobSpec {
-                job_kind: "c04.discovery".to_string(),
+            .enqueue_workflow(NewWorkflowJobSpec {
+                job_kind: "discovery".to_string(),
                 lane: PriorityLane::HeavyResearch,
-                initial_state: C11JobState::Queued,
+                initial_state: WorkflowJobState::Queued,
                 dag_run_id: None,
                 node_key: None,
                 idempotency_key: "fenced-lease-test".to_string(),
@@ -540,15 +545,15 @@ mod tests {
             .await
             .expect("enqueue");
 
-        let kinds = vec!["c04.discovery".to_string()];
-        let req_a = C11ClaimRequest {
+        let kinds = vec!["discovery".to_string()];
+        let req_a = WorkflowClaimRequest {
             lanes: vec![PriorityLane::HeavyResearch],
             worker_id: "worker-a".to_string(),
             lease_secs: 90,
             nvme_low_space_guard_active: false,
         };
         let claimed_a = store
-            .claim_next_c11(&req_a, &kinds, now)
+            .claim_next_workflow(&req_a, &kinds, now)
             .await
             .expect("claim a")
             .expect("job a");
@@ -566,7 +571,7 @@ mod tests {
         );
 
         // Worker A commits checkpoint 1 cleanly.
-        let cp1 = CheckpointCursor::C04Discovery {
+        let cp1 = CheckpointCursor::StrategyDiscovery {
             schema_version: CHECKPOINT_SCHEMA_VERSION,
             campaign_id: Uuid::now_v7(),
             generation: 1,
@@ -587,20 +592,20 @@ mod tests {
         let reaped = store.reap_stale_leases(now).await.expect("reap");
         assert_eq!(reaped.requeued, 1);
 
-        let req_b = C11ClaimRequest {
+        let req_b = WorkflowClaimRequest {
             lanes: vec![PriorityLane::HeavyResearch],
             worker_id: "worker-b".to_string(),
             lease_secs: 90,
             nvme_low_space_guard_active: false,
         };
         let claimed_b = store
-            .claim_next_c11(&req_b, &kinds, now + ChronoDuration::seconds(600))
+            .claim_next_workflow(&req_b, &kinds, now + ChronoDuration::seconds(600))
             .await
             .expect("claim b")
             .expect("job b");
         assert_eq!(claimed_b.lease_token, 2);
 
-        let cp2 = CheckpointCursor::C04Discovery {
+        let cp2 = CheckpointCursor::StrategyDiscovery {
             schema_version: CHECKPOINT_SCHEMA_VERSION,
             campaign_id: Uuid::now_v7(),
             generation: 1,
@@ -615,7 +620,7 @@ mod tests {
             .expect("worker b checkpoint succeeds");
 
         // Zombie Worker A tries to commit stale checkpoint with token 1 -> StaleFenceToken!
-        let stale_cp = CheckpointCursor::C04Discovery {
+        let stale_cp = CheckpointCursor::StrategyDiscovery {
             schema_version: CHECKPOINT_SCHEMA_VERSION,
             campaign_id: Uuid::now_v7(),
             generation: 1,
@@ -659,7 +664,7 @@ mod tests {
 
         // Verify Worker B's checkpoint was NOT overwritten by Worker A.
         let persisted = store
-            .get_c11(job.job_id)
+            .get_workflow(job.job_id)
             .await
             .expect("get")
             .expect("exists");

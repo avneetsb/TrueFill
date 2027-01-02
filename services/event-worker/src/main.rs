@@ -21,9 +21,9 @@ use std::sync::Arc;
 use std::time::Duration;
 use tokio::net::TcpListener;
 
-mod c08;
 mod dags;
 mod jobs;
+mod ledger;
 
 struct PendingEvent {
     row: TelemetryRow,
@@ -161,6 +161,13 @@ impl JobHandler for EnsurePartitionsHandler {
                     }
                 }
             }
+        }
+
+        if let Err(err) = tf_ledger::pg_store::LedgerPgRepository::new(self.db.clone())
+            .ensure_ledger_partitions(3)
+            .await
+        {
+            tracing::warn!(error = %err, "failed to ensure rolling T+3 C08 ledger partitions");
         }
 
         ctx.report_progress(100, "monthly partitions ensured and pruned")
@@ -453,39 +460,156 @@ async fn ensure_system_jobs(db: &DbPool, jobs: &JobEngine) {
             max_attempts: 3,
         },
         JobSpec {
-            name: "c02-loop1-sim-autocal-weekend".to_string(),
+            name: "oms-loop1-sim-autocal-weekend".to_string(),
             kind: dags::loop1_calibrator::JOB_LOOP1_SIM_AUTOCAL.to_string(),
             schedule: JobSchedule::Interval { seconds: 604_800 },
             payload: serde_json::json!({}),
             max_attempts: 3,
         },
         JobSpec {
-            name: "c08-post-exit-counterfactual-replay".to_string(),
-            kind: c08::post_exit_dag::JOB_C08_POST_EXIT_REPLAY.to_string(),
+            name: "ledger-post-exit-counterfactual-replay".to_string(),
+            kind: ledger::post_exit_dag::JOB_LEDGER_POST_EXIT_REPLAY.to_string(),
             schedule: JobSchedule::Interval { seconds: 3_600 },
             payload: serde_json::json!({}),
             max_attempts: 3,
         },
         JobSpec {
-            name: "c08-rl-parquet-export".to_string(),
-            kind: c08::rl_and_postmortem_jobs::JOB_C08_RL_PARQUET_EXPORT.to_string(),
+            name: "ledger-rl-parquet-export".to_string(),
+            kind: ledger::rl_and_postmortem_jobs::JOB_LEDGER_RL_PARQUET_EXPORT.to_string(),
             schedule: JobSchedule::Interval { seconds: 86_400 },
             payload: serde_json::json!({}),
             max_attempts: 3,
         },
         JobSpec {
-            name: "c08-grounded-postmortem".to_string(),
-            kind: c08::rl_and_postmortem_jobs::JOB_C08_GROUNDED_POSTMORTEM.to_string(),
+            name: "ledger-grounded-postmortem".to_string(),
+            kind: ledger::rl_and_postmortem_jobs::JOB_LEDGER_GROUNDED_POSTMORTEM.to_string(),
             schedule: JobSchedule::Interval { seconds: 86_400 },
             payload: serde_json::json!({}),
             max_attempts: 3,
         },
         JobSpec {
-            name: "c08-journal-period-rollups".to_string(),
-            kind: c08::rollup_dag::JOB_C08_JOURNAL_ROLLUPS.to_string(),
+            name: "journal-period-rollups".to_string(),
+            kind: ledger::rollup_dag::JOB_JOURNAL_ROLLUPS.to_string(),
             schedule: JobSchedule::Interval { seconds: 86_400 },
             payload: serde_json::json!({}),
             max_attempts: 3,
+        },
+        JobSpec {
+            name: "ledger-weekly-learning-brief".to_string(),
+            kind: ledger::learning_brief_dag::JOB_LEDGER_LEARNING_BRIEF.to_string(),
+            schedule: JobSchedule::Interval { seconds: 604_800 },
+            payload: serde_json::json!({}),
+            max_attempts: 3,
+        },
+        JobSpec {
+            name: "sys-monitor-log-archiver-trim".to_string(),
+            kind: jobs::log_archiver::JOB_MONITOR_LOG_ARCHIVER_TRIM.to_string(),
+            schedule: JobSchedule::Interval { seconds: 3_600 },
+            payload: serde_json::json!({}),
+            max_attempts: 3,
+        },
+        JobSpec {
+            name: "analytics-nightly-scan".to_string(),
+            kind: tf_analytics::dag::JOB_ANALYTICS_NIGHTLY_SCAN.to_string(),
+            schedule: JobSchedule::Cron {
+                expression: "0 15 21 * * Mon-Fri *".to_string(),
+            },
+            payload: serde_json::json!({}),
+            max_attempts: 3,
+        },
+        JobSpec {
+            name: "analytics-premarket-gate".to_string(),
+            kind: tf_analytics::dag::JOB_ANALYTICS_PREMARKET_GATE.to_string(),
+            schedule: JobSchedule::Cron {
+                expression: "0 10 3 * * Mon-Fri *".to_string(),
+            },
+            payload: serde_json::json!({}),
+            max_attempts: 3,
+        },
+        JobSpec {
+            name: "daily-pre-market-readiness-dag".to_string(),
+            kind: "tf.dag.pre_market_readiness".to_string(),
+            schedule: JobSchedule::Interval { seconds: 86_400 },
+            payload: serde_json::json!({}),
+            max_attempts: 3,
+        },
+        JobSpec {
+            name: "rules-autonomous-circular-watcher".to_string(),
+            kind: "c10.rule_updater_watch".to_string(),
+            schedule: JobSchedule::Interval { seconds: 3_600 },
+            payload: serde_json::json!({ "feed_source": "NSE" }),
+            max_attempts: 3,
+        },
+        JobSpec {
+            name: "risk-premarket-broker-derive".to_string(),
+            kind: "sys.premarket_risk_derive".to_string(),
+            schedule: JobSchedule::Interval { seconds: 86_400 },
+            payload: serde_json::json!({}),
+            max_attempts: 3,
+        },
+        JobSpec {
+            name: "lakehouse-compaction-and-tiering".to_string(),
+            kind: jobs::lakehouse_compaction::JOB_LAKEHOUSE_COMPACTION_AND_TIERING.to_string(),
+            schedule: JobSchedule::Interval { seconds: 86_400 },
+            payload: serde_json::json!({}),
+            max_attempts: 3,
+        },
+        JobSpec {
+            name: "rms-ncl-span-sync".to_string(),
+            kind: "c13.span_sync".to_string(),
+            schedule: JobSchedule::Interval { seconds: 86_400 },
+            payload: serde_json::json!({}),
+            max_attempts: 3,
+        },
+        JobSpec {
+            name: "governance-drain-deadline-watcher".to_string(),
+            kind: jobs::governance::JOB_DRAIN_DEADLINE_WATCHER.to_string(),
+            schedule: JobSchedule::Interval { seconds: 30 },
+            payload: serde_json::json!({}),
+            max_attempts: 3,
+        },
+        JobSpec {
+            name: "governance-cert-expiry-hygiene".to_string(),
+            kind: jobs::governance::JOB_CERT_EXPIRY_HYGIENE.to_string(),
+            schedule: JobSchedule::Interval { seconds: 3_600 },
+            payload: serde_json::json!({}),
+            max_attempts: 3,
+        },
+        JobSpec {
+            name: "sys-vault-usb-backup".to_string(),
+            kind: jobs::vault_backup::JOB_VAULT_USB_BACKUP.to_string(),
+            schedule: JobSchedule::Cron {
+                expression: jobs::vault_backup::VAULT_BACKUP_CRON_UTC.to_string(),
+            },
+            payload: serde_json::json!({}),
+            max_attempts: 2,
+        },
+        JobSpec {
+            name: "sys-vault-hygiene-audit".to_string(),
+            kind: jobs::vault_backup::JOB_VAULT_HYGIENE_AUDIT.to_string(),
+            schedule: JobSchedule::Cron {
+                expression: jobs::vault_backup::VAULT_HYGIENE_CRON_UTC.to_string(),
+            },
+            payload: serde_json::json!({}),
+            max_attempts: 2,
+        },
+        JobSpec {
+            name: "sys-offsite-backup-sync".to_string(),
+            kind: jobs::offsite_backup::JOB_OFFSITE_BACKUP_SYNC.to_string(),
+            schedule: JobSchedule::Cron {
+                expression: jobs::offsite_backup::OFFSITE_BACKUP_CRON_UTC.to_string(),
+            },
+            payload: serde_json::json!({}),
+            max_attempts: 2,
+        },
+        JobSpec {
+            name: "sys-sunday-restore-drill".to_string(),
+            kind: jobs::offsite_backup::JOB_SUNDAY_RESTORE_DRILL.to_string(),
+            schedule: JobSchedule::Cron {
+                expression: jobs::offsite_backup::SUNDAY_RESTORE_DRILL_CRON_UTC.to_string(),
+            },
+            payload: serde_json::json!({}),
+            max_attempts: 2,
         },
         // FACTORY_ANCHOR:worker_scheduled_jobs
     ];
@@ -598,7 +722,7 @@ async fn main() -> anyhow::Result<()> {
     let config = hydrate_and_validate_config("event-worker").await?;
     app_notify::scrubber::SecretScrubber::self_test_canaries()?;
     let service_name = config.service_name.clone();
-    let _log_guard = app_telemetry::init(&service_name, &config)?;
+    let mut _log_guard = app_telemetry::init(&service_name, &config)?;
     let config = Arc::new(config);
 
     let db = DbPool::connect(&config).await?;
@@ -606,9 +730,9 @@ async fn main() -> anyhow::Result<()> {
     let cache: Arc<dyn CacheStore> = Arc::new(PooledRedisCache::new(redis, "truefill"));
     let http = HttpClientPool::build(&config)?;
     let llm_client = app_llm::build_llm_client(&config, http.clone()).ok();
-    let notifier = build_notifier(&config, http);
+    let notifier = build_notifier(&config, http.clone());
     let queue = QueuePool::connect(&config).await?;
-    let publisher = JetStreamPublisher::new(queue);
+    let publisher = JetStreamPublisher::new(queue.clone());
     let dlq_publisher = publisher.clone();
     let event_pub: Arc<dyn EventPublisher> = Arc::new(publisher.clone());
     let consumer = publisher
@@ -638,47 +762,93 @@ async fn main() -> anyhow::Result<()> {
     job_registry.register(Arc::new(
         dags::loop1_calibrator::Loop1SimCalibratorDagHandler,
     ));
-    job_registry.register(Arc::new(c08::post_exit_dag::C08PostExitDagHandler));
-    job_registry.register(Arc::new(c08::rl_and_postmortem_jobs::C08RlPackJobHandler));
+    let ledger_repo = tf_ledger::pg_store::LedgerPgRepository::new(db.clone());
+    let rl_export_dir = std::path::PathBuf::from(&config.storage_local_dir).join("rl_exports");
+    job_registry.register(Arc::new(ledger::post_exit_dag::LedgerPostExitDagHandler));
     job_registry.register(Arc::new(
-        c08::rl_and_postmortem_jobs::C08PostMortemJobHandler::new(llm_client),
+        ledger::rl_and_postmortem_jobs::LedgerRlPackJobHandler::default()
+            .with_export_dir(rl_export_dir),
     ));
-    job_registry.register(Arc::new(c08::rollup_dag::C08JournalRollupDagHandler));
+    job_registry.register(Arc::new(
+        ledger::rl_and_postmortem_jobs::LedgerPostMortemJobHandler::new(llm_client)
+            .with_db(ledger_repo.clone())
+            .with_events(Arc::clone(&event_pub)),
+    ));
+    job_registry.register(Arc::new(
+        ledger::rollup_dag::JournalRollupDagHandler::default()
+            .with_db(ledger_repo.clone())
+            .with_events(Arc::clone(&event_pub)),
+    ));
+    job_registry.register(Arc::new(
+        ledger::learning_brief_dag::LedgerLearningBriefDagHandler::default()
+            .with_db(ledger_repo.clone()),
+    ));
     job_registry.register(Arc::new(
         jobs::hist_backfill::HistBackfillJobHandler::default(),
     ));
     job_registry.register(Arc::new(jobs::circular_extract::CircularExtractJobHandler));
     job_registry.register(Arc::new(
-        jobs::rule_updater_watch::RuleUpdaterWatchJobHandler,
+        jobs::rule_updater_watch::RuleUpdaterWatchJobHandler::default().with_db(db.clone()),
     ));
     job_registry.register(Arc::new(jobs::span_sync::SpanSyncJobHandler));
     job_registry.register(Arc::new(
-        jobs::premarket_risk_plan::PremarketRiskPlanJobHandler::default(),
+        jobs::premarket_risk_plan::PremarketRiskPlanJobHandler::default().with_db(db.clone()),
     ));
     let vault_op_lock = app_secrets::policy_audit::VaultOpLock::default();
-    let vault_usb_dir = std::path::PathBuf::from(&config.storage_local_dir).join("usb_vault");
+    let vault_usb_dir = std::path::PathBuf::from(&config.vault_usb_mount_dir);
+    let vault_admin = app_secrets::admin_client::OpenBaoAdminClient::new(
+        http.clone(),
+        config.openbao_addr.clone(),
+        config.openbao_token.clone(),
+        config.openbao_mount_path.clone(),
+    )
+    .with_require_tls(config.is_production());
+    let vault_pg = app_secrets::pg_store::VaultPgRepository::new(db.clone());
+    let vault_catalog = app_secrets::catalog::SecretCatalogService::new(
+        &config.owner_api_key,
+        Some(vault_admin.clone()),
+    )
+    .with_pg(vault_pg.clone());
+    if let Err(err) = vault_catalog.hydrate_from_db().await {
+        tracing::warn!(error = %err, "event-worker vault catalog hydration failed; continuing");
+    }
     job_registry.register(Arc::new(
         jobs::vault_backup::VaultBackupJob::new(
             vault_op_lock,
             vault_usb_dir,
             app_secrets::snapshot::SnapshotKdfParams::default(),
         )
+        .with_admin(vault_admin.clone())
+        .with_pg(vault_pg)
+        .with_notifier(Arc::clone(&notifier))
+        .with_passphrase(config.vault_snapshot_passphrase.clone())
         .with_p2_alert_hook(Arc::new(|msg| {
-            tracing::warn!(alert = %msg, "C25 vault backup P2 notice");
+            tracing::warn!(alert = %msg, "vault backup P2 notice");
         })),
     ));
     job_registry.register(Arc::new(
         jobs::vault_backup::VaultHygieneAuditJob::new(
-            app_secrets::policy_audit::VaultPolicyAuditor::default_truefill(None),
-            app_secrets::catalog::SecretCatalogService::new(&config.owner_api_key, None),
+            app_secrets::policy_audit::VaultPolicyAuditor::default_truefill(Some(vault_admin)),
+            vault_catalog,
         )
+        .with_notifier(Arc::clone(&notifier))
         .with_p2_alert_hook(Arc::new(|msg| {
-            tracing::warn!(alert = %msg, "C25 vault hygiene P2 notice");
+            tracing::warn!(alert = %msg, "vault hygiene P2 notice");
         })),
     ));
-    job_registry.register(Arc::new(jobs::log_archiver::LogArchiverJobHandler::new(
-        std::path::PathBuf::from(&config.tf_log_archive_dir),
-    )));
+    job_registry.register(Arc::new(
+        jobs::log_archiver::LogArchiverJobHandler::new(std::path::PathBuf::from(
+            &config.tf_log_archive_dir,
+        ))
+        .with_runtime(
+            db.clone(),
+            http.clone(),
+            queue.clone(),
+            Arc::clone(&notifier),
+            config.prometheus_url.clone(),
+            std::path::PathBuf::from(&config.tf_tempo_data_dir),
+        ),
+    ));
     job_registry.register(Arc::new(tf_screener::dag::ScreenerDagJobHandler::daily(
         Arc::clone(&cache),
         Arc::clone(&event_pub),
@@ -688,16 +858,84 @@ async fn main() -> anyhow::Result<()> {
         Arc::clone(&event_pub),
     )));
     job_registry.register(Arc::new(
-        tf_analytics::dag::AnalyticsDagJobHandler::nightly(Arc::clone(&cache)),
+        tf_analytics::dag::AnalyticsDagJobHandler::nightly(Arc::clone(&cache))
+            .with_db(db.clone())
+            .with_events(Arc::clone(&event_pub))
+            .with_lakehouse_dir(std::path::PathBuf::from(&config.tf_lakehouse_dir))
+            .with_cache_ttl_secs(config.readiness_cache_ttl_secs),
     ));
     job_registry.register(Arc::new(
-        tf_analytics::dag::AnalyticsDagJobHandler::premarket(Arc::clone(&cache)),
+        tf_analytics::dag::AnalyticsDagJobHandler::premarket(Arc::clone(&cache))
+            .with_db(db.clone())
+            .with_events(Arc::clone(&event_pub))
+            .with_lakehouse_dir(std::path::PathBuf::from(&config.tf_lakehouse_dir))
+            .with_cache_ttl_secs(config.readiness_cache_ttl_secs),
+    ));
+    job_registry.register(Arc::new(tf_analytics::dag::GapBackfillJobHandler::new(
+        Arc::clone(&cache),
+        Some(db.clone()),
+        Some(Arc::clone(&event_pub)),
+    )));
+    job_registry.register(Arc::new(
+        jobs::lakehouse_compaction::LakehouseCompactionTieringJobHandler::new(
+            config.tf_lakehouse_bronze_retention_days,
+        ),
+    ));
+    job_registry.register(Arc::new(jobs::governance::C18DrainDeadlineWatcherJob::new(
+        db.clone(),
+        http.clone(),
+        Arc::clone(&notifier),
+        config.oob_kill_url.clone(),
+    )));
+    job_registry.register(Arc::new(jobs::governance::C18CertExpiryHygieneJob::new(
+        db.clone(),
+        Arc::clone(&notifier),
+    )));
+    job_registry.register(Arc::new(jobs::tax_jobs::C21TaxReconcileJobHandler::new(
+        db.clone(),
+        Arc::clone(&notifier),
+        Arc::clone(&event_pub),
+    )));
+    job_registry.register(Arc::new(
+        jobs::tax_jobs::C21AdvanceTaxReminderJobHandler::new(db.clone(), Arc::clone(&notifier)),
+    ));
+    job_registry.register(Arc::new(
+        jobs::offsite_backup::OffsiteBackupSyncJob::new(
+            std::path::PathBuf::from(&config.tf_lakehouse_dir),
+            std::path::PathBuf::from(&config.tf_usb_vault_dir),
+        )
+        .with_p2_hook(Arc::new(|msg| {
+            tracing::warn!(alert = %msg, "offsite backup sync P2 notice");
+        })),
+    ));
+    job_registry.register(Arc::new(
+        jobs::offsite_backup::SundayRestoreDrillJob::new(
+            std::path::PathBuf::from(&config.tf_lakehouse_dir),
+            std::path::PathBuf::from(&config.tf_usb_vault_dir),
+            std::env::temp_dir().join("tf-restore-drill-scratch"),
+        )
+        .with_p0_hook(Arc::new(|msg| {
+            tracing::error!(alert = %msg, "sunday restore drill P0 alert");
+        })),
     ));
     // FACTORY_ANCHOR:worker_job_registrations
     let job_store = Arc::new(SeaOrmJobStore::new(db.clone()));
     let jobs = JobEngine::new(job_store, Arc::new(job_registry), async_pool);
     ensure_system_jobs(&db, &jobs).await;
     let (sched_tx, sched_rx) = tokio::sync::watch::channel(false);
+    let log_pub_handle = _log_guard
+        .take_nats_log_rx()
+        .map(|rx| app_telemetry::log_layer::spawn_nats_log_publisher(queue.clone(), rx));
+    let log_archiver_handle = jobs::log_archiver::spawn_tf_logs_archiver_consumer(
+        queue.clone(),
+        std::path::PathBuf::from(&config.tf_log_archive_dir),
+        sched_rx.clone(),
+    );
+    let proc_metrics_handle = app_telemetry::spawn_process_metrics_sampler(
+        service_name.clone(),
+        std::path::PathBuf::from(&config.tf_log_archive_dir),
+        sched_rx.clone(),
+    );
     let scheduler_handle = jobs.spawn_scheduler(
         Duration::from_secs(5),
         8,
@@ -855,8 +1093,9 @@ async fn main() -> anyhow::Result<()> {
         }
     });
 
-    let c08_consumer =
-        c08::ledger_consumer::C08LedgerConsumer::new(Arc::clone(&cache), Arc::clone(&event_pub));
+    let ledger_events_consumer =
+        ledger::ledger_consumer::LedgerConsumer::new(Arc::clone(&cache), Arc::clone(&event_pub))
+            .with_db(ledger_repo);
     let mut messages = consumer.messages().await?;
     tracing::info!(
         stream = %config.nats_stream_name,
@@ -875,18 +1114,29 @@ async fn main() -> anyhow::Result<()> {
             maybe_msg = messages.next() => {
                 match maybe_msg {
                     Some(Ok(msg)) => {
-                        if msg.subject.starts_with("tf.ledger.events")
-                            && let Ok(ev) = serde_json::from_slice::<tf_ledger::ingestion::ring_emitter::LedgerPersistEvent>(&msg.payload)
-                        {
-                            match c08_consumer.process_event(ev).await {
-                                Ok(outcome) => {
-                                    tracing::debug!(?outcome, subject = %msg.subject, "processed C08 ledger event");
-                                    let _ = msg.ack().await;
-                                    continue;
-                                }
+                        if msg.subject.starts_with("tf.ledger.events") {
+                            match serde_json::from_slice::<tf_ledger::ingestion::ring_emitter::LedgerPersistEvent>(&msg.payload) {
+                                Ok(ev) => match ledger_events_consumer.process_event(ev).await {
+                                    Ok(outcome) => {
+                                        tracing::debug!(?outcome, subject = %msg.subject, "processed ledger event");
+                                        let _ = msg.ack().await;
+                                        continue;
+                                    }
+                                    Err(err) => {
+                                        tracing::warn!(error = %err, subject = %msg.subject, "ledger consumer transient error; nacking");
+                                        let _ = msg.ack_with(app_pools::async_nats::jetstream::AckKind::Nak(Some(Duration::from_secs(5)))).await;
+                                        continue;
+                                    }
+                                },
                                 Err(err) => {
-                                    tracing::warn!(error = %err, subject = %msg.subject, "C08 ledger consumer transient error; nacking");
-                                    let _ = msg.ack_with(app_pools::async_nats::jetstream::AckKind::Nak(Some(Duration::from_secs(5)))).await;
+                                    tracing::warn!(error = %err, subject = %msg.subject, "malformed ledger event; routing to tf.ledger.dlq");
+                                    let _ = dlq_publisher
+                                        .publish_raw(
+                                            tf_ledger::ingestion::ring_emitter::SUBJECT_LEDGER_DLQ,
+                                            msg.payload.to_vec(),
+                                        )
+                                        .await;
+                                    let _ = msg.ack().await;
                                     continue;
                                 }
                             }
@@ -957,13 +1207,27 @@ async fn main() -> anyhow::Result<()> {
     }
 
     let _ = sched_tx.send(true);
-    let (sched_res, metrics_res, writer_res) =
-        tokio::join!(scheduler_handle, metrics_server_handle, writer.shutdown());
+    let (sched_res, metrics_res, archiver_res, proc_res, writer_res) = tokio::join!(
+        scheduler_handle,
+        metrics_server_handle,
+        log_archiver_handle,
+        proc_metrics_handle,
+        writer.shutdown()
+    );
+    if let Some(h) = log_pub_handle {
+        h.abort();
+    }
     if let Err(err) = sched_res {
         tracing::warn!(error = %err, "scheduler task join error during shutdown");
     }
     if let Err(err) = metrics_res {
         tracing::warn!(error = %err, "metrics server join error during shutdown");
+    }
+    if let Err(err) = archiver_res {
+        tracing::warn!(error = %err, "log archiver consumer join error during shutdown");
+    }
+    if let Err(err) = proc_res {
+        tracing::warn!(error = %err, "process metrics sampler join error during shutdown");
     }
     writer_res?;
     Ok(())

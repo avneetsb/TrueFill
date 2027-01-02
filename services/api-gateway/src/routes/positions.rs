@@ -1,4 +1,4 @@
-//! C07 Managed Position tranches & adjustment P&L attribution OpenAPI 3.1 routes (`tf-p3-f5-t5`):
+//! Managed Position tranches & adjustment P&L attribution OpenAPI 3.1 routes (`tf-p3-f5-t5`):
 //! - `GET /api/v1/positions/{position_id}/tranches`
 //! - `GET /api/v1/positions/{position_id}/attribution`
 
@@ -43,7 +43,7 @@ pub struct ManagedPositionTranchesDto {
     pub position_id: Uuid,
     /// Owning strategy UUID.
     pub strategy_id: Uuid,
-    /// Canonical C07 `PositionMgmtSpec` BLAKE3 hex digest.
+    /// Canonical Position Manager `PositionMgmtSpec` BLAKE3 hex digest.
     pub spec_hash_hex: String,
     /// Lifecycle state (`OPEN`, `SCALING_OUT`, `CONVERTED_FREE`, `CLOSED`).
     pub state: String,
@@ -55,7 +55,7 @@ pub struct ManagedPositionTranchesDto {
     pub locked_risk_paise: i64,
     /// Cumulative realized partial P&L in exact paise.
     pub realized_partial_pnl_paise: i64,
-    /// Exchange stop-lock confirmation status (`PRE-C07-06`).
+    /// Exchange stop-lock confirmation status.
     pub stop_lock_confirmed: bool,
     /// Active tranches.
     pub tranches: Vec<PositionTrancheDto>,
@@ -63,16 +63,16 @@ pub struct ManagedPositionTranchesDto {
     pub roll_count: u8,
 }
 
-/// Per-action attribution bucket for C08/C07 performance diagnostics.
+/// Per-action attribution bucket for decision ledger/position manager performance diagnostics.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct AdjustmentAttributionBucketDto {
-    /// C07 action tag (`ADD_TRANCHE`, `SCALE_OUT`, `MOVE_STOP`, `ROLL_EXPIRY`, `CONVERT_FREE_SPREAD`, `DELTA_HEDGE`).
+    /// Position manager action tag (`ADD_TRANCHE`, `SCALE_OUT`, `MOVE_STOP`, `ROLL_EXPIRY`, `CONVERT_FREE_SPREAD`, `DELTA_HEDGE`).
     pub action_type: String,
     /// Count of executed events of this type.
     pub event_count: u32,
     /// Cumulative delta P&L contribution in exact integer paise.
     pub delta_pnl_paise: i64,
-    /// Cumulative C03 estimated/realized execution costs in exact integer paise.
+    /// Cumulative RMS estimated/realized execution costs in exact integer paise.
     pub est_cost_paise: i64,
 }
 
@@ -81,7 +81,7 @@ pub struct AdjustmentAttributionBucketDto {
 pub struct PositionAdjustmentAttributionDto {
     /// Managed position UUID.
     pub position_id: Uuid,
-    /// Cumulative net P&L impact across all C07 adjustments in exact paise.
+    /// Cumulative net P&L impact across all position manager adjustments in exact paise.
     pub total_adjustment_delta_pnl_paise: i64,
     /// Cumulative hedge-drag (`DELTA_HEDGE`) cost in exact paise.
     pub total_hedge_drag_paise: i64,
@@ -89,7 +89,7 @@ pub struct PositionAdjustmentAttributionDto {
     pub buckets: Vec<AdjustmentAttributionBucketDto>,
 }
 
-/// Shared gateway state backing C07 managed position tranches and attribution routes.
+/// Shared gateway state backing managed position tranches and attribution routes.
 #[derive(Clone)]
 pub struct PositionsGatewayState {
     tranches: Arc<RwLock<BTreeMap<Uuid, ManagedPositionTranchesDto>>>,
@@ -179,6 +179,15 @@ impl PositionsGatewayState {
             attributions: Arc::new(RwLock::new(attributions)),
         }
     }
+
+    /// Read attribution summary for a managed position if present.
+    #[must_use]
+    pub fn get_attribution(&self, position_id: Uuid) -> Option<PositionAdjustmentAttributionDto> {
+        self.attributions
+            .read()
+            .ok()
+            .and_then(|g| g.get(&position_id).cloned())
+    }
 }
 
 /// OpenAPI 3.1 router exposing `/api/v1/positions/{position_id}/{tranches,attribution}`.
@@ -236,7 +245,7 @@ async fn get_position_tranches(
         ("position_id" = Uuid, Path, description = "Managed position UUID")
     ),
     responses(
-        (status = 200, description = "C07 adjustment & hedge-drag P&L attribution", body = PositionAdjustmentAttributionDto),
+        (status = 200, description = "Position manager adjustment & hedge-drag P&L attribution", body = PositionAdjustmentAttributionDto),
         (status = 404, description = "Position attribution not found", body = ErrorBody)
     )
 )]

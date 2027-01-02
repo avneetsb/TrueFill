@@ -46,8 +46,8 @@ pub enum CalibrationRejectCode {
 pub struct SpanCalibrationOutcome {
     /// Effective multiplier in permille (`>= 1_000`, e.g. `1_150` = `+15%`).
     pub multiplier_permille: u64,
-    /// Whether a C12 `P1` stale-SPAN alert must be emitted.
-    pub emit_c12_p1: bool,
+    /// Whether a `P1` stale-SPAN alert must be emitted.
+    pub emit_alert_p1: bool,
     /// Whether a pre-order live refresh is recommended (`age > 5 s && age <= 30 s`).
     pub needs_preorder_refresh: bool,
 }
@@ -80,7 +80,7 @@ pub fn resolve_span_calibration(
     if stale_trading_days == 0 {
         return Ok(SpanCalibrationOutcome {
             multiplier_permille: 1_000,
-            emit_c12_p1: false,
+            emit_alert_p1: false,
             needs_preorder_refresh,
         });
     }
@@ -106,7 +106,7 @@ pub fn resolve_span_calibration(
 
     Ok(SpanCalibrationOutcome {
         multiplier_permille: factor,
-        emit_c12_p1: true,
+        emit_alert_p1: true,
         needs_preorder_refresh,
     })
 }
@@ -143,7 +143,7 @@ mod tests {
         // Fresh SPAN -> 1.000x, no P1 alert.
         let ok = resolve_span_calibration(0, Paise(10_000_000), None, &acct, now).expect("ok");
         assert_eq!(ok.multiplier_permille, 1_000);
-        assert!(!ok.emit_c12_p1);
+        assert!(!ok.emit_alert_p1);
         assert!(!ok.needs_preorder_refresh);
 
         // 1-day stale with broker basket quote 1.20x local -> +10% haircut = 1.320x (1320 permille).
@@ -151,7 +151,7 @@ mod tests {
             resolve_span_calibration(1, Paise(10_000_000), Some(Paise(12_000_000)), &acct, now)
                 .expect("cal");
         assert_eq!(cal.multiplier_permille, 1_320);
-        assert!(cal.emit_c12_p1);
+        assert!(cal.emit_alert_p1);
         assert_eq!(
             apply_calibration_permille(Paise(10_000_000), cal.multiplier_permille),
             Paise(13_200_000)

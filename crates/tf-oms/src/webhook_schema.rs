@@ -37,7 +37,7 @@ pub struct OmsWebhookPayload {
     pub limit_price: Price,
 }
 
-/// Semi-Auto Action Center pending approval item.
+/// Semi-Auto Action Center pending approval item (`04.1`, `04.2`, `04.7`, `m0030`).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PendingApprovalOrder {
     /// Order UUID string.
@@ -46,20 +46,118 @@ pub struct PendingApprovalOrder {
     pub mode: String,
     /// Strategy identifier.
     pub strategy_id: u32,
+    /// Plain-English strategy name.
+    pub strategy_name: String,
+    /// Segment-locked broker ID (`1=Dhan`, `2=Zerodha`, `3=Fyers`, `255=Sim`).
+    pub broker_id: u8,
+    /// Plain-English broker display label (`Dhan · F&O`, `Zerodha · Stocks`, `Fyers · Commodities`).
+    pub broker_label: String,
     /// Human-readable symbol label.
     pub symbol: String,
     /// Side (`BUY` or `SELL`).
     pub side: Side,
-    /// Requested quantity.
+    /// Current effective quantity (may be lowered via reduce-only override).
     pub qty: u32,
+    /// Original proposed quantity (hard upper ceiling for downward-only override).
+    pub original_qty: u32,
+    /// Exchange lot size increment (`1` for cash equity, lot size for F&O/MCX).
+    pub lot_size: u32,
     /// Limit price in `1e-4` INR.
     pub limit_price_1e4: i64,
+    /// Latest observed fresh price in `1e-4` INR (used on expired-card drift display).
+    pub fresh_price_1e4: i64,
     /// Order intent.
     pub intent: OrderIntent,
+    /// Estimated worst-case loss in exact paise.
+    pub max_loss_paise: i64,
+    /// Estimated maximum gain in exact paise.
+    pub max_gain_paise: i64,
+    /// Required margin/capital in exact paise.
+    pub required_capital_paise: i64,
+    /// Exchange auto stop-loss amount in exact paise.
+    pub auto_stop_loss_paise: i64,
+    /// Estimated fees + STT/CTT + taxes in exact paise.
+    pub est_fees_stt_paise: i64,
+    /// Estimated slippage in basis points.
+    pub est_slippage_bps: u32,
+    /// Plain-English break-even range (e.g. `"24,210 – 24,790"`).
+    pub breakeven_range: String,
+    /// Plain-English *"What this means in plain English"* summary.
+    pub plain_explainer: String,
+    /// Passed pre-trade safety checks count.
+    pub safety_checks_passed: u8,
+    /// Total pre-trade safety checks count.
+    pub safety_checks_total: u8,
+    /// Combined conviction percentage (`0..=100`).
+    pub conviction_pct: u8,
+    /// Per-card expiration TTL in seconds.
+    pub ttl_secs: u64,
+    /// Optional rejection/reduction note recorded by the operator.
+    pub decision_reason: Option<String>,
+    /// UTC timestamp in nanoseconds when decided.
+    pub decided_at_ns: Option<i64>,
     /// Creation timestamp (UTC ns).
     pub created_ts_ns: i64,
-    /// Current approval state (`PENDING_APPROVAL`, `APPROVED`, `REJECTED`).
+    /// Current approval state (`PENDING_APPROVAL`, `APPROVED`, `REDUCED`, `REJECTED`, `EXPIRED`, `DISMISSED`).
     pub status: String,
+}
+
+/// Infer the required segment-locked broker (`Dhan=1`, `Zerodha=2`, `Fyers=3`) from a canonical symbol.
+#[must_use]
+pub fn infer_broker_for_symbol(symbol: &str) -> (u8, &'static str) {
+    let up = symbol.trim().to_ascii_uppercase();
+    if up.starts_with("MCX:")
+        || up.contains(":COM:")
+        || up.contains("CRUDE")
+        || up.contains("GOLD")
+        || up.contains("SILVER")
+    {
+        (3, "Fyers · Commodities")
+    } else if up.starts_with("NFO:")
+        || up.starts_with("BFO:")
+        || up.contains(":OPT:")
+        || up.contains(":FUT:")
+    {
+        (1, "Dhan · F&O")
+    } else {
+        (2, "Zerodha · Stocks")
+    }
+}
+
+/// Enforce segment-locked broker routing on inbound webhooks (`04.2` mismatch defense).
+///
+/// Returns `Ok((broker_id, broker_label))` when the source matches the symbol's segment or is
+/// segment-agnostic (e.g. `"tradingview"`). Returns `Err((reason, broker_rule_note))` on conflict.
+pub fn validate_broker_segment_for_symbol(
+    source_id: &str,
+    symbol: &str,
+) -> Result<(u8, &'static str), (&'static str, String)> {
+    let (expected_id, expected_label) = infer_broker_for_symbol(symbol);
+    let src = source_id.trim().to_ascii_lowercase();
+    let requested = if src.contains("dhan") {
+        Some((1_u8, "Dhan · F&O"))
+    } else if src.contains("zerodha") || src.contains("kite") {
+        Some((2_u8, "Zerodha · Stocks"))
+    } else if src.contains("fyers") {
+        Some((3_u8, "Fyers · Commodities"))
+    } else {
+        None
+    };
+
+    if let Some((req_id, req_label)) = requested
+        && req_id != expected_id
+    {
+        let short_sym = symbol
+            .split(':')
+            .nth(1)
+            .filter(|s| !s.is_empty())
+            .unwrap_or(symbol);
+        return Err((
+            "wrong broker segment",
+            format!("{short_sym} belongs on {expected_label}, not {req_label}"),
+        ));
+    }
+    Ok((expected_id, expected_label))
 }
 
 /// Webhook authentication error classification.
@@ -117,7 +215,7 @@ pub fn verify_oms_webhook_signature(
 /// Canonical `truefill-redis-safety` (`noeviction`) deduplication key for OMS webhooks.
 #[must_use]
 pub fn webhook_dedup_key(source_id: &str, delivery_id: &str) -> String {
-    format!("tf:c02:webhook:seen:{source_id}:{delivery_id}")
+    format!("tf:oms:webhook:seen:{source_id}:{delivery_id}")
 }
 
 #[cfg(test)]
@@ -149,7 +247,20 @@ mod tests {
         );
         assert_eq!(
             webhook_dedup_key("dhan", "deliv-1"),
-            "tf:c02:webhook:seen:dhan:deliv-1"
+            "tf:oms:webhook:seen:dhan:deliv-1"
         );
+        assert_eq!(
+            validate_broker_segment_for_symbol("dhan-signal", "NFO:NIFTY:OPT:20261231:24500:CE"),
+            Ok((1, "Dhan · F&O"))
+        );
+        assert_eq!(
+            validate_broker_segment_for_symbol("zerodha-oms", "NSE:RELIANCE:EQ:PERP:0:EQ"),
+            Ok((2, "Zerodha · Stocks"))
+        );
+        assert_eq!(
+            validate_broker_segment_for_symbol("fyers-mcx", "MCX:GOLDM:FUT:20260505:0:COM"),
+            Ok((3, "Fyers · Commodities"))
+        );
+        assert!(validate_broker_segment_for_symbol("dhan-signal", "NSE:TCS:EQ:PERP:0:EQ").is_err());
     }
 }

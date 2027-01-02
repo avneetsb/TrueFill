@@ -1,8 +1,8 @@
 //! CRC32C-framed local NVMe spill WAL sustaining `60 s+` Postgres outages with zero dropped
 //! `taken = true` trades and `>= 10_000 events/s` idempotent drain replay (`tf-p3-f6-t4`).
 //!
-//! Reuses `tf_kernel::wal::crc32c_append` directly so C08 and C09 share one Castagnoli CRC32C
-//! implementation (`ADR-C08-01`, `RACE-16`).
+//! Reuses `tf_kernel::wal::crc32c_append` directly so decision ledger and kernel share one Castagnoli CRC32C
+//! implementation (`RACE-16`).
 
 use std::collections::BTreeSet;
 use std::fs::{File, OpenOptions};
@@ -15,7 +15,7 @@ use uuid::Uuid;
 
 use crate::ingestion::ring_emitter::LedgerPersistEvent;
 
-/// Frame magic for C08 NVMe spill WAL (`b"TFSW"`).
+/// Frame magic for Decision Ledger NVMe spill WAL (`b"TFSW"`).
 pub const SPILL_WAL_MAGIC: [u8; 4] = *b"TFSW";
 /// Current frame format version (`1`).
 pub const SPILL_WAL_VERSION: u16 = 1;
@@ -23,12 +23,12 @@ pub const SPILL_WAL_VERSION: u16 = 1;
 pub const SPILL_HEADER_BYTES: usize = 16;
 /// Default maximum spill capacity (`4_096 MiB` = `4 GiB`).
 pub const WAL_SPILL_MAX_BYTES: u64 = 4_096 * 1024 * 1024;
-/// Warning threshold (`85%`) emitting C12 `P1` alert (`C08_WAL_SPILL_HIGH`).
+/// Warning threshold (`85%`) emitting `P1` alert (`LEDGER_WAL_SPILL_HIGH`).
 pub const WAL_SPILL_WARN_PCT: u64 = 85;
 /// Hard per-frame payload cap (`4 MiB`) preventing corrupted length fields from OOMing replay.
 pub const MAX_SPILL_PAYLOAD_BYTES: usize = 4 * 1024 * 1024;
 /// Alert code emitted at `>= 85%` spill utilization.
-pub const ALERT_C08_WAL_SPILL_HIGH: &str = "C08_WAL_SPILL_HIGH";
+pub const ALERT_LEDGER_WAL_SPILL_HIGH: &str = "LEDGER_WAL_SPILL_HIGH";
 
 /// Errors raised by [`NvmeSpillWal`].
 #[derive(Debug, Error)]
@@ -60,7 +60,7 @@ pub enum SpillAppendOutcome {
         /// Utilization percentage (`0..=84`).
         util_pct: u64,
     },
-    /// Appended at `>= 85%` capacity -> caller MUST emit `tf.alerts.emit.p1` (`C08_WAL_SPILL_HIGH`).
+    /// Appended at `>= 85%` capacity -> caller MUST emit `tf.alerts.emit.p1` (`LEDGER_WAL_SPILL_HIGH`).
     AppendedWarn85 {
         /// Utilization percentage (`85..=100`).
         util_pct: u64,
@@ -167,7 +167,7 @@ impl NvmeSpillWal {
     ///
     /// - At `>= 100%` soft cap: drops `taken == false` skipped signals while ALWAYS persisting
     ///   `taken == true` trades into reserved emergency headroom (`0` lost fills).
-    /// - At `>= 85%`: returns [`SpillAppendOutcome::AppendedWarn85`] to fire `C08_WAL_SPILL_HIGH`.
+    /// - At `>= 85%`: returns [`SpillAppendOutcome::AppendedWarn85`] to fire `LEDGER_WAL_SPILL_HIGH`.
     pub fn append(
         &mut self,
         event: &LedgerPersistEvent,
@@ -307,9 +307,9 @@ mod tests {
 
     #[test]
     fn wal_spill_warns_at_85_drops_skips_at_100_keeps_100pct_taken_and_drains_fast() {
-        let dir = std::env::temp_dir().join(format!("tf-c08-wal-{}", Uuid::now_v7()));
+        let dir = std::env::temp_dir().join(format!("tf-ledger-wal-{}", Uuid::now_v7()));
         std::fs::create_dir_all(&dir).expect("tempdir");
-        let wal_path = dir.join("c08_spill.tfsw");
+        let wal_path = dir.join("ledger_spill.tfsw");
         // Small 8 KiB soft cap to exercise 85% warn + 100% skip drop deterministically
         let mut wal = NvmeSpillWal::open(&wal_path, 8_192, false).expect("open wal");
 
@@ -382,7 +382,7 @@ mod tests {
         assert!(report.duplicates_skipped >= 1);
 
         // Throughput check: >= 10_000 events/s drain replay
-        let fast_path = dir.join("c08_throughput.tfsw");
+        let fast_path = dir.join("ledger_throughput.tfsw");
         let mut fast_wal =
             NvmeSpillWal::open(&fast_path, WAL_SPILL_MAX_BYTES, false).expect("open fast");
         for i in 0..2_000_i64 {

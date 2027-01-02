@@ -28,7 +28,7 @@ uuid.workspace = true
 criterion.workspace = true
 
 [[bench]]
-name = "c09_full_dispatch"
+name = "kernel_full_dispatch"
 harness = false
 
 [lints]

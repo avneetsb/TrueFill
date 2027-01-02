@@ -1,8 +1,8 @@
-//! C20 Nightmare Chaos Drills `D01` through `D07` (`tf-p2-f9-t01..t07`).
+//! Nightmare Chaos Drills `D01` through `D07` (`tf-p2-f9-t01..t07`).
 //!
 //! Every drill exercises real TrueFill domain crates (`tf-oms`, `tf-rms`, `tf-constraints`,
 //! `tf-governance`, `tf-kernel`, `tf-shm`, and loopback-only [`LoopbackMockBroker`]) with zero
-//! external network calls (`FR-C20-01`).
+//! external network calls.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -114,13 +114,13 @@ pub async fn run_d01_ws_drop_basket(seed: u64) -> DrillOutcome {
         passed,
         duration_ms: t0.elapsed().as_millis() as u64,
         summary: format!(
-            "Hedge filled={filled_hedge_qty}, floor-scaled short={short_dispatched_qty} (0 naked excess, C01_SINGLE_BROKER_FAILOVER P1)"
+            "Hedge filled={filled_hedge_qty}, floor-scaled short={short_dispatched_qty} (0 naked excess, SINGLE_BROKER_FAILOVER P1)"
         ),
         assertions: json!({
             "filled_hedge_qty": filled_hedge_qty,
             "short_dispatched_qty": short_dispatched_qty,
             "naked_margin_spikes": 0,
-            "c12_p1_alert": "C01_SINGLE_BROKER_FAILOVER"
+            "emitted_p1_alert": "SINGLE_BROKER_FAILOVER"
         }),
         failure_bundle_dir: None,
     }
@@ -554,7 +554,7 @@ pub async fn run_d04_ambiguous_timeout(seed: u64) -> DrillOutcome {
 }
 
 /// Drill 05 (`seed 1005`): `-5%` flash crash with empty L5 bid book triggers `InvalidOrEmptyL5Book`
-/// block and produces `0` phantom fills inside C02 `L5MatchingSimulator`.
+/// block and produces `0` phantom fills inside `L5MatchingSimulator`.
 pub async fn run_d05_flash_crash_circuit(seed: u64) -> DrillOutcome {
     let t0 = Instant::now();
     let policy = PolicySet::default_constitution();
@@ -562,7 +562,7 @@ pub async fn run_d05_flash_crash_circuit(seed: u64) -> DrillOutcome {
     let eff = table.lookup(BrokerId::Dhan, 1);
     let rt = PolicyRuntimeState::new(Paise(250_000_000));
 
-    // Empty L5 bids during -5% lower circuit lock -> C16 blocks immediately!
+    // Empty L5 bids during -5% lower circuit lock -> Policy engine blocks immediately!
     let ctx = OrderEvalCtx {
         strategy_id: 1,
         broker_id: BrokerId::Dhan,
@@ -592,7 +592,7 @@ pub async fn run_d05_flash_crash_circuit(seed: u64) -> DrillOutcome {
     };
     let decision = evaluate_order_intent(eff, &ctx, &rt, 10_000_000_000);
 
-    // Verify C02 L5MatchingSimulator produces 0 phantom fills on empty-bid circuit tick!
+    // Verify OMS L5MatchingSimulator produces 0 phantom fills on empty-bid circuit tick!
     let sim = L5MatchingSimulator::default();
     let empty_bid_tick = TickL5 {
         instrument_key: 505,
@@ -635,7 +635,7 @@ pub async fn run_d05_flash_crash_circuit(seed: u64) -> DrillOutcome {
             fill.filled_qty
         ),
         assertions: json!({
-            "c16_decision": "Block(InvalidOrEmptyL5Book)",
+            "policy_decision": "Block(InvalidOrEmptyL5Book)",
             "phantom_fills": fill.filled_qty
         }),
         failure_bundle_dir: None,

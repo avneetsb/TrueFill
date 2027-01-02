@@ -1,4 +1,4 @@
-//! C14 Canonical Permutation Search Registry (`tf-p3-f3-t2..t6`, `ADR-C14-01`, `ADR-C14-02`, `RACE-10`).
+//! Canonical Permutation Search Registry (`tf-p3-f3-t2..t6`, `RACE-10`).
 
 /// Seven-pass deterministic Strategy AST canonicalizer + RFC 8949 CBOR (`tf-p3-f3-t2`).
 pub mod canonicalize;
@@ -8,7 +8,7 @@ pub mod claim;
 pub mod counters;
 /// Seven-dimension exploration coverage matrix aggregator (`tf-p3-f3-t5`).
 pub mod coverage;
-/// 180-day C18 anti-zombie retirement block and `DeadZonePrior` hyperboxes (`tf-p3-f3-t5`).
+/// 180-day approval gates anti-zombie retirement block and `DeadZonePrior` hyperboxes (`tf-p3-f3-t5`).
 pub mod deadzone;
 /// Nine-dimension length-prefixed BLAKE3 composite fingerprint hasher (`tf-p3-f3-t3`).
 pub mod fingerprint;

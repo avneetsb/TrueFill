@@ -1,4 +1,4 @@
-//! Nightly atomic trial, GPU-hour, and LLM-USD budget limiter (`tf-p4-f4-t3`, `FR-C17-02`).
+//! Nightly atomic trial, GPU-hour, and LLM-USD budget limiter (`tf-p4-f4-t3`).
 
 use serde::{Deserialize, Serialize};
 

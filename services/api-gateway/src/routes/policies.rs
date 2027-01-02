@@ -1,9 +1,9 @@
-//! C16 User Constraints & Anti-Tilt Policy Engine OpenAPI 3.1 routes (`tf-p2-f3-t5`):
+//! User Constraints & Anti-Tilt Policy Engine OpenAPI 3.1 routes (`tf-p2-f3-t5`):
 //! - `GET /api/v1/policies/active`
 //! - `GET /api/v1/policies/runtime-state`
 //! - `POST /api/v1/policies/dry-run`
-//! - `PUT /api/v1/policies/activate` (TOTP-verified, `250 ms` fail-closed C10 session probe,
-//!   `409 ERR_C16_ANTI_TILT_ACTIVE` / `202` schedule, `503` on Postgres outage without NATS emit,
+//! - `PUT /api/v1/policies/activate` (TOTP-verified, `250 ms` fail-closed market rules session probe,
+//!   `409 ERR_POLICY_ANTI_TILT_ACTIVE` / `202` schedule, `503` on Postgres outage without NATS emit,
 //!   immediate NATS `tf.policy.updated` broadcast on tightening).
 
 use std::sync::{
@@ -19,73 +19,83 @@ use app_events::{EventPublisher, publish_event};
 use app_http::{
     ERR_DEPENDENCY_UNAVAILABLE, ERR_TOTP_REQUIRED_OR_INVALID, ERR_VALIDATION_FAILED, ErrorBody,
 };
-use app_notify::dispatcher::{C12Dispatcher, C12Severity, ScrubbedAlert};
+use app_notify::dispatcher::{AlertDispatcher, AlertSeverity, ScrubbedAlert};
+use app_pools::DbPool;
+use app_pools::sea_orm::{ConnectionTrait, DbBackend, Statement, TransactionTrait, Value};
 use axum::{
     Json,
-    extract::{FromRef, State},
+    extract::{FromRef, Query, State},
     http::{HeaderMap, StatusCode},
     response::{IntoResponse, Response},
 };
-use chrono::Utc;
+use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use tf_constraints::{
     DecisionRecordSource, EmptyDecisionRecordSource, PolicyRuntimeState, PolicySet,
     RmsBaselinePolicy, is_loosening, run_policy_dry_run,
 };
-use tf_rules::{C10Calendar, RulesSnapshotHandle};
+use tf_rules::{RulesCalendar, RulesSnapshotHandle};
 use totp_rs::{Algorithm, Builder as TotpBuilder, Secret as TotpSecret, Totp};
-use utoipa::ToSchema;
+use utoipa::{IntoParams, ToSchema};
 use utoipa_axum::{router::OpenApiRouter, routes};
 use uuid::Uuid;
 
-/// NATS JetStream subject published on immediate active policy updates (`C16 §6.3`).
+/// NATS JetStream subject published on immediate active policy updates.
 pub const SUBJECT_POLICY_UPDATED: &str = "tf.policy.updated";
-/// Valkey key holding serialized active `PolicySet` (`C16 §6.3`).
-pub const CACHE_KEY_POLICY_ACTIVE: &str = "tf:c16:policy:active";
-/// RFC 7807 error code returned when Anti-Tilt rejects mid-session loosening (`C16 FR-C16-05`).
-pub const ERR_C16_ANTI_TILT_ACTIVE: &str = "ERR_C16_ANTI_TILT_ACTIVE";
-/// Minimum operator justification length for policy changes (`C16 §6.3`).
+/// Valkey key holding serialized active `PolicySet`.
+pub const CACHE_KEY_POLICY_ACTIVE: &str = "tf:policy:active";
+/// RFC 7807 error code returned when Anti-Tilt rejects mid-session loosening (`policy engine).
+pub const ERR_POLICY_ANTI_TILT_ACTIVE: &str = "ERR_POLICY_ANTI_TILT_ACTIVE";
+/// RFC 7807 error code returned when loosening is attempted during an active loss cooldown.
+pub const ERR_POLICY_COOLDOWN_ACTIVE: &str = "ERR_POLICY_COOLDOWN_ACTIVE";
+/// Minimum operator justification length for policy changes.
 pub const MIN_POLICY_REASON_CHARS: usize = 8;
-/// C10 exchange session probe timeout (`250 ms`, failing closed to `OPEN`, `PRE-C16-03`).
-pub const C10_SESSION_PROBE_TIMEOUT_MS: u64 = 250;
+/// Market rules exchange session probe timeout (`250 ms`, failing closed to `OPEN`).
+pub const RULES_SESSION_PROBE_TIMEOUT_MS: u64 = 250;
 
-/// Session-open probe strategy (production queries C10 `RulesSnapshotHandle`; tests may simulate
+/// Session-open probe strategy (production queries Market Rules `RulesSnapshotHandle`; tests may simulate
 /// open, closed, or `> 250 ms` timeout fail-closed behavior).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SessionProbeMode {
-    /// Query live C10 `RulesSnapshotHandle::active_session_state(now_ns)`.
-    LiveC10,
+    /// Query live Market Rules `RulesSnapshotHandle::active_session_state(now_ns)`.
+    LiveRules,
     /// Force session open (simulating active Indian market hours).
     ForcedOpen,
     /// Force session closed (simulating post-close / weekend maintenance window).
     ForcedClosed,
-    /// Simulate slow C10 probe exceeding `250 ms` deadline (must fail closed to `OPEN`).
+    /// Simulate slow market rules probe exceeding `250 ms` deadline (must fail closed to `OPEN`).
     SimulatedDelayMs(u64),
 }
 
-/// Shared gateway state backing all 4 `/api/v1/policies/*` endpoints.
+/// Shared gateway state backing all `/api/v1/policies/*` endpoints.
 #[derive(Clone)]
 pub struct PoliciesGatewayState {
-    /// Gateway configuration (for TOTP key derivation).
+    /// Gateway configuration (for TOTP key derivation fallback when no auth owner is enrolled).
     pub config: Arc<AppConfig>,
-    /// No-eviction cache store (`tf:c16:policy:active` and TOTP replay protection).
+    /// No-eviction cache store (`tf:policy:active` and TOTP replay protection).
     pub cache: Arc<dyn CacheStore>,
     /// NATS JetStream event publisher (`tf.policy.updated`).
     pub events: Arc<dyn EventPublisher>,
     /// Immutable compliance audit store.
     pub audit: Arc<dyn AuditStore>,
-    /// C10 bi-temporal rules snapshot handle.
+    /// bi-temporal rules snapshot handle.
     pub rules: Arc<RulesSnapshotHandle>,
-    /// C12 alert dispatcher for Anti-Tilt rejection alerts.
-    pub c12_dispatcher: Arc<C12Dispatcher>,
+    /// alert dispatcher for Anti-Tilt rejection alerts.
+    pub alert_dispatcher: Arc<AlertDispatcher>,
     /// Active validated `PolicySet`.
     pub active_policy: Arc<RwLock<PolicySet>>,
     /// Optional scheduled next-session `PolicySet`.
     pub scheduled_policy: Arc<RwLock<Option<PolicySet>>>,
     /// Current runtime counter snapshot.
     pub runtime_state: Arc<RwLock<PolicyRuntimeState>>,
-    /// Historical C08 decision source (`EmptyDecisionRecordSource` until Phase 3 `m0016` lands).
+    /// Historical decision ledger decision source (`EmptyDecisionRecordSource` until Phase 3 `m0016` lands).
     pub decision_source: Arc<RwLock<Arc<dyn DecisionRecordSource>>>,
+    /// Append-only change log mirror (`policy_change_log` hydrated from PostgreSQL).
+    pub change_history: Arc<RwLock<Vec<PolicyChangeLogDto>>>,
+    /// Optional PostgreSQL pool for persistent `user_policies` / `policy_change_log`.
+    pub db: Option<DbPool>,
+    /// Optional auth gateway state for unified enrolled-owner step-up TOTP verification.
+    pub auth_gateway: Option<crate::auth::AuthGatewayState>,
     /// PostgreSQL persistence availability flag (`false` fails closed with `503` and zero NATS emit).
     pub db_available: Arc<AtomicBool>,
     /// Exchange session probe behavior.
@@ -101,7 +111,7 @@ impl PoliciesGatewayState {
         events: Arc<dyn EventPublisher>,
         audit: Arc<dyn AuditStore>,
         rules: Arc<RulesSnapshotHandle>,
-        c12_dispatcher: Arc<C12Dispatcher>,
+        alert_dispatcher: Arc<AlertDispatcher>,
     ) -> Self {
         Self {
             config,
@@ -109,17 +119,217 @@ impl PoliciesGatewayState {
             events,
             audit,
             rules,
-            c12_dispatcher,
+            alert_dispatcher,
             active_policy: Arc::new(RwLock::new(PolicySet::default_constitution())),
             scheduled_policy: Arc::new(RwLock::new(None)),
             runtime_state: Arc::new(RwLock::new(PolicyRuntimeState::default())),
             decision_source: Arc::new(RwLock::new(Arc::new(EmptyDecisionRecordSource))),
+            change_history: Arc::new(RwLock::new(Vec::new())),
+            db: None,
+            auth_gateway: None,
             db_available: Arc::new(AtomicBool::new(true)),
-            session_probe: Arc::new(RwLock::new(SessionProbeMode::LiveC10)),
+            session_probe: Arc::new(RwLock::new(SessionProbeMode::LiveRules)),
         }
     }
 
-    /// Replace the historical decision record source (used by Phase 3 C08 wiring and tests).
+    /// Attach a PostgreSQL [`DbPool`] for persistent `user_policies` & `policy_change_log`.
+    #[must_use]
+    pub fn with_db(mut self, db: DbPool) -> Self {
+        self.db = Some(db);
+        self
+    }
+
+    /// Attach [`crate::auth::AuthGatewayState`] so enrolled operators verify real authenticator codes.
+    #[must_use]
+    pub fn with_auth_gateway(mut self, auth: crate::auth::AuthGatewayState) -> Self {
+        self.auth_gateway = Some(auth);
+        self
+    }
+
+    /// Hydrate active policy, scheduled policy, runtime counters, and change log from PostgreSQL.
+    /// Seeds `PolicySet::default_constitution()` as `version = 1` when `user_policies` is empty.
+    pub async fn hydrate_from_db(&self) -> Result<(), String> {
+        let Some(db) = self.db.as_ref() else {
+            return Ok(());
+        };
+        let conn = db.conn();
+
+        // 1. Load active policy (or seed v1 default constitution).
+        let active_row = conn
+            .query_one_raw(Statement::from_sql_and_values(
+                DbBackend::Postgres,
+                "SELECT version, policy_json FROM user_policies WHERE status = 'ACTIVE' ORDER BY version DESC LIMIT 1",
+                [],
+            ))
+            .await
+            .map_err(|e| format!("failed to query active user_policies: {e}"))?;
+
+        if let Some(row) = active_row {
+            if let Ok(json_val) = row.try_get::<serde_json::Value>("", "policy_json")
+                && let Ok(parsed) = serde_json::from_value::<PolicySet>(json_val)
+                && let Ok(mut guard) = self.active_policy.write()
+            {
+                *guard = parsed;
+            }
+        } else {
+            let seed = PolicySet::default_constitution();
+            let now_ns = Utc::now().timestamp_nanos_opt().unwrap_or(0);
+            let policy_json = serde_json::to_value(&seed)
+                .map_err(|e| format!("failed to serialize default policy: {e}"))?;
+            conn.execute_raw(Statement::from_sql_and_values(
+                DbBackend::Postgres,
+                "INSERT INTO user_policies (version, schema_version, status, anti_tilt_enabled, policy_json, policy_hash, effective_from_ns, created_by) \
+                 VALUES ($1, $2, 'ACTIVE', $3, $4, $5, $6, 'system') \
+                 ON CONFLICT (version) DO NOTHING",
+                [
+                    Value::from(seed.version as i64),
+                    Value::from(seed.schema_version as i16),
+                    Value::from(seed.anti_tilt_enabled),
+                    Value::from(policy_json),
+                    Value::from(seed.policy_hash.to_vec()),
+                    Value::from(now_ns),
+                ],
+            ))
+            .await
+            .map_err(|e| format!("failed to seed default user_policies: {e}"))?;
+            if let Ok(mut guard) = self.active_policy.write() {
+                *guard = seed;
+            }
+        }
+
+        // 2. Load optional scheduled next-session policy.
+        if let Ok(Some(row)) = conn
+            .query_one_raw(Statement::from_sql_and_values(
+                DbBackend::Postgres,
+                "SELECT policy_json FROM user_policies WHERE status = 'SCHEDULED_NEXT_SESSION' ORDER BY version DESC LIMIT 1",
+                [],
+            ))
+            .await
+            && let Ok(json_val) = row.try_get::<serde_json::Value>("", "policy_json")
+            && let Ok(parsed) = serde_json::from_value::<PolicySet>(json_val)
+            && let Ok(mut guard) = self.scheduled_policy.write()
+        {
+            *guard = Some(parsed);
+        }
+
+        // 3. Load latest global runtime state if present.
+        if let Ok(Some(row)) = conn
+            .query_one_raw(Statement::from_sql_and_values(
+                DbBackend::Postgres,
+                "SELECT realized_loss_paise, mtm_loss_paise, weekly_loss_paise, monthly_loss_paise, \
+                        peak_equity_paise, entries_today, total_orders_today, consec_losses, \
+                        cooloff_triggers, cooloff_until_ns, locked_until_eod \
+                 FROM policy_runtime_state \
+                 WHERE scope_type = 'GLOBAL' AND scope_id = 'GLOBAL' \
+                 ORDER BY trading_date DESC LIMIT 1",
+                [],
+            ))
+            .await
+            && let Ok(mut st) = self.runtime_state.write()
+        {
+            if let Ok(v) = row.try_get::<i64>("", "realized_loss_paise") {
+                st.realized_loss_paise = tf_core::Paise(v);
+            }
+            if let Ok(v) = row.try_get::<i64>("", "mtm_loss_paise") {
+                st.mtm_loss_paise = tf_core::Paise(v);
+            }
+            if let Ok(v) = row.try_get::<i64>("", "weekly_loss_paise") {
+                st.weekly_loss_paise = tf_core::Paise(v);
+            }
+            if let Ok(v) = row.try_get::<i64>("", "monthly_loss_paise") {
+                st.monthly_loss_paise = tf_core::Paise(v);
+            }
+            if let Ok(v) = row.try_get::<i64>("", "peak_equity_paise") {
+                st.peak_equity_paise = tf_core::Paise(v);
+            }
+            if let Ok(v) = row.try_get::<i32>("", "entries_today") {
+                st.entries_today = u16::try_from(v.max(0)).unwrap_or(0);
+            }
+            if let Ok(v) = row.try_get::<i32>("", "total_orders_today") {
+                st.total_orders_today = u16::try_from(v.max(0)).unwrap_or(0);
+            }
+            if let Ok(v) = row.try_get::<i16>("", "consec_losses") {
+                st.consec_losses = u8::try_from(v.max(0)).unwrap_or(0);
+            }
+            if let Ok(v) = row.try_get::<i16>("", "cooloff_triggers") {
+                st.cooloff_triggers = u8::try_from(v.max(0)).unwrap_or(0);
+            }
+            if let Ok(v) = row.try_get::<i64>("", "cooloff_until_ns") {
+                st.cooloff_until_ns = v;
+            }
+            if let Ok(v) = row.try_get::<bool>("", "locked_until_eod") {
+                st.locked_until_eod = v;
+            }
+        }
+
+        // 4. Load recent change log rows.
+        if let Ok(rows) = conn
+            .query_all_raw(Statement::from_sql_and_values(
+                DbBackend::Postgres,
+                "SELECT change_id, from_version, to_version, is_loosening, violations_json, \
+                        reason, market_open_at_req, outcome, approved_by, totp_verified, created_at \
+                 FROM policy_change_log \
+                 ORDER BY created_at DESC LIMIT 200",
+                [],
+            ))
+            .await
+        {
+            let mut items = Vec::with_capacity(rows.len());
+            for row in rows {
+                let change_id = row
+                    .try_get::<Uuid>("", "change_id")
+                    .map(|u| u.to_string())
+                    .unwrap_or_default();
+                let from_version = row
+                    .try_get::<Option<i64>>("", "from_version")
+                    .ok()
+                    .flatten()
+                    .map(|v| v.max(0) as u64);
+                let to_version = row
+                    .try_get::<i64>("", "to_version")
+                    .map(|v| v.max(0) as u64)
+                    .unwrap_or(1);
+                let is_loosening_flag = row.try_get::<bool>("", "is_loosening").unwrap_or(false);
+                let violations_json = row
+                    .try_get::<serde_json::Value>("", "violations_json")
+                    .unwrap_or_else(|_| serde_json::json!([]));
+                let violations_count = violations_json.as_array().map_or(0, Vec::len);
+                let reason = row.try_get::<String>("", "reason").unwrap_or_default();
+                let market_open_at_req = row
+                    .try_get::<bool>("", "market_open_at_req")
+                    .unwrap_or(false);
+                let outcome = row.try_get::<String>("", "outcome").unwrap_or_default();
+                let approved_by = row
+                    .try_get::<String>("", "approved_by")
+                    .unwrap_or_else(|_| "owner".to_string());
+                let totp_verified = row.try_get::<bool>("", "totp_verified").unwrap_or(false);
+                let created_at = row
+                    .try_get::<DateTime<Utc>>("", "created_at")
+                    .map(|dt| dt.to_rfc3339())
+                    .unwrap_or_else(|_| Utc::now().to_rfc3339());
+                items.push(PolicyChangeLogDto {
+                    change_id,
+                    from_version,
+                    to_version,
+                    is_loosening: is_loosening_flag,
+                    violations_count,
+                    reason,
+                    market_open_at_req,
+                    outcome,
+                    approved_by,
+                    totp_verified,
+                    created_at,
+                });
+            }
+            if let Ok(mut guard) = self.change_history.write() {
+                *guard = items;
+            }
+        }
+
+        Ok(())
+    }
+
+    /// Replace the historical decision record source (used by Phase 3 decision ledger wiring and tests).
     pub fn set_decision_source(&self, source: Arc<dyn DecisionRecordSource>) {
         if let Ok(mut guard) = self.decision_source.write() {
             *guard = source;
@@ -163,7 +373,7 @@ impl PoliciesGatewayState {
             .session_probe
             .read()
             .map(|g| *g)
-            .unwrap_or(SessionProbeMode::LiveC10);
+            .unwrap_or(SessionProbeMode::LiveRules);
 
         let probe_fut = async {
             match mode {
@@ -173,7 +383,7 @@ impl PoliciesGatewayState {
                     tokio::time::sleep(Duration::from_millis(ms)).await;
                     false
                 }
-                SessionProbeMode::LiveC10 => {
+                SessionProbeMode::LiveRules => {
                     let now_ns = Utc::now().timestamp_nanos_opt().unwrap_or(0);
                     let snap = self.rules.load();
                     snap.active_session_state(now_ns).any_live_exchange_active
@@ -181,9 +391,9 @@ impl PoliciesGatewayState {
             }
         };
 
-        // Fail closed (`true` = OPEN) if C10 session lookup exceeds 250 ms (`PRE-C16-03`).
+        // Fail closed (`true` = OPEN) if market rules session lookup exceeds 250 ms.
         tokio::time::timeout(
-            Duration::from_millis(C10_SESSION_PROBE_TIMEOUT_MS),
+            Duration::from_millis(RULES_SESSION_PROBE_TIMEOUT_MS),
             probe_fut,
         )
         .await
@@ -385,6 +595,49 @@ pub struct ActivatePolicyAckDto {
     pub shadowed_warnings: Vec<ShadowedRuleWarningDto>,
 }
 
+/// One immutable audit record from `policy_change_log` (`GET /api/v1/policies/history`).
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct PolicyChangeLogDto {
+    /// Change record UUID.
+    pub change_id: String,
+    /// Previous policy version.
+    pub from_version: Option<u64>,
+    /// Target policy version.
+    pub to_version: u64,
+    /// True when this change relaxed one or more safety caps.
+    pub is_loosening: bool,
+    /// Number of fields loosened.
+    pub violations_count: usize,
+    /// Operator audit reason.
+    pub reason: String,
+    /// True when market session was open (or probe timed out fail-closed).
+    pub market_open_at_req: bool,
+    /// Outcome (`APPLIED_IMMEDIATE`, `SCHEDULED`, `REJECTED_ANTI_TILT`).
+    pub outcome: String,
+    /// Actor who submitted the change.
+    pub approved_by: String,
+    /// True iff a 6-digit phone code was verified.
+    pub totp_verified: bool,
+    /// Creation timestamp (RFC 3339 UTC).
+    pub created_at: String,
+}
+
+/// Response payload for `GET /api/v1/policies/history`.
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct PolicyHistoryRespDto {
+    /// Recent change log entries (newest first).
+    pub items: Vec<PolicyChangeLogDto>,
+    /// Total returned entries.
+    pub total: usize,
+}
+
+/// Query params for `GET /api/v1/policies/history`.
+#[derive(Debug, Default, Deserialize, IntoParams)]
+pub struct PolicyHistoryQuery {
+    /// Maximum entries to return (`1..=200`, default `50`).
+    pub limit: Option<usize>,
+}
+
 async fn verify_policy_totp(
     pol: &PoliciesGatewayState,
     headers: &HeaderMap,
@@ -410,6 +663,43 @@ async fn verify_policy_totp(
     };
 
     let format_ok = code.len() == 6 && code.bytes().all(|b| b.is_ascii_digit());
+    if !format_ok {
+        return Err(ErrorBody::new(
+            StatusCode::FORBIDDEN,
+            ERR_TOTP_REQUIRED_OR_INVALID,
+            "invalid 6-digit phone code format",
+            None,
+        )
+        .with_instance(instance)
+        .into_response());
+    }
+
+    // Prefer enrolled auth owner Authenticator App code when available.
+    if let Some(auth) = pol.auth_gateway.as_ref()
+        && auth.has_enrolled_owner()
+    {
+        if let Err(msg) = auth.verify_step_up_code_persisted(code).await {
+            auth.sessions
+                .record_event_persisted(app_auth::session_store::AuthSecurityAudit {
+                    event_type: "STEP_UP_TOTP_FAILED".to_string(),
+                    operator_id: None,
+                    ip_addr: "internal".to_string(),
+                    detail_redacted: format!("path={instance}"),
+                    created_at: Utc::now(),
+                })
+                .await;
+            return Err(ErrorBody::new(
+                StatusCode::FORBIDDEN,
+                ERR_TOTP_REQUIRED_OR_INVALID,
+                msg,
+                None,
+            )
+            .with_instance(instance)
+            .into_response());
+        }
+        return Ok(());
+    }
+
     let totp = pol.build_operator_totp().map_err(|e| {
         ErrorBody::new(
             StatusCode::INTERNAL_SERVER_ERROR,
@@ -421,7 +711,7 @@ async fn verify_policy_totp(
         .into_response()
     })?;
     let now_sec = u64::try_from(Utc::now().timestamp().max(0)).unwrap_or(0);
-    if !format_ok || totp.check(code, now_sec).is_none() {
+    if totp.check(code, now_sec).is_none() {
         return Err(ErrorBody::new(
             StatusCode::FORBIDDEN,
             ERR_TOTP_REQUIRED_OR_INVALID,
@@ -453,7 +743,7 @@ async fn verify_policy_totp(
     Ok(())
 }
 
-/// Build the generic C16 Policies OpenAPI sub-router shared by `api-gateway` binary and integration tests.
+/// Build the generic Policies OpenAPI sub-router shared by `api-gateway` binary and integration tests.
 pub fn router<S>() -> OpenApiRouter<S>
 where
     S: Clone + Send + Sync + 'static,
@@ -462,8 +752,188 @@ where
     OpenApiRouter::new()
         .routes(routes!(get_active_policy))
         .routes(routes!(get_policy_runtime_state))
+        .routes(routes!(get_policy_history))
         .routes(routes!(dry_run_policy))
         .routes(routes!(activate_policy))
+}
+
+/// Handle `GET /api/v1/policies/history` returning recent append-only policy change log entries.
+#[utoipa::path(
+    get,
+    path = "/api/v1/policies/history",
+    params(PolicyHistoryQuery),
+    responses(
+        (status = 200, description = "Append-only policy change log entries (newest first)", body = PolicyHistoryRespDto)
+    )
+)]
+pub async fn get_policy_history(
+    State(pol): State<PoliciesGatewayState>,
+    Query(query): Query<PolicyHistoryQuery>,
+) -> Json<PolicyHistoryRespDto> {
+    let limit = query.limit.unwrap_or(50).clamp(1, 200);
+    let items: Vec<PolicyChangeLogDto> = pol
+        .change_history
+        .read()
+        .map(|g| g.iter().take(limit).cloned().collect())
+        .unwrap_or_default();
+    let total = items.len();
+    Json(PolicyHistoryRespDto { items, total })
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn persist_policy_change(
+    pol: &PoliciesGatewayState,
+    from_version: u64,
+    candidate: &PolicySet,
+    is_loosening_flag: bool,
+    violations_json: &serde_json::Value,
+    reason: &str,
+    market_open_at_req: bool,
+    outcome: &str,
+    totp_verified: bool,
+) -> Result<PolicyChangeLogDto, String> {
+    let now = Utc::now();
+    let now_ns = now.timestamp_nanos_opt().unwrap_or(0);
+    let change_id = Uuid::now_v7();
+    let violations_count = violations_json.as_array().map_or(0, Vec::len);
+
+    if let Some(db) = pol.db.as_ref() {
+        let tx = db
+            .conn()
+            .begin()
+            .await
+            .map_err(|e| format!("begin policy tx failed: {e}"))?;
+
+        let policy_json = serde_json::to_value(candidate)
+            .map_err(|e| format!("serialize candidate policy failed: {e}"))?;
+        let diff_json = serde_json::json!({
+            "from_version": from_version,
+            "to_version": candidate.version,
+            "is_loosening": is_loosening_flag,
+            "violations_count": violations_count,
+        });
+
+        // Pick next safe monotonic DB version when caller re-uses an existing version for DRAFT/new rows.
+        let mut persisted_version = candidate.version as i64;
+        if outcome == "APPLIED_IMMEDIATE" {
+            tx.execute_raw(Statement::from_sql_and_values(
+                DbBackend::Postgres,
+                "UPDATE user_policies SET status = 'SUPERSEDED' WHERE status = 'ACTIVE'",
+                [],
+            ))
+            .await
+            .map_err(|e| format!("supersede active policy failed: {e}"))?;
+            tx.execute_raw(Statement::from_sql_and_values(
+                DbBackend::Postgres,
+                "INSERT INTO user_policies (version, schema_version, status, anti_tilt_enabled, policy_json, policy_hash, effective_from_ns, created_by) \
+                 VALUES ($1, $2, 'ACTIVE', $3, $4, $5, $6, 'owner') \
+                 ON CONFLICT (version) DO UPDATE SET status = 'ACTIVE', anti_tilt_enabled = EXCLUDED.anti_tilt_enabled, \
+                 policy_json = EXCLUDED.policy_json, policy_hash = EXCLUDED.policy_hash, effective_from_ns = EXCLUDED.effective_from_ns",
+                [
+                    Value::from(persisted_version),
+                    Value::from(candidate.schema_version as i16),
+                    Value::from(candidate.anti_tilt_enabled),
+                    Value::from(policy_json),
+                    Value::from(candidate.policy_hash.to_vec()),
+                    Value::from(now_ns),
+                ],
+            ))
+            .await
+            .map_err(|e| format!("insert active policy failed: {e}"))?;
+        } else if outcome == "SCHEDULED" {
+            tx.execute_raw(Statement::from_sql_and_values(
+                DbBackend::Postgres,
+                "UPDATE user_policies SET status = 'SUPERSEDED' WHERE status = 'SCHEDULED_NEXT_SESSION'",
+                [],
+            ))
+            .await
+            .map_err(|e| format!("supersede scheduled policy failed: {e}"))?;
+            tx.execute_raw(Statement::from_sql_and_values(
+                DbBackend::Postgres,
+                "INSERT INTO user_policies (version, schema_version, status, anti_tilt_enabled, policy_json, policy_hash, effective_from_ns, created_by) \
+                 VALUES ($1, $2, 'SCHEDULED_NEXT_SESSION', $3, $4, $5, $6, 'owner') \
+                 ON CONFLICT (version) DO UPDATE SET status = 'SCHEDULED_NEXT_SESSION', anti_tilt_enabled = EXCLUDED.anti_tilt_enabled, \
+                 policy_json = EXCLUDED.policy_json, policy_hash = EXCLUDED.policy_hash, effective_from_ns = EXCLUDED.effective_from_ns",
+                [
+                    Value::from(persisted_version),
+                    Value::from(candidate.schema_version as i16),
+                    Value::from(candidate.anti_tilt_enabled),
+                    Value::from(policy_json),
+                    Value::from(candidate.policy_hash.to_vec()),
+                    Value::from(now_ns),
+                ],
+            ))
+            .await
+            .map_err(|e| format!("insert scheduled policy failed: {e}"))?;
+        } else {
+            // REJECTED_ANTI_TILT: ensure FK target exists in user_policies as DRAFT without clobbering ACTIVE.
+            let inserted = tx
+                .execute_raw(Statement::from_sql_and_values(
+                    DbBackend::Postgres,
+                    "INSERT INTO user_policies (version, schema_version, status, anti_tilt_enabled, policy_json, policy_hash, effective_from_ns, created_by) \
+                     VALUES ($1, $2, 'DRAFT', $3, $4, $5, $6, 'owner') \
+                     ON CONFLICT (version) DO NOTHING",
+                    [
+                        Value::from(persisted_version),
+                        Value::from(candidate.schema_version as i16),
+                        Value::from(candidate.anti_tilt_enabled),
+                        Value::from(policy_json),
+                        Value::from(candidate.policy_hash.to_vec()),
+                        Value::from(now_ns),
+                    ],
+                ))
+                .await;
+            if inserted.is_err() {
+                persisted_version = from_version as i64;
+            }
+        }
+
+        tx.execute_raw(Statement::from_sql_and_values(
+            DbBackend::Postgres,
+            "INSERT INTO policy_change_log \
+             (change_id, from_version, to_version, is_loosening, violations_json, diff_json, reason, market_open_at_req, outcome, approved_by, totp_verified) \
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'owner', $10)",
+            [
+                Value::from(change_id),
+                Value::from(from_version as i64),
+                Value::from(persisted_version),
+                Value::from(is_loosening_flag),
+                Value::from(violations_json.clone()),
+                Value::from(diff_json),
+                Value::from(reason.trim().to_string()),
+                Value::from(market_open_at_req),
+                Value::from(outcome.to_string()),
+                Value::from(totp_verified),
+            ],
+        ))
+        .await
+        .map_err(|e| format!("insert policy_change_log failed: {e}"))?;
+
+        tx.commit()
+            .await
+            .map_err(|e| format!("commit policy tx failed: {e}"))?;
+    }
+
+    let dto = PolicyChangeLogDto {
+        change_id: change_id.to_string(),
+        from_version: Some(from_version),
+        to_version: candidate.version,
+        is_loosening: is_loosening_flag,
+        violations_count,
+        reason: reason.trim().to_string(),
+        market_open_at_req,
+        outcome: outcome.to_string(),
+        approved_by: "owner".to_string(),
+        totp_verified,
+        created_at: now.to_rfc3339(),
+    };
+    if let Ok(mut guard) = pol.change_history.write() {
+        guard.insert(0, dto.clone());
+        if guard.len() > 200 {
+            guard.truncate(200);
+        }
+    }
+    Ok(dto)
 }
 
 /// Handle `GET /api/v1/policies/active` returning the active `PolicySet` and scheduled version.
@@ -471,7 +941,7 @@ where
     get,
     path = "/api/v1/policies/active",
     responses(
-        (status = 200, description = "Active C16 PolicySet and optional scheduled next-session version", body = ActivePolicyResponseDto)
+        (status = 200, description = "Active Policy Engine PolicySet and optional scheduled next-session version", body = ActivePolicyResponseDto)
     )
 )]
 pub async fn get_active_policy(
@@ -513,7 +983,7 @@ pub async fn get_active_policy(
     get,
     path = "/api/v1/policies/runtime-state",
     responses(
-        (status = 200, description = "Live intraday/weekly/monthly C16 policy counters and lock state", body = PolicyRuntimeStateDto)
+        (status = 200, description = "Live intraday/weekly/monthly policy counters and lock state", body = PolicyRuntimeStateDto)
     )
 )]
 pub async fn get_policy_runtime_state(
@@ -671,7 +1141,7 @@ pub async fn dry_run_policy(
     }))
 }
 
-/// Handle `PUT /api/v1/policies/activate` enforcing TOTP, `250 ms` fail-closed C10 session check,
+/// Handle `PUT /api/v1/policies/activate` enforcing TOTP, `250 ms` fail-closed market rules session check,
 /// Anti-Tilt `409`/`202`, Postgres `503` fail-closed, and immediate NATS `tf.policy.updated` emit.
 #[utoipa::path(
     put,
@@ -683,7 +1153,7 @@ pub async fn dry_run_policy(
         (status = 400, description = "Invalid candidate policy or reason shorter than 8 chars", body = ErrorBody),
         (status = 401, description = "Missing 6-digit phone code", body = ErrorBody),
         (status = 403, description = "Invalid or replayed 6-digit phone code", body = ErrorBody),
-        (status = 409, description = "Anti-Tilt rejected mid-session policy loosening (ERR_C16_ANTI_TILT_ACTIVE)", body = ErrorBody),
+        (status = 409, description = "Anti-Tilt rejected mid-session policy loosening (ERR_POLICY_ANTI_TILT_ACTIVE)", body = ErrorBody),
         (status = 503, description = "PostgreSQL unavailable — fail-closed without emitting tf.policy.updated", body = ErrorBody)
     )
 )]
@@ -693,8 +1163,6 @@ pub async fn activate_policy(
     Json(req): Json<ActivatePolicyRequestDto>,
 ) -> Result<(StatusCode, Json<ActivatePolicyAckDto>), Response> {
     let instance = "/api/v1/policies/activate";
-
-    verify_policy_totp(&pol, &headers, req.totp_code.as_deref(), instance).await?;
 
     if req.reason.trim().len() < MIN_POLICY_REASON_CHARS {
         return Err(ErrorBody::new(
@@ -720,18 +1188,6 @@ pub async fn activate_policy(
         .into_response()
     })?;
 
-    // Fail closed with HTTP 503 on Postgres outage WITHOUT emitting `tf.policy.updated` (`RACE-16`).
-    if !pol.db_available.load(Ordering::SeqCst) {
-        return Err(ErrorBody::new(
-            StatusCode::SERVICE_UNAVAILABLE,
-            ERR_DEPENDENCY_UNAVAILABLE,
-            "PostgreSQL unavailable: policy edit rejected fail-closed; active in-memory table unchanged",
-            None,
-        )
-        .with_instance(instance)
-        .into_response());
-    }
-
     let active = pol
         .active_policy
         .read()
@@ -747,8 +1203,44 @@ pub async fn activate_policy(
         .clone();
 
     let loosening = is_loosening(&active, &candidate);
+
+    // Loosening ALWAYS requires a 6-digit phone code; tightening is instant without a code
+    // (if the caller optionally supplied an X-TOTP-Code/totp_code on tightening, verify it).
+    let caller_supplied_totp = headers
+        .get("x-totp-code")
+        .and_then(|v| v.to_str().ok())
+        .or(req.totp_code.as_deref())
+        .map(str::trim)
+        .is_some_and(|s| !s.is_empty());
+    let mut totp_verified = false;
+    if loosening.is_loosening || caller_supplied_totp {
+        verify_policy_totp(&pol, &headers, req.totp_code.as_deref(), instance).await?;
+        totp_verified = true;
+    }
+
+    // Fail closed with HTTP 503 on Postgres outage WITHOUT emitting `tf.policy.updated` (`RACE-16`).
+    if !pol.db_available.load(Ordering::SeqCst) {
+        return Err(ErrorBody::new(
+            StatusCode::SERVICE_UNAVAILABLE,
+            ERR_DEPENDENCY_UNAVAILABLE,
+            "PostgreSQL unavailable: policy edit rejected fail-closed; active in-memory table unchanged",
+            None,
+        )
+        .with_instance(instance)
+        .into_response());
+    }
+
+    let now_ns = Utc::now().timestamp_nanos_opt().unwrap_or(0);
+    let cooloff_until_ns = pol
+        .runtime_state
+        .read()
+        .map(|s| s.cooloff_until_ns)
+        .unwrap_or(0);
+
     let market_open = pol.is_market_open_fail_closed().await;
     let hash_hex = hex_32(&candidate.policy_hash);
+    let violations_json =
+        serde_json::to_value(&loosening.violations).unwrap_or_else(|_| serde_json::json!([]));
 
     let loosening_dto = LooseningReportDto {
         is_loosening: loosening.is_loosening,
@@ -774,8 +1266,57 @@ pub async fn activate_policy(
         })
         .collect();
 
+    // Block immediate loosening during an active loss cooldown (unless scheduled for next session).
+    if loosening.is_loosening && cooloff_until_ns > now_ns && !req.schedule_if_anti_tilt {
+        let rem_secs = (cooloff_until_ns - now_ns) / 1_000_000_000;
+        let _ = persist_policy_change(
+            &pol,
+            active.version,
+            &candidate,
+            true,
+            &violations_json,
+            &req.reason,
+            market_open,
+            "REJECTED_ANTI_TILT",
+            totp_verified,
+        )
+        .await;
+        return Err(ErrorBody::new(
+            StatusCode::CONFLICT,
+            ERR_POLICY_COOLDOWN_ACTIVE,
+            format!(
+                "Loosening blocked during active loss cooldown ({rem_secs}s remaining). Lowering limits still works instantly, or schedule for next session."
+            ),
+            None,
+        )
+        .with_instance(instance)
+        .into_response());
+    }
+
     if active.anti_tilt_enabled && market_open && loosening.is_loosening {
         if req.schedule_if_anti_tilt {
+            if let Err(err) = persist_policy_change(
+                &pol,
+                active.version,
+                &candidate,
+                true,
+                &violations_json,
+                &req.reason,
+                true,
+                "SCHEDULED",
+                totp_verified,
+            )
+            .await
+            {
+                return Err(ErrorBody::new(
+                    StatusCode::SERVICE_UNAVAILABLE,
+                    ERR_DEPENDENCY_UNAVAILABLE,
+                    err,
+                    None,
+                )
+                .with_instance(instance)
+                .into_response());
+            }
             if let Ok(mut guard) = pol.scheduled_policy.write() {
                 *guard = Some(candidate.clone());
             }
@@ -792,6 +1333,7 @@ pub async fn activate_policy(
                         "policy_hash_hex": hash_hex,
                         "market_open_at_req": true,
                         "violations": loosening.violations.len(),
+                        "totp_verified": totp_verified,
                     }),
                 })
                 .await;
@@ -808,6 +1350,18 @@ pub async fn activate_policy(
             ));
         }
 
+        let _ = persist_policy_change(
+            &pol,
+            active.version,
+            &candidate,
+            true,
+            &violations_json,
+            &req.reason,
+            true,
+            "REJECTED_ANTI_TILT",
+            totp_verified,
+        )
+        .await;
         let _ = pol
             .audit
             .append_audit(NewAuditEntry {
@@ -820,31 +1374,56 @@ pub async fn activate_policy(
                     "reason": req.reason,
                     "policy_hash_hex": hash_hex,
                     "violations": loosening.violations.len(),
+                    "totp_verified": totp_verified,
                 }),
             })
             .await;
 
         let alert = ScrubbedAlert::from_raw(
-            "C16_ANTI_TILT_REJECTED",
-            "C16_POLICY",
-            C12Severity::P1,
-            Some(format!("c12:anti_tilt:v{}", candidate.version)),
+            "POLICY_ANTI_TILT_REJECTED",
+            "POLICY_ENGINE",
+            AlertSeverity::P1,
+            Some(format!("alert:anti_tilt:v{}", candidate.version)),
             false,
             "Mid-Session Risk Loosening Blocked by Anti-Tilt",
             &format!(
-                "Rejected {} loosening field(s) while market session is active (or C10 probe timed out).",
+                "Rejected {} loosening field(s) while market session is active (or market rules probe timed out).",
                 loosening.violations.len()
             ),
         );
-        let _ = pol.c12_dispatcher.dispatch(alert, false).await;
+        let _ = pol.alert_dispatcher.dispatch(alert, false).await;
 
         return Err(ErrorBody::new(
             StatusCode::CONFLICT,
-            ERR_C16_ANTI_TILT_ACTIVE,
+            ERR_POLICY_ANTI_TILT_ACTIVE,
             format!(
                 "Anti-Tilt Lock blocked mid-session loosening ({} violation(s)); tighten immediately or schedule for next session",
                 loosening.violations.len()
             ),
+            None,
+        )
+        .with_instance(instance)
+        .into_response());
+    }
+
+    // Persist in PostgreSQL BEFORE swapping in-memory state or emitting `tf.policy.updated`.
+    if let Err(err) = persist_policy_change(
+        &pol,
+        active.version,
+        &candidate,
+        loosening.is_loosening,
+        &violations_json,
+        &req.reason,
+        market_open,
+        "APPLIED_IMMEDIATE",
+        totp_verified,
+    )
+    .await
+    {
+        return Err(ErrorBody::new(
+            StatusCode::SERVICE_UNAVAILABLE,
+            ERR_DEPENDENCY_UNAVAILABLE,
+            err,
             None,
         )
         .with_instance(instance)
@@ -875,11 +1454,11 @@ pub async fn activate_policy(
                 "policy_hash_hex": hash_hex,
                 "is_loosening": loosening.is_loosening,
                 "market_open_at_req": market_open,
+                "totp_verified": totp_verified,
             }),
         })
         .await;
 
-    let now_ns = Utc::now().timestamp_nanos_opt().unwrap_or(0);
     let _ = publish_event(
         pol.events.as_ref(),
         SUBJECT_POLICY_UPDATED,

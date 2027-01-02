@@ -450,4 +450,92 @@ mod tests {
             .unwrap_or("");
         assert!(ct.starts_with("text/plain"));
     }
+
+    #[tokio::test]
+    async fn auth_tf_access_cookie_verifies_and_rejects_forged_or_revoked() {
+        let mut cfg = app_config::AppConfig::for_tests();
+        cfg.service_name = "ml-service".to_string();
+        let recorder = PrometheusBuilder::new().build_recorder();
+        let cache = Arc::new(app_cache::InMemoryCache::default());
+        let state = MlState {
+            service_name: cfg.service_name.clone(),
+            default_model: cfg.ml_model_default.clone(),
+            registry: Arc::new(ModelRegistry::with_baseline(
+                cfg.ml_model_default.clone(),
+                cfg.ml_embedding_dim,
+            )),
+            async_pool: AsyncTaskPool::new(4),
+            metrics: recorder.handle(),
+        };
+        let app = build_app(state, &cfg, Some(cache.clone() as Arc<dyn CacheStore>));
+        let store = app_auth::session_store::SessionStore::new(
+            &cfg.auth_signing_key,
+            app_auth::session_store::SessionStoreConfig::default(),
+            None,
+        );
+        let bundle = store
+            .issue_session(
+                uuid::Uuid::now_v7(),
+                "owner",
+                "Test Browser",
+                "Browser · Test",
+                "127.0.0.1",
+                chrono::Utc::now(),
+            )
+            .expect("issue auth session");
+        let cookie_hdr = format!(
+            "{}={}",
+            app_auth::session_store::ACCESS_COOKIE_NAME,
+            bundle.access_token.expose()
+        );
+
+        let ok = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri("/api/v1/models")
+                    .header("cookie", &cookie_hdr)
+                    .body(Body::empty())
+                    .expect("req"),
+            )
+            .await
+            .expect("resp");
+        assert_eq!(ok.status(), StatusCode::OK);
+
+        // Revoke session in shared Valkey cache -> previously valid tf_access must return 401.
+        cache
+            .set_raw(&format!("auth:revoked:{}", bundle.session_id), "1", 3600)
+            .await
+            .expect("set revoked");
+        let revoked = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri("/api/v1/models")
+                    .header("cookie", &cookie_hdr)
+                    .body(Body::empty())
+                    .expect("req"),
+            )
+            .await
+            .expect("resp");
+        assert_eq!(revoked.status(), StatusCode::UNAUTHORIZED);
+
+        let forged = app
+            .oneshot(
+                Request::builder()
+                    .uri("/api/v1/models")
+                    .header(
+                        "cookie",
+                        format!(
+                            "{}=forged.bad.token",
+                            app_auth::session_store::ACCESS_COOKIE_NAME
+                        ),
+                    )
+                    .body(Body::empty())
+                    .expect("req"),
+            )
+            .await
+            .expect("resp");
+        assert_eq!(forged.status(), StatusCode::UNAUTHORIZED);
+    }
 }

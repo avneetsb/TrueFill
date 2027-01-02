@@ -1,5 +1,5 @@
-//! C13 numeric data-quality validators (`DQ-01`..`DQ-07`) with `_quarantine/date=.../reason=.../`
-//! isolation and C11 auto-backfill trigger (`tf-p1-f6-t5`).
+//! Data pipeline numeric data-quality validators (`DQ-01`..`DQ-07`) with `_quarantine/date=.../reason=.../`
+//! isolation and job engine auto-backfill trigger (`tf-p1-f6-t5`).
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -186,7 +186,7 @@ pub struct Dq07CoverageReport {
     pub covered_buckets: u32,
     /// Coverage percentage in basis points (`0..=10_000`).
     pub coverage_bps: u16,
-    /// `true` when `coverage_bps < 9_950` (`< 99.5%`), triggering C11 backfill dispatch.
+    /// `true` when `coverage_bps < 9_950` (`< 99.5%`), triggering job engine backfill dispatch.
     pub trigger_backfill: bool,
 }
 

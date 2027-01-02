@@ -1,4 +1,4 @@
-//! Zero-allocation `< 5 µs` hot-path constraint evaluator (`tf-p2-f3-t3`, `FR-C16-03`).
+//! Zero-allocation `< 5 µs` hot-path constraint evaluator (`tf-p2-f3-t3`).
 
 use serde::{Deserialize, Serialize};
 use tf_core::{BrokerId, InstrumentId, OrderIntent, Paise, Price, Segment};
@@ -68,7 +68,7 @@ pub enum BlockReason {
     LowConviction,
     /// Candidate exceeds pairwise correlation ceiling (`0.65` default).
     CorrelationCapExceeded,
-    /// L5 orderbook has zero/negative bid or ask or crossed quotes (`EC-C16-10`).
+    /// L5 orderbook has zero/negative bid or ask or crossed quotes.
     InvalidOrEmptyL5Book,
     /// L5 top-of-book spread exceeds `max_l5_spread_bps`.
     MaxL5SpreadExceeded,
@@ -76,7 +76,7 @@ pub enum BlockReason {
     MinL5DepthInsufficient,
     /// Projected unencumbered free-cash ratio breaches `min_free_cash_buffer_bps`.
     FreeCashBufferBreached,
-    /// Quantity clamped down to `0` whole C10 contract lots (`EC-C16-09`).
+    /// Quantity clamped down to `0` whole market rules contract lots.
     BelowMinLotAfterClamp,
     /// EmergencyFlatten submitted with zero open position (`abs(open_pos) == 0`).
     PositionFlipZeroOpen,
@@ -87,7 +87,7 @@ pub enum BlockReason {
 /// Deterministic decision returned by [`evaluate_order_intent`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ConstraintDecision {
-    /// Order passes every C16 gate unmodified.
+    /// Order passes every policy engine gate unmodified.
     Allow,
     /// Order passes after clamping quantity to a valid lot multiple.
     ClampQty {
@@ -103,7 +103,7 @@ pub enum ConstraintDecision {
         /// Effective order notional in paise.
         notional: Paise,
     },
-    /// Order rejected with optional C19 kill-switch escalation mode (`1 = HALT`, `2 = FLATTEN`).
+    /// Order rejected with optional kill-switch escalation mode (`1 = HALT`, `2 = FLATTEN`).
     Block {
         /// Exact rejection reason.
         reason: BlockReason,
@@ -129,7 +129,7 @@ pub struct OrderEvalCtx<'a> {
     pub intent: OrderIntent,
     /// Requested quantity in units/shares.
     pub qty: u32,
-    /// C10 contract lot size (`>= 1`).
+    /// Market rules contract lot size (`>= 1`).
     pub lot_size: u32,
     /// Limit/reference price in `1e-4` INR.
     pub limit_price: Price,
@@ -151,15 +151,15 @@ pub struct OrderEvalCtx<'a> {
     pub current_strategy_alloc_paise: Paise,
     /// Existing segment allocation before this order.
     pub current_segment_alloc_paise: Paise,
-    /// Age of C03 `LiveBrokerAccountState` in nanoseconds (`0` in backtest/offline).
+    /// Age of RMS `LiveBrokerAccountState` in nanoseconds (`0` in backtest/offline).
     pub broker_capital_age_ns: i64,
     /// True when order opens a naked short option position.
     pub is_naked_short_option: bool,
-    /// True when C10 reports today as an expiry day for this contract.
+    /// True when market rules reports today as an expiry day for this contract.
     pub is_expiry_day: bool,
     /// True when order intends an overnight short option hold.
     pub is_overnight_hold: bool,
-    /// Deterministic IST second of day (`0..=86_399`) from C09 Clock.
+    /// Deterministic IST second of day (`0..=86_399`) from Kernel Clock.
     pub ist_sec_of_day: u32,
     /// Candidate conviction score in bps (`0..=10_000`).
     pub conviction_bps: u16,
@@ -181,7 +181,7 @@ fn floor_to_lot(qty: u32, lot_size: u32) -> u32 {
 }
 
 /// Evaluate a candidate order against the pre-compiled [`EffectiveRule`] and [`PolicyRuntimeState`]
-/// in `< 5 µs` with zero heap allocations (`FR-C16-03`, `NFR-C16-01`).
+/// in `< 5 µs` with zero heap allocations.
 #[must_use]
 pub fn evaluate_order_intent(
     effective: &EffectiveRule,
@@ -243,7 +243,7 @@ pub fn evaluate_order_intent(
         };
     }
 
-    // 3. Hard loss & trailing drawdown ceilings (with C19 escalation mode).
+    // 3. Hard loss & trailing drawdown ceilings (with kill switch escalation mode).
     let kill_mode = Some(if rule.risk.hard_loss_triggers_flatten {
         2
     } else {
@@ -411,7 +411,7 @@ pub fn evaluate_order_intent(
         };
     }
 
-    // 10. L5 orderbook liquidity & spread gate (`EC-C16-10` zero divide-by-zero protection).
+    // 10. L5 orderbook liquidity & spread gate (zero divide-by-zero protection).
     if ctx.l5_bid0.0 <= 0 || ctx.l5_ask0.0 <= 0 || ctx.l5_ask0.0 < ctx.l5_bid0.0 {
         return ConstraintDecision::Block {
             reason: BlockReason::InvalidOrEmptyL5Book,
@@ -601,7 +601,7 @@ mod tests {
             }
         );
 
-        // Empty ask side (circuit lock) never divides by zero (`EC-C16-10`).
+        // Empty ask side (circuit lock) never divides by zero.
         let mut circuit = sample_ctx();
         circuit.l5_ask0 = Price(0);
         assert_eq!(

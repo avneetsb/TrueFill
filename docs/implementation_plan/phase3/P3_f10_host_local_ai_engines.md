@@ -1,6 +1,6 @@
 # TrueFill Implementation Plan — Phase 3 (`tf-p3-f10`): Host-Native Local AI Engines (`Splash` & `oMLX`)
 
-[Home](../../README.md) | [Plan Root](../README.md) | [Phase Index](README.md) | [Bead Ledger](../BEAD_DEPENDENCY_LEDGER.md) | [Architecture](../../ARCHITECTURE.md) | [Libraries Registry](../../pillars/libraries/README.md) | [Solo Runbook](../../pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md)
+[Home](../../README.md) | [Plan Root](../README.md) | [Phase Index](README.md) | [Bead Ledger](../BEAD_DEPENDENCY_LEDGER.md) | [Architecture](../../ARCHITECTURE.md) | [Libraries Registry](../../spec/pillars/libraries/README.md) | [Solo Runbook](../../spec/pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md)
 
 > **Split Module:** Focused recursive slice containing `tf-p3-f10` (first-class host-native OpenAI-compatible Apple Silicon inference via **Splash** and **oMLX** over `http://127.0.0.1:8000/v1` / Docker `host.docker.internal:8000/v1`, shared MLX checkpoint tiers with **`mlx-community/Qwen3.6-35B-A3B-6bit`** + DFlash2 default on 128 GB Macs, deterministic `<think>…</think>` stripping, engine-agnostic `host_probe`, `api-gateway` probe/config routes, and React UI matching live Paper artboards `14.1`, `14.10`, and `09.7`). **Gemini API key integration is intentionally skipped for now**, and **100% pure-Rust fallback** remains mandatory when any local AI engine is stopped or unreachable.
 
@@ -52,7 +52,7 @@ Both **Splash** (`M3+` Apple Silicon, custom Metal kernels + DFlash2 speculative
 - **Type:** `feature`
 - **Estimated Effort:** `~20 min` (`4` atomic leaves `< 5 min` each)
 - **Research Completed:** `yes`
-- **Owning Component(s):** [C15](../../components/C15_apple_silicon_compute_engine.md), [C04](../../components/C04_automated_strategy_discovery.md), [C08](../../components/C08_decision_ledger_post_exit_rl.md), [C10](../../components/C10_bitemporal_market_rules_ledger.md), [C17](../../components/C17_autonomous_alpha_loop.md), [UI](../../components/UI_operator_command_center.md) (`crates/app-llm`, `crates/app-config`, `crates/tf-lakehouse`, `crates/tf-compute`, `services/api-gateway`, `services/research-worker`, `services/event-worker`, `ui/`)
+- **Owning Component(s):** [C15](../../spec/components/C15_apple_silicon_compute_engine.md), [C04](../../spec/components/C04_automated_strategy_discovery.md), [C08](../../spec/components/C08_decision_ledger_post_exit_rl.md), [C10](../../spec/components/C10_bitemporal_market_rules_ledger.md), [C17](../../spec/components/C17_autonomous_alpha_loop.md), [UI](../../spec/components/UI_operator_command_center.md) (`crates/app-llm`, `crates/app-config`, `crates/tf-lakehouse`, `crates/tf-compute`, `services/api-gateway`, `services/research-worker`, `services/event-worker`, `ui/`)
 
 ##### Objective
 Integrate host-native OpenAI-compatible Apple Silicon local AI engines (**Splash** and **oMLX**) as first-class optional backends in TrueFill without requiring Docker Ollama, keeping Gemini API keys out of scope for now and keeping 100% pure-Rust fallback always active.
@@ -196,13 +196,13 @@ Allows 16–32 GB Macs to use fast quantized MLX checkpoints on host `oMLX` with
 - **Type:** `task`
 - **Estimated Effort:** `< 5 min`
 - **Research Completed:** `yes`
-- **Owning Component(s):** `services/api-gateway/src/routes/ai_engine.rs`, `services/research-worker/src/c04_handler.rs`, `services/event-worker`
+- **Owning Component(s):** `services/api-gateway/src/routes/ai_engine.rs`, `services/research-worker/src/discovery_handler.rs`, `services/event-worker`
 
 ##### Objective
 Expose read/probe/configure routes for host-native Splash/oMLX engines in `services/api-gateway` and wire `OpenAiCompatibleLlmClient` into off-market workers with pure-Rust fallback.
 
 ##### Description
-Add `services/api-gateway/src/routes/ai_engine.rs` implementing `GET /api/v1/system/ai-engine`, `POST /api/v1/system/ai-engine/probe` (SSRF-safe loopback/host-gateway `/v1/models` check returning loaded models + latency), and `PUT /api/v1/system/ai-engine` (`preset`, `base_url`, `model`, `strip_thinking`, `strict_json_schema`, audited via `app-audit`). Wire into `services/research-worker/src/c04_handler.rs` and `services/event-worker` (C08 post-mortems, C10 circular drafts) falling back cleanly to pure Rust when unreachable. Regenerate OpenAPI/TS SDK via `make contracts`.
+Add `services/api-gateway/src/routes/ai_engine.rs` implementing `GET /api/v1/system/ai-engine`, `POST /api/v1/system/ai-engine/probe` (SSRF-safe loopback/host-gateway `/v1/models` check returning loaded models + latency), and `PUT /api/v1/system/ai-engine` (`preset`, `base_url`, `model`, `strip_thinking`, `strict_json_schema`, audited via `app-audit`). Wire into `services/research-worker/src/discovery_handler.rs` and `services/event-worker` (C08 post-mortems, C10 circular drafts) falling back cleanly to pure Rust when unreachable. Regenerate OpenAPI/TS SDK via `make contracts`.
 
 ##### Context
 Enforces SSRF safety and zero browser-to-engine calls while exposing live model discovery and latency telemetry to Paper `14.10` and `09.7`.
@@ -242,7 +242,7 @@ Enforces SSRF safety and zero browser-to-engine calls while exposing live model 
 - **Type:** `task`
 - **Estimated Effort:** `< 5 min`
 - **Research Completed:** `yes`
-- **Owning Component(s):** [UI Operator Command Center](../../components/UI_operator_command_center.md) (`ui/src/views/`)
+- **Owning Component(s):** [UI Operator Command Center](../../spec/components/UI_operator_command_center.md) (`ui/src/views/`)
 
 ##### Objective
 Implement the React Local AI Engine configuration view and active-engine banner matching live Paper designs `14.1`, `14.10` (Local AI Engine Setup), and `09.7` (AI & Market Mood callout).
@@ -285,4 +285,4 @@ Implements live Paper file `TrueFill — Operator Command Center` artboards `14.
 
 - **Phase Index:** [README.md](README.md) | **Master Ledger:** [BEAD_DEPENDENCY_LEDGER.md](../BEAD_DEPENDENCY_LEDGER.md)
 - **Sibling Slice(s):** [P3_f9_backtest_hardening_and_compute_autotuner.md](P3_f9_backtest_hardening_and_compute_autotuner.md)
-- **Engineering Deep-Dives:** [Libraries Registry](../../pillars/libraries/README.md) | [Scaffold Guide](../../pillars/SCAFFOLD_INTEGRATION_GUIDE.md) | [Solo Runbook](../../pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md)
+- **Engineering Deep-Dives:** [Libraries Registry](../../spec/pillars/libraries/README.md) | [Scaffold Guide](../../spec/pillars/SCAFFOLD_INTEGRATION_GUIDE.md) | [Solo Runbook](../../spec/pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md)

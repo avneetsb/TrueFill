@@ -16,6 +16,11 @@ export default defineConfig({
     proxy: {
       "/api": "http://127.0.0.1:8080",
       "/ml": "http://127.0.0.1:8080",
+      "/ws": {
+        target: "http://127.0.0.1:8080",
+        ws: true,
+      },
+      "/oob-kill": "http://127.0.0.1:8080",
       "/healthz": "http://127.0.0.1:8080",
       "/readyz": "http://127.0.0.1:8080",
       "/metrics": "http://127.0.0.1:8080",

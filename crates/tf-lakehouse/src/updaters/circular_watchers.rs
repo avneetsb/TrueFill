@@ -5,7 +5,7 @@
 //! Computes canonical SHA-256 against `prior_sha256`; on mismatch, logs `DIFF_STAGED` for
 //! `autonomous_rule_updater_runs`, stages candidate diffs into `historical_rule_change_events`
 //! (`status = 'STAGED_REVIEW'`) using [`tf_rules::circular_pdf::extract_circular_pdf_drafts`],
-//! and emits a redacted C12 `P1` alert — NEVER silently mutating live bi-temporal ledgers.
+//! and emits a redacted `P1` alert — NEVER silently mutating live bi-temporal ledgers.
 
 use app_notify::scrubber::SecretScrubber;
 use app_notify::{Notification, NotifySeverity};
@@ -110,7 +110,7 @@ pub struct CircularWatcherRunResult {
     pub outcome: WatcherRunOutcome,
     /// Staged events for `historical_rule_change_events` (`status = 'STAGED_REVIEW'`).
     pub staged_events: Vec<StagedCircularEvent>,
-    /// Optional C12 `P1` redacted operator alert (emitted whenever `outcome == DiffStaged`).
+    /// Optional Alerting `P1` redacted operator alert (emitted whenever `outcome == DiffStaged`).
     pub p1_alert: Option<Notification>,
     /// Optional full PDF extraction report.
     pub pdf_report: Option<CircularPdfExtractionReport>,
@@ -124,7 +124,7 @@ pub const TOTAL_EXTERNAL_UPDATERS: usize = 18;
 /// Evaluate fetched circular bytes for watcher `watcher` against `prior_sha256`:
 /// - Identical SHA-256 -> `NoChange`, `0` staged events, `None` alert.
 /// - Changed SHA-256 -> extract PDF drafts (if `%PDF-`), stage as `STAGED_REVIEW`, scrub & build
-///   a C12 `P1` operator notification carrying source ref & effective date, with ZERO live mutations.
+///   a `P1` operator notification carrying source ref & effective date, with ZERO live mutations.
 #[must_use]
 pub fn evaluate_circular_watcher_payload(
     watcher: CircularWatcherId,

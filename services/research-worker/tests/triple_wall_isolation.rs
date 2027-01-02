@@ -1,5 +1,5 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-//! `tf-p4-f4-t5`: Verify all four Triple-Wall live isolation controls blocking C17 AutoFactory
+//! `tf-p4-f4-t5`: Verify all four Triple-Wall live isolation controls blocking AutoFactory
 //! from live brokers, `tf-shm`, Ed25519 cert signing, and live tax tables:
 //! 1. Cargo compile-time wall (`ARCH-04`: zero `tf-brokers`, `tf-shm`, `tf-governance`, `tf-chaos`)
 //! 2. PostgreSQL `tf_autofactory_role` REVOKE ALL in `m0020`
@@ -39,7 +39,7 @@ fn triple_wall_isolation_verified_across_cargo_postgres_nats_and_openbao() {
 
     // 2. PostgreSQL tf_autofactory_role REVOKE ALL in m0020
     let m0020 = fs::read_to_string(
-        root.join("crates/app-migrations/src/m0020_tf_c20_chaos_ui_and_sql_roles.rs"),
+        root.join("crates/app-migrations/src/m0020_tf_chaos_ui_and_sql_roles.rs"),
     )
     .unwrap();
     assert!(m0020.contains("GRANT SELECT, INSERT ON promotion_dossiers TO tf_autofactory_role;"));
@@ -63,7 +63,7 @@ fn triple_wall_isolation_verified_across_cargo_postgres_nats_and_openbao() {
     // 4. OpenBao autofactory.hcl explicit denies
     let hcl = fs::read_to_string(root.join("infra/openbao/policies/autofactory.hcl")).unwrap();
     for denied in [
-        "secret/truefill/c01/*",
+        "secret/truefill/broker/*",
         "transit/keys/truefill-cert-signer",
         "transit/sign/truefill-cert-signer",
     ] {

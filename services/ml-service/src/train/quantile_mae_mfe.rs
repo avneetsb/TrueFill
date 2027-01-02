@@ -10,7 +10,7 @@ use tf_ml::triple_barrier::{
 };
 use tf_ml::{FlatEnsemble, MlError, STATE_DIM};
 
-/// Four compiled quantile excursion ensembles backing `FR-C05-03` stop/target computation.
+/// Four compiled quantile excursion ensembles backing stop/target computation.
 #[derive(Clone, Debug)]
 pub struct TrainedQuantileExcursions {
     /// 75th percentile Maximum Adverse Excursion predictor (`bps`).
@@ -69,7 +69,7 @@ fn fit_single_quantile(
 }
 
 /// Fit all four quantile excursion models (`MAE_q75`, `MAE_q90`, `MFE_q75`, `MFE_q90`) from a
-/// verified `C09_RECORD_L5` Triple-Barrier dataset.
+/// verified `KERNEL_RECORD_L5` Triple-Barrier dataset.
 pub fn train_quantile_mae_mfe(
     dataset: &TripleBarrierDataset,
     iterations: usize,

@@ -1,6 +1,6 @@
-//! C09 canonical binary checkpoint codec persisting `CheckpointHeader` (`kernel_version`,
+//! Kernel canonical binary checkpoint codec persisting `CheckpointHeader` (`kernel_version`,
 //! `seq_id`, `clock_ns`, `full_state_hash`, `rolling_state_hash`, `[u128; 4] word_pos`) +
-//! `KernelStateSnapshot` with trailing SHA-256 checksum (`tf-p2-f4-t4`, `FR-C09-03`).
+//! `KernelStateSnapshot` with trailing SHA-256 checksum (`tf-p2-f4-t4`).
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -11,7 +11,7 @@ use uuid::Uuid;
 use crate::prng::{KERNEL_RNG_STREAM_COUNT, capture_word_positions};
 use crate::state::{KERNEL_VERSION_V1, KernelState, KernelStateSnapshot};
 
-/// Errors returned when decoding or validating a persisted C09 checkpoint blob.
+/// Errors returned when decoding or validating a persisted kernel checkpoint blob.
 #[derive(Clone, Debug, PartialEq, Eq, Error)]
 pub enum CheckpointError {
     /// Serialized bytes shorter than mandatory 32-byte SHA-256 trailer.
@@ -31,7 +31,7 @@ pub enum CheckpointError {
     StateHashMismatch,
 }
 
-/// Fixed metadata header stored in every C09 checkpoint (`kernel_checkpoints`).
+/// Fixed metadata header stored in every checkpoint (`kernel_checkpoints`).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CheckpointHeader {
     /// Compiled `KERNEL_VERSION_V1` 32-byte identifier.

@@ -32,6 +32,16 @@ fn check_migration_text(name: &str, src: &str) -> Vec<String> {
             ));
         }
     }
+    if name.starts_with("m0032_tf_journal_hardening") {
+        if !src.contains("ENABLE ROW LEVEL SECURITY") {
+            errs.push(format!("{name}: missing ENABLE ROW LEVEL SECURITY"));
+        }
+        if !src.contains("insufficient_privilege") {
+            errs.push(format!(
+                "{name}: missing financial immutability trigger ERRCODE"
+            ));
+        }
+    }
     errs
 }
 

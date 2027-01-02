@@ -18,15 +18,35 @@ pub fn broker_catalog() -> BrokerCatalogDto {
                 slug: "dhan".to_string(),
                 display_name: "Dhan".to_string(),
                 role_badge: "F&O Primary".to_string(),
+                segment_lock_subtitle: "Locked to NSE & BSE Futures & Options (NFO/BFO)"
+                    .to_string(),
+                slots_summary: "4 index chains + 16 F&O · Phone Code".to_string(),
                 segments: vec!["NSE".to_string(), "NFO".to_string(), "BSE".to_string()],
                 portal_setup_url: "https://web.dhan.co/".to_string(),
                 redirect_uri_template: "{origin}/api/v1/brokers/oauth/callback/dhan".to_string(),
+                postback_uri_template: "{origin}/api/v1/webhooks/oms/dhan".to_string(),
+                portal_steps: vec![
+                    "Sign in to web.dhan.co and open My Profile -> Access DhanHQ APIs.".to_string(),
+                    "Paste the Callback URL, Postback URL, and Static IPv4 into your whitelist."
+                        .to_string(),
+                    "Enable External Authenticator (2FA) and copy your Base32 setup key."
+                        .to_string(),
+                    "Verify the live 6-digit phone preview matches your phone app, then save."
+                        .to_string(),
+                ],
                 required_fields: vec![
                     FieldSpec {
                         key: "client_id".to_string(),
                         label: "Client ID".to_string(),
                         is_secret: false,
                         regex_hint: "^[A-Za-z0-9]{4,24}$".to_string(),
+                        optional_on_rotate: true,
+                    },
+                    FieldSpec {
+                        key: "sebi_algo_id".to_string(),
+                        label: "SEBI Registered Algo ID (Optional)".to_string(),
+                        is_secret: false,
+                        regex_hint: "^[A-Za-z0-9_\\-]{3,40}$".to_string(),
                         optional_on_rotate: true,
                     },
                     FieldSpec {
@@ -41,6 +61,13 @@ pub fn broker_catalog() -> BrokerCatalogDto {
                         label: "App Secret".to_string(),
                         is_secret: true,
                         regex_hint: "^[A-Za-z0-9_\\-+/=]{12,256}$".to_string(),
+                        optional_on_rotate: true,
+                    },
+                    FieldSpec {
+                        key: "login_pin".to_string(),
+                        label: "Broker Login PIN (Optional)".to_string(),
+                        is_secret: true,
+                        regex_hint: "^[A-Za-z0-9!@#$%^&*\\-_]{4,32}$".to_string(),
                         optional_on_rotate: true,
                     },
                     FieldSpec {
@@ -60,15 +87,35 @@ pub fn broker_catalog() -> BrokerCatalogDto {
                 slug: "zerodha".to_string(),
                 display_name: "Zerodha Kite".to_string(),
                 role_badge: "EQ Primary".to_string(),
+                segment_lock_subtitle: "Locked to NSE & BSE Cash Equities (Intraday MIS)"
+                    .to_string(),
+                slots_summary: "20 stock slots · Protected by Phone Code".to_string(),
                 segments: vec!["NSE".to_string(), "BSE".to_string(), "NFO".to_string()],
                 portal_setup_url: "https://developers.kite.trade/".to_string(),
                 redirect_uri_template: "{origin}/api/v1/brokers/oauth/callback/zerodha".to_string(),
+                postback_uri_template: "{origin}/api/v1/webhooks/oms/zerodha".to_string(),
+                portal_steps: vec![
+                    "Sign in to developers.kite.trade and create a Kite Connect app.".to_string(),
+                    "Paste the Callback URL, Postback URL, and Static IPv4 into the app settings."
+                        .to_string(),
+                    "Enable External Authenticator (2FA) on Console and copy your Base32 key."
+                        .to_string(),
+                    "Verify the live 6-digit phone preview matches your phone app, then save."
+                        .to_string(),
+                ],
                 required_fields: vec![
                     FieldSpec {
                         key: "client_id".to_string(),
                         label: "Kite User ID".to_string(),
                         is_secret: false,
                         regex_hint: "^[A-Z0-9]{4,12}$".to_string(),
+                        optional_on_rotate: true,
+                    },
+                    FieldSpec {
+                        key: "sebi_algo_id".to_string(),
+                        label: "SEBI Registered Algo ID (Optional)".to_string(),
+                        is_secret: false,
+                        regex_hint: "^[A-Za-z0-9_\\-]{3,40}$".to_string(),
                         optional_on_rotate: true,
                     },
                     FieldSpec {
@@ -83,6 +130,13 @@ pub fn broker_catalog() -> BrokerCatalogDto {
                         label: "App Secret".to_string(),
                         is_secret: true,
                         regex_hint: "^[A-Za-z0-9]{12,128}$".to_string(),
+                        optional_on_rotate: true,
+                    },
+                    FieldSpec {
+                        key: "login_pin".to_string(),
+                        label: "Broker Login Password (Optional)".to_string(),
+                        is_secret: true,
+                        regex_hint: "^.{4,64}$".to_string(),
                         optional_on_rotate: true,
                     },
                     FieldSpec {
@@ -102,6 +156,8 @@ pub fn broker_catalog() -> BrokerCatalogDto {
                 slug: "fyers".to_string(),
                 display_name: "Fyers".to_string(),
                 role_badge: "Redundant Failover".to_string(),
+                segment_lock_subtitle: "Locked to MCX Commodities (Non-Agri MIS)".to_string(),
+                slots_summary: "12 MCX slots · Live quotes · Safe failover".to_string(),
                 segments: vec![
                     "NSE".to_string(),
                     "NFO".to_string(),
@@ -110,12 +166,29 @@ pub fn broker_catalog() -> BrokerCatalogDto {
                 ],
                 portal_setup_url: "https://myapi.fyers.in/dashboard/".to_string(),
                 redirect_uri_template: "{origin}/api/v1/brokers/oauth/callback/fyers".to_string(),
+                postback_uri_template: "{origin}/api/v1/webhooks/oms/fyers".to_string(),
+                portal_steps: vec![
+                    "Sign in to myapi.fyers.in/dashboard and create a v3 API App.".to_string(),
+                    "Paste the Callback URL, Postback URL, and Static IPv4 in app whitelist."
+                        .to_string(),
+                    "Enable External Authenticator (2FA) and copy your Base32 setup key."
+                        .to_string(),
+                    "Verify the live 6-digit phone preview matches your phone app, then save."
+                        .to_string(),
+                ],
                 required_fields: vec![
                     FieldSpec {
                         key: "client_id".to_string(),
                         label: "Fyers Client ID".to_string(),
                         is_secret: false,
                         regex_hint: "^[A-Za-z0-9\\-]{5,32}$".to_string(),
+                        optional_on_rotate: true,
+                    },
+                    FieldSpec {
+                        key: "sebi_algo_id".to_string(),
+                        label: "SEBI Registered Algo ID (Optional)".to_string(),
+                        is_secret: false,
+                        regex_hint: "^[A-Za-z0-9_\\-]{3,40}$".to_string(),
                         optional_on_rotate: true,
                     },
                     FieldSpec {
@@ -130,6 +203,13 @@ pub fn broker_catalog() -> BrokerCatalogDto {
                         label: "Secret Key".to_string(),
                         is_secret: true,
                         regex_hint: "^[A-Za-z0-9_\\-]{8,128}$".to_string(),
+                        optional_on_rotate: true,
+                    },
+                    FieldSpec {
+                        key: "login_pin".to_string(),
+                        label: "Broker Login PIN (Optional)".to_string(),
+                        is_secret: true,
+                        regex_hint: "^[0-9A-Za-z]{4,32}$".to_string(),
                         optional_on_rotate: true,
                     },
                     FieldSpec {
@@ -205,7 +285,11 @@ pub fn validate_and_mask_fields(
                 cleaned.insert(spec.key.clone(), SecretString::new(val));
             }
             None => {
-                let required_initially = !is_rotation && spec.key != "totp_seed";
+                let required_initially = !is_rotation
+                    && !matches!(
+                        spec.key.as_str(),
+                        "totp_seed" | "sebi_algo_id" | "login_pin"
+                    );
                 if required_initially {
                     return Err(AppError::Validation(format!(
                         "Field '{}' is required for initial {} onboarding",
@@ -297,6 +381,22 @@ pub mod tests {
             static_ip_verified: true,
             available_cash_paise: 50_000_000,
             collateral_margin_paise: 25_000_000,
+            sebi_algo_id: String::new(),
+            segment_lock_subtitle: "Locked to NSE & BSE Futures & Options (NFO/BFO)".to_string(),
+            slots_summary: "4 index chains + 16 F&O · Phone Code".to_string(),
+            funds_updated_at: None,
+            funds_stale_secs: 0,
+            symbols_synced_count: 0,
+            symbols_synced_at: None,
+            last_latency_ms: 0,
+            rate_limit_used_pct: 0,
+            rate_limit_strikes: 0,
+            backfill_paused: false,
+            open_positions_count: 0,
+            open_positions_summary: Vec::new(),
+            order_tag_echo_ok: true,
+            cash_ratio_bps: 6_666,
+            live_depth_label: "L5 + 20-Depth".to_string(),
         };
         let serialized = serde_json::to_string(&card).expect("json");
         assert!(!serialized.contains("dhan_key_canary_8899"));

@@ -3,7 +3,7 @@
 //! `tf_paper_role`, `tf_autofactory_role`), `oms_orders` RLS policy for `tf_paper_role`,
 //! hard REVOKE walls, and monotonic BRIN indexes (`pages_per_range = 32, autosummarize = on`).
 
-const M0020_SRC: &str = include_str!("../src/m0020_tf_c20_chaos_ui_and_sql_roles.rs");
+const M0020_SRC: &str = include_str!("../src/m0020_tf_chaos_ui_and_sql_roles.rs");
 
 #[test]
 fn m0020_four_role_rbac_rls_and_brin_verified() {

@@ -1,46 +1,46 @@
-//! Nine-dimension length-prefixed BLAKE3 `CompositeFingerprintInput` (`"truefill:c14:fp:v1"`,
-//! `tf-p3-f3-t3`, `PRE-C14-02` fail-closed on zero snapshot hashes).
+//! Nine-dimension length-prefixed BLAKE3 `CompositeFingerprintInput` (`"truefill:registry:fp:v1"`,
+//! `tf-p3-f3-t3`, fail-closed on zero snapshot hashes).
 
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-/// Domain-separation prefix for 9-dimension C14 composite trial fingerprints.
-pub const C14_FP_DOMAIN: &[u8] = b"truefill:c14:fp:v1";
+/// Domain-separation prefix for 9-dimension composite trial fingerprints.
+pub const REGISTRY_FP_DOMAIN: &[u8] = b"truefill:registry:fp:v1";
 
-/// Errors emitted when computing a C14 9-dimension composite fingerprint.
+/// Errors emitted when computing a search registry 9-dimension composite fingerprint.
 #[derive(Clone, Debug, PartialEq, Eq, Error)]
 pub enum FingerprintError {
-    /// Fail-closed (`PRE-C14-02`): `dataset_snapshot_hash` was all zeroes.
-    #[error("PRE-C14-02 fail-closed: zero dataset_snapshot_hash rejected")]
+    /// Fail-closed: `dataset_snapshot_hash` was all zeroes.
+    #[error("fail-closed: zero dataset_snapshot_hash rejected")]
     ZeroDatasetSnapshotHash,
-    /// Fail-closed (`PRE-C14-02`): `rules_snapshot_hash` was all zeroes.
-    #[error("PRE-C14-02 fail-closed: zero rules_snapshot_hash rejected")]
+    /// Fail-closed: `rules_snapshot_hash` was all zeroes.
+    #[error("fail-closed: zero rules_snapshot_hash rejected")]
     ZeroRulesSnapshotHash,
     /// Empty `kernel_version` string.
     #[error("kernel_version must be non-empty")]
     EmptyKernelVersion,
 }
 
-/// All 9 orthogonal dimensions composing a unique C14 trial fingerprint.
+/// All 9 orthogonal dimensions composing a unique trial fingerprint.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CompositeFingerprintInput {
-    /// 1. 7-pass canonical AST hash (`"truefill:c14:ast:v1"`).
+    /// 1. 7-pass canonical AST hash (`"truefill:registry:ast:v1"`).
     pub canonical_ast_hash: [u8; 32],
     /// 2. RFC 8949 deterministic CBOR bytes of normalized strategy parameters.
     pub normalized_params_cbor: Vec<u8>,
-    /// 3. C05 ML model spec digest.
+    /// 3. ML model spec digest.
     pub ml_spec_hash: [u8; 32],
-    /// 4. C06 Regime profile digest.
+    /// 4. Regime profile digest.
     pub regime_spec_hash: [u8; 32],
-    /// 5. C07 Position management policy digest.
+    /// 5. Position management policy digest.
     pub pos_mgmt_hash: [u8; 32],
-    /// 6. C03 RMS & statutory fee schedule digest.
+    /// 6. RMS & statutory fee schedule digest.
     pub rms_fee_spec_hash: [u8; 32],
-    /// 7. C13 Merkle lakehouse dataset snapshot hash (MUST be non-zero).
+    /// 7. Merkle lakehouse dataset snapshot hash (MUST be non-zero).
     pub dataset_snapshot_hash: [u8; 32],
-    /// 8. C10 bi-temporal rules snapshot hash (MUST be non-zero).
+    /// 8. bi-temporal rules snapshot hash (MUST be non-zero).
     pub rules_snapshot_hash: [u8; 32],
-    /// 9. C09 kernel semantic/compiled version identifier.
+    /// 9. kernel semantic/compiled version identifier.
     pub kernel_version: String,
 }
 
@@ -65,7 +65,7 @@ pub fn compute_composite_fingerprint(
     }
 
     let mut h = blake3::Hasher::new();
-    h.update(C14_FP_DOMAIN);
+    h.update(REGISTRY_FP_DOMAIN);
     write_len_prefixed(&mut h, &input.canonical_ast_hash);
     write_len_prefixed(&mut h, &input.normalized_params_cbor);
     write_len_prefixed(&mut h, &input.ml_spec_hash);

@@ -1,5 +1,4 @@
-//! Pre-backtest C14 `DeadZonePrior` hyperbox & `180 d` anti-zombie filter (`tf-p3-f4-t4`,
-//! `SUB-C04 §3.2`).
+//! Pre-backtest Search Registry `DeadZonePrior` hyperbox & `180 d` anti-zombie filter (`tf-p3-f4-t4`).
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -9,16 +8,16 @@ use tf_ledger::registry::deadzone::DeadZonePrior;
 /// Reason a candidate AST was pruned prior to spending backtest compute.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum PrefilterRejectReason {
-    /// Canonical AST hash is inside the `180 d` C18 anti-zombie retirement cooldown (`tf:c14:zombie:*`).
+    /// Canonical AST hash is inside the `180 d` approval gates anti-zombie retirement cooldown (`tf:registry:zombie:*`).
     BlockedZombieRetired,
-    /// Parameter coordinates fall strictly inside a proven C14 `DeadZonePrior` hard-exclusion box.
+    /// Parameter coordinates fall strictly inside a proven Search Registry `DeadZonePrior` hard-exclusion box.
     InsideDeadZonePrior {
         /// Number of prior failed trials in the matched dead-zone cluster.
         failed_count: usize,
     },
 }
 
-/// Pure deterministic pre-filter snapshot loaded from C14 before evolving a campaign micro-batch.
+/// Pure deterministic pre-filter snapshot loaded from search registry before evolving a campaign micro-batch.
 #[derive(Clone, Debug, Default)]
 pub struct CandidatePrefilter {
     zombie_ast_hashes: BTreeSet<[u8; 32]>,
@@ -27,7 +26,7 @@ pub struct CandidatePrefilter {
 }
 
 impl CandidatePrefilter {
-    /// Construct a pre-filter from C14 retired zombie AST hashes and `DeadZonePrior` hyperboxes.
+    /// Construct a pre-filter from search registry retired zombie AST hashes and `DeadZonePrior` hyperboxes.
     #[must_use]
     pub fn new(
         zombie_ast_hashes: BTreeSet<[u8; 32]>,

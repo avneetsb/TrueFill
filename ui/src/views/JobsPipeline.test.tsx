@@ -27,7 +27,7 @@ describe("JobsPipeline view", () => {
         old_lot_size: 75,
         new_lot_size: 65,
         lot_delta_bps: -1_333,
-        requires_c18_regate: true,
+        requires_governance_regate: true,
         source_ref: "NSE/FAOP/64910",
       },
     ];
@@ -41,6 +41,12 @@ describe("JobsPipeline view", () => {
         progress_pct: 65,
         failed_at: "2026-12-30T08:15:00Z",
         replayed: false,
+        retries_today: 1,
+        max_retries: 3,
+        risk_to_open_trades: "NONE",
+        plain_explainer: "Re-authenticate broker session to resume backfill.",
+        last_attempt_ist: "08:15:00 IST",
+        last_checkpoint_summary: "MCX GoldM 65% synced",
       },
     ];
     const storage: HostStorageStatusDto = {
@@ -51,6 +57,21 @@ describe("JobsPipeline view", () => {
       amber_threshold_pct_bps: 2_000,
       crimson_threshold_pct_bps: 1_500,
       status: "CRITICAL",
+      ram_gb: 24,
+      cpu_cores: 10,
+      compute_backend: "Metal + AMX",
+      on_battery: false,
+      is_fanless: false,
+      lane3_paused_on_battery: false,
+      bronze_retention_days: 30,
+      search_cache_cap_gib: 4,
+      active_disk_cap_gb: 45,
+      used_lakehouse_bytes: 18_500_000_000,
+      monitoring_used_bytes: 1_200_000_000,
+      monitoring_cap_bytes: 8_000_000_000,
+      usb_backup_connected: true,
+      usb_backup_last_copy_days_ago: 1,
+      pinned_snapshot_count: 2,
     };
 
     const html = renderToStaticMarkup(

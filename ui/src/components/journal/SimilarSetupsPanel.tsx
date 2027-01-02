@@ -12,6 +12,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { formatBpsPct, formatPaiseInr } from "@/lib/api";
+import { humanStrategy, pnlColor, similarityMatchPct } from "./journalFormatters";
 
 export interface SimilarSetupNeighbor {
   decision_id: string;
@@ -98,7 +99,7 @@ export function SimilarSetupsPanel({
               Similar Past Setups (Top {k} Analogues)
             </CardTitle>
             <CardDescription>
-              Vector similarity search across past market states filtered by data quality and mode.
+              Closest matching past market setups filtered by data quality and trading mode.
             </CardDescription>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -160,10 +161,10 @@ export function SimilarSetupsPanel({
           <TableHeader>
             <TableRow>
               <TableHead>Symbol &amp; Mode</TableHead>
-              <TableHead>Similarity Gap</TableHead>
+              <TableHead>Match</TableHead>
               <TableHead>Net P&amp;L</TableHead>
               <TableHead>Dip / Peak</TableHead>
-              <TableHead>Post-Exit Regret</TableHead>
+              <TableHead>Post-Exit Leftover</TableHead>
               <TableHead>Data Source</TableHead>
               <TableHead className="text-right">Compare</TableHead>
             </TableRow>
@@ -174,11 +175,14 @@ export function SimilarSetupsPanel({
                 <TableCell className="font-medium">
                   <div>{n.instrument_id}</div>
                   <div className="text-xs text-muted-foreground">
-                    {n.mode} · {n.strategy_id}
+                    {n.mode} · {humanStrategy(n.strategy_id)}
                   </div>
                 </TableCell>
-                <TableCell className="font-mono text-xs">{n.distance.toFixed(4)}</TableCell>
-                <TableCell className="font-mono font-semibold">
+                <TableCell className="font-mono text-xs">{similarityMatchPct(n.distance)}</TableCell>
+                <TableCell
+                  className="font-mono font-semibold"
+                  style={{ color: pnlColor(n.net_pnl_paise) }}
+                >
                   {formatPaiseInr(n.net_pnl_paise)}
                 </TableCell>
                 <TableCell className="font-mono text-xs">

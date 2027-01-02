@@ -1,5 +1,5 @@
 //! Stage-1 Spearman Rank Information Coefficient (`IC`) feature screening (`tf-p3-f4-t4`,
-//! `SUB-C04 §3.1`, `statrs 0.19.1` + `rayon`).
+//! , `statrs 0.19.1` + `rayon`).
 
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -22,7 +22,7 @@ pub struct FeatureIcResult {
     pub feature: FeatureId,
     /// Market segment label (`FNO`, `EQ`, `COM`).
     pub segment: String,
-    /// C06 regime slice key.
+    /// regime slice key.
     pub regime_key: String,
     /// Forward return horizon in seconds (`300`, `900`, `3600`, `86400`).
     pub horizon_sec: u32,

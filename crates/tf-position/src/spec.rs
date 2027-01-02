@@ -1,13 +1,13 @@
-//! C07 `PositionMgmtSpec` with deterministic RFC 8949 CBOR + BLAKE3 `spec_hash` (`tf-p3-f5-t2`,
+//! Position Manager `PositionMgmtSpec` with deterministic RFC 8949 CBOR + BLAKE3 `spec_hash` (`tf-p3-f5-t2`,
 //! `m0015` `position_mgmt_specs`).
 
 use serde::{Deserialize, Serialize};
 use tf_ledger::registry::canonicalize::{CanonicalizeError, encode_rfc8949_cbor};
 
-/// Domain-separation tag for canonical C07 `PositionMgmtSpec` hashes.
-pub const C07_SPEC_DOMAIN: &[u8] = b"truefill:c07:pos-spec:v1";
+/// Domain-separation tag for canonical Position Manager `PositionMgmtSpec` hashes.
+pub const POSITION_SPEC_DOMAIN: &[u8] = b"truefill:position:pos-spec:v1";
 
-/// Pyramiding trigger mode (`ADR-C07-01`).
+/// Pyramiding trigger mode.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum PyramidStyle {
@@ -19,7 +19,7 @@ pub enum PyramidStyle {
     StructureMlConfirmed,
 }
 
-/// Canonical position-management specification pinned into C14 & C18 certificates.
+/// Canonical position-management specification pinned into search registry & approval gates certificates.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PositionMgmtSpec {
     /// Human-readable spec name.
@@ -46,7 +46,7 @@ pub struct PositionMgmtSpec {
     pub roll_untested_delta_max: f64,
     /// Tested roll trigger `|Delta| >= 0.45`.
     pub roll_tested_delta_min: f64,
-    /// Whalley-Wilmott cost-band scalar `k_cost` (`RFC-C07-01`).
+    /// Whalley-Wilmott cost-band scalar `k_cost`.
     pub hedge_k_cost: f64,
     /// Minimum Delta deadband floor (`min_delta_band`, e.g. `0.10`).
     pub hedge_min_delta_band: f64,
@@ -78,7 +78,7 @@ impl PositionMgmtSpec {
     pub fn canonical_spec_hash(&self) -> Result<[u8; 32], CanonicalizeError> {
         let cbor = encode_rfc8949_cbor(self)?;
         let mut h = blake3::Hasher::new();
-        h.update(C07_SPEC_DOMAIN);
+        h.update(POSITION_SPEC_DOMAIN);
         h.update(&cbor);
         Ok(*h.finalize().as_bytes())
     }

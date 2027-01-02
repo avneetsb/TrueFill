@@ -49,9 +49,12 @@ infra/openbao/unseal-keys.json
 *.lcov
 
 # UI build artifacts
+node_modules/
 ui/node_modules/
 ui/dist/
 ui/tsconfig.tsbuildinfo
+test-results/
+ui/test-results/
 
 # OS & editor noise
 .DS_Store

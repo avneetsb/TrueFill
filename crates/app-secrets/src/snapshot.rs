@@ -1,4 +1,4 @@
-//! C25 encrypted USB Raft snapshot codec (`tf-p5-f2-t06`, `ADR-C25-02`):
+//! Vault encrypted USB Raft snapshot codec (`tf-p5-f2-t06`):
 //! - Binary envelope: `TFVS01 || salt(16B) || nonce(24B) || ciphertext+tag || blake3(32B)`
 //! - Compression: `zstd` level 9
 //! - Encryption: Argon2id KDF + `XChaCha20-Poly1305` AEAD
@@ -30,8 +30,31 @@ pub const SNAPSHOT_NONCE_BYTES: usize = 24;
 pub const SNAPSHOT_BLAKE3_BYTES: usize = 32;
 /// Maximum retained encrypted snapshots on USB (`14` files).
 pub const MAX_RETAINED_SNAPSHOTS: usize = 14;
+/// Maximum encrypted snapshot size (`10 MiB` envelope DoS guard).
+pub const MAX_SNAPSHOT_BYTES: usize = 10 * 1024 * 1024;
+/// Maximum encrypted USB unlock keyfile size (`256 KiB` DoS guard).
+pub const MAX_KEYFILE_BYTES: usize = 256 * 1024;
 /// Zstd compression level (`9`).
 pub const SNAPSHOT_ZSTD_LEVEL: i32 = 9;
+/// Canonical encrypted USB recovery kit filename.
+pub const USB_RECOVERY_KIT_FILENAME: &str = "truefill-recovery-kit.key.enc";
+
+/// USB encrypted Vault mount inspection report (`GET /api/v1/vault/usb-status`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UsbVaultStatus {
+    /// True if USB directory exists and is a directory.
+    pub mounted: bool,
+    /// True if USB directory appears writable.
+    pub writable: bool,
+    /// Configured mount path.
+    pub mount_path: String,
+    /// Count of retained `.snap.enc` files found.
+    pub snapshot_count: usize,
+    /// Combined byte size of `.snap.enc` files.
+    pub total_bytes: u64,
+    /// True if an encrypted recovery keyfile (`*.key.enc`) was detected.
+    pub keyfile_detected: bool,
+}
 
 /// Metadata produced when creating or verifying an encrypted USB snapshot.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -146,6 +169,11 @@ pub fn decrypt_envelope_in_ram(
     passphrase: &SecretString,
     kdf: SnapshotKdfParams,
 ) -> AppResult<(Zeroizing<Vec<u8>>, String)> {
+    if envelope.len() > MAX_SNAPSHOT_BYTES {
+        return Err(AppError::Validation(format!(
+            "TFVS01 envelope exceeds maximum allowed size ({MAX_SNAPSHOT_BYTES} bytes)"
+        )));
+    }
     let min_len = SNAPSHOT_MAGIC.len()
         + SNAPSHOT_SALT_BYTES
         + SNAPSHOT_NONCE_BYTES
@@ -246,6 +274,48 @@ pub fn create_encrypted_snapshot(
     })
 }
 
+/// Strictly validate a `.snap.enc` basename preventing path traversal attacks.
+pub fn validate_snapshot_filename(name: &str) -> AppResult<&str> {
+    if name.is_empty()
+        || name.contains('/')
+        || name.contains('\\')
+        || name.contains("..")
+        || !name.starts_with("vault-")
+        || !name.ends_with(".snap.enc")
+    {
+        return Err(AppError::Validation(
+            "invalid snapshot file name".to_string(),
+        ));
+    }
+    Ok(name)
+}
+
+/// Verify an on-disk `.snap.enc` snapshot inside `target_dir` enforcing canonical `Path::ancestors()`
+/// root containment against symlinks or traversal.
+pub fn verify_snapshot_in_dir(
+    target_dir: &Path,
+    file_name: &str,
+    passphrase: &SecretString,
+    kdf: SnapshotKdfParams,
+) -> AppResult<String> {
+    let clean = validate_snapshot_filename(file_name)?;
+    let root_canon = fs::canonicalize(target_dir).map_err(|e| {
+        AppError::NotFound(format!(
+            "snapshot directory unavailable {}: {e}",
+            target_dir.display()
+        ))
+    })?;
+    let candidate = target_dir.join(clean);
+    let cand_canon = fs::canonicalize(&candidate)
+        .map_err(|e| AppError::NotFound(format!("unable to resolve snapshot {clean}: {e}")))?;
+    if !cand_canon.ancestors().any(|a| a == root_canon) {
+        return Err(AppError::Validation(
+            "snapshot path escapes configured snapshot directory".to_string(),
+        ));
+    }
+    verify_snapshot(&cand_canon, passphrase, kdf)
+}
+
 /// Verify an on-disk `.snap.enc` snapshot's BLAKE3 + AEAD tag without staging any plaintext on disk.
 pub fn verify_snapshot(
     path: &Path,
@@ -259,12 +329,118 @@ pub fn verify_snapshot(
     Ok(hex)
 }
 
+/// Encrypt one-time recovery shares (and optional root token as a comment) into a `TFVS01`
+/// USB unlock keyfile compatible with [`decrypt_usb_unlock_keyfile`].
+pub fn create_encrypted_recovery_kit_in_ram(
+    shares: &[SecretString],
+    root_token: &SecretString,
+    passphrase: &SecretString,
+    kdf: SnapshotKdfParams,
+) -> AppResult<(Vec<u8>, String)> {
+    if shares.len() < 2 {
+        return Err(AppError::Validation(
+            "at least 2 recovery shares are required to create a recovery kit".to_string(),
+        ));
+    }
+    if passphrase.expose().trim().len() < 8 {
+        return Err(AppError::Validation(
+            "recovery kit passphrase must be at least 8 characters".to_string(),
+        ));
+    }
+    let mut text = Zeroizing::new(String::new());
+    text.push_str("# TrueFill Encrypted Vault Recovery Kit (TFVS01)\n");
+    if !root_token.expose().trim().is_empty() {
+        text.push_str("# root_token=");
+        text.push_str(root_token.expose().trim());
+        text.push('\n');
+    }
+    for share in shares {
+        let trimmed = share.expose().trim();
+        if !trimmed.is_empty() {
+            text.push_str(trimmed);
+            text.push('\n');
+        }
+    }
+    encrypt_envelope_in_ram(text.as_bytes(), passphrase, kdf)
+}
+
+/// Atomically write an encrypted recovery kit to `usb_dir/truefill-recovery-kit.key.enc` (`RACE-32`).
+pub fn write_recovery_kit_to_usb(usb_dir: &Path, kit_bytes: &[u8]) -> AppResult<PathBuf> {
+    if !usb_dir.exists() || !usb_dir.is_dir() {
+        return Err(AppError::Unavailable(format!(
+            "USB Vault directory is not mounted: {}",
+            usb_dir.display()
+        )));
+    }
+    let tmp_path = usb_dir.join(format!("{USB_RECOVERY_KIT_FILENAME}.tmp"));
+    let final_path = usb_dir.join(USB_RECOVERY_KIT_FILENAME);
+    {
+        let mut f = File::create(&tmp_path)
+            .map_err(|e| AppError::Internal(format!("create recovery kit tmp failed: {e}")))?;
+        f.write_all(kit_bytes)
+            .map_err(|e| AppError::Internal(format!("write recovery kit tmp failed: {e}")))?;
+        f.sync_all()
+            .map_err(|e| AppError::Internal(format!("fsync recovery kit tmp failed: {e}")))?;
+    }
+    fs::rename(&tmp_path, &final_path)
+        .map_err(|e| AppError::Internal(format!("atomic rename recovery kit failed: {e}")))?;
+    Ok(final_path)
+}
+
+/// Inspect USB encrypted Vault mount readiness, snapshot counts, and presence of a keyfile.
+#[must_use]
+pub fn inspect_usb_mount(usb_dir: &Path) -> UsbVaultStatus {
+    let mount_path = usb_dir.display().to_string();
+    if !usb_dir.exists() || !usb_dir.is_dir() {
+        return UsbVaultStatus {
+            mounted: false,
+            writable: false,
+            mount_path,
+            snapshot_count: 0,
+            total_bytes: 0,
+            keyfile_detected: false,
+        };
+    }
+    let writable = fs::metadata(usb_dir)
+        .map(|m| !m.permissions().readonly())
+        .unwrap_or(false);
+    let mut snapshot_count = 0_usize;
+    let mut total_bytes = 0_u64;
+    let mut keyfile_detected = false;
+    if let Ok(entries) = fs::read_dir(usb_dir) {
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().to_string();
+            if name.ends_with(".snap.enc") {
+                snapshot_count += 1;
+                if let Ok(meta) = entry.metadata() {
+                    total_bytes = total_bytes.saturating_add(meta.len());
+                }
+            } else if name.ends_with(".key.enc") {
+                keyfile_detected = true;
+            }
+        }
+    }
+    UsbVaultStatus {
+        mounted: true,
+        writable,
+        mount_path,
+        snapshot_count,
+        total_bytes,
+        keyfile_detected,
+    }
+}
+
 /// Decrypt an encrypted USB unlock keyfile strictly in RAM returning `Zeroizing` Shamir shares.
 pub fn decrypt_usb_unlock_keyfile(
     bytes: &[u8],
     passphrase: &SecretString,
     kdf: SnapshotKdfParams,
 ) -> AppResult<Vec<SecretString>> {
+    if bytes.len() > MAX_KEYFILE_BYTES {
+        return Err(AppError::Validation(format!(
+            "USB unlock keyfile exceeds maximum allowed size ({MAX_KEYFILE_BYTES} bytes)"
+        )));
+    }
     let (plain, _hex) = decrypt_envelope_in_ram(bytes, passphrase, kdf)?;
     let text = std::str::from_utf8(&plain)
         .map_err(|_| AppError::Validation("USB unlock keyfile is not valid UTF-8".to_string()))?;
@@ -391,13 +567,36 @@ pub mod tests {
             .collect();
         assert_eq!(remaining.len(), MAX_RETAINED_SNAPSHOTS);
 
-        // 6. USB unlock keyfile RAM-only decryption
+        // 6. USB unlock keyfile RAM-only decryption + recovery kit roundtrip
         let keyfile_plain = b"share-alpha-11111111\nshare-beta-22222222\n";
         let (kf_env, _) = encrypt_envelope_in_ram(keyfile_plain, &pass, kdf).unwrap();
         let shares = decrypt_usb_unlock_keyfile(&kf_env, &pass, kdf).unwrap();
         assert_eq!(shares.len(), 2);
         assert_eq!(shares[0].expose(), "share-alpha-11111111");
         assert_eq!(shares[1].expose(), "share-beta-22222222");
+
+        // 7. Recovery kit encrypt -> atomic write -> inspect_usb_mount -> decrypt roundtrip
+        let (kit_env, _) = create_encrypted_recovery_kit_in_ram(
+            &shares,
+            &SecretString::new("hvs.root-test"),
+            &pass,
+            kdf,
+        )
+        .unwrap();
+        write_recovery_kit_to_usb(&dir, &kit_env).unwrap();
+        let usb = inspect_usb_mount(&dir);
+        assert!(usb.mounted && usb.keyfile_detected);
+        assert_eq!(usb.snapshot_count, MAX_RETAINED_SNAPSHOTS);
+        let decoded = decrypt_usb_unlock_keyfile(&kit_env, &pass, kdf).unwrap();
+        assert_eq!(decoded.len(), 2);
+        assert_eq!(decoded[0].expose(), "share-alpha-11111111");
+
+        // 8. Path traversal & oversized payload rejected
+        assert!(validate_snapshot_filename("../evil.snap.enc").is_err());
+        assert!(validate_snapshot_filename("vault-ok.snap.enc").is_ok());
+        assert!(verify_snapshot_in_dir(&dir, "../evil.snap.enc", &pass, kdf).is_err());
+        let huge = vec![0_u8; MAX_KEYFILE_BYTES + 1];
+        assert!(decrypt_usb_unlock_keyfile(&huge, &pass, kdf).is_err());
 
         let _ = fs::remove_dir_all(&dir);
     }

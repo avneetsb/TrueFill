@@ -9,7 +9,7 @@ use rand_chacha as _;
 use serde::Deserialize;
 use thiserror::Error;
 
-/// Canonical feature vector dimension shared across C05 GBDT and CQL.
+/// Canonical feature vector dimension shared across ML Runtime GBDT and CQL.
 pub const STATE_DIM: usize = 64;
 
 /// Hidden layer width for the compact `64 -> 128 -> 128 -> 6` CQL MLP.
@@ -20,7 +20,7 @@ pub const NUM_ACTIONS: usize = 6;
 
 /// Out-of-fold Isotonic/Platt probability calibration, Kelly sizing & quantile stops (`tf-p4-f1-t4`).
 pub mod calibration;
-/// Non-widening safety clamp & C09 `5_000 µs` ML WAL timeout bridge (`tf-p4-f1-t5`).
+/// Non-widening safety clamp & kernel `5_000 µs` ML WAL timeout bridge (`tf-p4-f1-t5`).
 pub mod clamp;
 /// Pure-Rust `faer` Contextual Bandit (`LinUCB` + Bayesian Thompson, `tf-p4-f10-t3`).
 pub mod contextual_bandit;
@@ -34,10 +34,10 @@ pub mod drift;
 pub mod gbdt_fast;
 /// Pure-Rust `CQL` + `IQL` offline RL trainer with `-0.30 * CVaR` tail penalty (`tf-p4-f10-t2`).
 pub mod offline_rl;
-/// Triple-Barrier dataset provenance guard (`PRE-C05-01`) & concurrency uniqueness weights (`tf-p4-f1-t2`).
+/// Triple-Barrier dataset provenance guard & concurrency uniqueness weights (`tf-p4-f1-t2`).
 pub mod triple_barrier;
 
-/// Errors returned when compiling, verifying, calibrating, or training C05 ML models.
+/// Errors returned when compiling, verifying, calibrating, or training ML models.
 #[derive(Debug, Error)]
 pub enum MlError {
     /// Failed to parse `forust-ml` JSON dump.
@@ -46,19 +46,19 @@ pub enum MlError {
     /// Tree node references invalid child index or feature index.
     #[error("invalid tree node invariant: {0}")]
     InvalidTree(&'static str),
-    /// Dataset origin violated `PRE-C05-01` (must equal `C09_RECORD_L5`).
-    #[error("PRE-C05-01 invalid dataset origin '{0}'; expected C09_RECORD_L5")]
+    /// Dataset origin violated (must equal `KERNEL_RECORD_L5`).
+    #[error("invalid dataset origin '{0}'; expected KERNEL_RECORD_L5")]
     InvalidDatasetOrigin(String),
-    /// Compiled model BLAKE3 hash diverged from signed manifest (`PRE-C05-02`).
-    #[error("PRE-C05-02 compiled ml_model_hash mismatch (possible artifact tamper)")]
+    /// Compiled model BLAKE3 hash diverged from signed manifest.
+    #[error("compiled ml_model_hash mismatch (possible artifact tamper)")]
     HashMismatch,
-    /// Feature schema digest diverged from active C04/C06 pipeline (`PRE-C05-03`).
-    #[error("PRE-C05-03 feature_schema_hash mismatch")]
+    /// Feature schema digest diverged from active strategy discovery/regime engine pipeline.
+    #[error("feature_schema_hash mismatch")]
     FeatureSchemaMismatch,
-    /// Calibration knots violated monotonicity or `[0, 1]` bounds (`PRE-C05-04`).
-    #[error("PRE-C05-04 invalid calibration: {0}")]
+    /// Calibration knots violated monotonicity or `[0, 1]` bounds.
+    #[error("invalid calibration: {0}")]
     InvalidCalibration(String),
-    /// Precondition failed (e.g. `PRE-C05-05` coverage or skipped fraction).
+    /// Precondition failed (e.g. coverage or skipped fraction).
     #[error("ML precondition failed: {0}")]
     PreconditionFailed(String),
     /// Generic validation error.

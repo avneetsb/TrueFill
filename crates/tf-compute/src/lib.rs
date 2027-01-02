@@ -1,9 +1,9 @@
 #![forbid(unsafe_code)]
-//! TrueFill C15 hardware-agnostic compute engine (`#![forbid(unsafe_code)]`):
+//! TrueFill hardware-agnostic compute engine (`#![forbid(unsafe_code)]`):
 //! - 6-method `ComputeBackend` trait (`MetalBackend` on Apple Silicon, `CpuSimdBackend` on Linux)
-//! - Stateless `Philox4x32-10` PRNG shared bit-identically across backends (`RFC-C15-02`)
+//! - Stateless `Philox4x32-10` PRNG shared bit-identically across backends
 //! - `128 B` cache-line-padded `SpscRing128` (`rtrb`) & `ThreadQosRole` pinning
-//! - Bounded `<= 2_000 ms` startup CPU-vs-Metal crossover auto-tuner (`RFC-C15-01`)
+//! - Bounded `<= 2_000 ms` startup CPU-vs-Metal crossover auto-tuner
 //! - Unified Memory `<= 50%` cap + `256 MiB` tiling + memory-pressure state machine
 //! - 5-kernel CPU <-> Metal parity self-test suite (`m0017` `compute_parity_runs`).
 
@@ -13,7 +13,7 @@ pub mod autotune;
 pub mod backend;
 /// Portable pure-Rust `faer` + `rayon` + `candle` `CpuSimdBackend` (`tf-p3-f2-t2`).
 pub mod cpu_simd;
-/// Adaptive exponential+binary-search crossover tuner (`tf-p3-f9-t5`, `RFC-C15-01`).
+/// Adaptive exponential+binary-search crossover tuner (`tf-p3-f9-t5`).
 pub mod crossover_tuner;
 /// Unknown-hardware single-host auto-detection generating `infra/.env.host-auto`.
 pub mod host_probe;

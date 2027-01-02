@@ -34,6 +34,63 @@ pub fn mark_clean_shutdown(shm: &ShmKillLatch) {
         .store(ENGINE_STATE_SHUTDOWN_CLEAN, Ordering::Release);
 }
 
+#[derive(Debug, sea_orm::FromQueryResult)]
+struct CertRow {
+    canonical_payload: Vec<u8>,
+    ed25519_signature: Vec<u8>,
+}
+
+/// Load and strictly verify active `TRUEFILL-CERT-V1` certificates from PostgreSQL into a
+/// zero-allocation `< 200 ns` [`tf_governance::cert_cache::CertCache`]. Fails closed if any active
+/// certificate fails Ed25519 `verify_strict()`.
+pub async fn load_verified_cert_cache_from_db(
+    db: &app_pools::DbPool,
+    verifying_keys: std::collections::BTreeMap<u32, tf_governance::ed25519_dalek::VerifyingKey>,
+) -> app_core::AppResult<tf_governance::cert_cache::CertCache> {
+    use sea_orm::{FromQueryResult as _, Statement};
+    use tf_governance::cert::{CERT_CANONICAL_LEN, CERT_SIGNATURE_LEN};
+
+    let backend = db.conn().get_database_backend();
+    let mut cache = tf_governance::cert_cache::CertCache::new(verifying_keys);
+    let stmt = Statement::from_string(
+        backend,
+        r#"
+        SELECT c.canonical_payload, c.ed25519_signature
+        FROM promotion_certificates c
+        JOIN strategy_broker_deployments d
+          ON d.active_cert_id = c.cert_id
+        WHERE c.expires_at > NOW()
+          AND NOT EXISTS (
+              SELECT 1 FROM cert_revocations r WHERE r.cert_id = c.cert_id
+          )
+        "#
+        .to_string(),
+    );
+    let rows = CertRow::find_by_statement(stmt)
+        .all(db.conn())
+        .await
+        .map_err(|e| app_core::AppError::Database(format!("cert cache load failed: {e}")))?;
+
+    for row in rows {
+        let payload: [u8; CERT_CANONICAL_LEN] =
+            row.canonical_payload.as_slice().try_into().map_err(|_| {
+                app_core::AppError::Internal("cert canonical payload != 283 B".into())
+            })?;
+        let sig: [u8; CERT_SIGNATURE_LEN] = row
+            .ed25519_signature
+            .as_slice()
+            .try_into()
+            .map_err(|_| app_core::AppError::Internal("cert signature != 64 B".into()))?;
+        let outcome = cache.load_verified(&payload, &sig);
+        if outcome.emit_p0_tamper || !outcome.admitted {
+            return Err(app_core::AppError::Forbidden(
+                "fail-closed: active promotion certificate failed Ed25519 verify_strict()".into(),
+            ));
+        }
+    }
+    Ok(cache)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

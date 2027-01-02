@@ -1,5 +1,5 @@
 //! Stage 5a: Parameter Plateau Stability (`±10% / ±20%` single-axis perturbations + `20` seeded
-//! Latin-hypercube joint draws, `retention >= 0.70`, `tf-p3-f4-t5`, `SUB-C04 §4.5`).
+//! Latin-hypercube joint draws, `retention >= 0.70`, `tf-p3-f4-t5`).
 
 use rand_chacha::ChaCha8Rng;
 use rand_chacha::rand_core::{Rng, SeedableRng};
@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 
 /// Minimum required plateau Sharpe retention ratio (`70%`).
 pub const MIN_PLATEAU_RETENTION: f64 = 0.70;
-/// Number of seeded Latin-hypercube joint perturbation draws (`SUB-C04 §4.5`).
+/// Number of seeded Latin-hypercube joint perturbation draws.
 pub const LATIN_HYPERCUBE_DRAWS: usize = 20;
 
 /// Stage-5a plateau test summary.

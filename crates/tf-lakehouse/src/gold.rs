@@ -1,5 +1,5 @@
 //! Gold IST-anchored `1m`/`5m`/`15m` bar materializer (`25` `15m` bars per NSE continuous session
-//! excluding `FLAG_PRE_OPEN`) plus lazy Gold feature virtualization (`ADR-C13-05`: `Float16`
+//! excluding `FLAG_PRE_OPEN`) plus lazy Gold feature virtualization (`Float16`
 //! non-monetary analytics only, zero monetary floats) (`tf-p1-f6-t4`).
 
 use std::collections::BTreeMap;
@@ -35,12 +35,12 @@ impl BarInterval {
     }
 }
 
-/// Compact Gold base anchor bar persisted to disk (`ADR-C13-05` — strictly integer prices/qty).
+/// Compact Gold base anchor bar persisted to disk (strictly integer prices/qty).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct GoldBarAnchor {
     /// Target instrument key.
     pub instrument_key: InstrumentKey,
-    /// Bar bucket start timestamp (UTC ns, anchored to C10 `continuous_start_ist`).
+    /// Bar bucket start timestamp (UTC ns, anchored to market rules `continuous_start_ist`).
     pub bar_start_ts_ns: i64,
     /// Bar interval.
     pub interval: BarInterval,
@@ -75,7 +75,7 @@ pub struct VirtualOptionGreeksF16 {
     pub theta_f16: f16,
 }
 
-/// Build IST-anchored Gold bars aligned strictly to C10 `continuous_start_ist_sec` (e.g.
+/// Build IST-anchored Gold bars aligned strictly to market rules `continuous_start_ist_sec` (e.g.
 /// `09:15:00 IST` = `33_300 s`, closing at `15:30:00 IST` = `55_800 s`, producing exactly `25`
 /// `15m` bars), excluding `FLAG_PRE_OPEN` ticks and ticks outside `[continuous_start, continuous_end)`.
 #[must_use]
@@ -127,7 +127,7 @@ pub fn build_ist_anchored_bars(
     buckets.into_values().collect()
 }
 
-/// Lazily derive option Greeks & IV on demand from a persisted [`GoldBarAnchor`] (`ADR-C13-05`),
+/// Lazily derive option Greeks & IV on demand from a persisted [`GoldBarAnchor`],
 /// returning `Float16` non-monetary analytics without bloating Gold Parquet storage.
 #[must_use]
 pub fn materialize_virtual_greeks(

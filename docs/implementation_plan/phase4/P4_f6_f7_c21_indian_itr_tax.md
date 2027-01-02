@@ -1,6 +1,6 @@
 # TrueFill Implementation Plan — Phase 4 (`tf-p4-f6`, `tf-p4-f7`): C21 Indian ITR Tax & `HG-07` (`m0019`/`m0020`)
 
-[Home](../../README.md) | [Plan Root](../README.md) | [Phase Index](README.md) | [Bead Ledger](../BEAD_DEPENDENCY_LEDGER.md) | [Architecture](../../ARCHITECTURE.md) | [Libraries Registry](../../pillars/libraries/README.md) | [Solo Runbook](../../pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md)
+[Home](../../README.md) | [Plan Root](../README.md) | [Phase Index](README.md) | [Bead Ledger](../BEAD_DEPENDENCY_LEDGER.md) | [Architecture](../../ARCHITECTURE.md) | [Libraries Registry](../../spec/pillars/libraries/README.md) | [Solo Runbook](../../spec/pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md)
 
 > **Split Module:** Focused recursive slice containing `tf-p4-f6, tf-p4-f7` extracted cleanly from the original phase document to keep every file concise and reviewable.
 
@@ -37,7 +37,7 @@ Deliver C21 `m0019` schema (8 tables with hard live-only/non-virtual guards), ex
 Establishes the exact integer (`Price(i64)` / `Paise(i64)` / `i128`, zero floats enforced by `ARCH-09`) Indian Income Tax accounting core consolidating `Dhan(1)`, `Zerodha(2)`, `Fyers(3)` live fills while physically blocking `PAPER`/`SHADOW`, `Sim=255`, and C02 virtual-netting fills.
 
 ##### Context
-Grounded in [C21](../../components/C21_indian_itr_tax_accounting.md) §2.1 (`FR-C21-01..02`, `FR-C21-08`), §6.1–6.3, [SUB-C21](../../components/subspecs/C21_indian_itr_fifo_112a_and_ca_pack_spec.md) §1–2, and [API_DESIGN_AND_CONTRACTS.md](../../pillars/API_DESIGN_AND_CONTRACTS.md) line 316 (`<= 50 MiB`).
+Grounded in [C21](../../spec/components/C21_indian_itr_tax_accounting.md) §2.1 (`FR-C21-01..02`, `FR-C21-08`), §6.1–6.3, [SUB-C21](../../spec/subspecs/C21_indian_itr_fifo_112a_and_ca_pack_spec.md) §1–2, and [API_DESIGN_AND_CONTRACTS.md](../../spec/pillars/API_DESIGN_AND_CONTRACTS.md) line 316 (`<= 50 MiB`).
 
 ##### Priority
 `P1`
@@ -80,13 +80,13 @@ Grounded in [C21](../../components/C21_indian_itr_tax_accounting.md) §2.1 (`FR-
 - **Owning Component(s):** `C21` (`crates/app-migrations`)
 
 ##### Objective
-Create `crates/app-migrations/src/m0019_tf_c21_indian_itr_tax.rs` defining all 8 `tax_*` tables with `chk_tax_fills_live_only`, `chk_tax_fills_no_virtual_netting`, and `broker_id IN (1, 2, 3)`.
+Create `crates/app-migrations/src/m0019_tf_indian_itr_tax.rs` defining all 8 `tax_*` tables with `chk_tax_fills_live_only`, `chk_tax_fills_no_virtual_netting`, and `broker_id IN (1, 2, 3)`.
 
 ##### Description
 Register reversible migration at `FACTORY_ANCHOR:migration_mods`/`migration_list` creating `tax_entities`, `tax_trade_fills` (hard constraints `chk_tax_fills_live_only CHECK (mode = 'LIVE')`, `chk_tax_fills_no_virtual_netting CHECK (is_virtual_netting = FALSE)`, `CHECK (broker_id IN (1, 2, 3))`, ISIN regex check for `EQ_DELIVERY`, `dedup_sha256 UNIQUE`), `tax_fifo_lots` (partial index `idx_tax_fifo_open WHERE remaining_qty > 0`), `tax_matched_disposals`, `tax_business_pnl`, `tax_business_expenses`, `tax_recon_diffs`, and `tax_fy_snapshots`.
 
 ##### Context
-Exact DDL in [C21](../../components/C21_indian_itr_tax_accounting.md) §6.3; registered in `crates/app-migrations/src/lib.rs`.
+Exact DDL in [C21](../../spec/components/C21_indian_itr_tax_accounting.md) §6.3; registered in `crates/app-migrations/src/lib.rs`.
 
 ##### Priority
 `P1`
@@ -109,7 +109,7 @@ Exact DDL in [C21](../../components/C21_indian_itr_tax_accounting.md) §6.3; reg
 - [ ] **No Reinvention:** Reuses `sea-orm-migration 2.0` helpers and `FACTORY_ANCHOR` registration.
 - [ ] **Test & Contract Proof:** `make check-migrations` passes `up -> down -> up`; inserting `PAPER`, `is_virtual_netting = TRUE`, or `broker_id = 255` raises `SQLSTATE 23514`.
 - [ ] **Clean Commit Readiness:** `git diff` limited to `crates/app-migrations/`.
-- [ ] **Single Machine Verifier:** `make check-migrations && cargo test -p app-migrations --test m0019_c21_live_only_guards`
+- [ ] **Single Machine Verifier:** `make check-migrations && cargo test -p app-migrations --test m0019_tax_live_only_guards`
 
 ##### Activity Log
 - `2026-12-27`: Created `tf-p4-f6-t1` from C21 §6.3.
@@ -135,7 +135,7 @@ Implement the `LiveFillOnly` newtype and cross-broker `(pan_entity_id, isin)` FI
 Key open buy lots strictly by `(pan_entity_id, isin)` ordered `(buy_ts_utc ASC, fill_seq ASC)` spanning all 3 segment-locked brokers (`Dhan=1`, `Zerodha=2`, `Fyers=3`), allocate partial sale costs using `consume_fifo_tranche` (`0 Paise` conservation), reject `mode != LIVE` / `Sim=255` / `is_virtual_netting == true` in `LiveFillOnly::try_new`, and emit `MISSING_OPENING_LOT` into `tax_recon_diffs` on any sell quantity exceeding open lots (never inventing `₹0` cost).
 
 ##### Context
-Grounded in [C21](../../components/C21_indian_itr_tax_accounting.md) §2.1 (`FR-C21-01`, `FR-C21-02`), §4.1 (`PRE-C21-03`), and [SUB-C21](../../components/subspecs/C21_indian_itr_fifo_112a_and_ca_pack_spec.md) §1.2–1.3.
+Grounded in [C21](../../spec/components/C21_indian_itr_tax_accounting.md) §2.1 (`FR-C21-01`, `FR-C21-02`), §4.1 (`PRE-C21-03`), and [SUB-C21](../../spec/subspecs/C21_indian_itr_fifo_112a_and_ca_pack_spec.md) §1.2–1.3.
 
 ##### Priority
 `P1`
@@ -184,7 +184,7 @@ Implement date-versioned pre/post `2024-07-23` STCG/LTCG rate splitting via `C10
 Split Schedule CG disposals across Union Budget windows (`<= 2024-07-22`: `15%` STCG / `10%` LTCG; `>= 2024-07-23`: `20%` STCG / `12.5%` LTCG; single aggregate `₹1,25,000` FY exemption applied higher-rate-first with chronological CA variance note; `15%` surcharge cap; `4%` cess), implement `sec_112a_unit_cost = max(actual_cost, min(fmv_2018_01_31, sale_price))` reading `C10::grandfathered_fmv_20180131`, and exclude STT strictly via `deductible_for_capital_gains()`.
 
 ##### Context
-Grounded in [C21](../../components/C21_indian_itr_tax_accounting.md) §2.1 (`FR-C21-02`, `FR-C21-05`), §6.2, and [SUB-C21](../../components/subspecs/C21_indian_itr_fifo_112a_and_ca_pack_spec.md) §2.2–2.3.
+Grounded in [C21](../../spec/components/C21_indian_itr_tax_accounting.md) §2.1 (`FR-C21-02`, `FR-C21-05`), §6.2, and [SUB-C21](../../spec/subspecs/C21_indian_itr_fifo_112a_and_ca_pack_spec.md) §2.2–2.3.
 
 ##### Priority
 `P1`
@@ -233,7 +233,7 @@ Implement exact `round_half_even_i128` corporate-action lot transforms (`Split`,
 Add `round_half_even_i128`, `consume_fifo_tranche`, and `split_demerger_cost` consuming `C10::corporate_actions` (`ratio_num`, `ratio_den`, `demerged_cost_bps`, `ex_date`) and `C10::symbol_lineage.entity_id`: preserve original `buy_date` on splits/demergers/mergers (Sec 47(vid)), set `buy_date = allotment_date` and `cost = 0` on bonus issues, and guarantee `0 Paise` aggregate cost drift.
 
 ##### Context
-Grounded in [C21](../../components/C21_indian_itr_tax_accounting.md) §2.1 (`FR-C21-02`), §6.2, and [SUB-C21](../../components/subspecs/C21_indian_itr_fifo_112a_and_ca_pack_spec.md) §1.1, §1.3, and §2.1 (Walkthrough 1).
+Grounded in [C21](../../spec/components/C21_indian_itr_tax_accounting.md) §2.1 (`FR-C21-02`), §6.2, and [SUB-C21](../../spec/subspecs/C21_indian_itr_fifo_112a_and_ca_pack_spec.md) §1.1, §1.3, and §2.1 (Walkthrough 1).
 
 ##### Priority
 `P1`
@@ -282,7 +282,7 @@ Implement the normalized broker tradebook/contract-note CSV importer with SHA-25
 Parse `Dhan`, `Zerodha`, `Fyers`, and generic normalized CSV schemas in `crates/tf-tax/src/reconcile.rs` (AngelOne & Upstox pruned), compute `dedup_sha256`, flag discrepancies `abs(delta_paise) > 100` (`> ₹1.00`) in `tax_recon_diffs`, enforce `DefaultBodyLimit::max(50 * 1024 * 1024)` (`S4` override returning RFC 7807 `HTTP 413 Payload Too Large`, `code: "ERR_PAYLOAD_TOO_LARGE"`, pre-parse above `50 MiB`), validate `ISIN` (`^IN[A-Z0-9]{10}$`), and return `{ inserted, skipped_duplicates, new_diffs }`.
 
 ##### Context
-Grounded in [C21](../../components/C21_indian_itr_tax_accounting.md) §2.1 (`FR-C21-08`), §2.3 (`c21.import.max_csv_size_mib = 50`), §6.2, and [API_DESIGN_AND_CONTRACTS.md](../../pillars/API_DESIGN_AND_CONTRACTS.md) line 316.
+Grounded in [C21](../../spec/components/C21_indian_itr_tax_accounting.md) §2.1 (`FR-C21-08`), §2.3 (`tax.import.max_csv_size_mib = 50`), §6.2, and [API_DESIGN_AND_CONTRACTS.md](../../spec/pillars/API_DESIGN_AND_CONTRACTS.md) line 316.
 
 ##### Priority
 `P1`
@@ -331,7 +331,7 @@ Verify golden multi-broker FIFO, corporate-action, mid-FY Budget split, and Sec 
 Add `crates/tf-tax/tests/fifo_112a_golden.rs` (wired into `make parity`) asserting exact agreement with all `SUB-C21` Walkthroughs 1–3, cross-broker annual rounding `<= 100` paise, `Asia/Kolkata` FY boundary (`2025-03-31T18:29:59Z` -> `FY2024-25`, `2025-03-31T18:30:00Z` -> `FY2025-26`), and full `100,000`-fill FY recompute `< 2_000 ms`.
 
 ##### Context
-Grounded in [C21](../../components/C21_indian_itr_tax_accounting.md) §1.3, §2.2 (`NFR-C21-03`, `NFR-C21-04`), and [SCAFFOLD_INTEGRATION_GUIDE.md](../../pillars/SCAFFOLD_INTEGRATION_GUIDE.md) (`make parity`).
+Grounded in [C21](../../spec/components/C21_indian_itr_tax_accounting.md) §1.3, §2.2 (`NFR-C21-03`, `NFR-C21-04`), and [SCAFFOLD_INTEGRATION_GUIDE.md](../../spec/pillars/SCAFFOLD_INTEGRATION_GUIDE.md) (`make parity`).
 
 ##### Priority
 `P1`
@@ -384,7 +384,7 @@ Deliver `m0020` 4-role PostgreSQL RBAC (`tf_tax_role`, `tf_live_role`, `tf_paper
 Finishes statutory ITR-3 business compliance, database least-privilege walls across the entire platform, one-click CA close automation, and end-to-end Drill 12 tax-purity proof.
 
 ##### Context
-Grounded in [C21](../../components/C21_indian_itr_tax_accounting.md) §2.1 (`FR-C21-03..08`), §6.2–6.4, [SUB-C21](../../components/subspecs/C21_indian_itr_fifo_112a_and_ca_pack_spec.md) §2.4–2.5 & §3, [DATABASE_AND_SCHEMA_DESIGN.md](../../pillars/DATABASE_AND_SCHEMA_DESIGN.md) §4.1 & §4.4, and [C20](../../components/C20_chaos_verification_harness.md) Drill 12.
+Grounded in [C21](../../spec/components/C21_indian_itr_tax_accounting.md) §2.1 (`FR-C21-03..08`), §6.2–6.4, [SUB-C21](../../spec/subspecs/C21_indian_itr_fifo_112a_and_ca_pack_spec.md) §2.4–2.5 & §3, [DATABASE_AND_SCHEMA_DESIGN.md](../../spec/pillars/DATABASE_AND_SCHEMA_DESIGN.md) §4.1 & §4.4, and [C20](../../spec/components/C20_chaos_verification_harness.md) Drill 12.
 
 ##### Priority
 `P1`
@@ -427,13 +427,13 @@ Grounded in [C21](../../components/C21_indian_itr_tax_accounting.md) §2.1 (`FR-
 - **Owning Component(s):** `C21`, Platform DB (`crates/app-migrations`)
 
 ##### Objective
-Add `tf_tax_role`, `tf_live_role`, `tf_paper_role`, `tf_autofactory_role` RBAC grants/revokes (including `oms_orders` RLS for `tf_paper_role`) and monotonic `BRIN` indexes in `m0020_tf_c20_chaos_ui_and_sql_roles.rs`.
+Add `tf_tax_role`, `tf_live_role`, `tf_paper_role`, `tf_autofactory_role` RBAC grants/revokes (including `oms_orders` RLS for `tf_paper_role`) and monotonic `BRIN` indexes in `m0020_tf_chaos_ui_and_sql_roles.rs`.
 
 ##### Description
-Provision all 4 roles matching [DATABASE_AND_SCHEMA_DESIGN.md](../../pillars/DATABASE_AND_SCHEMA_DESIGN.md) §4.4 verbatim (`tf_tax_role` R/W on 8 `tax_*` tables, read-only filtered `oms_fills` & C10 views, `REVOKE DELETE` on `tax_fy_snapshots`; `tf_autofactory_role` hard `REVOKE ALL` on certs/OMS/kill/tax + `INSERT` on `promotion_dossiers` only; `tf_paper_role` RLS `mode = 'PAPER'` on `oms_orders`; `tf_live_role` no `DELETE` on ledgers/fills/certs/tax) plus `USING brin (ts_ns) WITH (pages_per_range = 32, autosummarize = on)` indexes on append-only logs.
+Provision all 4 roles matching [DATABASE_AND_SCHEMA_DESIGN.md](../../spec/pillars/DATABASE_AND_SCHEMA_DESIGN.md) §4.4 verbatim (`tf_tax_role` R/W on 8 `tax_*` tables, read-only filtered `oms_fills` & C10 views, `REVOKE DELETE` on `tax_fy_snapshots`; `tf_autofactory_role` hard `REVOKE ALL` on certs/OMS/kill/tax + `INSERT` on `promotion_dossiers` only; `tf_paper_role` RLS `mode = 'PAPER'` on `oms_orders`; `tf_live_role` no `DELETE` on ledgers/fills/certs/tax) plus `USING brin (ts_ns) WITH (pages_per_range = 32, autosummarize = on)` indexes on append-only logs.
 
 ##### Context
-Grounded in [DATABASE_AND_SCHEMA_DESIGN.md](../../pillars/DATABASE_AND_SCHEMA_DESIGN.md) §4.1 & §4.4 (`m0020`).
+Grounded in [DATABASE_AND_SCHEMA_DESIGN.md](../../spec/pillars/DATABASE_AND_SCHEMA_DESIGN.md) §4.1 & §4.4 (`m0020`).
 
 ##### Priority
 `P0`
@@ -482,7 +482,7 @@ Implement ICAI turnover, Sec 44AB threshold alerting, statutory 8-year loss set-
 Add `src/business.rs` (`SPECULATIVE_INTRADAY` vs `NON_SPECULATIVE_FNO_MCX`, ITM physical delivery booking, Sec 36(1)(xv) STT deduction allowed in BP, 2022 revised ICAI `sum(|pnl|)` plus legacy option-sale toggle, Sec 44AB `₹10 Cr` / `₹2-3 Cr` / `< 6%` checks emitting C12 `P1` at `80%`/`95%`/`100%`), `src/setoff.rs` (`STCL` 8y, `LTCL` 8y, `Speculative` 4y, `Non-Speculative` 8y, Sec 139(1) guard), and `src/advance_tax.rs` (`₹10,000` Sec 208 floor, `15%/45%/75%/100%` safe harbors `12%/36%`, post-installment CG proviso, Rule 119A rounding, 234B/234C).
 
 ##### Context
-Grounded in [C21](../../components/C21_indian_itr_tax_accounting.md) §2.1 (`FR-C21-03..06`), §6.2, and [SUB-C21](../../components/subspecs/C21_indian_itr_fifo_112a_and_ca_pack_spec.md) §2.4–2.5.
+Grounded in [C21](../../spec/components/C21_indian_itr_tax_accounting.md) §2.1 (`FR-C21-03..06`), §6.2, and [SUB-C21](../../spec/subspecs/C21_indian_itr_fifo_112a_and_ca_pack_spec.md) §2.4–2.5.
 
 ##### Priority
 `P1`
@@ -502,7 +502,7 @@ Grounded in [C21](../../components/C21_indian_itr_tax_accounting.md) §2.1 (`FR-
 ##### Definition of Done
 - [ ] **Implementation Scope:** `business.rs`, `setoff.rs`, and `advance_tax.rs` implement every formula matching `SUB-C21` Walkthroughs 4–5 verbatim (`0 Paise` double-counting on ITM physical delivery).
 - [ ] **Safety & Lint Compliance:** `ARCH-09` (zero `f32`/`f64`) and `ARCH-02` pass.
-- [ ] **No Reinvention:** Wires into C11 Lane 2 nightly job (`CheckpointCursor::C21TaxReconcile`) and C12 `tf.alerts.emit.p1`.
+- [ ] **No Reinvention:** Wires into C11 Lane 2 nightly job (`CheckpointCursor::TaxReconcile`) and C12 `tf.alerts.emit.p1`.
 - [ ] **Test & Contract Proof:** Unit tests verify exact Walkthrough 4 turnover (`₹75k`/`₹4.3L`/`₹2L`/`₹1.1L`), Walkthrough 5 set-off (`-₹3L` carry-forward), and `₹1,850` (234C) + `₹2,000` (234B) = `₹3,850.00`.
 - [ ] **Clean Commit Readiness:** `git diff` limited to `crates/tf-tax/` and `services/event-worker/`.
 - [ ] **Single Machine Verifier:** `cargo test -p tf-tax --test icai_44ab_setoff_234bc`
@@ -531,7 +531,7 @@ Implement TOTP-gated FY lock (returning `409 ERR_TAX_UNRESOLVED_DIFFS` on unreso
 Add `crates/tf-tax/src/export.rs` generating files `01`–`07` (UTF-8 RFC 4180 CRLF CSV + optional formatted Excel workbook via `rust_xlsxwriter 0.107.0`) plus `08_reconciliation_diffs_and_sha256_manifest.json` sealing exact SHA-256 digests and C10 rules hash in `tax_fy_snapshots` + `app-audit`. Wire `POST /api/v1/tax/fy/{fy_label}/lock` (`X-TOTP-Code`, blocking with RFC 7807 `409 ERR_TAX_UNRESOLVED_DIFFS` if any `MISSING_OPENING_LOT` or unresolved `> ₹1` diff exists) and `GET /api/v1/tax/fy/{fy_label}/export-pack`.
 
 ##### Context
-Grounded in [C21](../../components/C21_indian_itr_tax_accounting.md) §2.1 (`FR-C21-08`), §6.2, §6.4, [SUB-C21](../../components/subspecs/C21_indian_itr_fifo_112a_and_ca_pack_spec.md) §3, and [API_DESIGN_AND_CONTRACTS.md](../../pillars/API_DESIGN_AND_CONTRACTS.md) §2.3 (`ERR_TAX_UNRESOLVED_DIFFS`).
+Grounded in [C21](../../spec/components/C21_indian_itr_tax_accounting.md) §2.1 (`FR-C21-08`), §6.2, §6.4, [SUB-C21](../../spec/subspecs/C21_indian_itr_fifo_112a_and_ca_pack_spec.md) §3, and [API_DESIGN_AND_CONTRACTS.md](../../spec/pillars/API_DESIGN_AND_CONTRACTS.md) §2.3 (`ERR_TAX_UNRESOLVED_DIFFS`).
 
 ##### Priority
 `P1`
@@ -577,10 +577,10 @@ Grounded in [C21](../../components/C21_indian_itr_tax_accounting.md) §2.1 (`FR-
 Re-verify C20 Drill 12 (`d12_fifo_tax_paper_guard.rs`) against the live `m0019` PostgreSQL 17 schema and `tf_tax_role`.
 
 ##### Description
-Run Drill 12 against ephemeral `compose.test.yaml` migrated through `m0020`, proving `PAPER`/`SHADOW`, `Sim=255`, and `is_virtual_netting = true` fills fail with `SQLSTATE 23514` (`0` leaked rows + C12 `P0` `C21_PAPER_CONTAMINATION_ATTEMPT`), cross-broker `Zerodha=2` buy `100` @ `₹1,400` -> `2:1` split -> `Dhan=1` sell `120` @ `₹900` computes exact `₹24,000.00` STCG @ `20%` with `80` shares remaining @ `₹700`, and `0 Paise` deviation vs golden fixture.
+Run Drill 12 against ephemeral `compose.test.yaml` migrated through `m0020`, proving `PAPER`/`SHADOW`, `Sim=255`, and `is_virtual_netting = true` fills fail with `SQLSTATE 23514` (`0` leaked rows + C12 `P0` `TAX_PAPER_CONTAMINATION_ATTEMPT`), cross-broker `Zerodha=2` buy `100` @ `₹1,400` -> `2:1` split -> `Dhan=1` sell `120` @ `₹900` computes exact `₹24,000.00` STCG @ `20%` with `80` shares remaining @ `₹700`, and `0 Paise` deviation vs golden fixture.
 
 ##### Context
-Grounded in [C20](../../components/C20_chaos_verification_harness.md) §6.5 (Drill 12), [SUB-C21](../../components/subspecs/C21_indian_itr_fifo_112a_and_ca_pack_spec.md) §2.1, and [DEVELOPMENT_LIFECYCLE.md](../../DEVELOPMENT_LIFECYCLE.md) Phase 4 Gate 4.
+Grounded in [C20](../../spec/components/C20_chaos_verification_harness.md) §6.5 (Drill 12), [SUB-C21](../../spec/subspecs/C21_indian_itr_fifo_112a_and_ca_pack_spec.md) §2.1, and [DEVELOPMENT_LIFECYCLE.md](../../lifecycle/DEVELOPMENT_LIFECYCLE.md) Phase 4 Gate 4.
 
 ##### Priority
 `P0`
@@ -629,7 +629,7 @@ Record operator upload of legacy opening equity lots CSV (including pre-`2018-02
 Human-in-the-loop compliance gate: operator supplies real pre-TrueFill demat opening holdings via `POST /api/v1/tax/fy/{fy_label}/import-csv` (clearing `MISSING_OPENING_LOT` checks), sets `tax_entities.ca_profile_confirmed_at`, and records CA sign-off on the first `truefill_tax_{pan_masked}_{fy}_v1.zip` export pack (`01`–`08`) reconciling within `±₹1.00` of broker annual tax P&L.
 
 ##### Context
-Human gate `HG-07` implementing `PRE-C21-03`, `PRE-C21-06`, and compliance scope notice in [C21](../../components/C21_indian_itr_tax_accounting.md) §1.1 & §4.1.
+Human gate `HG-07` implementing `PRE-C21-03`, `PRE-C21-06`, and compliance scope notice in [C21](../../spec/components/C21_indian_itr_tax_accounting.md) §1.1 & §4.1.
 
 ##### Priority
 `P0`
@@ -668,4 +668,4 @@ Human gate `HG-07` implementing `PRE-C21-03`, `PRE-C21-06`, and compliance scope
 
 - **Phase Index:** [README.md](README.md) | **Master Ledger:** [BEAD_DEPENDENCY_LEDGER.md](../BEAD_DEPENDENCY_LEDGER.md)
 - **Sibling Slice(s):** [P4_f8_f9_ui4_cockpit_and_golive](P4_f8_f9_ui4_cockpit_and_golive.md)
-- **Engineering Deep-Dives:** [Libraries Registry](../../pillars/libraries/README.md) | [Scaffold Guide](../../pillars/SCAFFOLD_INTEGRATION_GUIDE.md) | [Solo Runbook](../../pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md)
+- **Engineering Deep-Dives:** [Libraries Registry](../../spec/pillars/libraries/README.md) | [Scaffold Guide](../../spec/pillars/SCAFFOLD_INTEGRATION_GUIDE.md) | [Solo Runbook](../../spec/pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md)

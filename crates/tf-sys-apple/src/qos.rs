@@ -7,7 +7,7 @@ use crate::AppleSysError;
 pub const QOS_ROLE_USER_INTERACTIVE: u8 = 1;
 /// Role code `2` -> macOS `QOS_CLASS_USER_INITIATED` (`0x19`, interactive UI/API queries).
 pub const QOS_ROLE_USER_INITIATED: u8 = 2;
-/// Role code `3` -> macOS `QOS_CLASS_UTILITY` (`0x11`, E-core C11 Lane 3 research sweeps).
+/// Role code `3` -> macOS `QOS_CLASS_UTILITY` (`0x11`, E-core Lane 3 research sweeps).
 pub const QOS_ROLE_UTILITY: u8 = 3;
 
 /// Exact macOS `qos_class_t` numeric value for `QOS_CLASS_USER_INTERACTIVE`.

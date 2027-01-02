@@ -1,6 +1,6 @@
 # TrueFill Implementation Plan — Phase 3 (`tf-p3-f9`): Backtest Hardening & Compute Autotuner
 
-[Home](../../README.md) | [Plan Root](../README.md) | [Phase Index](README.md) | [Bead Ledger](../BEAD_DEPENDENCY_LEDGER.md) | [Architecture](../../ARCHITECTURE.md) | [Libraries Registry](../../pillars/libraries/README.md) | [Solo Runbook](../../pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md)
+[Home](../../README.md) | [Plan Root](../README.md) | [Phase Index](README.md) | [Bead Ledger](../BEAD_DEPENDENCY_LEDGER.md) | [Architecture](../../ARCHITECTURE.md) | [Libraries Registry](../../spec/pillars/libraries/README.md) | [Solo Runbook](../../spec/pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md)
 
 > **Split Module:** Focused recursive slice containing `tf-p3-f9` (single shared pure-Rust feature pipeline `delta <= 1e-12`; C04 6-pillar anti-overfitting gauntlet `PIT/CPCV/WFO/DSR/PBO < 0.20/1,000-resample Block-Bootstrap`; execution-stress matrix `1.5×/2×/3×` slippage + RTT + partial-fill + reject injection; Loop 1 Sim-to-Paper-to-Live Auto-Calibrator weekend DAG; C15 2-second startup CPU-vs-Metal crossover auto-tuner; and C15 multi-shard P-core scaling benchmark + C09 deterministic `bisect` verification).
 
@@ -13,7 +13,7 @@ flowchart LR
   T3["t3: Execution Stress\n(1.5x/2x/3x + RTT + Reject)"]
   T4["t4: Loop 1 Auto-Calibrator\n(Sim vs Paper vs Live)"]
   T5["t5: C15 2s Startup\nCPU-Metal Autotuner"]
-  T6["t6: Multi-Shard P-Core &\nC09 Bisect Verify"]
+  T6["t6: Multi-Shard P-Core &\nKernel Bisect Verify"]
 
   T1 --> T2 --> T3 --> T4
   T5 --> T6
@@ -46,7 +46,7 @@ Eliminate train/serve feature skew via a single shared pure-Rust feature pipelin
 Tightens the honesty barrier between research backtests and live Indian market execution so strategies only advance when they survive realistic latency, slippage, partial-fill, reject, and block-bootstrap Monte Carlo shocks using the exact same Rust feature code that runs live in C09.
 
 ##### Context
-Grounded in [C04 Strategy Discovery](../../components/C04_automated_strategy_discovery.md), [C09 Deterministic Kernel](../../components/C09_unified_deterministic_kernel.md), [C14 Permutation Registry](../../components/C14_permutation_search_registry.md), [C15 Apple Silicon Compute](../../components/C15_apple_silicon_compute_engine.md), and [P2_f12](../phase2/P2_f12_execution_hardening_and_chaos_d15_d18.md).
+Grounded in [C04 Strategy Discovery](../../spec/components/C04_automated_strategy_discovery.md), [C09 Deterministic Kernel](../../spec/components/C09_unified_deterministic_kernel.md), [C14 Permutation Registry](../../spec/components/C14_permutation_search_registry.md), [C15 Apple Silicon Compute](../../spec/components/C15_apple_silicon_compute_engine.md), and [P2_f12](../phase2/P2_f12_execution_hardening_and_chaos_d15_d18.md).
 
 ##### Priority
 `P1` (Required for trustworthy Phase 4 RL priors and multi-core research throughput).
@@ -302,7 +302,7 @@ Continuously closes the sim-to-real gap so C04 backtests and C02 Paper mode refl
 Promote former `RFC-C15-01` into v1: refine and harden the bounded `<= 2_000 ms` startup CPU-vs-Metal crossover auto-tuner persisting per-kernel crossover sizes (`black76`, `indicators`, `bootstrap`, `infer`) in Valkey with deterministic cold-start fallback.
 
 ##### Description
-Run an adaptive exponential + binary-search sweep across batch sizes `[64..32_768]` bounded strictly by a `2_000 ms` wall-clock deadline (`Instant` inside non-deterministic `tf-compute` calibration only). Account for host thermal state (`host_probe` AC/fanless flags), compare `MetalBackend` vs `CpuSimdBackend` median dispatch + unified-memory overhead, persist winning thresholds to `tf:c15:autotune:{chip_id}` (`7 d` TTL), and deterministically select pure `CpuSimdBackend` on non-Metal Linux/cloud hosts with zero errors.
+Run an adaptive exponential + binary-search sweep across batch sizes `[64..32_768]` bounded strictly by a `2_000 ms` wall-clock deadline (`Instant` inside non-deterministic `tf-compute` calibration only). Account for host thermal state (`host_probe` AC/fanless flags), compare `MetalBackend` vs `CpuSimdBackend` median dispatch + unified-memory overhead, persist winning thresholds to `tf:compute:autotune:{chip_id}` (`7 d` TTL), and deterministically select pure `CpuSimdBackend` on non-Metal Linux/cloud hosts with zero errors.
 
 ##### Context
 Guarantees tiny batches run faster on P-core CPU while massive option-chain / bootstrap sweeps route to Metal automatically without manual tuning.

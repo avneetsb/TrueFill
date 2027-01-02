@@ -1,5 +1,5 @@
 //! Unified RFC 7807 `application/problem+json` error envelope (`tf-p1-f8-t1`, scaffold seam S4)
-//! with unconditional C12 [`SecretScrubber`] redaction, `X-TrueFill-Api-Version` header tagging,
+//! with unconditional Alerting [`SecretScrubber`] redaction, `X-TrueFill-Api-Version` header tagging,
 //! and canonical TrueFill error codes.
 
 use app_core::AppError;
@@ -13,7 +13,7 @@ use std::collections::BTreeMap;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-/// HTTP header reporting the active TrueFill API contract version (`EC-UI-15`).
+/// HTTP header reporting the active TrueFill API contract version.
 pub const API_VERSION_HEADER: &str = "x-truefill-api-version";
 /// Current API contract version emitted on all gateway responses.
 pub const CURRENT_API_VERSION: &str = "2026-12-01";
@@ -34,7 +34,7 @@ pub const ERR_IDEMPOTENCY_CONFLICT: &str = "ERR_IDEMPOTENCY_CONFLICT";
 pub const ERR_PIN_PROTECTED: &str = "ERR_PIN_PROTECTED";
 /// Canonical error code for numeric/domain bounds violations (`422`).
 pub const ERR_BOUNDS_VIOLATION: &str = "ERR_BOUNDS_VIOLATION";
-/// Canonical error code when the C19 kill switch is latched (`503`).
+/// Canonical error code when the kill switch is latched (`503`).
 pub const ERR_KILL_SWITCH_TRIPPED: &str = "ERR_KILL_SWITCH_TRIPPED";
 /// Canonical error code when a request body exceeds the global `2 MiB` cap (`413`).
 pub const ERR_PAYLOAD_TOO_LARGE: &str = "ERR_PAYLOAD_TOO_LARGE";

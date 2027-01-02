@@ -1,5 +1,5 @@
-//! C08 `pgvector` 64D unit L2-normalized setup embedding & HNSW cosine similarity engine
-//! (`tf-p3-f6-t5`, `EC-C08-13`, Phase 3 Exit Gate `G3-6`).
+//! Decision ledger `pgvector` 64D unit L2-normalized setup embedding & HNSW cosine similarity engine
+//! (`tf-p3-f6-t5`, Phase 3 Exit Gate `G3-6`).
 
 use app_db::format_vector_literal;
 use serde::{Deserialize, Serialize};
@@ -50,7 +50,7 @@ impl Default for SimilarQueryParams {
     }
 }
 
-/// Indexed setup record stored in C08 ledger for cosine lookup.
+/// Indexed setup record stored in ledger for cosine lookup.
 #[derive(Clone, Debug, PartialEq)]
 pub struct IndexedSetupRecord {
     /// Decision UUIDv7.
@@ -123,7 +123,7 @@ pub struct SimilarSetupsSummary {
     pub neighbors: Vec<SimilarSetupHit>,
 }
 
-/// Sanitize non-finite values (`NaN`/`Inf` -> `0.0`, `EC-C08-13`) and unit L2-normalize to 64D.
+/// Sanitize non-finite values (`NaN`/`Inf` -> `0.0`) and unit L2-normalize to 64D.
 #[must_use]
 pub fn sanitize_and_normalize_64(raw: &[f32]) -> [f32; EMBEDDING_DIM] {
     let mut out = [0.0_f32; EMBEDDING_DIM];

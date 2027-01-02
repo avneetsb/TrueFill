@@ -1,5 +1,5 @@
 //! `candle-core 0.11.1` / `candle-nn 0.11.1` CQL Offline RL trainer wrapper inside `ml-service`
-//! (`tf-p4-f2-t1`), enforcing `PRE-C05-05` manifest checks and `< 1e-4` Metal-vs-CPU parity.
+//! (`tf-p4-f2-t1`), manifest checks and `< 1e-4` Metal-vs-CPU parity.
 
 use tf_ml::MlError;
 use tf_ml::cql::{

@@ -1,5 +1,5 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-//! `tf-p4-f1-t4`: Verify `build_state_vec_64`, Isotonic/Platt `PRE-C05-04` monotonicity,
+//! `tf-p4-f1-t4`: Verify `build_state_vec_64`, Isotonic/Platt monotonicity,
 //! fractional Kelly `[0.0, 1.0]`, quantile MAE/MFE stops, adaptive trail `<= 0.65`, and `ExecStyle`.
 
 use proptest::prelude::*;
@@ -12,14 +12,14 @@ use tf_ml::calibration::{
 };
 
 #[test]
-fn state_vec_layout_calibration_pre_c05_04_and_exec_style() {
-    let mut c04 = [1.0_f32; 32];
-    c04[0] = f32::NAN;
-    let c06 = [2.0_f32; 8];
+fn state_vec_layout_calibration_and_exec_style() {
+    let mut discovery = [1.0_f32; 32];
+    discovery[0] = f32::NAN;
+    let regime = [2.0_f32; 8];
     let l5 = [3.0_f32; 8];
     let greeks = [4.0_f32; 8];
     let pos = [5.0_f32; 8];
-    let v = build_state_vec_64(&c04, &c06, &l5, &greeks, &pos);
+    let v = build_state_vec_64(&discovery, &regime, &l5, &greeks, &pos);
     assert_eq!(v[0], 0.0); // NaN sanitized
     assert_eq!(v[1], 1.0);
     assert_eq!(v[32], 2.0);
@@ -27,7 +27,7 @@ fn state_vec_layout_calibration_pre_c05_04_and_exec_style() {
     assert_eq!(v[48], 4.0);
     assert_eq!(v[56], 5.0);
 
-    // PRE-C05-04 rejects unsorted / non-monotone knots
+    // rejects unsorted / non-monotone knots
     let unsorted = ProbabilityCalibrator::Isotonic {
         x_knots: vec![0.1, 0.5, 0.4],
         y_knots: vec![0.2, 0.5, 0.8],

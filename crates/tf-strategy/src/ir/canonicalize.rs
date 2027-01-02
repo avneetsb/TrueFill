@@ -1,8 +1,8 @@
-//! Direct bridge from [`StrategyIr`] into C14's 7-pass deterministic CBOR canonicalizer
+//! Direct bridge from [`StrategyIr`] into search registry's 7-pass deterministic CBOR canonicalizer
 //! (`tf_ledger::registry::canonicalize::canonicalize_ast`, `tf-p3-f4-t3`).
 //!
 //! Zero duplicate normalizer exists in `tf-strategy`: `BaseSignal.strategy_ir_hash` equals
-//! C14's `canonical_ast_hash` bit-for-bit.
+//! Search registry's `canonical_ast_hash` bit-for-bit.
 
 use tf_ledger::registry::canonicalize::{
     CanonicalizeError, CanonicalizedAst, CmpOp as LedgerCmpOp, DEFAULT_GRID_STEP, RegistryAst,
@@ -19,9 +19,9 @@ pub enum CanonicalBridgeError {
     /// Dimensional or structural type error.
     #[error("StrategyIr typecheck failed: {0}")]
     Type(#[from] TypeError),
-    /// C14 7-pass canonicalization error (e.g. tautology/contradiction or oversize AST).
-    #[error("C14 canonicalizer rejected StrategyIr: {0}")]
-    C14(#[from] CanonicalizeError),
+    /// Search registry 7-pass canonicalization error (e.g. tautology/contradiction or oversize AST).
+    #[error("Search registry canonicalizer rejected StrategyIr: {0}")]
+    Registry(#[from] CanonicalizeError),
 }
 
 fn translate_num(expr: &NumExpr) -> RegistryAst {
@@ -129,7 +129,7 @@ fn translate_bool(expr: &BoolExpr) -> RegistryAst {
     }
 }
 
-/// Lower a validated [`StrategyIr`] into a C14 [`RegistryAst`] encoding regime, entry, and payoff.
+/// Lower a validated [`StrategyIr`] into a Search Registry [`RegistryAst`] encoding regime, entry, and payoff.
 #[must_use]
 pub fn lower_to_registry_ast(ir: &StrategyIr) -> RegistryAst {
     let mut terms = Vec::new();
@@ -167,7 +167,7 @@ pub fn canonicalize_strategy_ir_with_step(
     Ok(canonicalize_ast(lowered, grid_step)?)
 }
 
-/// Type-check and canonicalize `ir` using C14's default grid step (`1e-4`).
+/// Type-check and canonicalize `ir` using search registry's default grid step (`1e-4`).
 pub fn canonicalize_strategy_ir(ir: &StrategyIr) -> Result<CanonicalizedAst, CanonicalBridgeError> {
     canonicalize_strategy_ir_with_step(ir, DEFAULT_GRID_STEP)
 }
@@ -204,7 +204,7 @@ mod tests {
     }
 
     #[test]
-    fn worked_subspec_equivalence_trace_produces_bit_exact_c14_hash() {
+    fn worked_subspec_equivalence_trace_produces_bit_exact_registry_hash() {
         let rsi = NumExpr::FeatureRef {
             feature: FeatureId::Rsi14,
             params: BTreeMap::new(),

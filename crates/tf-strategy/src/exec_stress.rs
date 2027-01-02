@@ -1,5 +1,5 @@
-//! C04 Execution-Stress Matrix (`tf-p3-f9-t3`): re-evaluates every 6-pillar survivor directly
-//! through C02's L5 matching simulator (`tf_oms::simulator::L5MatchingSimulator`), mandatory SEBI
+//! Strategy Discovery Execution-Stress Matrix (`tf-p3-f9-t3`): re-evaluates every 6-pillar survivor directly
+//! through L5 matching simulator (`tf_oms::simulator::L5MatchingSimulator`), mandatory SEBI
 //! `MPP` collar (`tf_oms::mpp_collar`), and 3-step partial-fill chase ladder (`tf_oms::chase_ladder`)
 //! across `1.5×`, `2.0×`, and `3.0×` slippage, `+50/+200/+1_000 ms` RTT delays, `25%–50%` partial
 //! fills, and `5%` transient broker rejects.
@@ -141,7 +141,7 @@ fn build_stressed_tick(ev: &StressOrderEvent, slippage_mult: f64, rtt_ms: u32) -
     tick
 }
 
-/// Evaluate a single stress tier directly through C02's `L5MatchingSimulator`, `mpp_collar`, and `chase_ladder`.
+/// Evaluate a single stress tier directly through OMS's `L5MatchingSimulator`, `mpp_collar`, and `chase_ladder`.
 #[must_use]
 pub fn evaluate_single_stress_tier(
     events: &[StressOrderEvent],
@@ -204,7 +204,7 @@ pub fn evaluate_single_stress_tier(
             continue;
         };
 
-        // 3. Stochastic partial-fill rate forcing remainder through C02 3-step chase ladder
+        // 3. Stochastic partial-fill rate forcing remainder through OMS 3-step chase ladder
         let draw_partial = (rng.next_u32() % 10_000) as u16;
         let first_slice_qty = if draw_partial < spec.partial_fill_bps {
             (ev.qty / 2).max(1)

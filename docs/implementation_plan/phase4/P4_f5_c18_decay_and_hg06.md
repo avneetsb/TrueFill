@@ -1,6 +1,6 @@
 # TrueFill Implementation Plan — Phase 4 (`tf-p4-f5`): C18 Decay, Migration & `HG-06` Live Gate
 
-[Home](../../README.md) | [Plan Root](../README.md) | [Phase Index](README.md) | [Bead Ledger](../BEAD_DEPENDENCY_LEDGER.md) | [Architecture](../../ARCHITECTURE.md) | [Libraries Registry](../../pillars/libraries/README.md) | [Solo Runbook](../../pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md)
+[Home](../../README.md) | [Plan Root](../README.md) | [Phase Index](README.md) | [Bead Ledger](../BEAD_DEPENDENCY_LEDGER.md) | [Architecture](../../ARCHITECTURE.md) | [Libraries Registry](../../spec/pillars/libraries/README.md) | [Solo Runbook](../../spec/pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md)
 
 > **Split Module:** Focused recursive slice containing `tf-p4-f5` extracted cleanly from the original phase document to keep every file concise and reviewable.
 
@@ -34,7 +34,7 @@ Deliver automated C18 live alpha-decay monitoring (`CUSUM` / Page-Hinkley trigge
 Expands the Phase 2 core C18 `ed25519-dalek 3.0.0` (mandatory `verify_strict`) certificate gate (`tf-p2-f6-t5`) into the complete Phase 4 asymmetric governance engine enforcing fast automatic brakes on decaying strategies while requiring human TOTP approval for every capital promotion.
 
 ##### Context
-Grounded in [C18_lifecycle_broker_approval_gates.md](../../components/C18_lifecycle_broker_approval_gates.md) §2.1 (`FR-C18-06..09`), §2.3, §6.2–6.4, and [SUB-C18/C19](../../components/subspecs/C18_C19_governance_crypto_and_flatten_protocol.md).
+Grounded in [C18_lifecycle_broker_approval_gates.md](../../spec/components/C18_lifecycle_broker_approval_gates.md) §2.1 (`FR-C18-06..09`), §2.3, §6.2–6.4, and [SUB-C18/C19](../../spec/subspecs/C18_C19_governance_crypto_and_flatten_protocol.md).
 
 ##### Priority
 `P1`
@@ -83,7 +83,7 @@ Implement the CUSUM / Page-Hinkley live alpha-decay and EWMA slippage monitor in
 Compute `z_t = (mu_0 - r_t) / sigma_0`, `S_t = max(0, S_{t-1} + z_t - 0.50)` after `>= 15` live trades (`cusum_min_trades = 15`). Transition to `PROBATION` at `S_t >= 4.00` or EWMA (`alpha = 0.15`) slippage drift `> 25%`; transition to `DRAIN_ONLY` at `S_t >= 6.00`, EWMA slippage `> 60%`, or DD `>= 1.5×` backtest max DD, publishing `tf.certs.updated` + C12 `P0`/`P1`. Enforce `wind_down_deadline_secs = 3_600` escalating open legs to C19 scoped `FLATTEN_ALL`.
 
 ##### Context
-Grounded in [C18](../../components/C18_lifecycle_broker_approval_gates.md) §2.1 (`FR-C18-06`, `FR-C18-08`) and §2.3 config table.
+Grounded in [C18](../../spec/components/C18_lifecycle_broker_approval_gates.md) §2.1 (`FR-C18-06`, `FR-C18-08`) and §2.3 config table.
 
 ##### Priority
 `P1`
@@ -129,10 +129,10 @@ Grounded in [C18](../../components/C18_lifecycle_broker_approval_gates.md) §2.1
 Wire C18 `RETIRED` transitions to revoke certificates, seal `retirement_postmortems`, and stamp `180`-day `RETIRED_WITH_REASON` zombie tags into C14.
 
 ##### Description
-On `POST /api/v1/governance/deployments/transition` (`target_stage = 'RETIRED'`), atomically insert `cert_revocations` + increment `tf:c18:rev_epoch` + publish `tf.certs.updated` (`< 100 ms`), write immutable `retirement_postmortems` row (`app-audit` linked), and call C14 `stamp_retired_zombie(canonical_ast_hash, c18_audit_id, reason_code)` writing `verdict = 'RETIRED_WITH_REASON'` and Valkey `tf:c14:zombie:{canonical_ast_hex}` (`cooldown_days = 180`).
+On `POST /api/v1/governance/deployments/transition` (`target_stage = 'RETIRED'`), atomically insert `cert_revocations` + increment `tf:governance:rev_epoch` + publish `tf.certs.updated` (`< 100 ms`), write immutable `retirement_postmortems` row (`app-audit` linked), and call C14 `stamp_retired_zombie(canonical_ast_hash, governance_audit_id, reason_code)` writing `verdict = 'RETIRED_WITH_REASON'` and Valkey `tf:registry:zombie:{canonical_ast_hex}` (`cooldown_days = 180`).
 
 ##### Context
-Grounded in [C18](../../components/C18_lifecycle_broker_approval_gates.md) §2.1 (`FR-C18-09`) and §6.3.
+Grounded in [C18](../../spec/components/C18_lifecycle_broker_approval_gates.md) §2.1 (`FR-C18-09`) and §6.3.
 
 ##### Priority
 `P1`
@@ -150,7 +150,7 @@ Grounded in [C18](../../components/C18_lifecycle_broker_approval_gates.md) §2.1
 `open`
 
 ##### Definition of Done
-- [ ] **Implementation Scope:** Retirement revokes cert, persists `retirement_postmortems` with `c14_cooldown_until_date = today + 180d`, and stamps C14 Postgres + Valkey zombie key.
+- [ ] **Implementation Scope:** Retirement revokes cert, persists `retirement_postmortems` with `registry_cooldown_until_date = today + 180d`, and stamps C14 Postgres + Valkey zombie key.
 - [ ] **Safety & Lint Compliance:** `cargo clippy -p tf-governance -p tf-api-gateway --all-targets -- -D warnings` exits `0`.
 - [ ] **No Reinvention:** Calls existing C14 `stamp_retired_zombie` contract without duplicating registry SQL.
 - [ ] **Test & Contract Proof:** Integration test proves C17 immediately skips the retired AST in `< 0.5 ms` with `0` CPU for `180` days and `rev_epoch` propagates `< 100 ms`.
@@ -181,7 +181,7 @@ Implement Zero-Overlap Broker Migration in `crates/tf-governance/src/migration.r
 Wire `POST /api/v1/governance/migrations` (`X-TOTP-Code` + `X-Idempotency-Key`) transitioning `Broker Old` to `DRAIN_ONLY` while `Broker New` (holding an active `ed25519-dalek 3.0.0` `verify_strict`-validated cert with identical 4 artifact hashes) initializes at `dynamic_capital_cap_paise = 0` and unlocks headroom strictly equal to verified capital released by `Broker Old` exits via `tf.certs.updated` (`MIGRATION_HEADROOM`).
 
 ##### Context
-Grounded in [C18](../../components/C18_lifecycle_broker_approval_gates.md) §1.3, §2.1 (`FR-C18-07`), and §6.4.
+Grounded in [C18](../../spec/components/C18_lifecycle_broker_approval_gates.md) §1.3, §2.1 (`FR-C18-07`), and §6.4.
 
 ##### Priority
 `P1`
@@ -230,7 +230,7 @@ Record explicit operator TOTP decision on the first autonomous C17-compiled `PAP
 Human-in-the-loop governance gate: operator reviews the first `OPEN` C18 Promotion Dossier in View 9 (verifying `>= 10` shadow days, `>= 30` shadow trades, `DSR >= 0.95`, `PBO <= 0.10`, `slippage_drift <= 25%`, `corr <= 0.65`, `broker_cash_headroom >= 20%`, 4 `blake3 1.8.9` hashes, and 283-byte canonical `TRUEFILL-CERT-V1` payload) and approves (or rejects with reason code) via `POST /api/v1/governance/dossiers/{dossier_id}/approve` with RFC 6238 `X-TOTP-Code`.
 
 ##### Context
-Human gate `HG-06` enforcing TrueFill's asymmetric governance doctrine (*human gas pedal, automatic brake*) documented in [C17](../../components/C17_autonomous_alpha_loop.md) §2.1 Stage 7 and [C18](../../components/C18_lifecycle_broker_approval_gates.md) §2.1 (`FR-C18-03`, `FR-C18-04`).
+Human gate `HG-06` enforcing TrueFill's asymmetric governance doctrine (*human gas pedal, automatic brake*) documented in [C17](../../spec/components/C17_autonomous_alpha_loop.md) §2.1 Stage 7 and [C18](../../spec/components/C18_lifecycle_broker_approval_gates.md) §2.1 (`FR-C18-03`, `FR-C18-04`).
 
 ##### Priority
 `P0`
@@ -267,4 +267,4 @@ Human gate `HG-06` enforcing TrueFill's asymmetric governance doctrine (*human g
 
 - **Phase Index:** [README.md](README.md) | **Master Ledger:** [BEAD_DEPENDENCY_LEDGER.md](../BEAD_DEPENDENCY_LEDGER.md)
 - **Sibling Slice(s):** [P4_f1_f2_c05_strategy_ml](P4_f1_f2_c05_strategy_ml.md) | [P4_f3_f4_c06_regime_c17_autofactory](P4_f3_f4_c06_regime_c17_autofactory.md)
-- **Engineering Deep-Dives:** [Libraries Registry](../../pillars/libraries/README.md) | [Scaffold Guide](../../pillars/SCAFFOLD_INTEGRATION_GUIDE.md) | [Solo Runbook](../../pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md)
+- **Engineering Deep-Dives:** [Libraries Registry](../../spec/pillars/libraries/README.md) | [Scaffold Guide](../../spec/pillars/SCAFFOLD_INTEGRATION_GUIDE.md) | [Solo Runbook](../../spec/pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md)

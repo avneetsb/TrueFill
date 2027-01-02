@@ -1,6 +1,6 @@
 # Phase 0 Implementation Plan — Bootstrap, Foundation, Spikes & Human Gates (`tf-p0`)
 
-[Implementation Plan Hub](../README.md) | [Bead Dependency Ledger](../BEAD_DEPENDENCY_LEDGER.md) | [Master Wiki](../../README.md) | [Scaffold Guide](../../pillars/SCAFFOLD_INTEGRATION_GUIDE.md) | [Rust Ecosystem](../../pillars/RUST_ECOSYSTEM_AND_FEASIBILITY.md) | [Coding & DoD](../../pillars/CODING_PRACTICES_AND_REPO_STRUCTURE.md) | [Development Lifecycle](../../DEVELOPMENT_LIFECYCLE.md)
+[Implementation Plan Hub](../README.md) | [Bead Dependency Ledger](../BEAD_DEPENDENCY_LEDGER.md) | [Master Wiki](../../README.md) | [Scaffold Guide](../../spec/pillars/SCAFFOLD_INTEGRATION_GUIDE.md) | [Rust Ecosystem](../../spec/pillars/RUST_ECOSYSTEM_AND_FEASIBILITY.md) | [Coding & DoD](../../spec/pillars/CODING_PRACTICES_AND_REPO_STRUCTURE.md) | [Development Lifecycle](../../lifecycle/DEVELOPMENT_LIFECYCLE.md)
 
 ---
 
@@ -148,7 +148,7 @@ Every Phase 0 bead inherits and enforces these ten grounded rules derived direct
 - **Type:** `epic`
 - **Estimated Effort:** `~100 min active coding (23 tasks < 5 min) + 6 spikes (<= 4 h time-box each) + 3 human gates`
 - **Research Completed:** `yes`
-- **Owning Component(s):** All Phase 0 foundation crates (`tf-core`, `tf-screener`, `tf-sys-apple`, `tf-shm`, `arch-tests`), [Scaffold Guide](../../pillars/SCAFFOLD_INTEGRATION_GUIDE.md), [Rust Ecosystem](../../pillars/RUST_ECOSYSTEM_AND_FEASIBILITY.md), [Coding & DoD](../../pillars/CODING_PRACTICES_AND_REPO_STRUCTURE.md)
+- **Owning Component(s):** All Phase 0 foundation crates (`tf-core`, `tf-screener`, `tf-sys-apple`, `tf-shm`, `arch-tests`), [Scaffold Guide](../../spec/pillars/SCAFFOLD_INTEGRATION_GUIDE.md), [Rust Ecosystem](../../spec/pillars/RUST_ECOSYSTEM_AND_FEASIBILITY.md), [Coding & DoD](../../spec/pillars/CODING_PRACTICES_AND_REPO_STRUCTURE.md)
 
 ##### Objective
 Stand up the complete, supply-chain-audited, dual-architecture TrueFill workspace on `rust-app-scaffold v1.2.3`, enforce `ARCH-01`..`ARCH-13`, verify all 6 hardest engineering risks via time-boxed spikes, and close all 3 external human gates (`HG-01`..`HG-03`) before Phase 1 feature coding begins.
@@ -162,7 +162,7 @@ Phase 0 coordinates five cohesive features:
 - `tf-p0-f5` — Record operator completion of `HG-01`, `HG-02`, and `HG-03`.
 
 ##### Context
-Grounded in [DEVELOPMENT_LIFECYCLE.md](../../DEVELOPMENT_LIFECYCLE.md#phase-0--bootstrap-6-technical-spikes--workspace-foundation), [SCAFFOLD_INTEGRATION_GUIDE.md](../../pillars/SCAFFOLD_INTEGRATION_GUIDE.md), and [RUST_ECOSYSTEM_AND_FEASIBILITY.md](../../pillars/RUST_ECOSYSTEM_AND_FEASIBILITY.md). Zero real-money orders or Phase 1 component migrations (`m0007`–`m0010`) start until `tf-p0` exits green.
+Grounded in [DEVELOPMENT_LIFECYCLE.md](../../lifecycle/DEVELOPMENT_LIFECYCLE.md#phase-0--bootstrap-6-technical-spikes--workspace-foundation), [SCAFFOLD_INTEGRATION_GUIDE.md](../../spec/pillars/SCAFFOLD_INTEGRATION_GUIDE.md), and [RUST_ECOSYSTEM_AND_FEASIBILITY.md](../../spec/pillars/RUST_ECOSYSTEM_AND_FEASIBILITY.md). Zero real-money orders or Phase 1 component migrations (`m0007`–`m0010`) start until `tf-p0` exits green.
 
 ##### Priority
 `P0` (Critical Path — blocks Phases 1, 2, 3, and 4)

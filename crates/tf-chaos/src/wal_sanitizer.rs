@@ -1,8 +1,8 @@
-//! Automated Incident-to-Drill WAL Sanitizer (`tf-p2-f12-t11`, promoting `RFC-C20-02` into v1).
+//! Automated Incident-to-Drill WAL Sanitizer (`tf-p2-f12-t11`, promoting into v1).
 //!
 //! Reads a production `oms_execution_incident_log` + WAL slice, scrubs all secrets/PANs/tokens
 //! via `app_notify::scrubber::SecretScrubber`, pseudonymizes account IDs and broker order IDs
-//! deterministically via `blake3::derive_key` so relational references remain intact for C09
+//! deterministically via `blake3::derive_key` so relational references remain intact for kernel
 //! replay, verifies zero raw PII substrings survive, and writes a deterministic loopback
 //! replay bundle (`fixtures/regressions/<date>_<kind>.tfwl`).
 
@@ -27,7 +27,7 @@ pub struct RawIncidentBundle {
     pub raw_broker_order_ids: Vec<String>,
     /// Raw diagnostic log lines possibly containing API keys, JWTs, Vault tokens, or PANs.
     pub raw_log_lines: Vec<String>,
-    /// Exact C09 WAL events from the incident window.
+    /// Exact Kernel WAL events from the incident window.
     pub wal_events: Vec<KernelEvent>,
 }
 
@@ -54,7 +54,7 @@ pub struct SanitizedRegressionManifest {
 /// stay intact across legs/orders while zero raw identifiers survive.
 #[must_use]
 pub fn pseudonymize_identifier(salt_material: &[u8], namespace: &str, raw_value: &str) -> String {
-    let key = blake3::derive_key("truefill-c20-wal-sanitizer-v1", salt_material);
+    let key = blake3::derive_key("truefill-chaos-wal-sanitizer-v1", salt_material);
     let mut h = blake3::Hasher::new_keyed(&key);
     h.update(namespace.as_bytes());
     h.update(b":");

@@ -1,5 +1,5 @@
 //! SEBI 4-snapshot intraday peak-margin simulator (`<= 85%` cap, `50/100/500 bps` penalty slabs,
-//! deterministic C09 Stream 2 `ChaCha8Rng` sampling, `tf-p2-f2-t4`).
+//! deterministic Kernel Stream 2 `ChaCha8Rng` sampling, `tf-p2-f2-t4`).
 
 use rand_chacha::ChaCha8Rng;
 use rand_chacha::rand_core::{Rng, SeedableRng};

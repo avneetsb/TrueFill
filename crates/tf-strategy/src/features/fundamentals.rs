@@ -1,12 +1,12 @@
 //! Family 7: Strictly Point-in-Time (PIT) Fundamentals, FII/DII Flows & Indian Event Tags
-//! (`PRE-C04-01`: `available_at_ts_ns <= event_ts_ns`; EOD `19:30 IST` FII/DII release stamped
-//! `T+1 09:15 IST` per `EC-C04-12`).
+//! (`available_at_ts_ns <= event_ts_ns`; EOD `19:30 IST` FII/DII release stamped
+//! `T+1 09:15 IST`).
 
 use serde::{Deserialize, Serialize};
 
 use crate::features::{DiscoveryError, FeatureStatus};
 
-/// Event bitmask flags (`SUB-C04 §1.7`).
+/// Event bitmask flags.
 pub const EVENT_WEEKLY_EXPIRY: u16 = 1 << 0;
 /// Monthly F&O expiry day.
 pub const EVENT_MONTHLY_EXPIRY: u16 = 1 << 1;
@@ -56,7 +56,7 @@ pub struct FundamentalOutputs {
     pub event_flags: u16,
 }
 
-/// Validate strict `PRE-C04-01` PIT availability (`available_at_ts_ns <= event_ts_ns`) and
+/// Validate strict PIT availability (`available_at_ts_ns <= event_ts_ns`) and
 /// project Family 7 features without look-ahead.
 pub fn evaluate_pit_fundamentals(
     event_ts_ns: i64,

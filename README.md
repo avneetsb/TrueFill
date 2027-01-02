@@ -110,14 +110,14 @@ Start at [docs/README.md](docs/README.md) or browse the live [TrueFill GitHub Wi
 |---|---|---|
 | **Master Specification Hub** | Complete 106-doc map, canonical system constants, 24 component specs & developer guides | [docs/README.md](docs/README.md) |
 | **System Architecture** | End-to-end topology, `< 36.21 µs` budget, 4-lane WS, Top-20 MIS allocator, `~15 GB/yr` storage | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
-| **Development Lifecycle & Exit Gates** | 18-stage Agentic Lifecycle, Phase 0–4 DAG, 6-tier test pyramid | [docs/DEVELOPMENT_LIFECYCLE.md](docs/DEVELOPMENT_LIFECYCLE.md) |
+| **Development Lifecycle & Exit Gates** | 18-stage Agentic Lifecycle, Phase 0–4 DAG, 6-tier test pyramid | [docs/lifecycle/DEVELOPMENT_LIFECYCLE.md](docs/lifecycle/DEVELOPMENT_LIFECYCLE.md) |
 | **Recursive Beads Implementation Plan** | Root epic `tf-root`, Phases 0–4 (`370` Beads, `298` `< 5 min` tasks, `6` spikes, `8` human gates) | [docs/implementation_plan/README.md](docs/implementation_plan/README.md) |
 | **Machine-Synced Bead Dependency Ledger** | Acyclic DAG table & traceability matrix (`C01–C23`, `m0007–m0024`, `D01..D20`) | [docs/implementation_plan/BEAD_DEPENDENCY_LEDGER.md](docs/implementation_plan/BEAD_DEPENDENCY_LEDGER.md) |
 | **Bundled Paper UI Design Book** | `102` full-page scrollable screens (`16` pages), `93` tokens, `20` shared components, `102`-page PDF | [docs/design/paper/README.md](docs/design/paper/README.md) |
-| **Engineering Pillars & Libraries** | 11 cross-cutting pillars + 5 live-verified Rust/npm library deep-dives | [docs/pillars/PRD_SOLO_PROFITABILITY_MISSION.md](docs/pillars/PRD_SOLO_PROFITABILITY_MISSION.md) · [docs/pillars/libraries/README.md](docs/pillars/libraries/README.md) |
-| **Master ADR & RFC Index** | All **93 ADRs** and **58 RFCs** with direct links into owning component specs | [docs/ADR_RFC_INDEX.md](docs/ADR_RFC_INDEX.md) |
+| **Engineering Pillars & Libraries** | 11 cross-cutting pillars + 5 live-verified Rust/npm library deep-dives | [docs/spec/pillars/PRD_SOLO_PROFITABILITY_MISSION.md](docs/spec/pillars/PRD_SOLO_PROFITABILITY_MISSION.md) · [docs/spec/pillars/libraries/README.md](docs/spec/pillars/libraries/README.md) |
+| **Master ADR & RFC Index** | All **93 ADRs** and **58 RFCs** with direct links into owning component specs | [docs/adr/ADR_RFC_INDEX.md](docs/adr/ADR_RFC_INDEX.md) |
 | **Living Context & Ledgers** | Agent orientation, decision ledger, pitfalls ledger & style guide | [docs/context/PROJECT_CONTEXT.md](docs/context/PROJECT_CONTEXT.md) · [docs/context/DECISION_LEDGER.md](docs/context/DECISION_LEDGER.md) · [docs/context/PITFALLS_LEDGER.md](docs/context/PITFALLS_LEDGER.md) · [docs/STYLE_GUIDE.md](docs/STYLE_GUIDE.md) |
-| **Solo Day-2 Ops & Runbooks** | Weekday `<= 15 min` / Sunday `<= 60 min` trading ops runbook + 6 infrastructure DR runbooks | [docs/pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md](docs/pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md) · [docs/runbooks/README.md](docs/runbooks/README.md) |
+| **Solo Day-2 Ops & Runbooks** | Weekday `<= 15 min` / Sunday `<= 60 min` trading ops runbook + 6 infrastructure DR runbooks | [docs/spec/pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md](docs/spec/pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md) · [docs/runbooks/README.md](docs/runbooks/README.md) |
 
 ## Day-2 & Developer Operations
 

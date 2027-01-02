@@ -1,6 +1,6 @@
 //! Immutable, sorted contiguous-slice `Arc<RulesSnapshot>` with canonical big-endian BLAKE3
 //! `rules_snapshot_hash` (`< 100 ns` lookup, zero `HashMap`/`HashSet`, `ArcSwap` hot-reload)
-//! and `T-7d / T-3d / T-1d` Upcoming Circular Radar (`FR-C10-06`, `FR-C10-07`).
+//! and `T-7d / T-3d / T-1d` Upcoming Circular Radar.
 
 use std::sync::Arc;
 
@@ -11,8 +11,8 @@ use tf_core::BrokerId;
 use uuid::Uuid;
 
 use crate::calendar::{
-    ActiveSessionState, AmoEligibility, BrokerSessionWindow, C10Calendar, MarketCalendar,
-    MarketHoliday, MarketTriggerSpec, NS_PER_SEC, SessionPhase, date_to_yyyymmdd,
+    ActiveSessionState, AmoEligibility, BrokerSessionWindow, MarketCalendar, MarketHoliday,
+    MarketTriggerSpec, NS_PER_SEC, RulesCalendar, SessionPhase, date_to_yyyymmdd,
     ist_date_sec_to_utc_ns,
 };
 use crate::corp_actions::CorporateActionRecord;
@@ -23,15 +23,15 @@ use crate::lookup::{
 };
 use crate::{MarketSegment, RulesError, RulesExchange};
 
-/// Upcoming circular alert milestone (`FR-C10-07`).
+/// Upcoming circular alert milestone.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum RadarMilestone {
-    /// `(144h .. 168h]` before effective time (`C12 P2`).
+    /// `(144h .. 168h]` before effective time (`Alerting P2`).
     TMinus7d,
-    /// `(48h .. 72h]` before effective time (`C12 P1`).
+    /// `(48h .. 72h]` before effective time (`Alerting P1`).
     TMinus3d,
-    /// `(0h .. 24h]` before effective time (`C12 P1`).
+    /// `(0h .. 24h]` before effective time (`Alerting P1`).
     TMinus1d,
 }
 
@@ -55,13 +55,13 @@ pub struct CircularImpactReport {
     /// Signed percentage lot-size delta in integer basis points (`2000` = `+20.00%`).
     pub lot_delta_bps: i64,
     /// `true` if `|lot_delta_bps| >= 2000` (`>= 20%`) or expiry weekday changes.
-    pub requires_c18_regate: bool,
+    pub requires_governance_regate: bool,
     /// Circular citation.
     pub source_ref: String,
 }
 
-/// Read-only runtime rules contract consumed by C01, C02, C03, C07, C09, C13, C21, C22.
-pub trait RulesProvider: C10Calendar + Send + Sync {
+/// Read-only runtime rules contract consumed by broker gateway, OMS, RMS, position manager, kernel, data pipeline, tax engine, screener.
+pub trait RulesProvider: RulesCalendar + Send + Sync {
     /// Canonical 32-byte BLAKE3 snapshot digest.
     fn snapshot_hash(&self) -> [u8; 32];
     /// Evaluates exchange-segment session phase at `utc_ts_ns`.
@@ -564,7 +564,7 @@ impl RulesSnapshot {
 
     /// Scans all current (`known_range.end_ns == i64::MAX`) contract rules whose
     /// `valid_range.start_ns` falls within `(now_ns, now_ns + horizon_days]` and classifies
-    /// each into `T-7d`, `T-3d`, or `T-1d` radar impact reports (`FR-C10-07`).
+    /// each into `T-7d`, `T-3d`, or `T-1d` radar impact reports.
     #[must_use]
     pub fn upcoming_circular_radar(
         &self,
@@ -608,7 +608,7 @@ impl RulesSnapshot {
                 _ => 0,
             };
             let expiry_changed = prior.is_some_and(|p| p.expiry_weekday != rule.expiry_weekday);
-            let requires_c18_regate = lot_delta_bps.abs() >= 2_000 || expiry_changed;
+            let requires_governance_regate = lot_delta_bps.abs() >= 2_000 || expiry_changed;
 
             reports.push(CircularImpactReport {
                 exchange: rule.exchange,
@@ -619,7 +619,7 @@ impl RulesSnapshot {
                 old_lot_size: old_lot,
                 new_lot_size: rule.lot_size,
                 lot_delta_bps,
-                requires_c18_regate,
+                requires_governance_regate,
                 source_ref: rule.source_ref.clone(),
             });
         }
@@ -643,7 +643,7 @@ impl RulesSnapshot {
     }
 }
 
-impl C10Calendar for RulesSnapshot {
+impl RulesCalendar for RulesSnapshot {
     fn verify_coverage(&self, from: NaiveDate, to: NaiveDate) -> Result<(), RulesError> {
         self.calendar.verify_coverage(from, to)
     }
@@ -1094,7 +1094,7 @@ mod tests {
     }
 
     #[test]
-    fn upcoming_circular_radar_classifies_milestones_and_c18_regate() {
+    fn upcoming_circular_radar_classifies_milestones_and_governance_regate() {
         let now = 1_000_000 * NS_PER_SEC;
         let in_2_days = now + 2 * 86_400 * NS_PER_SEC;
         let mut b = RulesSnapshotBuilder::default();
@@ -1110,6 +1110,6 @@ mod tests {
         assert_eq!(reports[0].old_lot_size, Some(25));
         assert_eq!(reports[0].new_lot_size, 75);
         assert_eq!(reports[0].lot_delta_bps, 20_000); // +200%
-        assert!(reports[0].requires_c18_regate);
+        assert!(reports[0].requires_governance_regate);
     }
 }

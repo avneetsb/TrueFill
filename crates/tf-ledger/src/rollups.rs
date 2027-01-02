@@ -1,4 +1,4 @@
-//! C08 Multi-Period & 8-Dimension Exact-Integer Journal Rollups (`tf-p3-f7-t5`, `m0022`).
+//! Decision Ledger Multi-Period & 8-Dimension Exact-Integer Journal Rollups (`tf-p3-f7-t5`, `m0022`).
 //!
 //! Strictly integer `Paise(i64)` / `bps` / `i128` intermediates matching `journal_period_rollups`:
 //! - 4 periods: `DAILY`, `WEEKLY`, `MONTHLY`, `YEARLY`
@@ -36,7 +36,7 @@ pub enum PeriodType {
     Yearly,
 }
 
-/// Grouping dimension matching `m0022` `journal_period_rollups.group_by_dim`.
+/// Grouping dimension matching `m0022` `journal_period_rollups.group_by_dim` (11 total axes).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum GroupByDim {
@@ -48,6 +48,8 @@ pub enum GroupByDim {
     Strategy,
     /// Underlying symbol.
     Symbol,
+    /// Market segment (`EQ`, `FNO`, `COM`).
+    Segment,
     /// Regime label.
     Regime,
     /// Day of week (`MON..SUN`).
@@ -56,22 +58,26 @@ pub enum GroupByDim {
     HourIst,
     /// Trade side (`LONG`, `SHORT`).
     Side,
-    /// Operator playbook/mistake tag.
+    /// Operator playbook tag.
     PlaybookTag,
+    /// Operator mistake tag.
+    MistakeTag,
 }
 
 impl GroupByDim {
-    /// All 8 core dimensions (`Broker..PlaybookTag`) plus `All`.
-    pub const ALL_DIMS: [Self; 9] = [
+    /// All 10 core dimensions (`Broker..MistakeTag`) plus `All` matching `m0022`.
+    pub const ALL_DIMS: [Self; 11] = [
         Self::All,
         Self::Broker,
         Self::Strategy,
         Self::Symbol,
+        Self::Segment,
         Self::Regime,
         Self::DayOfWeek,
         Self::HourIst,
         Self::Side,
         Self::PlaybookTag,
+        Self::MistakeTag,
     ];
 }
 
@@ -90,12 +96,18 @@ pub struct SealedTradeRollupInput {
     pub strategy_id: String,
     /// Symbol.
     pub symbol: String,
+    /// Market segment (`EQ`, `FNO`, `COM`).
+    #[serde(default)]
+    pub segment: String,
     /// Regime label.
     pub regime: String,
     /// Side (`LONG` or `SHORT`).
     pub side: String,
     /// Operator playbook tag (`UNTAGGED` if none).
     pub tag: String,
+    /// Operator mistake tag (`NONE` if none).
+    #[serde(default)]
+    pub mistake_tag: String,
     /// Gross realized PnL (`paise`).
     pub gross_pnl_paise: Paise,
     /// Total statutory charges (`paise >= 0`).
@@ -110,6 +122,18 @@ pub struct SealedTradeRollupInput {
     pub exit_efficiency_bps: i32,
     /// Hold duration in seconds.
     pub hold_secs: i32,
+    /// Optional edge ratio (`bps >= 0`).
+    #[serde(default)]
+    pub edge_ratio_bps: i32,
+    /// Skipped signal count associated with this day/group.
+    #[serde(default)]
+    pub skipped_signal_count: i32,
+    /// Blocked winning opportunities (`paise >= 0`).
+    #[serde(default)]
+    pub winners_blocked_paise: i64,
+    /// Dodged losing opportunities (`paise >= 0`).
+    #[serde(default)]
+    pub losses_dodged_paise: i64,
 }
 
 /// Materialized row matching `m0022` `journal_period_rollups` constraints verbatim.
@@ -153,14 +177,30 @@ pub struct JournalPeriodRollupRow {
     pub profit_factor_bps: i32,
     /// Expectancy per trade in integer paise (`net_pnl / trade_count`).
     pub expectancy_paise: i64,
+    /// Expectancy R in bps (`mean(net_pnl) * 10_000 / max(mean_loss, 1)`).
+    pub expectancy_r_bps: i32,
+    /// Annualized integer Sharpe × 100 (float-free `i128` isqrt).
+    pub sharpe_100x: i32,
+    /// Annualized integer Sortino × 100 (float-free `i128` isqrt).
+    pub sortino_100x: i32,
     /// Peak-to-trough max drawdown in exact integer paise (`>= 0`).
     pub max_drawdown_paise: i64,
+    /// Peak-to-trough max drawdown in bps (`>= 0`).
+    pub max_drawdown_bps: i32,
     /// Mean entry efficiency (`0..=10_000` bps).
     pub avg_entry_efficiency_bps: i32,
     /// Mean exit efficiency (`0..=10_000` bps).
     pub avg_exit_efficiency_bps: i32,
+    /// Mean edge ratio (`bps >= 0`).
+    pub avg_edge_ratio_bps: i32,
     /// Mean hold seconds.
     pub avg_hold_secs: i32,
+    /// Total skipped signals in period.
+    pub skipped_signal_count: i32,
+    /// Blocked winning opportunities (`paise >= 0`).
+    pub winners_blocked_paise: i64,
+    /// Dodged losing opportunities (`paise >= 0`).
+    pub losses_dodged_paise: i64,
 }
 
 /// Resolve canonical `(period_key, period_start_date, period_end_date)` for a civil IST date.
@@ -238,6 +278,17 @@ fn dim_value(trade: &SealedTradeRollupInput, dim: GroupByDim) -> String {
         GroupByDim::Broker => trade.broker.clone(),
         GroupByDim::Strategy => trade.strategy_id.clone(),
         GroupByDim::Symbol => trade.symbol.clone(),
+        GroupByDim::Segment => {
+            if trade.segment.is_empty() {
+                match trade.broker.as_str() {
+                    "ZERODHA" => "EQ".to_string(),
+                    "FYERS" => "COM".to_string(),
+                    _ => "FNO".to_string(),
+                }
+            } else {
+                trade.segment.clone()
+            }
+        }
         GroupByDim::Regime => trade.regime.clone(),
         GroupByDim::DayOfWeek => dow_label(trade.trade_date_ist.weekday()).to_string(),
         GroupByDim::HourIst => format!("{:02}", trade.hour_ist),
@@ -249,6 +300,28 @@ fn dim_value(trade: &SealedTradeRollupInput, dim: GroupByDim) -> String {
                 trade.tag.clone()
             }
         }
+        GroupByDim::MistakeTag => {
+            if trade.mistake_tag.is_empty() {
+                "NONE".to_string()
+            } else {
+                trade.mistake_tag.clone()
+            }
+        }
+    }
+}
+
+/// Exact integer floor square root over `u128` (100% float-free `ARCH-09`).
+const fn isqrt_u128(n: u128) -> u128 {
+    if n < 2 {
+        return n;
+    }
+    let mut x = 1_u128 << ((128 - n.leading_zeros()).div_ceil(2));
+    loop {
+        let next = (x + n / x) / 2;
+        if next >= x {
+            return x;
+        }
+        x = next;
     }
 }
 
@@ -271,7 +344,12 @@ struct RollupAcc {
     max_dd_i128: i128,
     sum_entry_eff: i128,
     sum_exit_eff: i128,
+    sum_edge_ratio: i128,
     sum_hold_secs: i128,
+    skipped_signal_count: i32,
+    winners_blocked_i128: i128,
+    losses_dodged_i128: i128,
+    nets: Vec<i128>,
 }
 
 /// Compute exact deterministic integer rollups across the requested calendar, period, and dimension.
@@ -318,7 +396,14 @@ pub fn compute_period_rollups(
         }
         acc.sum_entry_eff += i128::from(t.entry_efficiency_bps.clamp(0, 10_000));
         acc.sum_exit_eff += i128::from(t.exit_efficiency_bps.clamp(0, 10_000));
+        acc.sum_edge_ratio += i128::from(t.edge_ratio_bps.max(0));
         acc.sum_hold_secs += i128::from(t.hold_secs.max(0));
+        acc.skipped_signal_count = acc
+            .skipped_signal_count
+            .saturating_add(t.skipped_signal_count.max(0));
+        acc.winners_blocked_i128 += i128::from(t.winners_blocked_paise.max(0));
+        acc.losses_dodged_i128 += i128::from(t.losses_dodged_paise.max(0));
+        acc.nets.push(net);
     }
 
     let mut rows = Vec::with_capacity(grouped.len());
@@ -334,6 +419,43 @@ pub fn compute_period_rollups(
         } else {
             0
         };
+        let mean = acc.net_pnl_i128 / count_i128;
+        let avg_loss = if acc.loss_count > 0 {
+            (acc.sum_neg_net_abs_i128 / i128::from(acc.loss_count)).max(1)
+        } else {
+            mean.abs().max(1)
+        };
+        let expectancy_r_bps = i32::try_from((mean * 10_000) / avg_loss).unwrap_or(0);
+        let mut var_sum: u128 = 0;
+        let mut down_sum: u128 = 0;
+        for &n in &acc.nets {
+            let d = n - mean;
+            let ds = d.unsigned_abs();
+            var_sum = var_sum.saturating_add(ds.saturating_mul(ds));
+            if n < 0 {
+                let ns = n.unsigned_abs();
+                down_sum = down_sum.saturating_add(ns.saturating_mul(ns));
+            }
+        }
+        let std_dev = isqrt_u128(var_sum / (count_i128.unsigned_abs().max(1)));
+        let down_dev = isqrt_u128(down_sum / (count_i128.unsigned_abs().max(1)));
+        let ann_sqrt = 1581_i128; // sqrt(250) * 100
+        let sharpe_100x = if std_dev > 0 {
+            i32::try_from((mean * ann_sqrt) / (std_dev as i128)).unwrap_or(0)
+        } else {
+            0
+        };
+        let sortino_100x = if down_dev > 0 {
+            i32::try_from((mean * ann_sqrt) / (down_dev as i128)).unwrap_or(0)
+        } else {
+            0
+        };
+        let denom_dd = acc
+            .peak_equity_i128
+            .abs()
+            .max(acc.gross_pnl_i128.abs())
+            .max(1);
+        let max_drawdown_bps = i32::try_from((acc.max_dd_i128 * 10_000) / denom_dd).unwrap_or(0);
         rows.push(JournalPeriodRollupRow {
             calendar_mode,
             period_type,
@@ -353,11 +475,19 @@ pub fn compute_period_rollups(
             total_slippage_paise: i64::try_from(acc.slip_i128).unwrap_or(0),
             net_pnl_paise: i64::try_from(acc.net_pnl_i128).unwrap_or(0),
             profit_factor_bps,
-            expectancy_paise: i64::try_from(acc.net_pnl_i128 / count_i128).unwrap_or(0),
+            expectancy_paise: i64::try_from(mean).unwrap_or(0),
+            expectancy_r_bps,
+            sharpe_100x,
+            sortino_100x,
             max_drawdown_paise: i64::try_from(acc.max_dd_i128).unwrap_or(0),
+            max_drawdown_bps,
             avg_entry_efficiency_bps: i32::try_from(acc.sum_entry_eff / count_i128).unwrap_or(0),
             avg_exit_efficiency_bps: i32::try_from(acc.sum_exit_eff / count_i128).unwrap_or(0),
+            avg_edge_ratio_bps: i32::try_from(acc.sum_edge_ratio / count_i128).unwrap_or(0),
             avg_hold_secs: i32::try_from(acc.sum_hold_secs / count_i128).unwrap_or(0),
+            skipped_signal_count: acc.skipped_signal_count,
+            winners_blocked_paise: i64::try_from(acc.winners_blocked_i128).unwrap_or(0),
+            losses_dodged_paise: i64::try_from(acc.losses_dodged_i128).unwrap_or(0),
         });
     }
     rows
@@ -389,9 +519,11 @@ mod tests {
             broker: broker.to_string(),
             strategy_id: strat.to_string(),
             symbol: sym.to_string(),
+            segment: "FNO".to_string(),
             regime: regime.to_string(),
             side: side.to_string(),
             tag: tag.to_string(),
+            mistake_tag: "NONE".to_string(),
             gross_pnl_paise: Paise(gross),
             total_fees_paise: Paise(fees),
             total_slippage_paise: Paise(450),
@@ -399,6 +531,10 @@ mod tests {
             entry_efficiency_bps: 7_800,
             exit_efficiency_bps: 8_100,
             hold_secs: 420,
+            edge_ratio_bps: 24_000,
+            skipped_signal_count: 0,
+            winners_blocked_paise: 0,
+            losses_dodged_paise: 0,
         }
     }
 

@@ -1,6 +1,6 @@
 //! Seeded `ChaCha8Rng` (`rand_chacha 0.10.1`) evolutionary typed-AST search with tournament
 //! selection, `DimType`-safe crossover, 3-way mutation, linear parsimony (`lambda = 0.03`),
-//! and provenance-weighted fitness (`tf-p3-f4-t4`, `SUB-C04 §3.2 & §4.6`).
+//! and provenance-weighted fitness (`tf-p3-f4-t4` & §4.6`).
 
 use std::collections::BTreeMap;
 
@@ -16,10 +16,10 @@ use crate::ir::ast::{
 use crate::ir::typecheck::typecheck_strategy_ir;
 use crate::payoff::PayoffTemplate;
 
-/// Linear AST complexity parsimony penalty per semantic node (`SUB-C04 §4.2`).
+/// Linear AST complexity parsimony penalty per semantic node.
 pub const LAMBDA_NODE_PARSIMONY: f64 = 0.03;
 
-/// Provenance reliability multiplier applied during evolutionary fitness scoring (`RFC-C04-01`).
+/// Provenance reliability multiplier applied during evolutionary fitness scoring.
 #[must_use]
 pub const fn provenance_weight(p: Provenance) -> f64 {
     match p {
@@ -30,7 +30,7 @@ pub const fn provenance_weight(p: Provenance) -> f64 {
     }
 }
 
-/// Compute provenance-weighted, parsimony-penalized fitness (`SUB-C04 §4.6`).
+/// Compute provenance-weighted, parsimony-penalized fitness.
 ///
 /// `weighted_score = raw_sharpe * sum(mass_p * w_p) - 0.03 * ast_node_count`.
 #[must_use]
@@ -52,10 +52,10 @@ pub fn provenance_parsimony_fitness(
     raw_sharpe * mult - LAMBDA_NODE_PARSIMONY * (ast_node_count as f64)
 }
 
-/// Evolutionary search hyperparameters (`SUB-C04 §3.2`).
+/// Evolutionary search hyperparameters.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct EvolutionConfig {
-    /// Deterministic PRNG seed derived from C14 run seed.
+    /// Deterministic PRNG seed derived from search registry run seed.
     pub seed: u64,
     /// Population size (`[50..=1_000]`).
     pub pop_size: usize,
@@ -330,7 +330,7 @@ mod tests {
 
     #[test]
     fn provenance_parsimony_matches_subspec_and_evolution_is_deterministic() {
-        // Worked SUB-C04 §4.6 proof:
+        // Worked proof:
         // Tree X: 8 nodes, 85% avg(1.00, 0.95) + 15% BackfillSynth(0.60), SR = 1.80 -> 1.41375
         let fit_x = provenance_parsimony_fitness(
             1.80,

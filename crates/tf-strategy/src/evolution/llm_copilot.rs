@@ -12,7 +12,7 @@ use crate::ir::ast::{FeatureId, StrategyIr, StrategyOrigin};
 use crate::ir::typecheck::typecheck_strategy_ir;
 use crate::payoff::PayoffTemplate;
 
-/// Maximum repair retries after an initial invalid JSON or `DimType` error (`c04.llm.max_repair_retries`).
+/// Maximum repair retries after an initial invalid JSON or `DimType` error (`discovery.llm.max_repair_retries`).
 pub const MAX_LLM_REPAIR_RETRIES: usize = 2;
 
 /// Request prompt built for the LLM hypothesis co-pilot.

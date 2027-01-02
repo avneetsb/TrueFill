@@ -76,7 +76,7 @@ pub fn classify_corporate_action(
     }
 }
 
-/// Result of Updater #8 weekly holiday reconciliation + daily `PRE-C11-02` `30 d` coverage &
+/// Result of Updater #8 weekly holiday reconciliation + daily `30 d` coverage &
 /// US-DST MCX self-test.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct HolidayCoverageAudit {

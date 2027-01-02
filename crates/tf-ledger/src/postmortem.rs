@@ -1,5 +1,5 @@
-//! Grounded C08 Post-Mortem Facts Generator & Deterministic Hallucination-Guard Verifier
-//! (`tf-p3-f7-t3`, `FR-C08-07`).
+//! Grounded Decision Ledger Post-Mortem Facts Generator & Deterministic Hallucination-Guard Verifier
+//! (`tf-p3-f7-t3`).
 //!
 //! Computes exact integer [`PostMortemFactsJson`] first in Rust, asks `app-llm` for constrained
 //! narrative formatting with at most `1` retry, verifies EVERY cited UUID and numeric token
@@ -12,12 +12,12 @@ use app_llm::{ChatMessage, LlmClient, LlmRequest};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-/// Numeric verification tolerance (`0.01`, matching `FR-C08-07`).
+/// Numeric verification tolerance (`0.01`, matching).
 pub const POSTMORTEM_NUM_TOLERANCE: f64 = 0.01;
 /// Maximum LLM retries after hallucination failure (`1`).
 pub const POSTMORTEM_LLM_MAX_RETRIES: usize = 1;
 /// Alert code emitted on `tf.alerts.emit.p3` when fallback fires.
-pub const ALERT_C08_POSTMORTEM_WEEKLY: &str = "C08_POST_EXIT_WEEKLY_LLM_POSTMORTEM";
+pub const ALERT_LEDGER_POSTMORTEM_WEEKLY: &str = "LEDGER_POST_EXIT_WEEKLY_LLM_POSTMORTEM";
 
 /// Single verified trade summary inside [`PostMortemFactsJson`].
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -242,6 +242,63 @@ pub fn verify_postmortem_narrative(
     }
 }
 
+/// Deterministically strip HTML tags, script/iframe blocks, `javascript:` URIs, inline event
+/// handlers, and ASCII control characters from post-mortem Markdown prior to storage or rendering.
+#[must_use]
+pub fn sanitize_postmortem_markdown(raw: &str) -> String {
+    let mut cleaned = String::with_capacity(raw.len());
+    let chars: Vec<char> = raw.chars().collect();
+    let mut i = 0_usize;
+    while i < chars.len() {
+        let ch = chars[i];
+        if ch.is_control() && ch != '\n' && ch != '\t' {
+            i += 1;
+            continue;
+        }
+        if ch == '<' {
+            // Skip entire <script>...</script> or <iframe...>...</iframe> blocks
+            let rest: String = chars[i..].iter().collect();
+            let lower = rest.to_ascii_lowercase();
+            if lower.starts_with("<script") {
+                if let Some(end) = lower.find("</script>") {
+                    i += end + "</script>".len();
+                    continue;
+                }
+                break;
+            }
+            if lower.starts_with("<iframe") {
+                if let Some(end) = lower.find("</iframe>") {
+                    i += end + "</iframe>".len();
+                    continue;
+                }
+                break;
+            }
+            if let Some(close) = rest.find('>') {
+                i += close + 1;
+                continue;
+            }
+            i += 1;
+            continue;
+        }
+        cleaned.push(ch);
+        i += 1;
+    }
+    cleaned
+        .replace("javascript:", "")
+        .replace("JAVASCRIPT:", "")
+        .replace("JavaScript:", "")
+        .replace("onerror=", "")
+        .replace("onload=", "")
+        .replace("onclick=", "")
+}
+
+/// Compute deterministic 64-char BLAKE3 hex digest of serialized [`PostMortemFactsJson`].
+#[must_use]
+pub fn facts_hash_hex(facts: &PostMortemFactsJson) -> String {
+    let bytes = serde_json::to_vec(facts).unwrap_or_default();
+    blake3::hash(&bytes).to_hex().to_string()
+}
+
 /// Pure-Rust deterministic Markdown fallback rendered strictly from [`PostMortemFactsJson`].
 #[must_use]
 pub fn render_deterministic_markdown(facts: &PostMortemFactsJson) -> String {
@@ -283,7 +340,7 @@ pub async fn generate_grounded_postmortem(
             hallucination_guard_passed: false,
             used_deterministic_fallback: true,
             rejected_attempts: 0,
-            p3_alert_code: Some(ALERT_C08_POSTMORTEM_WEEKLY.to_string()),
+            p3_alert_code: Some(ALERT_LEDGER_POSTMORTEM_WEEKLY.to_string()),
             facts,
         };
     };
@@ -302,7 +359,8 @@ pub async fn generate_grounded_postmortem(
         ]);
         match client.chat(req).await {
             Ok(resp) => {
-                let cleaned = app_llm::strip_thinking_blocks(&resp.content);
+                let cleaned =
+                    sanitize_postmortem_markdown(&app_llm::strip_thinking_blocks(&resp.content));
                 if verify_postmortem_narrative(&facts, &cleaned, POSTMORTEM_NUM_TOLERANCE).is_ok() {
                     return PostMortemArtifact {
                         markdown: cleaned,
@@ -327,7 +385,7 @@ pub async fn generate_grounded_postmortem(
         hallucination_guard_passed: false,
         used_deterministic_fallback: true,
         rejected_attempts,
-        p3_alert_code: Some(ALERT_C08_POSTMORTEM_WEEKLY.to_string()),
+        p3_alert_code: Some(ALERT_LEDGER_POSTMORTEM_WEEKLY.to_string()),
         facts,
     }
 }
@@ -438,6 +496,19 @@ mod tests {
         assert_eq!(rejected, 100, "MUST reject 100/100 mutated LLM outputs");
     }
 
+    #[test]
+    fn postmortem_sanitizer_strips_xss_scripts_iframes_and_handlers() {
+        let dirty = "Review <script>alert(1)</script><iframe src=\"x\"></iframe>\
+                     <img onerror=alert(2) src=x> [click](javascript:void(0)) OK\x07";
+        let clean = sanitize_postmortem_markdown(dirty);
+        assert!(!clean.to_ascii_lowercase().contains("<script"));
+        assert!(!clean.to_ascii_lowercase().contains("<iframe"));
+        assert!(!clean.to_ascii_lowercase().contains("javascript:"));
+        assert!(!clean.to_ascii_lowercase().contains("onerror="));
+        assert!(!clean.contains('\x07'));
+        assert!(clean.contains("OK"));
+    }
+
     #[tokio::test]
     async fn postmortem_falls_back_deterministically_after_max_retry_on_hallucination() {
         let facts = sample_facts();
@@ -450,7 +521,7 @@ mod tests {
         assert_eq!(art.rejected_attempts, 2); // initial + 1 retry
         assert_eq!(
             art.p3_alert_code.as_deref(),
-            Some(ALERT_C08_POSTMORTEM_WEEKLY)
+            Some(ALERT_LEDGER_POSTMORTEM_WEEKLY)
         );
         assert!(
             verify_postmortem_narrative(&facts, &art.markdown, POSTMORTEM_NUM_TOLERANCE).is_ok()

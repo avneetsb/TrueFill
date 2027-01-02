@@ -22,7 +22,7 @@ async fn m0007_to_m0024_live_up_down_up_roundtrip() {
     // 1. Apply all migrations up through m0024.
     Migrator::up(conn, None).await.expect("Migrator::up failed");
 
-    // 2. Assert all 6 C10 bi-temporal EXCLUDE USING gist constraints exist.
+    // 2. Assert all 6 bi-temporal EXCLUDE USING gist constraints exist.
     let gist_row = conn
         .query_one_raw(Statement::from_string(
             sea_orm::DatabaseBackend::Postgres,
@@ -32,7 +32,10 @@ async fn m0007_to_m0024_live_up_down_up_roundtrip() {
         .expect("query gist constraints")
         .expect("row");
     let gist_cnt: i64 = gist_row.try_get("", "cnt").expect("cnt");
-    assert_eq!(gist_cnt, 6, "expected 6 C10 EXCLUDE USING gist constraints");
+    assert_eq!(
+        gist_cnt, 6,
+        "expected 6 Market Rules EXCLUDE USING gist constraints"
+    );
 
     // 3. Assert all 4 TrueFill least-privilege SQL roles exist.
     let role_row = conn
@@ -89,7 +92,7 @@ async fn m0007_to_m0024_live_up_down_up_roundtrip() {
     let after_down_cnt: i64 = after_down_row.try_get("", "cnt").expect("cnt");
     assert_eq!(
         after_down_cnt, 0,
-        "expected 0 C10 gist constraints after down(18)"
+        "expected 0 market rules gist constraints after down(18)"
     );
 
     // 7. Re-apply all 18 TrueFill migrations cleanly (up -> down -> up idempotency proof).

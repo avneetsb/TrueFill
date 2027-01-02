@@ -1,6 +1,6 @@
 # TrueFill Implementation Plan — Phase 0 (`tf-p0-f1`, `tf-p0-f2`): Scaffold Bootstrap & `tf-core` Primitives
 
-[Home](../../README.md) | [Plan Root](../README.md) | [Phase Index](README.md) | [Bead Ledger](../BEAD_DEPENDENCY_LEDGER.md) | [Architecture](../../ARCHITECTURE.md) | [Libraries Registry](../../pillars/libraries/README.md) | [Solo Runbook](../../pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md)
+[Home](../../README.md) | [Plan Root](../README.md) | [Phase Index](README.md) | [Bead Ledger](../BEAD_DEPENDENCY_LEDGER.md) | [Architecture](../../ARCHITECTURE.md) | [Libraries Registry](../../spec/pillars/libraries/README.md) | [Solo Runbook](../../spec/pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md)
 
 > **Split Module:** Focused recursive slice containing `tf-p0-f1, tf-p0-f2` extracted cleanly from the original phase document to keep every file concise and reviewable.
 
@@ -27,7 +27,7 @@ flowchart LR
 - **Type:** `feature`
 - **Estimated Effort:** `~25 min (6 atomic leaves < 5 min each)`
 - **Research Completed:** `yes`
-- **Owning Component(s):** [Scaffold Guide](../../pillars/SCAFFOLD_INTEGRATION_GUIDE.md), [Rust Ecosystem](../../pillars/RUST_ECOSYSTEM_AND_FEASIBILITY.md), [Naming Registry](../../pillars/NAMING_AND_TOPOLOGY_REGISTRY.md)
+- **Owning Component(s):** [Scaffold Guide](../../spec/pillars/SCAFFOLD_INTEGRATION_GUIDE.md), [Rust Ecosystem](../../spec/pillars/RUST_ECOSYSTEM_AND_FEASIBILITY.md), [Naming Registry](../../spec/pillars/NAMING_AND_TOPOLOGY_REGISTRY.md)
 
 ##### Objective
 Bootstrap TrueFill cleanly on `rust-app-scaffold v1.2.3` with `truefill-*` container identities, zero demo service artifacts, active git hooks, synced `.env` templates, explicit `deny.toml` crate bans, and a passing baseline check.
@@ -75,7 +75,7 @@ Grounded in `rust-app-scaffold v1.2.3` (`scripts/init-project.sh`, `scripts/remo
 - **Type:** `task`
 - **Estimated Effort:** `< 5 min`
 - **Research Completed:** `yes`
-- **Owning Component(s):** [Scaffold Guide](../../pillars/SCAFFOLD_INTEGRATION_GUIDE.md), [Naming Registry](../../pillars/NAMING_AND_TOPOLOGY_REGISTRY.md)
+- **Owning Component(s):** [Scaffold Guide](../../spec/pillars/SCAFFOLD_INTEGRATION_GUIDE.md), [Naming Registry](../../spec/pillars/NAMING_AND_TOPOLOGY_REGISTRY.md)
 
 ##### Objective
 Rename scaffold workspace metadata, Compose containers, networks, volumes, OpenAPI title, and UI headers to the canonical `truefill` project slug.
@@ -123,7 +123,7 @@ Exact CLI flags verified against `rust-app-scaffold/scripts/init-project.sh` (PO
 - **Type:** `task`
 - **Estimated Effort:** `< 5 min`
 - **Research Completed:** `yes`
-- **Owning Component(s):** [Scaffold Guide](../../pillars/SCAFFOLD_INTEGRATION_GUIDE.md)
+- **Owning Component(s):** [Scaffold Guide](../../spec/pillars/SCAFFOLD_INTEGRATION_GUIDE.md)
 
 ##### Objective
 Remove the throwaway `scaffold-demo` service cleanly from `Cargo.toml`, Compose manifests, Caddy routes, and GHCR release markers.
@@ -171,7 +171,7 @@ Per `rust-app-scaffold v1.2.3`, `remove-demo.sh` strips `scaffold-demo` across a
 - **Type:** `task`
 - **Estimated Effort:** `< 5 min`
 - **Research Completed:** `yes`
-- **Owning Component(s):** [Scaffold Guide](../../pillars/SCAFFOLD_INTEGRATION_GUIDE.md)
+- **Owning Component(s):** [Scaffold Guide](../../spec/pillars/SCAFFOLD_INTEGRATION_GUIDE.md)
 
 ##### Objective
 Enable `.githooks/pre-commit` enforcing docs-freshness and secret-leak guards on every local commit.
@@ -219,7 +219,7 @@ Verified in `rust-app-scaffold/Makefile` target `install-hooks`.
 - **Type:** `task`
 - **Estimated Effort:** `< 5 min`
 - **Research Completed:** `yes`
-- **Owning Component(s):** [Scaffold Guide](../../pillars/SCAFFOLD_INTEGRATION_GUIDE.md), [Naming Registry](../../pillars/NAMING_AND_TOPOLOGY_REGISTRY.md)
+- **Owning Component(s):** [Scaffold Guide](../../spec/pillars/SCAFFOLD_INTEGRATION_GUIDE.md), [Naming Registry](../../spec/pillars/NAMING_AND_TOPOLOGY_REGISTRY.md)
 
 ##### Objective
 Generate the local uncommitted `.env` file non-destructively from `.env.example` containing baseline infra keys plus `TF_*` defaults.
@@ -267,7 +267,7 @@ Run `make env-sync` and confirm `.env` stays ignored by Git (`git check-ignore .
 - **Type:** `task`
 - **Estimated Effort:** `< 5 min`
 - **Research Completed:** `yes`
-- **Owning Component(s):** [Rust Ecosystem](../../pillars/RUST_ECOSYSTEM_AND_FEASIBILITY.md), [Scaffold Guide](../../pillars/SCAFFOLD_INTEGRATION_GUIDE.md)
+- **Owning Component(s):** [Rust Ecosystem](../../spec/pillars/RUST_ECOSYSTEM_AND_FEASIBILITY.md), [Scaffold Guide](../../spec/pillars/SCAFFOLD_INTEGRATION_GUIDE.md)
 
 ##### Objective
 Lock TrueFill's explicit banned dependency list inside `deny.toml` so broken, C++-heavy, or Python-bridge crates can never enter `Cargo.lock`.
@@ -315,7 +315,7 @@ Grounded in `rust-app-scaffold/deny.toml` and Pillar 4 Section 1.2–1.3 (`burn-
 - **Type:** `task`
 - **Estimated Effort:** `< 5 min`
 - **Research Completed:** `yes`
-- **Owning Component(s):** [Scaffold Guide](../../pillars/SCAFFOLD_INTEGRATION_GUIDE.md)
+- **Owning Component(s):** [Scaffold Guide](../../spec/pillars/SCAFFOLD_INTEGRATION_GUIDE.md)
 
 ##### Objective
 Prove the initialized `truefill` scaffold passes every formatting, Clippy, migration, architecture, test, and supply-chain check before adding TrueFill domain crates.
@@ -369,7 +369,7 @@ Establishing a green baseline isolates every subsequent Phase 0 regression clean
 - **Type:** `feature`
 - **Estimated Effort:** `~40 min (9 atomic leaves < 5 min each)`
 - **Research Completed:** `yes`
-- **Owning Component(s):** [Naming Registry](../../pillars/NAMING_AND_TOPOLOGY_REGISTRY.md), [Scaffold Guide](../../pillars/SCAFFOLD_INTEGRATION_GUIDE.md), [Coding & DoD](../../pillars/CODING_PRACTICES_AND_REPO_STRUCTURE.md), [C01 Sub-Spec](../../components/subspecs/C01_broker_wire_protocols_and_black76_math.md)
+- **Owning Component(s):** [Naming Registry](../../spec/pillars/NAMING_AND_TOPOLOGY_REGISTRY.md), [Scaffold Guide](../../spec/pillars/SCAFFOLD_INTEGRATION_GUIDE.md), [Coding & DoD](../../spec/pillars/CODING_PRACTICES_AND_REPO_STRUCTURE.md), [C01 Sub-Spec](../../spec/subspecs/C01_broker_wire_protocols_and_black76_math.md)
 
 ##### Objective
 Register all `21` `crates/tf-*` packages (`20` base + 21st `tf-screener`) at `# FACTORY_ANCHOR:workspace_members` under strict `S1`–`S3` rules, wire auto-detected `infra/.env.host-auto` generation (`crates/tf-compute::host_probe` / `tf-cli host detect`), and implement the complete zero-I/O `crates/tf-core` domain foundation verified by unit and `proptest` suites.
@@ -418,7 +418,7 @@ Every Phase 1–4 crate depends directly on `tf-core` types and workspace declar
 - **Type:** `task`
 - **Estimated Effort:** `< 5 min`
 - **Research Completed:** `yes`
-- **Owning Component(s):** [Scaffold Guide](../../pillars/SCAFFOLD_INTEGRATION_GUIDE.md), [Naming Registry](../../pillars/NAMING_AND_TOPOLOGY_REGISTRY.md)
+- **Owning Component(s):** [Scaffold Guide](../../spec/pillars/SCAFFOLD_INTEGRATION_GUIDE.md), [Naming Registry](../../spec/pillars/NAMING_AND_TOPOLOGY_REGISTRY.md)
 
 ##### Objective
 Create all `20` `crates/tf-*` library crate skeletons wired at `# FACTORY_ANCHOR:workspace_members` with `publish = false` (S1) and exact lint isolation (S3).
@@ -466,7 +466,7 @@ Exact `Cargo.toml` anchor and quarantined lint block taken verbatim from Pillar 
 - **Type:** `task`
 - **Estimated Effort:** `< 5 min`
 - **Research Completed:** `yes`
-- **Owning Component(s):** `crates/tf-core/src/fixed_point.rs`, [Coding & DoD](../../pillars/CODING_PRACTICES_AND_REPO_STRUCTURE.md)
+- **Owning Component(s):** `crates/tf-core/src/fixed_point.rs`, [Coding & DoD](../../spec/pillars/CODING_PRACTICES_AND_REPO_STRUCTURE.md)
 
 ##### Objective
 Implement exact integer `Price(i64)` (`1e-4` INR), `Paise(i64)` (`1e-2` INR), `MoneyError`, and overflow-safe `i128`/`u128` rounding helpers with zero floats.
@@ -514,7 +514,7 @@ Exact implementation contract defined in Pillar 8 Section 3.3 (`₹1.00 = Price(
 - **Type:** `task`
 - **Estimated Effort:** `< 5 min`
 - **Research Completed:** `yes`
-- **Owning Component(s):** `crates/tf-core/src/instrument.rs`, [Naming Registry](../../pillars/NAMING_AND_TOPOLOGY_REGISTRY.md), [C01 Sub-Spec](../../components/subspecs/C01_broker_wire_protocols_and_black76_math.md)
+- **Owning Component(s):** `crates/tf-core/src/instrument.rs`, [Naming Registry](../../spec/pillars/NAMING_AND_TOPOLOGY_REGISTRY.md), [C01 Sub-Spec](../../spec/subspecs/C01_broker_wire_protocols_and_black76_math.md)
 
 ##### Objective
 Implement the canonical 6-part `InstrumentId` parser/formatter and deterministic BLAKE3 `InstrumentKey(u64)` hash derivation.
@@ -562,7 +562,7 @@ Exact domain-separated hash formula specified in C01 Sub-Spec Section 1.1 (`byte
 - **Type:** `task`
 - **Estimated Effort:** `< 5 min`
 - **Research Completed:** `yes`
-- **Owning Component(s):** `crates/tf-core/src/market_data.rs`, [C01 Sub-Spec](../../components/subspecs/C01_broker_wire_protocols_and_black76_math.md)
+- **Owning Component(s):** `crates/tf-core/src/market_data.rs`, [C01 Sub-Spec](../../spec/subspecs/C01_broker_wire_protocols_and_black76_math.md)
 
 ##### Objective
 Define the exact cache-aligned `256 B #[repr(C, align(128))] TickL5` and `16 B DepthLevel` structs with compile-time layout assertions.
@@ -610,7 +610,7 @@ Apple Silicon P-cores use `128`-byte cache lines; packing header + top 2 bids in
 - **Type:** `task`
 - **Estimated Effort:** `< 5 min`
 - **Research Completed:** `yes`
-- **Owning Component(s):** `crates/tf-core/src/order.rs`, `crates/tf-core/src/broker.rs`, `crates/tf-core/src/codec.rs`, [Naming Registry](../../pillars/NAMING_AND_TOPOLOGY_REGISTRY.md)
+- **Owning Component(s):** `crates/tf-core/src/order.rs`, `crates/tf-core/src/broker.rs`, `crates/tf-core/src/codec.rs`, [Naming Registry](../../spec/pillars/NAMING_AND_TOPOLOGY_REGISTRY.md)
 
 ##### Objective
 Implement `Provenance(u8)`, `BrokerId(u8)`, `OrderIntent`, and the lossless 22-char `client_order_id` <-> 18-char alphanumeric `broker_tag` codec.
@@ -662,7 +662,7 @@ Exact discriminant values and `22 <-> 18` tag formats match Pillar 2 Section 1.2
 - **Type:** `task`
 - **Estimated Effort:** `< 5 min`
 - **Research Completed:** `yes`
-- **Owning Component(s):** `crates/tf-core/src/secret.rs`, [Coding & DoD](../../pillars/CODING_PRACTICES_AND_REPO_STRUCTURE.md)
+- **Owning Component(s):** `crates/tf-core/src/secret.rs`, [Coding & DoD](../../spec/pillars/CODING_PRACTICES_AND_REPO_STRUCTURE.md)
 
 ##### Objective
 Provide the canonical `tf_core::SecretString` re-export over scaffold `app_core::SecretString` (`zeroize 1.9`, `ZeroizeOnDrop`) that never leaks secret values via logs, `Debug`, or `Display`.
@@ -710,7 +710,7 @@ Reuses `rust-app-scaffold v1.2.3` `app_core::SecretString` directly; enforced ac
 - **Type:** `task`
 - **Estimated Effort:** `< 5 min`
 - **Research Completed:** `yes`
-- **Owning Component(s):** `crates/tf-core/src/time.rs`, [Rust Ecosystem](../../pillars/RUST_ECOSYSTEM_AND_FEASIBILITY.md)
+- **Owning Component(s):** `crates/tf-core/src/time.rs`, [Rust Ecosystem](../../spec/pillars/RUST_ECOSYSTEM_AND_FEASIBILITY.md)
 
 ##### Objective
 Isolate all IST timezone, fixed-format date parsing, and US-DST MCX session close logic behind `tf-core::time` backed by `jiff 1.1.1` (retiring `chrono-tz` / `RUSTSEC-2026-0543` behind a single-file facade).
@@ -818,7 +818,7 @@ Reuses scaffold-pinned `proptest 1.6`; zero network, DB, or ambient clock depend
 - **Type:** `task`
 - **Estimated Effort:** `< 5 min`
 - **Research Completed:** `yes`
-- **Owning Component(s):** `crates/tf-screener`, `infra/.env.host-auto`, C22, [Scaffold Guide](../../pillars/SCAFFOLD_INTEGRATION_GUIDE.md)
+- **Owning Component(s):** `crates/tf-screener`, `infra/.env.host-auto`, C22, [Scaffold Guide](../../spec/pillars/SCAFFOLD_INTEGRATION_GUIDE.md)
 
 ##### Objective
 Scaffold `crates/tf-screener` (`#![forbid(unsafe_code)]`, 21st `tf-*` crate) at `# FACTORY_ANCHOR:workspace_members` and add the auto-detected `infra/.env.host-auto` contract (generated by `crates/tf-compute::host_probe` / `tf-cli host detect`, `Docker RAM = clamp(round(total_ram_gb * 0.22), 3 GB, 16 GB)`, `TF_OLLAMA_ENABLED = (total_ram_gb >= 64)`).
@@ -865,4 +865,4 @@ Note on ID: assigned collision-free `tf-p0-f2-t9` because `tf-p0-f2-t7` already 
 
 - **Phase Index:** [README.md](README.md) | **Master Ledger:** [BEAD_DEPENDENCY_LEDGER.md](../BEAD_DEPENDENCY_LEDGER.md)
 - **Sibling Slice(s):** [P0_f3_arch_tests_and_infra](P0_f3_arch_tests_and_infra.md)
-- **Engineering Deep-Dives:** [Libraries Registry](../../pillars/libraries/README.md) | [Scaffold Guide](../../pillars/SCAFFOLD_INTEGRATION_GUIDE.md) | [Solo Runbook](../../pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md)
+- **Engineering Deep-Dives:** [Libraries Registry](../../spec/pillars/libraries/README.md) | [Scaffold Guide](../../spec/pillars/SCAFFOLD_INTEGRATION_GUIDE.md) | [Solo Runbook](../../spec/pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md)

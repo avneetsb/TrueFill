@@ -1,4 +1,4 @@
-//! C19 External Cloud Dead-Man Heartbeat (`tf-p2-f12-t7`, promoting former `RFC-C19-01`
+//! Kill Switch External Cloud Dead-Man Heartbeat (`tf-p2-f12-t7`, promoting
 //! into v1; `ARCH-01` pure deterministic payload builder/verifier).
 //!
 //! Emits strictly opaque signed heartbeats every `60 s` containing ONLY:
@@ -60,7 +60,10 @@ pub fn compute_deadman_mac_hex(
     ts_ns: i64,
     host_id_hash_hex: &str,
 ) -> String {
-    let key = blake3::derive_key("truefill-c19-cloud-deadman-v1", signing_secret_material);
+    let key = blake3::derive_key(
+        "truefill-kill-switch-cloud-deadman-v1",
+        signing_secret_material,
+    );
     let mut hasher = blake3::Hasher::new_keyed(&key);
     hasher.update(&[version]);
     hasher.update(&seq.to_le_bytes());

@@ -1,6 +1,6 @@
 # TrueFill Implementation Plan — Phase 4 (`tf-p4-f8`, `tf-p4-f9`): UI v4 Cockpit, Release Gate & `HG-08`
 
-[Home](../../README.md) | [Plan Root](../README.md) | [Phase Index](README.md) | [Bead Ledger](../BEAD_DEPENDENCY_LEDGER.md) | [Architecture](../../ARCHITECTURE.md) | [Libraries Registry](../../pillars/libraries/README.md) | [Solo Runbook](../../pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md)
+[Home](../../README.md) | [Plan Root](../README.md) | [Phase Index](README.md) | [Bead Ledger](../BEAD_DEPENDENCY_LEDGER.md) | [Architecture](../../ARCHITECTURE.md) | [Libraries Registry](../../spec/pillars/libraries/README.md) | [Solo Runbook](../../spec/pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md)
 
 > **Split Module:** Focused recursive slice containing `tf-p4-f8, tf-p4-f9` extracted cleanly from the original phase document to keep every file concise and reviewable.
 
@@ -37,7 +37,7 @@ Deliver the 3 `m0020` UI tables (`ui_operator_preferences`, `ui_push_subscriptio
 Completes the plain-English, non-technical React 19 + TypeScript 5 + Vite 6 + Tailwind v4 PWA cockpit (**zero `C01..C23` codes in UI strings**; styled from bundled `design/paper/` — `64` base boards expanded to **`102` Paper screens** in `tf-p4-f11`, high-detail plain-English progressive disclosure, `"6-Digit Phone Code (Authenticator App)"` — per `ADR-UI-04`/`ADR-UI-05`): `Home`, `Option Chain`, `Approvals & Alerts`, `Risk & Rules`, `Daily Tasks & Storage`, `Strategy Discovery`, `Trade Journal`, `AI & Market Mood`, `Live Promotions`, `Tax & ITR`, `Symbol Picker`, `This Machine & Backup`, and `Data Analytics` — with zero browser-side financial/risk/tax math, zero manual trade buttons, strict `NetworkOnly` Service Worker rules, and unbreakable Sticky Safety Header error isolation.
 
 ##### Context
-Grounded in [UI_operator_command_center.md](../../components/UI_operator_command_center.md) §2.1–2.2, §6.2–6.6, §10, and [DEVELOPMENT_LIFECYCLE.md](../../DEVELOPMENT_LIFECYCLE.md) Phase 4 Gate 5.
+Grounded in [UI_operator_command_center.md](../../spec/components/UI_operator_command_center.md) §2.1–2.2, §6.2–6.6, §10, and [DEVELOPMENT_LIFECYCLE.md](../../lifecycle/DEVELOPMENT_LIFECYCLE.md) Phase 4 Gate 5.
 
 ##### Priority
 `P1`
@@ -80,13 +80,13 @@ Grounded in [UI_operator_command_center.md](../../components/UI_operator_command
 - **Owning Component(s):** `UI v4` (`crates/app-migrations`)
 
 ##### Objective
-Add the 3 UI cockpit tables (`ui_operator_preferences`, `ui_push_subscriptions`, `ui_saved_views`) to `crates/app-migrations/src/m0020_tf_c20_chaos_ui_and_sql_roles.rs`.
+Add the 3 UI cockpit tables (`ui_operator_preferences`, `ui_push_subscriptions`, `ui_saved_views`) to `crates/app-migrations/src/m0020_tf_chaos_ui_and_sql_roles.rs`.
 
 ##### Description
-Implement reversible DDL matching [UI](../../components/UI_operator_command_center.md) §6.3 verbatim: `ui_operator_preferences` (`default_mode IN ('PAPER', 'LIVE')`, `ws_conflation_ms BETWEEN 50 AND 1000`, `p0_audio_siren_enabled`, `colorblind_palette`, `pinned_underlyings`), `ui_push_subscriptions` (`auth_secret_enc BYTEA` OpenBao-encrypted, `ON DELETE CASCADE`), and `ui_saved_views` (`UNIQUE (operator_id, route_path, view_name)`).
+Implement reversible DDL matching [UI](../../spec/components/UI_operator_command_center.md) §6.3 verbatim: `ui_operator_preferences` (`default_mode IN ('PAPER', 'LIVE')`, `ws_conflation_ms BETWEEN 50 AND 1000`, `p0_audio_siren_enabled`, `colorblind_palette`, `pinned_underlyings`), `ui_push_subscriptions` (`auth_secret_enc BYTEA` OpenBao-encrypted, `ON DELETE CASCADE`), and `ui_saved_views` (`UNIQUE (operator_id, route_path, view_name)`).
 
 ##### Context
-Grounded in [UI_operator_command_center.md](../../components/UI_operator_command_center.md) §6.3 and [DATABASE_AND_SCHEMA_DESIGN.md](../../pillars/DATABASE_AND_SCHEMA_DESIGN.md) (`m0020`).
+Grounded in [UI_operator_command_center.md](../../spec/components/UI_operator_command_center.md) §6.3 and [DATABASE_AND_SCHEMA_DESIGN.md](../../spec/pillars/DATABASE_AND_SCHEMA_DESIGN.md) (`m0020`).
 
 ##### Priority
 `P1`
@@ -135,7 +135,7 @@ Build **AI & Market Mood** ML drift and regime probability + Bayesian affinity h
 Render Champion/Challenger shadow metrics, 10-bin PSI + Brier drift gauges with TOTP-gated `Clear Fallback` modal (`POST /api/v1/ml/models/{hash}/clear-fallback`), 6-Macro + 4-Intraday stacked area chart, `(Strategy x ML x Regime)` Bayesian Affinity heatmap, and BOCPD shock meter consuming `/api/v1/ml/*`, `/api/v1/regime/*`, and `1 s` WS `tf.regime.state`/`tf.ml.drift.alert` streams inside `WidgetErrorBoundary` wrappers.
 
 ##### Context
-Grounded in [UI_operator_command_center.md](../../components/UI_operator_command_center.md) §6.2 View 8 and §6.6.
+Grounded in [UI_operator_command_center.md](../../spec/components/UI_operator_command_center.md) §6.2 View 8 and §6.6.
 
 ##### Priority
 `P1`
@@ -181,10 +181,10 @@ Grounded in [UI_operator_command_center.md](../../components/UI_operator_command
 Build **AI & Market Mood** / **Strategy Discovery** 7-stage AutoFactory Funnel, budget burn bars, ranked `<= 10` `PAPER_SHADOW` slots table, and independent `PAUSE AUTONOMY` toggle inside `ui/src/views/MlRegimeAutoFactory.tsx` (zero `C01..C23` codes in UI strings).
 
 ##### Description
-Connect `GET /api/v1/autofactory/{status,shadow-slots}`, `GET /api/v1/autofactory/campaigns/{id}/funnel`, `PATCH /api/v1/autofactory/config` (showing RFC 7807 `422 ERR_BOUNDS_VIOLATION` cleanly), `POST /api/v1/autofactory/toggle` (backing Valkey `tf:c17:autonomy_enabled` strictly independent of C19 Kill Switch), and `tf.autofactory.events` WS updates with clickable links into View 6/7/9.
+Connect `GET /api/v1/autofactory/{status,shadow-slots}`, `GET /api/v1/autofactory/campaigns/{id}/funnel`, `PATCH /api/v1/autofactory/config` (showing RFC 7807 `422 ERR_BOUNDS_VIOLATION` cleanly), `POST /api/v1/autofactory/toggle` (backing Valkey `tf:autonomy_enabled` strictly independent of C19 Kill Switch), and `tf.autofactory.events` WS updates with clickable links into View 6/7/9.
 
 ##### Context
-Grounded in [UI_operator_command_center.md](../../components/UI_operator_command_center.md) §6.2 View 8 and [C17](../../components/C17_autonomous_alpha_loop.md) §6.4.
+Grounded in [UI_operator_command_center.md](../../spec/components/UI_operator_command_center.md) §6.2 View 8 and [C17](../../spec/components/C17_autonomous_alpha_loop.md) §6.4.
 
 ##### Priority
 `P1`
@@ -233,7 +233,7 @@ Build lazy-loaded **Tax & ITR** (`ui/src/views/ItrTaxDesk.tsx`, View 10 `/tax`, 
 Display strictly server-computed integer `Paise(i64)` values via `ui/src/format/money.ts` (`en-IN` lakh/crore grouping, zero tax math in TypeScript), wire `POST /api/v1/tax/fy/{fy}/import-csv` (with `beforeunload` guard and `50 MiB` `413` handling), `POST .../expenses`, `POST .../lock` (handling RFC 7807 `409 ERR_TAX_UNRESOLVED_DIFFS` by highlighting blocking `MISSING_OPENING_LOT` / `> ₹1` diff rows), and streaming `GET .../export-pack` download.
 
 ##### Context
-Grounded in [UI_operator_command_center.md](../../components/UI_operator_command_center.md) §6.2 View 10, §6.6, and §8.2 (`RACE-18`).
+Grounded in [UI_operator_command_center.md](../../spec/components/UI_operator_command_center.md) §6.2 View 10, §6.6, and §8.2 (`RACE-18`).
 
 ##### Priority
 `P1`
@@ -282,7 +282,7 @@ Verify sustained `>= 60 fps` under a `500`-symbol `10 Hz` conflated burst, `< 10
 Run full UI verification matrix across Desktop (`1280px+`), iPad (`768x1024`), and Mobile PWA (`390x844`): Chromium trace confirming `>= 60 fps` (`p95 < 16.6 ms`, `< 300 MiB` JS heap) during 60 s `500`-symbol burst, `SafetyHeaderErrorBoundary` survival on forced child crash, `3,100 ms` `STALE DATA` ribbon trigger, `NetworkOnly` Service Worker test, and browser storage secret audit (`0` tokens).
 
 ##### Context
-Grounded in [UI_operator_command_center.md](../../components/UI_operator_command_center.md) §2.2 (`NFR-UI-01..06`), §10.1–10.5, and [DEVELOPMENT_LIFECYCLE.md](../../DEVELOPMENT_LIFECYCLE.md) Phase 4 Gate 5.
+Grounded in [UI_operator_command_center.md](../../spec/components/UI_operator_command_center.md) §2.2 (`NFR-UI-01..06`), §10.1–10.5, and [DEVELOPMENT_LIFECYCLE.md](../../lifecycle/DEVELOPMENT_LIFECYCLE.md) Phase 4 Gate 5.
 
 ##### Priority
 `P0`
@@ -335,7 +335,7 @@ Execute final production readiness gates (`make release-gate`, `make restore-dri
 Validates every compile-time, migration, contract, determinism/parity, 14-drill chaos, license, encrypted backup restoration, and pre-market operational check against the complete Phase 1–4 codebase immediately before closing `tf-p4`.
 
 ##### Context
-Grounded in [SCAFFOLD_INTEGRATION_GUIDE.md](../../pillars/SCAFFOLD_INTEGRATION_GUIDE.md) line 490 (`release-gate`), [RUST_ECOSYSTEM_AND_FEASIBILITY.md](../../pillars/RUST_ECOSYSTEM_AND_FEASIBILITY.md) line 341, [DATABASE_AND_SCHEMA_DESIGN.md](../../pillars/DATABASE_AND_SCHEMA_DESIGN.md) §5.4 (`make restore-drill`), and [CODING_PRACTICES_AND_REPO_STRUCTURE.md](../../pillars/CODING_PRACTICES_AND_REPO_STRUCTURE.md) line 137 (`pre-market-smoke.sh`).
+Grounded in [SCAFFOLD_INTEGRATION_GUIDE.md](../../spec/pillars/SCAFFOLD_INTEGRATION_GUIDE.md) line 490 (`release-gate`), [RUST_ECOSYSTEM_AND_FEASIBILITY.md](../../spec/pillars/RUST_ECOSYSTEM_AND_FEASIBILITY.md) line 341, [DATABASE_AND_SCHEMA_DESIGN.md](../../spec/pillars/DATABASE_AND_SCHEMA_DESIGN.md) §5.4 (`make restore-drill`), and [CODING_PRACTICES_AND_REPO_STRUCTURE.md](../../spec/pillars/CODING_PRACTICES_AND_REPO_STRUCTURE.md) line 137 (`pre-market-smoke.sh`).
 
 ##### Priority
 `P0`
@@ -384,7 +384,7 @@ Execute `make release-gate` covering `check`, `check-migrations`, `contracts`, `
 Run full blocking release gate against clean workspace state, verifying `m0007..m0024` round-trip (**`18` migrations, `120` tables**), `0` OpenAPI drift, 500k-event 3-mode WAL determinism + Metal/CPU parity + 20-cut causality, all **`20` C20 chaos drills (`D01..D20`, `< 240 s`)**, `ARCH-01..ARCH-14`, and `deny.toml` free-OSS license compliance (`burn-tch`/`burn-flex`/`gemm-f16`/`pyo3`/`openssl-sys` absent). Record `artifacts/chaos/<run_id>/scorecard.json`.
 
 ##### Context
-Grounded in [SCAFFOLD_INTEGRATION_GUIDE.md](../../pillars/SCAFFOLD_INTEGRATION_GUIDE.md) line 490 and [RUST_ECOSYSTEM_AND_FEASIBILITY.md](../../pillars/RUST_ECOSYSTEM_AND_FEASIBILITY.md) line 341.
+Grounded in [SCAFFOLD_INTEGRATION_GUIDE.md](../../spec/pillars/SCAFFOLD_INTEGRATION_GUIDE.md) line 490 and [RUST_ECOSYSTEM_AND_FEASIBILITY.md](../../spec/pillars/RUST_ECOSYSTEM_AND_FEASIBILITY.md) line 341.
 
 ##### Priority
 `P0`
@@ -433,7 +433,7 @@ Execute `make restore-drill` verifying encrypted `rclone crypt` PostgreSQL 17 an
 Pull latest encrypted `pg_dump` (`tf_crypt:truefill-pg/`) and random sealed Parquet partition (`tf_crypt:truefill-lakehouse/`) from `usb_vault_crypt` (or optional Google Ultra 20 TB `gdrive_ultra_crypt`) into isolated ephemeral containers, validate `m0007..m0023` schema parity and checksums across `tax_fy_snapshots`, `promotion_certificates`, `registry_global_counters`, `bitemporal_tax_rules`, and `decision_ledger`, record pass result in `offsite_restore_drills` and `app-audit`, and tear down ephemeral resources.
 
 ##### Context
-Grounded in [DATABASE_AND_SCHEMA_DESIGN.md](../../pillars/DATABASE_AND_SCHEMA_DESIGN.md) §5.4 (`make restore-drill`, `03:00` / `03:30 IST` weekly Sunday drill).
+Grounded in [DATABASE_AND_SCHEMA_DESIGN.md](../../spec/pillars/DATABASE_AND_SCHEMA_DESIGN.md) §5.4 (`make restore-drill`, `03:00` / `03:30 IST` weekly Sunday drill).
 
 ##### Priority
 `P0`
@@ -452,7 +452,7 @@ Grounded in [DATABASE_AND_SCHEMA_DESIGN.md](../../pillars/DATABASE_AND_SCHEMA_DE
 
 ##### Definition of Done
 - [ ] **Implementation Scope:** Both PostgreSQL encrypted dump restore and Parquet BLAKE3 partition restore execute against isolated ephemeral targets.
-- [ ] **Safety & Lint Compliance:** Encryption keys fetched strictly from OpenBao (`secret/truefill/c13/rclone_crypt`); zero plaintext secrets written to logs or disk.
+- [ ] **Safety & Lint Compliance:** Encryption keys fetched strictly from OpenBao (`secret/truefill/lakehouse/rclone_crypt`); zero plaintext secrets written to logs or disk.
 - [ ] **No Reinvention:** Runs canonical `make restore-drill` without ad-hoc backup scripts.
 - [ ] **Test & Contract Proof:** `0` checksum mismatches across critical PG tables and Parquet footer/row-count/BLAKE3; `offsite_restore_drills` records `PASS`.
 - [ ] **Clean Commit Readiness:** Ephemeral restore container removed cleanly.
@@ -482,7 +482,7 @@ Execute `scripts/pre-market-smoke.sh --dry-run` confirming C10 calendar coverage
 Run full dry-run pre-market readiness verification covering `C10::calendar_as_of(today)` presence (`PRE-C06-04`), OpenBao seal/transit key health, Envoy egress proxy allowlist (`egress:3128`), `api-gateway:3000`, `ml-service:3001`, `ui:8080` (`nginx`), `truefill-redis-safety` (`noeviction`) headroom, `OPTIONS /oob-kill/health` `< 20 ms` loopback reachability to `127.0.0.1:9199`, and `launchd`/Docker service probes without placing any broker orders.
 
 ##### Context
-Grounded in [CODING_PRACTICES_AND_REPO_STRUCTURE.md](../../pillars/CODING_PRACTICES_AND_REPO_STRUCTURE.md) line 137 (`scripts/pre-market-smoke.sh`) and [UI](../../components/UI_operator_command_center.md) `PRE-UI-03`.
+Grounded in [CODING_PRACTICES_AND_REPO_STRUCTURE.md](../../spec/pillars/CODING_PRACTICES_AND_REPO_STRUCTURE.md) line 137 (`scripts/pre-market-smoke.sh`) and [UI](../../spec/components/UI_operator_command_center.md) `PRE-UI-03`.
 
 ##### Priority
 `P0`
@@ -531,7 +531,7 @@ Record final operator go-live authorization (`HG-08`) enabling autonomous multi-
 Final Phase 4 human gate: after reviewing quoted green outputs from `tf-p4-f9-t1` (`make release-gate`), `tf-p4-f9-t2` (`make restore-drill`), `tf-p4-f9-t3` (`scripts/pre-market-smoke.sh --dry-run`), `HG-06`, and `HG-07`, operator explicitly authorizes autonomous multi-strategy production operation and records whether `autofactory_config.autonomy_enabled` transitions from default `false` to `true` (audited in `app-audit`).
 
 ##### Context
-Final sovereign control gate `HG-08` completing Phase 4 in [DEVELOPMENT_LIFECYCLE.md](../../DEVELOPMENT_LIFECYCLE.md) and preserving TrueFill's solo-operator capital sovereignty principle.
+Final sovereign control gate `HG-08` completing Phase 4 in [DEVELOPMENT_LIFECYCLE.md](../../lifecycle/DEVELOPMENT_LIFECYCLE.md) and preserving TrueFill's solo-operator capital sovereignty principle.
 
 ##### Priority
 `P0`
@@ -568,4 +568,4 @@ Final sovereign control gate `HG-08` completing Phase 4 in [DEVELOPMENT_LIFECYCL
 
 - **Phase Index:** [README.md](README.md) | **Master Ledger:** [BEAD_DEPENDENCY_LEDGER.md](../BEAD_DEPENDENCY_LEDGER.md)
 - **Sibling Slice(s):** [P4_f6_f7_c21_indian_itr_tax](P4_f6_f7_c21_indian_itr_tax.md)
-- **Engineering Deep-Dives:** [Libraries Registry](../../pillars/libraries/README.md) | [Scaffold Guide](../../pillars/SCAFFOLD_INTEGRATION_GUIDE.md) | [Solo Runbook](../../pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md)
+- **Engineering Deep-Dives:** [Libraries Registry](../../spec/pillars/libraries/README.md) | [Scaffold Guide](../../spec/pillars/SCAFFOLD_INTEGRATION_GUIDE.md) | [Solo Runbook](../../spec/pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md)

@@ -1,6 +1,6 @@
 # TrueFill Implementation Plan — Phase 2 (`tf-p2-f7`, `tf-p2-f10`, `tf-p2-f11`): Fyers MCX, Live Capital, SEBI Guards, UI v2 & `HG-04..05`
 
-[Home](../../README.md) | [Plan Root](../README.md) | [Phase Index](README.md) | [Bead Ledger](../BEAD_DEPENDENCY_LEDGER.md) | [Architecture](../../ARCHITECTURE.md) | [Libraries Registry](../../pillars/libraries/README.md) | [Solo Runbook](../../pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md)
+[Home](../../README.md) | [Plan Root](../README.md) | [Phase Index](README.md) | [Bead Ledger](../BEAD_DEPENDENCY_LEDGER.md) | [Architecture](../../ARCHITECTURE.md) | [Libraries Registry](../../spec/pillars/libraries/README.md) | [Solo Runbook](../../spec/pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md)
 
 > **Split Module:** Focused recursive slice containing `tf-p2-f7` (repurposed cleanly after pruning AngelOne & Upstox: **Fyers MCX** `BrokerId=3`, `LiveBrokerAccountState`, `MAX_CANDIDATE_IDEAS_PER_BROKER = 20 (ADR-C16-05, superseding legacy = 1)`, and full SEBI pre-trade compliance), `tf-p2-f10` (UI v2 Safety Cockpit — plain-English labels, zero `C01..C23` in UI strings, `design/paper/` assets per `ADR-UI-04`), and `tf-p2-f11` (`HG-04` / `HG-05`). Filename retained to preserve external links.
 
@@ -39,7 +39,7 @@ Complete the `3`-broker segment-locked architecture (`Dhan=1` F&O, `Zerodha=2` E
 Repurposes `tf-p2-f7-t1..t4` cleanly (keeping bead IDs contiguous with zero broken refs) to deliver true live-capital safety across all `3` segment-locked brokers instead of redundant broker adapters. Every hot-path decoder preserves `0` heap allocations into `256 B` `#[repr(C, align(128))]` `TickL5` slots, `18`-char `broker_tag` echoing, and fail-closed `> 30 s` `BlockReason::StaleBrokerCapital` protection.
 
 ##### Context
-- Spec: [C01_broker_gateway_market_data.md](../../components/C01_broker_gateway_market_data.md) `FR-C01-01`, [C01 Sub-Spec](../../components/subspecs/C01_broker_wire_protocols_and_black76_math.md) §1.6, [C03](../../components/C03_indian_rms_span_charges.md).
+- Spec: [C01_broker_gateway_market_data.md](../../spec/components/C01_broker_gateway_market_data.md) `FR-C01-01`, [C01 Sub-Spec](../../spec/subspecs/C01_broker_wire_protocols_and_black76_math.md) §1.6, [C03](../../spec/components/C03_indian_rms_span_charges.md).
 
 ##### Priority
 `P0`
@@ -57,7 +57,7 @@ Repurposes `tf-p2-f7-t1..t4` cleanly (keeping bead IDs contiguous with zero brok
 `open`
 
 ##### Definition of Done
-- [ ] Code/spec/migration matches exact component contracts (zero drift against `components/` & `pillars/`; AngelOne & Upstox fully pruned)
+- [ ] Code/spec/migration matches exact component contracts (zero drift against `spec/components/` & `spec/pillars/`; AngelOne & Upstox fully pruned)
 - [ ] Zero workspace `unsafe` violations (`crates/arch-tests` `ARCH-01..ARCH-13` pass; `unsafe` quarantined to `tf-sys-apple` & `tf-shm`)
 - [ ] Unit, property, golden, or integration tests pass cleanly with zero warnings (`-D warnings`)
 - [ ] Zero placeholder stubs, zero hardcoded secrets, zero silent fallbacks (`unwrap`/`expect`/`panic` denied)
@@ -88,7 +88,7 @@ Implement Fyers v3 (`broker-fyers`, `BrokerId=3`, locked exclusively to **MCX Co
 Decode BE HSM v3 frames (`msg_len`, `msg_type=6`, `scrip_count`, `'S'=83`/`'U'=85`, `topic_id`, scaled `i32` fields with `100` MCX multiplier). For TBT Protobuf (`xtask` pregenerated `.rs` committed in `crates/tf-brokers/src/proto_gen/`), reuse a thread-local `FyersTbtMessage` buffer via `clear()` + `merge()` maintaining sorted `[DepthLevel; 50]` arrays and projecting top-5 into `TickL5` with zero steady-state heap allocs. Enforce segment lock rejecting non-MCX orders (`Err(BrokerError::SegmentLocked)`), OTP/TOTP/PIN token exchange, `Clear Balance` vs `Collaterals`, and `orderTag` (18-char `broker_tag`).
 
 ##### Context
-- Wire spec: [C01 Sub-Spec](../../components/subspecs/C01_broker_wire_protocols_and_black76_math.md) §1.6 & §2.2.
+- Wire spec: [C01 Sub-Spec](../../spec/subspecs/C01_broker_wire_protocols_and_black76_math.md) §1.6 & §2.2.
 
 ##### Priority
 `P0`
@@ -133,7 +133,7 @@ Decode BE HSM v3 frames (`msg_len`, `msg_type=6`, `scrip_count`, `'S'=83`/`'U'=8
 Implement the `LiveBrokerAccountState` live-capital, funds, collateral, and CNC holdings fetcher across `Dhan=1`, `Zerodha=2`, and `Fyers=3` enforcing `15 s` background poll, `<= 5 s` pre-order freshness, and fail-closed `> 30 s` `BlockReason::StaleBrokerCapital`.
 
 ##### Description
-Poll authenticated broker funds/margins/positions/holdings endpoints every `15 s` (`TF_C01_CAPITAL_POLL_SEC=15`) through Envoy (`egress:3128`) storing separate `available_cash_paise`, `collateral_paise`, `used_margin_paise`, `cnc_holdings` (by ISIN for short-delivery prevention), and monotonic `fetched_at_ns`. Before any `Opening`/`ScaleIn` order, require snapshot age `<= 5 s` (triggering immediate single-flight refresh if `5 s < age <= 30 s`). If snapshot age exceeds `30 s` (`> 30 s`) or refresh fails, fail closed immediately returning `BlockReason::StaleBrokerCapital` and emit C12 `P1` alert (`RiskReducing`/`EmergencyFlatten` remain unblocked).
+Poll authenticated broker funds/margins/positions/holdings endpoints every `15 s` (`TF_BROKER_CAPITAL_POLL_SEC=15`) through Envoy (`egress:3128`) storing separate `available_cash_paise`, `collateral_paise`, `used_margin_paise`, `cnc_holdings` (by ISIN for short-delivery prevention), and monotonic `fetched_at_ns`. Before any `Opening`/`ScaleIn` order, require snapshot age `<= 5 s` (triggering immediate single-flight refresh if `5 s < age <= 30 s`). If snapshot age exceeds `30 s` (`> 30 s`) or refresh fails, fail closed immediately returning `BlockReason::StaleBrokerCapital` and emit C12 `P1` alert (`RiskReducing`/`EmergencyFlatten` remain unblocked).
 
 ##### Context
 - Guarantees TrueFill trades exclusively against verified real broker cash/collateral/holdings — never stale static config budgets.
@@ -230,11 +230,11 @@ Verify all `3` segment-locked broker adapters (`Dhan=1` F&O, `Zerodha=2` EQ, `Fy
 
 ##### Description
 Run two comprehensive integration suites:
-1. `three_broker_contracts.rs`: decodes captured golden binary/Protobuf/REST frames for `Dhan=1`, `Zerodha=2`, and `Fyers=3` asserting uncrossed books, exact `Price(i64)` scaling, `FLAG_PARTIAL_L5`, malformed-frame drop without panic (`tf_c01_decode_errors_total`), segment lock enforcement, `supports_client_tag == true` (18-char `broker_tag`), `splits_cash_collateral == true`, and `20%` emergency OPS bucket preemption.
+1. `three_broker_contracts.rs`: decodes captured golden binary/Protobuf/REST frames for `Dhan=1`, `Zerodha=2`, and `Fyers=3` asserting uncrossed books, exact `Price(i64)` scaling, `FLAG_PARTIAL_L5`, malformed-frame drop without panic (`tf_broker_decode_errors_total`), segment lock enforcement, `supports_client_tag == true` (18-char `broker_tag`), `splits_cash_collateral == true`, and `20%` emergency OPS bucket preemption.
 2. `sebi_pretrade_compliance.rs`: proves pre-trade gate blocks (a) `< 50%` cash-to-collateral breach, (b) 4-snapshot peak margin exceeding `<= 85%`, (c) naked short before hedge-first long leg fill, (d) unsplit quantity exceeding `freeze_qty`, and (e) Zerodha EQ CNC sell exceeding verified `LiveBrokerAccountState.cnc_holdings` (preventing short delivery auction penalty).
 
 ##### Context
-- Capability matrix & SEBI controls: [C01](../../components/C01_broker_gateway_market_data.md) `FR-C01-01`, [C03](../../components/C03_indian_rms_span_charges.md).
+- Capability matrix & SEBI controls: [C01](../../spec/components/C01_broker_gateway_market_data.md) `FR-C01-01`, [C03](../../spec/components/C03_indian_rms_span_charges.md).
 
 ##### Priority
 `P0`
@@ -285,7 +285,7 @@ Deliver UI v2 safety cockpit on top of UI v1 (plain-English non-technical labels
 Strictly zero trading/risk/Greek calculation in TypeScript (`Paise(i64)` / `Price(i64)` integer formatting only), typed DTOs from `make contracts` (`0` drift), `Shift+Escape` Kill modal, `0 ms` conflation bypass on `tf.kill.latch` and `tf.alerts.ack`, and `NetworkOnly` Service Worker rules on `/api/*`, `/ws/*`, `/oob-kill/*`, and `/auth/*`.
 
 ##### Context
-- Spec: [UI_operator_command_center.md](../../components/UI_operator_command_center.md) `FR-UI-01`, `FR-UI-05`, Views 3, 4, 9.
+- Spec: [UI_operator_command_center.md](../../spec/components/UI_operator_command_center.md) `FR-UI-01`, `FR-UI-05`, Views 3, 4, 9.
 
 ##### Priority
 `P0`
@@ -303,7 +303,7 @@ Strictly zero trading/risk/Greek calculation in TypeScript (`Paise(i64)` / `Pric
 `open`
 
 ##### Definition of Done
-- [ ] Code/spec/migration matches exact component contracts (zero drift against `components/` & `pillars/`)
+- [ ] Code/spec/migration matches exact component contracts (zero drift against `spec/components/` & `spec/pillars/`)
 - [ ] Zero workspace `unsafe` violations (`crates/arch-tests` `ARCH-01..ARCH-13` pass; `unsafe` quarantined to `tf-sys-apple` & `tf-shm`)
 - [ ] Unit, property, golden, or integration tests pass cleanly with zero warnings (`-D warnings`)
 - [ ] Zero placeholder stubs, zero hardcoded secrets, zero silent fallbacks (`unwrap`/`expect`/`panic` denied)
@@ -333,7 +333,7 @@ Implement the persistent Sticky Safety Header (`LIVE` `#be123c` / `PAPER` `#1d4e
 Render mode badge, MTM (`₹`), net `Δ/Γ/ν`, Margin `%`, `50:50` ratio pill (crimson `< 52%`), Regime pill, 3-broker latency dots (`Dhan`, `Zerodha`, `Fyers`), alert bell, `3,000 ms` `STALE DATA` ribbon, and right-pinned `>= 44×44 px` crimson `KILL SWITCH` button (`Shift+Escape` opens Scope/Mode modal; `0 ms` bypass on `tf.kill.latch` and `tf.alerts.ack`; `BroadcastChannel` tab sync). On JS throw inside the header, `SafetyHeaderErrorBoundary` renders a zero-dependency bare HTML `<button>` calling `fetch('/oob-kill/trip', { method: 'POST' })`.
 
 ##### Context
-- Spec: [UI_operator_command_center.md](../../components/UI_operator_command_center.md) `FR-UI-01`, `FR-UI-05`, §6.2.
+- Spec: [UI_operator_command_center.md](../../spec/components/UI_operator_command_center.md) `FR-UI-01`, `FR-UI-05`, §6.2.
 
 ##### Priority
 `P0`
@@ -351,7 +351,7 @@ Render mode badge, MTM (`₹`), net `Δ/Γ/ν`, Margin `%`, `50:50` ratio pill (
 `open`
 
 ##### Definition of Done
-- [ ] Code/spec/migration matches exact component contracts (zero drift against `components/` & `pillars/`)
+- [ ] Code/spec/migration matches exact component contracts (zero drift against `spec/components/` & `spec/pillars/`)
 - [ ] Zero workspace `unsafe` violations (`crates/arch-tests` `ARCH-01..ARCH-13` pass; `unsafe` quarantined to `tf-sys-apple` & `tf-shm`)
 - [ ] Unit, property, golden, or integration tests pass cleanly with zero warnings (`-D warnings`)
 - [ ] Zero placeholder stubs, zero hardcoded secrets, zero silent fallbacks (`unwrap`/`expect`/`panic` denied)
@@ -381,7 +381,7 @@ Build View 3 **Approvals & Alerts** (`/action-center`, shortcut `g 3`, zero `C01
 Wire typed `GET /api/v1/oms/{mode}/approvals`, `/api/v1/brokers/reconciliation/diffs`, `/api/v1/notifications`, `POST /api/v1/action-center/{id}/approve` (`TOTP` modal in `LIVE` + `X-Idempotency-Key` + disable-on-submit), downward-only qty modify, Reject-with-reason, and `ACK` alert button clearing P0 audio siren across tabs via `tf.alerts.ack`.
 
 ##### Context
-- Spec: [UI_operator_command_center.md](../../components/UI_operator_command_center.md) View 3 (`Action Center`).
+- Spec: [UI_operator_command_center.md](../../spec/components/UI_operator_command_center.md) View 3 (`Action Center`).
 
 ##### Priority
 `P1`
@@ -399,7 +399,7 @@ Wire typed `GET /api/v1/oms/{mode}/approvals`, `/api/v1/brokers/reconciliation/d
 `open`
 
 ##### Definition of Done
-- [ ] Code/spec/migration matches exact component contracts (zero drift against `components/` & `pillars/`)
+- [ ] Code/spec/migration matches exact component contracts (zero drift against `spec/components/` & `spec/pillars/`)
 - [ ] Zero workspace `unsafe` violations (`crates/arch-tests` `ARCH-01..ARCH-13` pass; `unsafe` quarantined to `tf-sys-apple` & `tf-shm`)
 - [ ] Unit, property, golden, or integration tests pass cleanly with zero warnings (`-D warnings`)
 - [ ] Zero placeholder stubs, zero hardcoded secrets, zero silent fallbacks (`unwrap`/`expect`/`panic` denied)
@@ -426,10 +426,10 @@ Wire typed `GET /api/v1/oms/{mode}/approvals`, `/api/v1/brokers/reconciliation/d
 Build View 4 **Risk & Rules** (`/rms`, shortcut `g 4`, zero `C01..C23` codes in UI strings) rendering 16-scenario SPAN + `7×3` stress matrix, What-If margin calculator, F&O ban / delivery ramp radar, SEBI compliance strip, and Policy editor with Anti-Tilt badge.
 
 ##### Description
-Connect `GET /api/v1/rms/accounts/{id}/{margin,stress}`, `POST /api/v1/rms/what-if/margin`, `GET /api/v1/policies/{active,runtime-state}`, `POST /api/v1/policies/dry-run`, and `PUT /api/v1/policies/activate` (instant tightening; TOTP modal on loosening; displays clear `409 ERR_C16_ANTI_TILT_ACTIVE` banner + optional `schedule_if_anti_tilt` toggle when market is open). Format every rupee value from integer `Paise(i64)` DTOs with `en-IN` grouping and zero browser math.
+Connect `GET /api/v1/rms/accounts/{id}/{margin,stress}`, `POST /api/v1/rms/what-if/margin`, `GET /api/v1/policies/{active,runtime-state}`, `POST /api/v1/policies/dry-run`, and `PUT /api/v1/policies/activate` (instant tightening; TOTP modal on loosening; displays clear `409 ERR_POLICY_ANTI_TILT_ACTIVE` banner + optional `schedule_if_anti_tilt` toggle when market is open). Format every rupee value from integer `Paise(i64)` DTOs with `en-IN` grouping and zero browser math.
 
 ##### Context
-- Spec: [UI_operator_command_center.md](../../components/UI_operator_command_center.md) View 4 (`RMS, Constraints & Market Rules`).
+- Spec: [UI_operator_command_center.md](../../spec/components/UI_operator_command_center.md) View 4 (`RMS, Constraints & Market Rules`).
 
 ##### Priority
 `P1`
@@ -447,7 +447,7 @@ Connect `GET /api/v1/rms/accounts/{id}/{margin,stress}`, `POST /api/v1/rms/what-
 `open`
 
 ##### Definition of Done
-- [ ] Code/spec/migration matches exact component contracts (zero drift against `components/` & `pillars/`)
+- [ ] Code/spec/migration matches exact component contracts (zero drift against `spec/components/` & `spec/pillars/`)
 - [ ] Zero workspace `unsafe` violations (`crates/arch-tests` `ARCH-01..ARCH-13` pass; `unsafe` quarantined to `tf-sys-apple` & `tf-shm`)
 - [ ] Unit, property, golden, or integration tests pass cleanly with zero warnings (`-D warnings`)
 - [ ] Zero placeholder stubs, zero hardcoded secrets, zero silent fallbacks (`unwrap`/`expect`/`panic` denied)
@@ -477,7 +477,7 @@ Build View 9 **Live Promotions** (`/lifecycle`, shortcut `g 9`, zero `C01..C23` 
 Connect `GET /api/v1/governance/matrix` + WS `tf.certs.updated` showing active stages, cert expiry countdowns, and 283-byte cert hash badges. Slide-over Dossier drawer displays machine-check statuses (`dsr_min=0.95`, `pbo_max=0.10`, `min_shadow_days=10`, `min_shadow_trades=30`, `max_portfolio_corr=0.65`, `min_broker_cash_headroom_pct=20%`, 4 artifact hashes, C20 scorecard), disabling Approve until all pass. Require TOTP + `X-Idempotency-Key` on Approve; expose zero-TOTP `DRAIN_ONLY`/`RETIRED` brake button.
 
 ##### Context
-- Spec: [UI_operator_command_center.md](../../components/UI_operator_command_center.md) View 9 (`C18 Lifecycle & Broker Matrix`).
+- Spec: [UI_operator_command_center.md](../../spec/components/UI_operator_command_center.md) View 9 (`C18 Lifecycle & Broker Matrix`).
 
 ##### Priority
 `P1`
@@ -495,7 +495,7 @@ Connect `GET /api/v1/governance/matrix` + WS `tf.certs.updated` showing active s
 `open`
 
 ##### Definition of Done
-- [ ] Code/spec/migration matches exact component contracts (zero drift against `components/` & `pillars/`)
+- [ ] Code/spec/migration matches exact component contracts (zero drift against `spec/components/` & `spec/pillars/`)
 - [ ] Zero workspace `unsafe` violations (`crates/arch-tests` `ARCH-01..ARCH-13` pass; `unsafe` quarantined to `tf-sys-apple` & `tf-shm`)
 - [ ] Unit, property, golden, or integration tests pass cleanly with zero warnings (`-D warnings`)
 - [ ] Zero placeholder stubs, zero hardcoded secrets, zero silent fallbacks (`unwrap`/`expect`/`panic` denied)
@@ -526,10 +526,10 @@ Connect `GET /api/v1/governance/matrix` + WS `tf.certs.updated` showing active s
 Execute final human-in-the-loop verification gates (`HG-04` 1-lot manual micro-live trade reconciliation within `±₹0.05` and `HG-05` Phase 2 exit sign-off after **`20/20` chaos exam `D01..D20`** including `tf-p2-f13-t8`).
 
 ##### Description
-Blocks transition from Phase 2 (`tf-p2`) to live capital allocation and marks the mandatory hard-capital checkpoint specified in [DEVELOPMENT_LIFECYCLE.md](../../DEVELOPMENT_LIFECYCLE.md).
+Blocks transition from Phase 2 (`tf-p2`) to live capital allocation and marks the mandatory hard-capital checkpoint specified in [DEVELOPMENT_LIFECYCLE.md](../../lifecycle/DEVELOPMENT_LIFECYCLE.md).
 
 ##### Context
-- Hard capital rule: [DEVELOPMENT_LIFECYCLE.md](../../DEVELOPMENT_LIFECYCLE.md) §1 & Phase 2 Exit Gates.
+- Hard capital rule: [DEVELOPMENT_LIFECYCLE.md](../../lifecycle/DEVELOPMENT_LIFECYCLE.md) §1 & Phase 2 Exit Gates.
 
 ##### Priority
 `P0`
@@ -547,7 +547,7 @@ Blocks transition from Phase 2 (`tf-p2`) to live capital allocation and marks th
 `open`
 
 ##### Definition of Done
-- [ ] Code/spec/migration matches exact component contracts (zero drift against `components/` & `pillars/`)
+- [ ] Code/spec/migration matches exact component contracts (zero drift against `spec/components/` & `spec/pillars/`)
 - [ ] Zero workspace `unsafe` violations (`crates/arch-tests` `ARCH-01..ARCH-13` pass; `unsafe` quarantined to `tf-sys-apple` & `tf-shm`)
 - [ ] Unit, property, golden, or integration tests pass cleanly with zero warnings (`-D warnings`)
 - [ ] Zero placeholder stubs, zero hardcoded secrets, zero silent fallbacks (`unwrap`/`expect`/`panic` denied)
@@ -577,7 +577,7 @@ Blocks transition from Phase 2 (`tf-p2`) to live capital allocation and marks th
 Human operator signs a `MICRO_LIVE` (`max_lots=1`) cert in View 9 (`/lifecycle`) using RFC 6238 TOTP, executes one round-trip 1-lot liquid NSE/NFO trade during market hours, downloads the real broker contract note, verifies `broker_tag` echoed in `order_book`, confirms C03 `ChargeBreakdown` matches every line item (brokerage, STT, exchange txn, SEBI, IPFT, stamp duty, `18%` GST) within `±₹0.05`, and records reconciliation result in `Activity Log`.
 
 ##### Context
-- Exit gate P2-G6: [DEVELOPMENT_LIFECYCLE.md](../../DEVELOPMENT_LIFECYCLE.md) Phase 2 Exit Gate #5.
+- Exit gate P2-G6: [DEVELOPMENT_LIFECYCLE.md](../../lifecycle/DEVELOPMENT_LIFECYCLE.md) Phase 2 Exit Gate #5.
 
 ##### Priority
 `P0`
@@ -595,7 +595,7 @@ Human operator signs a `MICRO_LIVE` (`max_lots=1`) cert in View 9 (`/lifecycle`)
 `open`
 
 ##### Definition of Done
-- [ ] Code/spec/migration matches exact component contracts (zero drift against `components/` & `pillars/`)
+- [ ] Code/spec/migration matches exact component contracts (zero drift against `spec/components/` & `spec/pillars/`)
 - [ ] Zero workspace `unsafe` violations (`crates/arch-tests` `ARCH-01..ARCH-13` pass; `unsafe` quarantined to `tf-sys-apple` & `tf-shm`)
 - [ ] Unit, property, golden, or integration tests pass cleanly with zero warnings (`-D warnings`)
 - [ ] Zero placeholder stubs, zero hardcoded secrets, zero silent fallbacks (`unwrap`/`expect`/`panic` denied)
@@ -622,10 +622,10 @@ Human operator signs a `MICRO_LIVE` (`max_lots=1`) cert in View 9 (`/lifecycle`)
 `HG-05`: Operator reviews Phase 2 quantitative exit scorecard (`5M` replay parity, `< 36.21 µs` budget, **`20/20` chaos drills `D01..D20`**, `ARCH-01..ARCH-14`, `HG-04` `±₹0.05` reconciliation) and signs off before enabling live capital.
 
 ##### Description
-Operator inspects: (1) `artifacts/chaos/latest/scorecard.json` (`drills_passed == 20`, `ci_exit_code == 0`, `< 240 s`), (2) `determinism_5m` bit-exact BLAKE3 hash report (`0 paise` diff), (3) `c09_full_dispatch` (`< 36.21 µs` p99) and `l5_sim_throughput_5m` (`>= 1.5M ticks/s`) Criterion outputs, (4) `ARCH-01..ARCH-14` clean CI run, and (5) `HG-04` broker contract note delta `<= ±5 paise`. Closes `tf-p2` only on explicit operator approval.
+Operator inspects: (1) `artifacts/chaos/latest/scorecard.json` (`drills_passed == 20`, `ci_exit_code == 0`, `< 240 s`), (2) `determinism_5m` bit-exact BLAKE3 hash report (`0 paise` diff), (3) `kernel_full_dispatch` (`< 36.21 µs` p99) and `l5_sim_throughput_5m` (`>= 1.5M ticks/s`) Criterion outputs, (4) `ARCH-01..ARCH-14` clean CI run, and (5) `HG-04` broker contract note delta `<= ±5 paise`. Closes `tf-p2` only on explicit operator approval.
 
 ##### Context
-- Exit gates: [Phase 2 README](README.md) §2 (`P2-G1..P2-G7`), [DEVELOPMENT_LIFECYCLE.md](../../DEVELOPMENT_LIFECYCLE.md) §1.
+- Exit gates: [Phase 2 README](README.md) §2 (`P2-G1..P2-G7`), [DEVELOPMENT_LIFECYCLE.md](../../lifecycle/DEVELOPMENT_LIFECYCLE.md) §1.
 
 ##### Priority
 `P0`
@@ -643,7 +643,7 @@ Operator inspects: (1) `artifacts/chaos/latest/scorecard.json` (`drills_passed =
 `open`
 
 ##### Definition of Done
-- [ ] Code/spec/migration matches exact component contracts (zero drift against `components/` & `pillars/`)
+- [ ] Code/spec/migration matches exact component contracts (zero drift against `spec/components/` & `spec/pillars/`)
 - [ ] Zero workspace `unsafe` violations (`crates/arch-tests` `ARCH-01..ARCH-13` pass; `unsafe` quarantined to `tf-sys-apple` & `tf-shm`)
 - [ ] Unit, property, golden, or integration tests pass cleanly with zero warnings (`-D warnings`)
 - [ ] Zero placeholder stubs, zero hardcoded secrets, zero silent fallbacks (`unwrap`/`expect`/`panic` denied)
@@ -662,4 +662,4 @@ Operator inspects: (1) `artifacts/chaos/latest/scorecard.json` (`drills_passed =
 
 - **Phase Index:** [README.md](README.md) | **Master Ledger:** [BEAD_DEPENDENCY_LEDGER.md](../BEAD_DEPENDENCY_LEDGER.md)
 - **Sibling Slice(s):** [P2_f8_f9_c20_chaos_12_drills](P2_f8_f9_c20_chaos_12_drills.md)
-- **Engineering Deep-Dives:** [Libraries Registry](../../pillars/libraries/README.md) | [Scaffold Guide](../../pillars/SCAFFOLD_INTEGRATION_GUIDE.md) | [Solo Runbook](../../pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md)
+- **Engineering Deep-Dives:** [Libraries Registry](../../spec/pillars/libraries/README.md) | [Scaffold Guide](../../spec/pillars/SCAFFOLD_INTEGRATION_GUIDE.md) | [Solo Runbook](../../spec/pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md)

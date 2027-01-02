@@ -3,7 +3,7 @@
 //! Prevents an accidental second host from connecting live broker sockets or dispatching orders
 //! simultaneously. Fails closed into [`HostSessionMode::StandbyLocked`] whenever PostgreSQL is
 //! unreachable, `holder_host_id` mismatches, `lock_epoch` is stale, or the lock expired — emitting
-//! C12 `P0` `HOST_SESSION_LOCK_CONFLICT`.
+//! Alerting `P0` `HOST_SESSION_LOCK_CONFLICT`.
 
 use chrono::{DateTime, Duration, Utc};
 use serde::{Deserialize, Serialize};
@@ -65,7 +65,7 @@ pub trait HostLockStore: Send + Sync {
     fn save_lock(&self, row: HostSessionLockRow) -> Result<(), HostLockError>;
 }
 
-/// Verdict emitted by pre-flight and periodic epoch verification in `C01`/`C09`/`C19`.
+/// Verdict emitted by pre-flight and periodic epoch verification in broker gateway/kernel/kill switch.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct HostLockVerification {
     /// Resulting mode (`ActivePrimary` or fail-closed `StandbyLocked`).
@@ -74,12 +74,12 @@ pub struct HostLockVerification {
     pub verified_epoch: i64,
     /// Whether live outbound broker calls are permitted (`true` ONLY when `ActivePrimary`).
     pub allow_live_broker_io: bool,
-    /// Optional C12 `P0` alert code (`Some("HOST_SESSION_LOCK_CONFLICT")` on conflict/outage).
+    /// Optional `P0` alert code (`Some("HOST_SESSION_LOCK_CONFLICT")` on conflict/outage).
     pub p0_alert_code: Option<&'static str>,
 }
 
-/// Single-host lock manager shared across `market-ingestor` (C01), `trading-engine` (C09), and
-/// `tf-watchdog` (C19).
+/// Single-host lock manager shared across `market-ingestor` (broker gateway), `trading-engine` (kernel), and
+/// `tf-watchdog`.
 pub struct HostSessionLockManager<S: HostLockStore> {
     store: S,
     host_id: String,

@@ -57,7 +57,7 @@ pub struct SmartOrderRequest {
     pub filled_net_qty: i64,
     /// Working orders on the same `(broker_account, instrument_key)`.
     pub working_orders: Vec<WorkingOrderSummary>,
-    /// Contract lot size from C10 (`>= 1`).
+    /// Contract lot size from market rules (`>= 1`).
     pub lot_size: u32,
     /// Verified read-only CNC holdings for EQ delivery sells (`0` for non-CNC).
     pub verified_cnc_holdings: u32,

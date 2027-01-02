@@ -1,4 +1,4 @@
-//! Pure JetStream `TF_KERNEL_WAL` tail reconciliation planner (`tf-p2-f4-t5`) and `RFC-C09-02`
+//! Pure JetStream `TF_KERNEL_WAL` tail reconciliation planner (`tf-p2-f4-t5`)
 //! `O(log N)` WAL checkpoint binary-search divergence localizer (`tf-p2-f4-t7`).
 
 use serde::{Deserialize, Serialize};
@@ -45,7 +45,7 @@ pub enum WalReconPlan {
 }
 
 /// Plan exact tail synchronization between local NVMe WAL (`local_seq_end`) and JetStream mirror
-/// (`jetstream_seq_end`) per C09 Sub-Spec §2.4.
+/// (`jetstream_seq_end`) per Kernel Sub-Spec §2.4.
 #[must_use]
 pub const fn plan_wal_tail_recon(local_seq_end: u64, jetstream_seq_end: u64) -> WalReconPlan {
     if local_seq_end == jetstream_seq_end {
@@ -65,7 +65,7 @@ pub const fn plan_wal_tail_recon(local_seq_end: u64, jetstream_seq_end: u64) -> 
     }
 }
 
-/// Checkpoint pair compared during `RFC-C09-02` `tf-cli replay bisect`.
+/// Checkpoint pair compared during `tf-cli replay bisect`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BisectCheckpoint {
     /// Sequence ID of this checkpoint.
@@ -85,7 +85,7 @@ pub struct BisectResult {
     pub steps_taken: u32,
 }
 
-/// Execute `RFC-C09-02` binary search over sorted checkpoint hashes locating the exact first
+/// Execute binary search over sorted checkpoint hashes locating the exact first
 /// divergence in `<= ceil(log2(N)) + 1` steps (`<= 9` steps for 500 checkpoints across 5M events!).
 #[must_use]
 pub fn bisect_first_divergence(checkpoints: &[BisectCheckpoint]) -> BisectResult {

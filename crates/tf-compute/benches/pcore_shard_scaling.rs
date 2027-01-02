@@ -1,5 +1,5 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::print_stdout)]
-//! Multi-Shard P-Core Horizontal Scaling Benchmark Harness (`tf-p3-f9-t6`, promotes `RFC-C09-01`).
+//! Multi-Shard P-Core Horizontal Scaling Benchmark Harness (`tf-p3-f9-t6`, promotes).
 //!
 //! Spawns `1`, `2`, and `4` (capped at host logical core count) isolated shared-nothing
 //! `SpscRing128` + `CpuSimdBackend` shards partitioned strictly by `underlying_key` with ZERO

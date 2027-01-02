@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { base64ToBytes, bytesToBase64, encodeBlobKeyPath, formatBytes } from "./encoding";
 import {
+  api,
   ApiProblemError,
   formatBpsPct,
   formatPaiseInr,
@@ -153,13 +154,21 @@ describe("requestJson", () => {
     unsubscribe();
   });
 
-  it("dispatches app:unauthorized event on 401 outside auth endpoints", async () => {
-    const mockFetch = vi.fn().mockResolvedValueOnce(
-      new Response(JSON.stringify({ message: "expired" }), {
-        status: 401,
-        headers: { "Content-Type": "application/json" },
-      }),
-    );
+  it("dispatches app:unauthorized event on 401 outside auth endpoints after single-flight refresh fails", async () => {
+    const mockFetch = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ message: "expired" }), {
+          status: 401,
+          headers: { "Content-Type": "application/json" },
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ message: "refresh failed" }), {
+          status: 401,
+          headers: { "Content-Type": "application/json" },
+        }),
+      );
     const events: Event[] = [];
     const handler = (e: Event) => events.push(e);
     const prevWindow = (globalThis as { window?: unknown }).window;
@@ -174,5 +183,137 @@ describe("requestJson", () => {
       target.removeEventListener("app:unauthorized", handler);
       (globalThis as { window?: unknown }).window = prevWindow;
     }
+  });
+
+  it("performs single-flight silent refresh on 401 and retries original request transparently", async () => {
+    const mockFetch = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ message: "expired" }), { status: 401 }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ refreshed: true }), {
+          status: 200,
+          headers: { "x-csrf-token": "fresh-csrf-123" },
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ items: [1, 2] }), { status: 200 }),
+      );
+    vi.stubGlobal("fetch", mockFetch);
+    const res = await requestJson<{ items: number[] }>("/api/v1/items");
+    expect(res).toEqual({ items: [1, 2] });
+    expect(mockFetch).toHaveBeenCalledTimes(3);
+    expect(mockFetch.mock.calls[1]?.[0]).toBe("/api/v1/auth/refresh");
+  });
+
+  it("dispatches app:session-locked on 423 and parses Retry-After header on 429", async () => {
+    const mockFetch = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ detail: "locked" }), { status: 423 }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ detail: "wait" }), {
+          status: 429,
+          headers: { "Retry-After": "900" },
+        }),
+      );
+    const lockedEvents: Event[] = [];
+    const prevWindow = (globalThis as { window?: unknown }).window;
+    const target = new EventTarget();
+    (globalThis as { window?: unknown }).window = target;
+    target.addEventListener("app:session-locked", (e) => lockedEvents.push(e));
+    vi.stubGlobal("fetch", mockFetch);
+    try {
+      await expect(requestJson("/api/v1/portfolio")).rejects.toMatchObject({ status: 423 });
+      expect(lockedEvents).toHaveLength(1);
+      await expect(requestJson("/api/v1/auth/login", { method: "POST" })).rejects.toMatchObject({
+        status: 429,
+        retryAfterSecs: 900,
+      });
+    } finally {
+      (globalThis as { window?: unknown }).window = prevWindow;
+    }
+  });
+
+  it("calls AI & Market Mood endpoints with expected paths and x-totp-code header", async () => {
+    const { api } = await import("./api");
+    const mockFetch = vi.fn().mockImplementation(() =>
+      Promise.resolve(new Response(JSON.stringify({ ok: true }), { status: 200 })),
+    );
+    vi.stubGlobal("fetch", mockFetch);
+
+    await api.listAllMlModels();
+    await api.getRegimeCurrent();
+    await api.getRegimeAffinityMatrix();
+    await api.getRegimeAllocations();
+    await api.getComputeStatus();
+    await api.clearMlFallback("abcd", "123456", "retraining verified");
+    await api.toggleAutoFactory(false, "weekend pause");
+    await api.getRlOpeEvaluations({ algorithm: "CQL", passed_only: true });
+
+    expect(mockFetch.mock.calls[0]?.[0]).toBe("/api/v1/ml/models");
+    expect(mockFetch.mock.calls[1]?.[0]).toBe("/api/v1/regime/current");
+    expect(mockFetch.mock.calls[2]?.[0]).toBe("/api/v1/regime/affinity-matrix");
+    expect(mockFetch.mock.calls[3]?.[0]).toBe("/api/v1/regime/allocations");
+    expect(mockFetch.mock.calls[4]?.[0]).toBe("/api/v1/system/compute/status");
+    expect(mockFetch.mock.calls[5]?.[0]).toBe("/api/v1/ml/models/abcd/clear-fallback");
+    const headers = mockFetch.mock.calls[5]?.[1]?.headers as Headers | Record<string, string>;
+    const totpVal =
+      headers instanceof Headers ? headers.get("x-totp-code") : headers?.["x-totp-code"];
+    expect(totpVal).toBe("123456");
+    expect(mockFetch.mock.calls[6]?.[0]).toBe("/api/v1/autofactory/toggle");
+    expect(mockFetch.mock.calls[7]?.[0]).toBe(
+      "/api/v1/rl/ope-evaluations?algorithm=CQL&passed_only=true",
+    );
+  });
+
+  it("wires monitor REST endpoints, unwraps globalSearch hits, and reads X-Bundle-Blake3 on exportMonitorBundle", async () => {
+    const mockFetch = vi.fn().mockImplementation((url: string) => {
+      if (url === "/api/v1/monitor/export-bundle") {
+        return Promise.resolve(
+          new Response(JSON.stringify({ ok: true }), {
+            status: 200,
+            headers: {
+              "content-type": "application/json",
+              "x-bundle-blake3": "deadbeef1234",
+              "content-disposition": 'attachment; filename="truefill-support-bundle.json"',
+            },
+          }),
+        );
+      }
+      if (url.startsWith("/api/v1/search")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              hits: [{ kind: "bookmark", id: "bm-1", title: "Spike", route: "/monitor" }],
+            }),
+            { status: 200, headers: { "content-type": "application/json" } },
+          ),
+        );
+      }
+      return Promise.resolve(
+        new Response(JSON.stringify({ entries: [], dropped_total: 0, limit: 50 }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        }),
+      );
+    });
+    vi.stubGlobal("fetch", mockFetch);
+
+    await api.monitorHealth();
+    await api.monitorLogs({ service: "api-gateway", level: "WARN", limit: 50 });
+    const hits = await api.globalSearch("Spike", 10);
+    const bundle = await api.exportMonitorBundle({ window_mins: 30, services: ["api-gateway"] });
+
+    expect(mockFetch.mock.calls[0]?.[0]).toBe("/api/v1/monitor/health");
+    expect(mockFetch.mock.calls[1]?.[0]).toBe(
+      "/api/v1/monitor/logs?service=api-gateway&level=WARN&limit=50",
+    );
+    expect(hits).toHaveLength(1);
+    expect(bundle.blake3).toBe("deadbeef1234");
+    expect(bundle.filename).toBe("truefill-support-bundle.json");
+    expect(bundle.sizeBytes).toBeGreaterThan(0);
   });
 });

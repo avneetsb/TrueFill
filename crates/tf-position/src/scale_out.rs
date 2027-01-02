@@ -125,8 +125,8 @@ pub fn evaluate_scale_out_and_trail(
                 new_combined_stop: None,
                 est_cost_paise: roundtrip_fees_paise,
                 reject_reason: None,
-                c08_payload: serde_json::json!({
-                    "c07_action": "SCALE_OUT",
+                ledger_payload: serde_json::json!({
+                    "position_action": "SCALE_OUT",
                     "stage": 1,
                     "r_tenths": r_tenths_achieved,
                     "close_lots": close_lots,
@@ -145,7 +145,7 @@ pub fn evaluate_scale_out_and_trail(
                 new_combined_stop: Some(be_stop),
                 est_cost_paise: Paise(0),
                 reject_reason: None,
-                c08_payload: serde_json::json!({
+                ledger_payload: serde_json::json!({
                     "event_kind": "SL_UPDATE",
                     "source": "HOUSE_MONEY",
                     "stage": 1,
@@ -178,8 +178,8 @@ pub fn evaluate_scale_out_and_trail(
                 new_combined_stop: None,
                 est_cost_paise: roundtrip_fees_paise,
                 reject_reason: None,
-                c08_payload: serde_json::json!({
-                    "c07_action": "SCALE_OUT",
+                ledger_payload: serde_json::json!({
+                    "position_action": "SCALE_OUT",
                     "stage": 2,
                     "r_tenths": r_tenths_achieved,
                     "close_lots": close_lots,
@@ -200,7 +200,7 @@ pub fn evaluate_scale_out_and_trail(
                 new_combined_stop: Some(locked_stop),
                 est_cost_paise: Paise(0),
                 reject_reason: None,
-                c08_payload: serde_json::json!({
+                ledger_payload: serde_json::json!({
                     "event_kind": "SL_UPDATE",
                     "source": "HOUSE_MONEY",
                     "stage": 2,
@@ -261,8 +261,8 @@ mod tests {
         );
         assert_eq!(acts_1[0].action_type, AdjustmentActionType::MoveStop);
         assert_eq!(acts_1[0].order_lots, 0);
-        assert_eq!(acts_1[0].c08_payload["event_kind"], "SL_UPDATE");
-        assert_eq!(acts_1[0].c08_payload["source"], "HOUSE_MONEY");
+        assert_eq!(acts_1[0].ledger_payload["event_kind"], "SL_UPDATE");
+        assert_eq!(acts_1[0].ledger_payload["source"], "HOUSE_MONEY");
         assert!(acts_1[0].new_combined_stop.unwrap_or(Price(0)).0 >= 10_020_000);
 
         // 2. 6-lot position reaches +1.6R -> Stage 1 closes floor(6 * 0.33) = 1 lot + moves stop to BE

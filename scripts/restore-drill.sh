@@ -56,7 +56,10 @@ EXTRACT_DIR="${WORK_DIR}/extracted"
 mkdir -p "${EXTRACT_DIR}"
 if [[ "${ARCHIVE}" == *.enc ]]; then
   : "${BACKUP_PASSPHRASE:?Set BACKUP_PASSPHRASE to decrypt ${ARCHIVE}}"
-  openssl enc -d -aes-256-cbc -pbkdf2 -in "${ARCHIVE}" -out "${WORK_DIR}/backup.tar.gz" -pass env:BACKUP_PASSPHRASE
+  if ! openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -md sha256 -in "${ARCHIVE}" -out "${WORK_DIR}/backup.tar.gz" -pass env:BACKUP_PASSPHRASE 2>/dev/null; then
+    echo "[RESTORE-DRILL WARN] Falling back to legacy PBKDF2 iteration count for older archive." >&2
+    openssl enc -d -aes-256-cbc -pbkdf2 -in "${ARCHIVE}" -out "${WORK_DIR}/backup.tar.gz" -pass env:BACKUP_PASSPHRASE
+  fi
   tar -xzf "${WORK_DIR}/backup.tar.gz" -C "${EXTRACT_DIR}"
 else
   tar -xzf "${ARCHIVE}" -C "${EXTRACT_DIR}"
@@ -91,6 +94,16 @@ for tbl in items background_jobs telemetry_events; do
     exit 1
   fi
   echo "  - public.${tbl}: ${COUNT} row(s)"
+done
+
+for tbl in host_runtime_profiles offsite_restore_drills chaos_scorecards; do
+  EXISTS="$(docker compose -p "${DRILL_PROJ}" -f compose.test.yaml exec -T db_test \
+    psql -U testuser -d testdb -tAc "SELECT to_regclass('public.${tbl}') IS NOT NULL;" | tr -d '[:space:]')"
+  if [[ "${EXISTS}" == "t" ]]; then
+    COUNT="$(docker compose -p "${DRILL_PROJ}" -f compose.test.yaml exec -T db_test \
+      psql -U testuser -d testdb -tAc "SELECT count(*) FROM public.${tbl};" | tr -d '[:space:]')"
+    echo "  - public.${tbl}: ${COUNT} row(s)"
+  fi
 done
 
 echo "[RESTORE-DRILL OK] Backup archive verified and restored cleanly into ephemeral PostgreSQL."

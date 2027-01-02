@@ -1,11 +1,10 @@
-//! C19 exhaustive 9-cell Valkey × PostgreSQL fail-closed boot quorum evaluator (`tf-p2-f5-t3`,
-//! `FR-C19-06`).
+//! Kill switch exhaustive 9-cell Valkey × PostgreSQL fail-closed boot quorum evaluator (`tf-p2-f5-t3`).
 
 use serde::{Deserialize, Serialize};
 
 use crate::kill_switch::KillMode;
 
-/// Observed state read from either PostgreSQL (`kill_switch_state`) or Valkey (`tf:c19:latch`).
+/// Observed state read from either PostgreSQL (`kill_switch_state`) or Valkey (`tf:kill_switch:latch`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum StoreKillState {
     /// Store reachable and explicitly reports `ArmedClear` at `epoch`.
@@ -29,9 +28,9 @@ pub enum StoreKillState {
 pub enum QuorumAlertLevel {
     /// Clean boot — no alert needed.
     None,
-    /// Store divergence or single-store degradation (`C12 P1`).
+    /// Store divergence or single-store degradation (`Alerting P1`).
     P1Degraded,
-    /// Dual outage, active latch, or un-reconciled positions (`C12 P0`).
+    /// Dual outage, active latch, or un-reconciled positions (`Alerting P0`).
     P0Critical,
 }
 
@@ -47,7 +46,7 @@ pub enum BootQuorumVerdict {
     KilledFailClosed {
         /// Strictest effective fail-closed mode (`>= HaltNewEntries`).
         mode: KillMode,
-        /// Alert severity level for C12.
+        /// Alert severity level for alerting.
         alert: QuorumAlertLevel,
         /// Deterministic diagnostic reason code.
         reason: &'static str,
@@ -67,7 +66,7 @@ const fn at_least_halt(mode: KillMode) -> KillMode {
 }
 
 /// Evaluate the exhaustive 9-cell Valkey × PostgreSQL fail-closed boot quorum truth table
-/// (`FR-C19-06`).
+///.
 ///
 /// Only Cell 1 (`Clear(ep_pg)` + `Clear(ep_vk)` with `ep_pg == ep_vk` AND `recon_clean == true`)
 /// returns [`BootQuorumVerdict::Armed`]. Every other cell fails closed with zero silent armed

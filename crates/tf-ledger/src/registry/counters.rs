@@ -1,5 +1,5 @@
-//! C14 monotonic global-N counters and single-shot holdout-touch guard (`tf-p3-f3-t3`,
-//! `ADR-C14-01`, `ARCH-07`).
+//! Search registry monotonic global-N counters and single-shot holdout-touch guard (`tf-p3-f3-t3`,
+//! , `ARCH-07`).
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -12,7 +12,7 @@ pub const MAX_HOLDOUT_TOUCHES_DEFAULT: i32 = 1;
 #[derive(Clone, Debug, PartialEq, Eq, Error)]
 pub enum CounterError {
     /// Attempted to decrement or delete `registry_global_counters` (`check_violation`).
-    #[error("C14 anti-reset check_violation: {0}")]
+    #[error("Search registry anti-reset check_violation: {0}")]
     AntiResetViolation(String),
     /// Candidate family already exhausted its single-shot holdout evaluation budget.
     #[error("holdout touch budget exhausted for family '{family_id}' ({used}/{max})")]
@@ -49,7 +49,7 @@ pub struct GlobalCounterRow {
 pub struct HoldoutTouchRow {
     /// Candidate strategy family ID.
     pub candidate_family_id: String,
-    /// C13 dataset snapshot hash (`32 B`).
+    /// Data pipeline dataset snapshot hash (`32 B`).
     pub dataset_snapshot_hash: [u8; 32],
     /// Consumed holdout touches (`>= 1`).
     pub touches_used: i32,

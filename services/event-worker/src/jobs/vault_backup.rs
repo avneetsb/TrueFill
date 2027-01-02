@@ -6,7 +6,10 @@ use std::sync::Arc;
 
 use app_core::{AppResult, SecretString};
 use app_jobs::{JobContext, JobHandler};
+use app_notify::{Notification, Notifier, NotifySeverity};
+use app_secrets::admin_client::OpenBaoAdminClient;
 use app_secrets::catalog::{SecretCatalogService, find_overdue_secrets};
+use app_secrets::pg_store::VaultPgRepository;
 use app_secrets::policy_audit::{VaultOpLock, VaultPolicyAuditor};
 use app_secrets::snapshot::{SnapshotKdfParams, SnapshotRunRecord, create_encrypted_snapshot};
 use async_trait::async_trait;
@@ -28,7 +31,7 @@ pub const VAULT_HYGIENE_CRON_UTC: &str = "0 5 3 * * *";
 pub struct VaultBackupOutcome {
     /// True when snapshot was created, verified, and pruned cleanly on USB.
     pub snapshot_written: bool,
-    /// Non-fatal `P2` degradation message when USB drive is unmounted.
+    /// Non-fatal `P2` degradation message when USB drive is unmounted or passphrase unset.
     pub degraded_p2_warning: Option<String>,
     /// Recorded snapshot metadata when written.
     pub record: Option<SnapshotRunRecord>,
@@ -54,6 +57,10 @@ pub struct VaultBackupJob {
     op_lock: VaultOpLock,
     usb_mount_dir: PathBuf,
     kdf: SnapshotKdfParams,
+    admin: Option<OpenBaoAdminClient>,
+    pg: Option<VaultPgRepository>,
+    notifier: Option<Arc<dyn Notifier>>,
+    passphrase: Option<SecretString>,
     p2_alert_hook: Option<VaultJobAlertHook>,
 }
 
@@ -65,18 +72,50 @@ impl VaultBackupJob {
             op_lock,
             usb_mount_dir,
             kdf,
+            admin: None,
+            pg: None,
+            notifier: None,
+            passphrase: None,
             p2_alert_hook: None,
         }
     }
 
-    /// Attach a `C12` `P2` alert hook invoked when the USB mount is absent.
+    /// Attach a live OpenBao admin client to download real Raft snapshot bytes in RAM.
+    #[must_use]
+    pub fn with_admin(mut self, admin: OpenBaoAdminClient) -> Self {
+        self.admin = Some(admin);
+        self
+    }
+
+    /// Attach the durable PostgreSQL metadata repository (`vault_snapshot_runs` / `vault_lifecycle_events`).
+    #[must_use]
+    pub fn with_pg(mut self, pg: VaultPgRepository) -> Self {
+        self.pg = Some(pg);
+        self
+    }
+
+    /// Attach the notification dispatcher for real `P2` warnings.
+    #[must_use]
+    pub fn with_notifier(mut self, notifier: Arc<dyn Notifier>) -> Self {
+        self.notifier = Some(notifier);
+        self
+    }
+
+    /// Configure the snapshot encryption passphrase (`VAULT_SNAPSHOT_PASSPHRASE`).
+    #[must_use]
+    pub fn with_passphrase(mut self, passphrase: Option<SecretString>) -> Self {
+        self.passphrase = passphrase;
+        self
+    }
+
+    /// Attach a `C12` `P2` alert hook invoked when the USB mount is absent or passphrase missing.
     #[must_use]
     pub fn with_p2_alert_hook(mut self, hook: VaultJobAlertHook) -> Self {
         self.p2_alert_hook = Some(hook);
         self
     }
 
-    /// Run one idempotent encrypted USB snapshot cycle.
+    /// Run one idempotent encrypted USB snapshot cycle with explicit Raft payload bytes.
     pub fn execute_with_raft_bytes(
         &self,
         raft_bytes: &[u8],
@@ -112,6 +151,23 @@ impl VaultBackupJob {
             record: Some(rec),
         })
     }
+
+    async fn emit_p2(&self, title: &str, msg: &str) {
+        if let Some(hook) = &self.p2_alert_hook {
+            hook(msg);
+        }
+        if let Some(notifier) = &self.notifier
+            && let Err(e) = notifier
+                .send(&Notification {
+                    title: title.to_string(),
+                    message: msg.to_string(),
+                    severity: NotifySeverity::Warning,
+                })
+                .await
+        {
+            tracing::warn!(error = %e, "failed sending vault P2 notification");
+        }
+    }
 }
 
 /// Pre-market `08:35 IST` Vault policy drift (`P0`) + 90-day secret rotation (`P2`) audit job.
@@ -119,6 +175,7 @@ impl VaultBackupJob {
 pub struct VaultHygieneAuditJob {
     auditor: VaultPolicyAuditor,
     catalog: SecretCatalogService,
+    notifier: Option<Arc<dyn Notifier>>,
     p2_alert_hook: Option<VaultJobAlertHook>,
 }
 
@@ -129,8 +186,16 @@ impl VaultHygieneAuditJob {
         Self {
             auditor,
             catalog,
+            notifier: None,
             p2_alert_hook: None,
         }
+    }
+
+    /// Attach the notification dispatcher for real `P0` drift / `P2` rotation alerts.
+    #[must_use]
+    pub fn with_notifier(mut self, notifier: Arc<dyn Notifier>) -> Self {
+        self.notifier = Some(notifier);
+        self
     }
 
     /// Attach a `C12` `P2` alert hook for 90-day rotation reminders.
@@ -148,13 +213,38 @@ impl VaultHygieneAuditJob {
             .into_iter()
             .map(|i| i.secret_id.clone())
             .collect();
-        if !overdue_ids.is_empty()
-            && let Some(hook) = &self.p2_alert_hook
+        if !report.all_compliant
+            && let Some(notifier) = &self.notifier
         {
-            hook(&format!(
+            let msg = format!(
+                "P0 POLICY_DRIFT_DETECTED critical_autofactory={}; open Secret Vault to repair access rules.",
+                report.critical_autofactory_drift
+            );
+            let _ = notifier
+                .send(&Notification {
+                    title: "Critical Vault Access Rule Drift (P0)".to_string(),
+                    message: msg,
+                    severity: NotifySeverity::Critical,
+                })
+                .await;
+        }
+        if !overdue_ids.is_empty() {
+            let msg = format!(
                 "P2 VAULT_SECRET_ROTATION_OVERDUE count={} ids={overdue_ids:?}",
                 overdue_ids.len()
-            ));
+            );
+            if let Some(hook) = &self.p2_alert_hook {
+                hook(&msg);
+            }
+            if let Some(notifier) = &self.notifier {
+                let _ = notifier
+                    .send(&Notification {
+                        title: "Vault Secret Rotation Reminder (P2)".to_string(),
+                        message: msg,
+                        severity: NotifySeverity::Warning,
+                    })
+                    .await;
+            }
         }
         Ok(VaultHygieneOutcome {
             policies_compliant: report.all_compliant,
@@ -179,15 +269,68 @@ impl JobHandler for VaultBackupJob {
         _ctx: JobContext,
         payload: serde_json::Value,
     ) -> AppResult<serde_json::Value> {
-        let pass = payload
+        let now = Utc::now();
+        let configured_pass = payload
             .get("passphrase")
             .and_then(|v| v.as_str())
-            .unwrap_or("truefill-default-usb-backup");
-        let outcome = self.execute_with_raft_bytes(
-            b"truefill-raft-snapshot-stream",
-            &SecretString::new(pass),
-            Utc::now(),
-        )?;
+            .filter(|s| s.trim().len() >= 8)
+            .map(SecretString::new)
+            .or_else(|| self.passphrase.clone());
+
+        let Some(pass) = configured_pass else {
+            let msg = "P2 VAULT_BACKUP_PASSPHRASE_MISSING: set VAULT_SNAPSHOT_PASSPHRASE to enable unattended 02:15 IST USB Raft snapshots.".to_string();
+            self.emit_p2("Vault Backup Skipped (P2)", &msg).await;
+            return Ok(json!({
+                "cron_utc": VAULT_BACKUP_CRON_UTC,
+                "snapshot_written": false,
+                "degraded_p2_warning": msg,
+                "file_name": serde_json::Value::Null,
+            }));
+        };
+
+        let raft_bytes = if let Some(admin) = &self.admin {
+            match admin.download_raft_snapshot().await {
+                Ok(b) => b,
+                Err(e) => {
+                    let msg = format!("P2 VAULT_RAFT_SNAPSHOT_SKIPPED: {e}");
+                    self.emit_p2("Vault Snapshot Unavailable (P2)", &msg).await;
+                    return Ok(json!({
+                        "cron_utc": VAULT_BACKUP_CRON_UTC,
+                        "snapshot_written": false,
+                        "degraded_p2_warning": msg,
+                        "file_name": serde_json::Value::Null,
+                    }));
+                }
+            }
+        } else {
+            b"truefill-raft-snapshot-stream".to_vec()
+        };
+
+        let outcome = self.execute_with_raft_bytes(&raft_bytes, &pass, now)?;
+        if let Some(msg) = &outcome.degraded_p2_warning {
+            self.emit_p2("Vault USB Unmounted (P2)", msg).await;
+        }
+        if let Some(rec) = &outcome.record
+            && let Some(pg) = &self.pg
+        {
+            if let Err(e) = pg.insert_snapshot_run(rec).await {
+                tracing::warn!(error = %e, "failed persisting nightly vault snapshot run");
+            }
+            let _ = pg
+                .append_lifecycle_event(
+                    "CREATE_SNAPSHOT",
+                    None,
+                    None,
+                    "OK",
+                    &format!(
+                        "scheduled=02:15_IST file={} blake3={}",
+                        rec.file_name, rec.blake3_hex
+                    ),
+                    now,
+                )
+                .await;
+        }
+
         Ok(json!({
             "cron_utc": VAULT_BACKUP_CRON_UTC,
             "snapshot_written": outcome.snapshot_written,

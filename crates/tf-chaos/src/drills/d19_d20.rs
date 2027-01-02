@@ -89,7 +89,7 @@ pub async fn run_d19_premarket_top20_margin(seed: u64) -> DrillOutcome {
     let race25_isolation_ok = dhan_out.plan.status == PremarketPlanStatus::Derived
         && zerodha_out.plan.status == PremarketPlanStatus::Derived
         && fyers_out.plan.status == PremarketPlanStatus::StaleFailClosed
-        && fyers_out.emit_c12_p1
+        && fyers_out.emit_alert_p1
         && store
             .check_broker_plan_allows(date_u32, BrokerId::Fyers, OrderIntent::Opening)
             .is_err()

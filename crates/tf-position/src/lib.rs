@@ -1,8 +1,8 @@
 #![forbid(unsafe_code)]
-//! TrueFill C07 Position Management Engine (`ARCH-01` pure deterministic, `ADR-C07-03` checked
+//! TrueFill Position Management Engine (`ARCH-01` pure deterministic, checked
 //! `i128 -> Paise(i64)` accounting):
 //! - Deterministic RFC 8949 CBOR `PositionMgmtSpec` hashing (`spec.rs`)
-//! - Zero-alloc `SmallVec` `ManagedPosition` & C08-tagged adjustments (`state.rs`)
+//! - Zero-alloc `SmallVec` `ManagedPosition` & decision ledger-tagged adjustments (`state.rs`)
 //! - Exact House-Money integer pyramiding (`locked_risk_paise <= 1.0R`) & anti-martingale guard (`pyramid.rs`)
 //! - 3-stage R-multiple scale-out runners, breakeven trailing stop & 1-lot collapse guard (`scale_out.rs`)
 //! - Indian F&O expiry (`T-4` stock / `T-1` index `14:00 IST`), untested/tested rolls & 1-paise Free-Trade spread (`options_roll.rs`)

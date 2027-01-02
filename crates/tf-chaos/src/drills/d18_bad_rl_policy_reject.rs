@@ -1,7 +1,7 @@
 //! Chaos Drill `D18` (`tf-p2-f12-t10`, `RACE-24` Contract Test): Corrupted / Regressive /
 //! Uncalibrated RL Policy Promotion Rejection Gate.
 //!
-//! Verifies with self-contained C18/RL admission structs (zero Phase 2 -> Phase 4 crate cycle)
+//! Verifies with self-contained approval gates/RL admission structs (zero Phase 2 -> Phase 4 crate cycle)
 //! that 100% of bad RL dossiers violating:
 //! (a) `dr_ope_lcb95_bps <= 0`
 //! (b) `ece_bps > 400` (`ECE > 0.04`)
@@ -16,7 +16,7 @@ use serde_json::json;
 
 use crate::scorecard::DrillOutcome;
 
-/// Self-contained RL policy promotion dossier evaluated by the C18/RL admission gate (`RACE-24`).
+/// Self-contained RL policy promotion dossier evaluated by the /RL admission gate (`RACE-24`).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RlPolicyPromotionDossier {
     /// Policy identifier.

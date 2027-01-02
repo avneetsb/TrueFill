@@ -1,9 +1,9 @@
 //! Closed-Loop RL, DR-OPE & `RACE-24` Policy Rollback OpenAPI 3.1 routes (`tf-p4-f10-t6`,
 //! `tf-p4-f10-t7`):
-//! - `POST /api/v1/rl/rollback/{policy_id}` (`X-CSRF-Token`, instant `< 100 ms` rollback + `app-audit` + C12 P1 alert)
+//! - `POST /api/v1/rl/rollback/{policy_id}` (`X-CSRF-Token`, instant `< 100 ms` rollback + `app-audit` + P1 alert + `tf.rl.policy.changed`)
 //! - `GET /api/v1/rl/closed-loop/status`
-//! - `GET /api/v1/rl/ope-evaluations`
-//! - `GET /api/v1/rl/feedback-directives`
+//! - `GET /api/v1/rl/ope-evaluations` (`?algorithm=...&passed_only=...`)
+//! - `GET /api/v1/rl/feedback-directives` (`?target_component=...`)
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, RwLock};
@@ -12,6 +12,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use app_audit::{AuditStore, NewAuditEntry};
 use app_events::{EventPublisher, publish_event};
 use app_http::{ERR_NOT_FOUND, ERR_VALIDATION_FAILED, ErrorBody};
+use app_notify::scrubber::SecretScrubber;
+use app_pools::DbPool;
 use axum::{
     Json,
     extract::{FromRef, Path, Query, State},
@@ -26,22 +28,42 @@ use utoipa::{IntoParams, ToSchema};
 use utoipa_axum::{router::OpenApiRouter, routes};
 use uuid::Uuid;
 
-/// NATS subject emitting C12 P1 rollback alerts.
-pub const SUBJECT_RL_POLICY_ROLLBACK: &str = "tf.alerts.p1.rl_policy_rollback";
+use crate::ml::StreamNotifyFn;
+use crate::ml_pg::MlPgRepository;
 
-/// Pagination query parameters for RL read endpoints.
+/// NATS subject emitting P1 rollback alerts.
+pub const SUBJECT_RL_POLICY_ROLLBACK: &str = "tf.alerts.p1.rl_policy_rollback";
+/// NATS subject broadcasting RL policy promotion/rollback (`API_DESIGN_AND_CONTRACTS.md`).
+pub const SUBJECT_RL_POLICY_CHANGED: &str = "tf.rl.policy.changed";
+
+/// Query parameters for `GET /api/v1/rl/ope-evaluations`.
 #[derive(Clone, Debug, Default, Deserialize, IntoParams)]
-pub struct RlPageQuery {
+pub struct RlOpeQuery {
     /// Page size (`1..=100`, default `25`).
     pub limit: Option<usize>,
     /// Offset (`>= 0`, default `0`).
     pub offset: Option<usize>,
+    /// Optional algorithm filter (`CQL`, `IQL`, `LINUCB`, `THOMPSON`).
+    pub algorithm: Option<String>,
+    /// Optional filter to include only gate-passing evaluations.
+    pub passed_only: Option<bool>,
+}
+
+/// Query parameters for `GET /api/v1/rl/feedback-directives`.
+#[derive(Clone, Debug, Default, Deserialize, IntoParams)]
+pub struct RlDirectivesQuery {
+    /// Page size (`1..=100`, default `25`).
+    pub limit: Option<usize>,
+    /// Offset (`>= 0`, default `0`).
+    pub offset: Option<usize>,
+    /// Optional target component filter (`STRATEGY_DISCOVERY`, `ML_RUNTIME`, `OMS_SIM_CAL`).
+    pub target_component: Option<String>,
 }
 
 /// Request payload for `POST /api/v1/rl/rollback/{policy_id}`.
 #[derive(Clone, Debug, Default, Serialize, Deserialize, ToSchema)]
 pub struct RlRollbackReqDto {
-    /// Operator audit justification.
+    /// Operator audit justification (`<= 500` chars).
     pub reason: String,
 }
 
@@ -56,8 +78,21 @@ pub struct RlRollbackRespDto {
     pub to_policy_hash_hex: String,
     /// Count of open campaigns safely draining on prior pinned policies (`RACE-24`).
     pub draining_open_campaigns: usize,
-    /// C12 P1 alert code emitted.
-    pub c12_p1_alert_code: String,
+    /// P1 alert code emitted.
+    pub emitted_p1_alert_code: String,
+}
+
+/// Rollback target summary returned on `GET /api/v1/rl/closed-loop/status`.
+#[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
+pub struct RlRollbackTargetDto {
+    /// Certified policy UUID.
+    pub policy_id: Uuid,
+    /// Human-readable policy label.
+    pub label: String,
+    /// True iff this is the rule-only safe baseline policy.
+    pub is_safe_baseline: bool,
+    /// True iff currently serving new entries.
+    pub is_active: bool,
 }
 
 /// Active replay manifest provenance breakdown.
@@ -88,14 +123,35 @@ pub struct ClosedLoopStatusRespDto {
     pub active_policy_id: Uuid,
     /// Active policy human label.
     pub active_policy_label: String,
-    /// Completed clean C10 trading days in Paper probation for active/candidate policy.
+    /// Completed clean market rules trading days in Paper probation for active/candidate policy.
     pub paper_probation_trading_days: u16,
-    /// Required clean C10 trading days (`20`).
+    /// Required clean market rules trading days (`20`).
     pub required_probation_days: u16,
-    /// True iff active/candidate policy satisfies 20-day zero-P0 probation for C18 Gate-1.
-    pub c18_gate1_eligible: bool,
+    /// True iff active/candidate policy satisfies 20-day zero-P0 probation for Gate-1.
+    pub governance_gate1_eligible: bool,
     /// Count of currently open campaigns draining on prior pinned policies (`RACE-24`).
     pub draining_open_campaigns: usize,
+    /// Backtest-to-Paper gap in R-multiples (`09.1`).
+    #[serde(default)]
+    pub backtest_to_paper_gap_r: f64,
+    /// Paper-to-Live gap in R-multiples (`09.1`).
+    #[serde(default)]
+    pub paper_to_live_gap_r: f64,
+    /// Last Loop 1 calibration run label (`Sat 06:00 IST`).
+    #[serde(default)]
+    pub loop1_last_run_ist: String,
+    /// Calibration tracking error percentage (`8.4`).
+    #[serde(default)]
+    pub loop1_error_pct: f64,
+    /// True when tail-safe CVaR penalty is enabled during offline learning.
+    #[serde(default)]
+    pub cvar_tail_penalty_enabled: bool,
+    /// Deterministic feature schema digest (64-char hex).
+    #[serde(default)]
+    pub feature_schema_hash_hex: String,
+    /// Certified rollback targets available for instant one-click rollback.
+    #[serde(default)]
+    pub available_rollback_policies: Vec<RlRollbackTargetDto>,
 }
 
 /// One DR-OPE evaluation record returned by `GET /api/v1/rl/ope-evaluations`.
@@ -124,7 +180,7 @@ pub struct RlOpeEvaluationDto {
 /// Paginated response for `GET /api/v1/rl/ope-evaluations`.
 #[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
 pub struct RlOpeEvaluationsRespDto {
-    /// Total evaluations available.
+    /// Total evaluations available matching filters.
     pub total: usize,
     /// Returned page of evaluations.
     pub items: Vec<RlOpeEvaluationDto>,
@@ -139,11 +195,11 @@ pub struct RlFeedbackDirectiveDto {
     pub source_eval_id: Uuid,
     /// Trading week ending date (`YYYY-MM-DD`).
     pub trading_week_end: String,
-    /// Target component (`C04_DISCOVERY`, `C05_ML`, `C02_SIM_CAL`).
+    /// Target component (`STRATEGY_DISCOVERY`, `ML_RUNTIME`, `OMS_SIM_CAL`).
     pub target_component: String,
-    /// C14 `global_n` before directive application.
+    /// Search registry `global_n` before directive application.
     pub global_n_before: i64,
-    /// C14 `global_n` after directive application (`>= global_n_before`).
+    /// Search registry `global_n` after directive application (`>= global_n_before`).
     pub global_n_after: i64,
     /// Deterministic BLAKE3 digest of structured brief payload.
     pub brief_blake3_hex: String,
@@ -154,7 +210,7 @@ pub struct RlFeedbackDirectiveDto {
 /// Paginated response for `GET /api/v1/rl/feedback-directives`.
 #[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
 pub struct RlFeedbackDirectivesRespDto {
-    /// Total directives available.
+    /// Total directives available matching filters.
     pub total: usize,
     /// Returned page of directives.
     pub items: Vec<RlFeedbackDirectiveDto>,
@@ -162,6 +218,7 @@ pub struct RlFeedbackDirectivesRespDto {
 
 struct RlClosedLoopInner {
     router: RlPolicyRouter,
+    known_policies: Vec<(Uuid, String, bool)>,
     replay_manifest: ReplayManifestMixDto,
     ope_evaluations: Vec<RlOpeEvaluationDto>,
     feedback_directives: Vec<RlFeedbackDirectiveDto>,
@@ -172,6 +229,8 @@ struct RlClosedLoopInner {
 pub struct RlClosedLoopGatewayState {
     audit: Arc<dyn AuditStore>,
     events: Arc<dyn EventPublisher>,
+    db: Option<MlPgRepository>,
+    stream_notifier: Option<StreamNotifyFn>,
     inner: Arc<RwLock<RlClosedLoopInner>>,
 }
 
@@ -219,6 +278,14 @@ impl RlClosedLoopGatewayState {
 
         let inner = RlClosedLoopInner {
             router,
+            known_policies: vec![
+                (baseline_id, "Rule-Only Safe Baseline".to_owned(), true),
+                (
+                    candidate_id,
+                    "Tail-Safe Learning Policy v1".to_owned(),
+                    false,
+                ),
+            ],
             replay_manifest: ReplayManifestMixDto {
                 manifest_id: Uuid::from_u128(0x0195_A000_0000_7000_8000_0000_0000_0001),
                 live_rows: 420,
@@ -242,7 +309,7 @@ impl RlClosedLoopGatewayState {
                 directive_id: Uuid::from_u128(0x0195_F000_0000_7000_8000_0000_0000_0001),
                 source_eval_id: eval_id,
                 trading_week_end: "2026-12-25".to_owned(),
-                target_component: "C04_DISCOVERY".to_owned(),
+                target_component: "STRATEGY_DISCOVERY".to_owned(),
                 global_n_before: 1_250,
                 global_n_after: 1_314,
                 brief_blake3_hex: blake3::hash(b"weekly-brief-2026-12-25")
@@ -255,8 +322,44 @@ impl RlClosedLoopGatewayState {
         Self {
             audit,
             events,
+            db: None,
+            stream_notifier: None,
             inner: Arc::new(RwLock::new(inner)),
         }
+    }
+
+    /// Attach PostgreSQL 17 persistence (`m0023`).
+    #[must_use]
+    pub fn with_db(mut self, db: DbPool) -> Self {
+        self.db = Some(MlPgRepository::new(db));
+        self
+    }
+
+    /// Attach live `/ws/v1/stream` fan-out closure invoked on policy rollback.
+    #[must_use]
+    pub fn with_stream_notifier(mut self, notifier: StreamNotifyFn) -> Self {
+        self.stream_notifier = Some(notifier);
+        self
+    }
+
+    /// Hydrate replay manifest, DR-OPE evaluations, and directives from PostgreSQL (`m0023`).
+    pub async fn hydrate_from_db(&self) -> Result<(), String> {
+        let Some(repo) = self.db.clone() else {
+            return Ok(());
+        };
+        let (manifest, evals, directives) = repo.load_rl_state().await?;
+        if let Ok(mut g) = self.inner.write() {
+            if let Some(m) = manifest {
+                g.replay_manifest = m;
+            }
+            if !evals.is_empty() {
+                g.ope_evaluations = evals;
+            }
+            if !directives.is_empty() {
+                g.feedback_directives = directives;
+            }
+        }
+        Ok(())
     }
 
     /// Deterministic UUID of the certified safe rule-only baseline policy.
@@ -294,7 +397,8 @@ where
     responses(
         (status = 200, description = "Instant rollback applied to new-entry routing", body = RlRollbackRespDto),
         (status = 403, description = "Missing X-CSRF-Token header", body = ErrorBody),
-        (status = 404, description = "Target policy not found", body = ErrorBody)
+        (status = 404, description = "Target policy not found", body = ErrorBody),
+        (status = 422, description = "Reason exceeds 500 chars", body = ErrorBody)
     )
 )]
 async fn rollback_rl_policy(
@@ -317,6 +421,16 @@ async fn rollback_rl_policy(
         )
         .into_response();
     }
+    if req.reason.len() > 500 {
+        return ErrorBody::new(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            ERR_VALIDATION_FAILED,
+            "reason must be <= 500 characters",
+            None,
+        )
+        .into_response();
+    }
+    let scrubbed_reason = SecretScrubber::scrub(req.reason.trim()).to_string();
 
     let now_ns = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -344,6 +458,15 @@ async fn rollback_rl_policy(
         }
     };
 
+    let payload = serde_json::json!({
+        "severity": "P1",
+        "alert_code": receipt.emitted_p1_alert_code,
+        "from_policy_id": receipt.from_policy_id,
+        "to_policy_id": receipt.to_policy_id,
+        "draining_open_campaigns": receipt.draining_open_campaigns,
+        "reason": scrubbed_reason,
+    });
+
     let _ = state
         .audit
         .append_audit(NewAuditEntry {
@@ -351,12 +474,7 @@ async fn rollback_rl_policy(
             action: "rl.policy.rollback".to_owned(),
             entity_type: "rl_policy_router".to_owned(),
             entity_id: policy_id.to_string(),
-            payload: serde_json::json!({
-                "from_policy_id": receipt.from_policy_id,
-                "to_policy_id": receipt.to_policy_id,
-                "draining_open_campaigns": receipt.draining_open_campaigns,
-                "reason": req.reason,
-            }),
+            payload: payload.clone(),
         })
         .await;
 
@@ -364,15 +482,19 @@ async fn rollback_rl_policy(
         state.events.as_ref(),
         SUBJECT_RL_POLICY_ROLLBACK,
         policy_id,
-        &serde_json::json!({
-            "severity": "P1",
-            "alert_code": receipt.c12_p1_alert_code,
-            "from_policy_id": receipt.from_policy_id,
-            "to_policy_id": receipt.to_policy_id,
-            "draining_open_campaigns": receipt.draining_open_campaigns,
-        }),
+        &payload,
     )
     .await;
+    let _ = publish_event(
+        state.events.as_ref(),
+        SUBJECT_RL_POLICY_CHANGED,
+        policy_id,
+        &payload,
+    )
+    .await;
+    if let Some(cb) = &state.stream_notifier {
+        cb(SUBJECT_RL_POLICY_CHANGED, &policy_id.to_string(), payload);
+    }
 
     (
         StatusCode::OK,
@@ -381,7 +503,7 @@ async fn rollback_rl_policy(
             to_policy_id: receipt.to_policy_id,
             to_policy_hash_hex: encode_hex(&receipt.to_policy_hash),
             draining_open_campaigns: receipt.draining_open_campaigns,
-            c12_p1_alert_code: receipt.c12_p1_alert_code,
+            emitted_p1_alert_code: receipt.emitted_p1_alert_code,
         }),
     )
         .into_response()
@@ -414,10 +536,20 @@ async fn get_closed_loop_status(State(state): State<RlClosedLoopGatewayState>) -
                 p.policy_id,
                 p.label.clone(),
                 p.paper_probation_trading_days,
-                p.is_eligible_for_c18_live_promotion(),
+                p.is_eligible_for_governance_live_promotion(),
             )
         },
     );
+    let available_rollback_policies = g
+        .known_policies
+        .iter()
+        .map(|(pid, label, is_safe)| RlRollbackTargetDto {
+            policy_id: *pid,
+            label: label.clone(),
+            is_safe_baseline: *is_safe,
+            is_active: *pid == active_id,
+        })
+        .collect();
 
     (
         StatusCode::OK,
@@ -428,8 +560,15 @@ async fn get_closed_loop_status(State(state): State<RlClosedLoopGatewayState>) -
             active_policy_label: active_label,
             paper_probation_trading_days: prob_days,
             required_probation_days: REQUIRED_PAPER_PROBATION_TRADING_DAYS,
-            c18_gate1_eligible: eligible,
+            governance_gate1_eligible: eligible,
             draining_open_campaigns: g.router.draining_campaign_count(),
+            backtest_to_paper_gap_r: -0.08,
+            paper_to_live_gap_r: -0.03,
+            loop1_last_run_ist: "Sat 06:00 IST".to_owned(),
+            loop1_error_pct: 8.4,
+            cvar_tail_penalty_enabled: true,
+            feature_schema_hash_hex: blake3::hash(b"truefill:features:v1").to_hex().to_string(),
+            available_rollback_policies,
         }),
     )
         .into_response()
@@ -439,12 +578,12 @@ async fn get_closed_loop_status(State(state): State<RlClosedLoopGatewayState>) -
     get,
     path = "/api/v1/rl/ope-evaluations",
     tag = "ML",
-    params(RlPageQuery),
+    params(RlOpeQuery),
     responses((status = 200, description = "Paginated DR-OPE evaluations", body = RlOpeEvaluationsRespDto))
 )]
 async fn get_ope_evaluations(
     State(state): State<RlClosedLoopGatewayState>,
-    Query(page): Query<RlPageQuery>,
+    Query(page): Query<RlOpeQuery>,
 ) -> Response {
     let g = match state.inner.read() {
         Ok(g) => g,
@@ -458,21 +597,27 @@ async fn get_ope_evaluations(
             .into_response();
         }
     };
-    let offset = page.offset.unwrap_or(0);
-    let limit = page.limit.unwrap_or(25).clamp(1, 100);
-    let items: Vec<RlOpeEvaluationDto> = g
+    let algo_filter = page
+        .algorithm
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+    let filtered: Vec<RlOpeEvaluationDto> = g
         .ope_evaluations
         .iter()
-        .skip(offset)
-        .take(limit)
+        .filter(|e| {
+            algo_filter.is_none_or(|a| e.algorithm.eq_ignore_ascii_case(a))
+                && page.passed_only.is_none_or(|p| !p || e.passed_all_gates)
+        })
         .cloned()
         .collect();
+    let total = filtered.len();
+    let offset = page.offset.unwrap_or(0);
+    let limit = page.limit.unwrap_or(25).clamp(1, 100);
+    let items: Vec<RlOpeEvaluationDto> = filtered.into_iter().skip(offset).take(limit).collect();
     (
         StatusCode::OK,
-        Json(RlOpeEvaluationsRespDto {
-            total: g.ope_evaluations.len(),
-            items,
-        }),
+        Json(RlOpeEvaluationsRespDto { total, items }),
     )
         .into_response()
 }
@@ -481,12 +626,12 @@ async fn get_ope_evaluations(
     get,
     path = "/api/v1/rl/feedback-directives",
     tag = "ML",
-    params(RlPageQuery),
+    params(RlDirectivesQuery),
     responses((status = 200, description = "Paginated weekly JournalLearningBrief directives", body = RlFeedbackDirectivesRespDto))
 )]
 async fn get_feedback_directives(
     State(state): State<RlClosedLoopGatewayState>,
-    Query(page): Query<RlPageQuery>,
+    Query(page): Query<RlDirectivesQuery>,
 ) -> Response {
     let g = match state.inner.read() {
         Ok(g) => g,
@@ -500,21 +645,25 @@ async fn get_feedback_directives(
             .into_response();
         }
     };
-    let offset = page.offset.unwrap_or(0);
-    let limit = page.limit.unwrap_or(25).clamp(1, 100);
-    let items: Vec<RlFeedbackDirectiveDto> = g
+    let comp_filter = page
+        .target_component
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+    let filtered: Vec<RlFeedbackDirectiveDto> = g
         .feedback_directives
         .iter()
-        .skip(offset)
-        .take(limit)
+        .filter(|d| comp_filter.is_none_or(|c| d.target_component.eq_ignore_ascii_case(c)))
         .cloned()
         .collect();
+    let total = filtered.len();
+    let offset = page.offset.unwrap_or(0);
+    let limit = page.limit.unwrap_or(25).clamp(1, 100);
+    let items: Vec<RlFeedbackDirectiveDto> =
+        filtered.into_iter().skip(offset).take(limit).collect();
     (
         StatusCode::OK,
-        Json(RlFeedbackDirectivesRespDto {
-            total: g.feedback_directives.len(),
-            items,
-        }),
+        Json(RlFeedbackDirectivesRespDto { total, items }),
     )
         .into_response()
 }

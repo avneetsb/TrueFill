@@ -1,4 +1,4 @@
-//! Non-secret C24 Broker Integration Hub DTOs (`tf-p5-f3-t03`).
+//! Non-secret Broker Integration Hub DTOs (`tf-p5-f3-t03`).
 //! Strictly guarantees ZERO secret fields exist on any serializable hub view DTO.
 
 use std::collections::BTreeMap;
@@ -36,7 +36,7 @@ pub enum OAuthFlowKind {
 pub struct FieldSpec {
     /// Logical key written to OpenBao KV v2 (`api_key`, `api_secret`, `client_id`, `totp_seed`).
     pub key: String,
-    /// Plain-English UI form label (`ADR-UI-04`).
+    /// Plain-English UI form label.
     pub label: String,
     /// Whether input is masked and write-only (`true` for secrets/seeds).
     pub is_secret: bool,
@@ -55,12 +55,24 @@ pub struct BrokerDescriptor {
     pub display_name: String,
     /// TrueFill routing role badge (`F&O Primary`, `EQ Primary`, `Redundant Failover`).
     pub role_badge: String,
+    /// Plain-English segment-lock subtitle shown on cards (`Paper 15.1`).
+    #[serde(default)]
+    pub segment_lock_subtitle: String,
+    /// Active conviction slot allocation summary (`Paper 15.1`, e.g. `4 index chains + 16 F&O`).
+    #[serde(default)]
+    pub slots_summary: String,
     /// Supported exchange segments (`NSE`, `NFO`, `BSE`, `MCX`).
     pub segments: Vec<String>,
     /// Official broker developer portal setup URL.
     pub portal_setup_url: String,
     /// Redirect URI template for OAuth callback registration.
     pub redirect_uri_template: String,
+    /// Postback / order-update URL template shown in setup checklist (`Paper 15.2`).
+    #[serde(default)]
+    pub postback_uri_template: String,
+    /// Numbered plain-English setup steps shown in the onboarding wizard (`Paper 15.2`).
+    #[serde(default)]
+    pub portal_steps: Vec<String>,
     /// Required & rotatable onboarding credential fields.
     pub required_fields: Vec<FieldSpec>,
     /// Daily session authentication mechanism.
@@ -115,6 +127,58 @@ pub struct BrokerCardDto {
     pub available_cash_paise: i64,
     /// Cached available collateral margin in exact integer paise (`ARCH-09`).
     pub collateral_margin_paise: i64,
+    /// Non-secret SEBI registered algo identifier (`Paper 15.2`).
+    #[serde(default)]
+    pub sebi_algo_id: String,
+    /// Segment-lock plain-English subtitle (`Paper 15.1`).
+    #[serde(default)]
+    pub segment_lock_subtitle: String,
+    /// Conviction slot allocation summary (`Paper 15.1`).
+    #[serde(default)]
+    pub slots_summary: String,
+    /// Last funds/margins refresh timestamp (UTC).
+    #[serde(default)]
+    pub funds_updated_at: Option<DateTime<Utc>>,
+    /// Age of cached funds balance in seconds (`> 30` triggers stale warning on `Paper 15.4`).
+    #[serde(default)]
+    pub funds_stale_secs: u64,
+    /// Daily contract master symbol count synced.
+    #[serde(default)]
+    pub symbols_synced_count: u32,
+    /// Timestamp of last contract master sync (UTC).
+    #[serde(default)]
+    pub symbols_synced_at: Option<DateTime<Utc>>,
+    /// Last measured REST round-trip latency in milliseconds.
+    #[serde(default)]
+    pub last_latency_ms: u32,
+    /// Rolling 60s API quota utilization percent (`0..=100`).
+    #[serde(default)]
+    pub rate_limit_used_pct: u8,
+    /// Rate-limit strike counter (`0..=3`, Fyers bans after 3 breaches/day).
+    #[serde(default)]
+    pub rate_limit_strikes: u8,
+    /// Whether historical backfill is paused to reserve headroom for live exits.
+    #[serde(default)]
+    pub backfill_paused: bool,
+    /// Open live intraday positions currently held at this broker (`409` wipe guard).
+    #[serde(default)]
+    pub open_positions_count: usize,
+    /// Human-readable summaries of open live positions blocking disconnect.
+    #[serde(default)]
+    pub open_positions_summary: Vec<String>,
+    /// Whether 18-char order-tag echo safety check passed.
+    #[serde(default = "default_true")]
+    pub order_tag_echo_ok: bool,
+    /// Exact integer cash-to-total-margin ratio in basis points (`0..=10_000`, `5000` = 50.0%).
+    #[serde(default)]
+    pub cash_ratio_bps: u32,
+    /// Depth feed label shown in capabilities matrix (`L5 · 3,000/sock`, `L5 + 20-Depth`, etc.).
+    #[serde(default)]
+    pub live_depth_label: String,
+}
+
+const fn default_true() -> bool {
+    true
 }
 
 /// Redacted broker authentication lifecycle audit event (`GET /api/v1/brokers/audit-events`).
@@ -149,6 +213,9 @@ pub struct ProbeCheckItem {
     pub status: String,
     /// Redacted observation summary.
     pub detail: String,
+    /// Optional per-check latency in milliseconds.
+    #[serde(default)]
+    pub latency_ms: Option<u32>,
 }
 
 /// Result of running the strictly read-only 8-point broker capability probe.

@@ -1,5 +1,5 @@
 //! Vault-independent Argon2id password hashing, `XChaCha20-Poly1305` TOTP secret encryption
-//! (`ADR-C27-02`), RFC 6238 verification with monotonic `last_totp_step` anti-replay guard, and
+//!, RFC 6238 verification with monotonic `last_totp_step` anti-replay guard, and
 //! 10 Argon2id-hashed single-use recovery codes (`tf-p5-f1-t04`).
 
 use app_core::{AppError, AppResult, SecretString};
@@ -121,10 +121,10 @@ pub async fn verify_password_blocking(password: SecretString, phc_hash: String) 
     .map_err(|e| AppError::Internal(format!("argon2 verify blocking join error: {e}")))?
 }
 
-/// Derive the 32-byte `XChaCha20-Poly1305` subkey for TOTP secret envelopes (`ADR-C27-02`).
+/// Derive the 32-byte `XChaCha20-Poly1305` subkey for TOTP secret envelopes.
 fn derive_totp_aead_key(auth_signing_key: &SecretString) -> Zeroizing<[u8; 32]> {
     Zeroizing::new(blake3::derive_key(
-        "truefill-c27-totp-aead-v1",
+        "truefill-auth-totp-aead-v1",
         auth_signing_key.expose().as_bytes(),
     ))
 }

@@ -1,5 +1,5 @@
 //! Non-blocking `< 1.0 µs` `outbound_persist` `SpscRing128` sink (`32_768` slots) and strict
-//! `LiveTaxFillEvent` filter (`tf-p3-f6-t3`, `PRE-C08-01`, `PRE-C08-05`, Conservation Law 7).
+//! `LiveTaxFillEvent` filter (`tf-p3-f6-t3`, Conservation Law 7).
 
 use serde::{Deserialize, Serialize};
 use tf_compute::{SpscConsumer128, SpscProducer128, SpscRing128};
@@ -7,11 +7,11 @@ use uuid::Uuid;
 
 /// Exact SPSC ring capacity (`32_768` slots = `2^15`).
 pub const OUTBOUND_PERSIST_RING_CAP: usize = 32_768;
-/// Ring utilization threshold (`85%`) firing C12 `P1` warning alert.
+/// Ring utilization threshold (`85%`) firing `P1` warning alert.
 pub const RING_WARN_UTIL_PCT: usize = 85;
 /// Ring utilization threshold (`98%`) activating immediate NVMe spill (`tf-p3-f6-t4`).
 pub const RING_SPILL_UTIL_PCT: usize = 98;
-/// NATS JetStream subject for authoritative live tax fills (`C08 -> C21`).
+/// NATS JetStream subject for authoritative live tax fills (`decision ledger -> Tax engine`).
 pub const SUBJECT_LIVE_TAX_FILLS: &str = "tf.ledger.tax.live_fills";
 /// NATS JetStream DLQ subject for quarantined invalid ledger records (e.g. bad EQ_DELIVERY ISIN).
 pub const SUBJECT_LEDGER_DLQ: &str = "tf.ledger.dlq";
@@ -49,7 +49,7 @@ pub struct LedgerFillRecord {
     pub action_kind: String,
     /// Broker ID (`1..=5` live brokers, `255` simulator).
     pub broker_id: u8,
-    /// True for `RFC-C02-02` internal STP netting fills (NEVER forwarded to C21 tax!).
+    /// True for internal STP netting fills (NEVER forwarded to tax!).
     pub is_virtual_netting: bool,
     /// Segment code (`EQ_DELIVERY`, `EQ_INTRADAY`, `FUT`, `OPT`, `MCX`).
     pub segment: String,
@@ -72,7 +72,7 @@ pub struct LedgerFillRecord {
 /// Single event pushed non-blockingly from `tf-kernel` into `outbound_persist`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LedgerPersistEvent {
-    /// Globally unique time-ordered UUIDv7 decision identifier (`PRE-C08-01`).
+    /// Globally unique time-ordered UUIDv7 decision identifier.
     pub decision_id: Uuid,
     /// Execution timestamp (UTC epoch nanoseconds).
     pub signal_ts_ns: i64,
@@ -92,12 +92,12 @@ pub struct LedgerPersistEvent {
     pub instrument_key: i64,
     /// Instrument display symbol.
     pub instrument_id: String,
-    /// Optional fill record for `trade_actions` persistence & C21 tax filtering.
+    /// Optional fill record for `trade_actions` persistence & tax filtering.
     pub fill: Option<LedgerFillRecord>,
 }
 
 impl LedgerPersistEvent {
-    /// Construct a new event with a fresh UUIDv7 `decision_id` (`PRE-C08-01`).
+    /// Construct a new event with a fresh UUIDv7 `decision_id`.
     #[must_use]
     #[allow(clippy::too_many_arguments)]
     pub fn new_v7(
@@ -133,7 +133,7 @@ pub struct LiveTaxFillEvent {
     pub decision_id: Uuid,
     /// Action sequence number.
     pub seq_no: u32,
-    /// Live broker ID (`1..=5` strictly).
+    /// Live broker ID (`1..=3` strictly: Dhan=1, Zerodha=2, Fyers=3).
     pub broker_id: u8,
     /// Instrument symbol.
     pub instrument_id: String,
@@ -166,14 +166,15 @@ pub fn is_valid_indian_isin(isin: &str) -> bool {
 }
 
 /// Strict Conservation Law 7 filter: returns `Some(LiveTaxFillEvent)` ONLY when
-/// `mode == LIVE && !is_virtual_netting && (1..=5).contains(&broker_id)`.
+/// `mode == LIVE && !is_virtual_netting && (1..=3).contains(&broker_id)`
+/// (Dhan=1, Zerodha=2, Fyers=3 strictly; legacy AngelOne=4 and Upstox=5 permanently removed).
 #[must_use]
 pub fn extract_live_tax_fill(ev: &LedgerPersistEvent) -> Option<LiveTaxFillEvent> {
     if !ev.taken || ev.mode != LedgerMode::Live {
         return None;
     }
     let fill = ev.fill.as_ref()?;
-    if fill.is_virtual_netting || !(1..=5).contains(&fill.broker_id) {
+    if fill.is_virtual_netting || !(1..=3).contains(&fill.broker_id) {
         return None;
     }
     Some(LiveTaxFillEvent {
@@ -199,7 +200,7 @@ pub enum EmitOutcome {
         /// Current ring utilization percentage (`0..=100`).
         util_pct: usize,
     },
-    /// Event enqueued, but ring hit `>= 85%` -> caller should emit C12 `P1` warning.
+    /// Event enqueued, but ring hit `>= 85%` -> caller should emit Alerting `P1` warning.
     Warn85Enqueued {
         /// Current ring utilization percentage (`85..=97`).
         util_pct: usize,
@@ -213,7 +214,7 @@ pub enum EmitOutcome {
     },
 }
 
-/// Non-blocking `< 1.0 µs` SPSC emitter owned by the hot-path kernel shard (`PRE-C08-05`).
+/// Non-blocking `< 1.0 µs` SPSC emitter owned by the hot-path kernel shard.
 pub struct OutboundPersistSink {
     producer: SpscProducer128<LedgerPersistEvent>,
     capacity: usize,
@@ -341,8 +342,11 @@ mod tests {
     #[test]
     fn tax_filter_emits_strictly_live_non_virtual_real_broker_fills() {
         assert!(extract_live_tax_fill(&sample_event(LedgerMode::Live, true, 1, false)).is_some());
-        assert!(extract_live_tax_fill(&sample_event(LedgerMode::Live, true, 5, false)).is_some());
-        // Reject Paper, Shadow, Sim=255, Virtual Netting, and Skipped
+        assert!(extract_live_tax_fill(&sample_event(LedgerMode::Live, true, 2, false)).is_some());
+        assert!(extract_live_tax_fill(&sample_event(LedgerMode::Live, true, 3, false)).is_some());
+        // Reject removed legacy brokers (AngelOne=4, Upstox=5), Paper, Shadow, Sim=255, Virtual Netting, and Skipped
+        assert!(extract_live_tax_fill(&sample_event(LedgerMode::Live, true, 4, false)).is_none());
+        assert!(extract_live_tax_fill(&sample_event(LedgerMode::Live, true, 5, false)).is_none());
         assert!(extract_live_tax_fill(&sample_event(LedgerMode::Paper, true, 1, false)).is_none());
         assert!(extract_live_tax_fill(&sample_event(LedgerMode::Shadow, true, 1, false)).is_none());
         assert!(extract_live_tax_fill(&sample_event(LedgerMode::Live, true, 255, false)).is_none());

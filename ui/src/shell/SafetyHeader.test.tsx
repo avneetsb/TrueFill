@@ -6,7 +6,7 @@ import { SafetyHeader, type SafetyHeaderMetrics } from "./SafetyHeader";
 const INTERNAL_SPEC_CODE_RE = /\bC(?:0[1-9]|1[0-9]|2[0-3])\b/;
 
 describe("SafetyHeader and ErrorBoundary", () => {
-  it("renders LIVE crimson header, 50:50 crimson warning, 3000ms DATA PAUSED ribbon, 3 broker dots, 44px KILL SWITCH, and zero jargon", () => {
+  it("renders LIVE crimson header, 50:50 crimson warning, 3000ms DATA PAUSED ribbon, 3 broker dots, 44px EMERGENCY STOP, and zero jargon", () => {
     const metrics: SafetyHeaderMetrics = {
       mode: "LIVE",
       mtmPaise: -245_000,
@@ -41,7 +41,7 @@ describe("SafetyHeader and ErrorBoundary", () => {
     expect(html).toContain("Zerodha");
     expect(html).toContain("Fyers");
     expect(html).toContain("DATA PAUSED");
-    expect(html).toContain("KILL SWITCH");
+    expect(html).toContain("EMERGENCY STOP");
     expect(html).toContain("min-h-[44px]");
     expect(html).not.toMatch(INTERNAL_SPEC_CODE_RE);
   });

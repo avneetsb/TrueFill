@@ -1,7 +1,7 @@
 //! Transactional `SELECT ... FOR UPDATE` job cancellation with atomic `app-audit` logging
 //! (Scaffold Seam `S7`).
 
-use crate::worker::{C11JobState, InMemoryC11JobStore, SeaOrmC11JobStore};
+use crate::worker::{InMemoryWorkflowJobStore, SeaOrmWorkflowJobStore, WorkflowJobState};
 use app_audit::{AuditStore, NewAuditEntry, SeaOrmAuditStore};
 use app_core::{AppError, AppResult};
 use async_trait::async_trait;
@@ -16,9 +16,9 @@ pub struct CancelOutcome {
     /// Target job UUID.
     pub job_id: Uuid,
     /// State prior to cancellation.
-    pub previous_state: C11JobState,
+    pub previous_state: WorkflowJobState,
     /// Resulting state (`Cancelled` if queued/paused/retrying; `Running` if cooperatively flagged).
-    pub new_state: C11JobState,
+    pub new_state: WorkflowJobState,
     /// `true` when the job transitioned directly to `CANCELLED`; `false` when `cancel_requested`
     /// was set on an in-flight `RUNNING` job or the job was already terminal.
     pub immediate_cancelled: bool,
@@ -28,7 +28,7 @@ pub struct CancelOutcome {
 
 /// Port for transactional job cancellation with `SELECT ... FOR UPDATE` locking.
 #[async_trait]
-pub trait C11CancelStore: Send + Sync {
+pub trait WorkflowCancelStore: Send + Sync {
     /// Lock the target job row `FOR UPDATE`, update its state or `cancel_requested` flag, and
     /// append an immutable `app-audit` entry atomically.
     async fn cancel_job_transactional(
@@ -47,7 +47,7 @@ struct LockedCancelRow {
 }
 
 #[async_trait]
-impl C11CancelStore for SeaOrmC11JobStore {
+impl WorkflowCancelStore for SeaOrmWorkflowJobStore {
     async fn cancel_job_transactional(
         &self,
         job_id: Uuid,
@@ -56,12 +56,10 @@ impl C11CancelStore for SeaOrmC11JobStore {
         _audit: &dyn AuditStore,
     ) -> AppResult<CancelOutcome> {
         let backend = self.db.conn().get_database_backend();
-        let tx = self
-            .db
-            .conn()
-            .begin()
-            .await
-            .map_err(|e| AppError::Database(format!("begin C11 cancel tx failed: {e}")))?;
+        let tx =
+            self.db.conn().begin().await.map_err(|e| {
+                AppError::Database(format!("begin job engine cancel tx failed: {e}"))
+            })?;
 
         let lock_stmt = Statement::from_sql_and_values(
             backend,
@@ -71,26 +69,26 @@ impl C11CancelStore for SeaOrmC11JobStore {
         let row = LockedCancelRow::find_by_statement(lock_stmt)
             .one(&tx)
             .await
-            .map_err(|e| AppError::Database(format!("lock C11 job for cancel failed: {e}")))?
+            .map_err(|e| AppError::Database(format!("lock job for cancel failed: {e}")))?
             .ok_or_else(|| AppError::NotFound(format!("job {job_id} not found")))?;
 
-        let previous_state = C11JobState::parse(&row.state);
+        let previous_state = WorkflowJobState::parse(&row.state);
         let (new_state, immediate_cancelled) = match previous_state {
-            C11JobState::Queued
-            | C11JobState::WaitingDeps
-            | C11JobState::Paused
-            | C11JobState::Retrying => {
+            WorkflowJobState::Queued
+            | WorkflowJobState::WaitingDeps
+            | WorkflowJobState::Paused
+            | WorkflowJobState::Retrying => {
                 let upd = Statement::from_sql_and_values(
                     backend,
                     "UPDATE jobs SET state = 'CANCELLED', cancel_requested = TRUE, updated_at = NOW() WHERE job_id = $1::UUID",
                     [job_id.into()],
                 );
-                tx.execute_raw(upd).await.map_err(|e| {
-                    AppError::Database(format!("immediate cancel C11 job failed: {e}"))
-                })?;
-                (C11JobState::Cancelled, true)
+                tx.execute_raw(upd)
+                    .await
+                    .map_err(|e| AppError::Database(format!("immediate cancel job failed: {e}")))?;
+                (WorkflowJobState::Cancelled, true)
             }
-            C11JobState::Running => {
+            WorkflowJobState::Running => {
                 let upd = Statement::from_sql_and_values(
                     backend,
                     "UPDATE jobs SET cancel_requested = TRUE, updated_at = NOW() WHERE job_id = $1::UUID",
@@ -99,7 +97,7 @@ impl C11CancelStore for SeaOrmC11JobStore {
                 tx.execute_raw(upd).await.map_err(|e| {
                     AppError::Database(format!("flag cancel_requested failed: {e}"))
                 })?;
-                (C11JobState::Running, false)
+                (WorkflowJobState::Running, false)
             }
             terminal => (terminal, false),
         };
@@ -108,8 +106,8 @@ impl C11CancelStore for SeaOrmC11JobStore {
             &tx,
             NewAuditEntry {
                 actor: actor.to_string(),
-                action: "c11.job.cancel".to_string(),
-                entity_type: "c11_job".to_string(),
+                action: "workflow.job.cancel".to_string(),
+                entity_type: "workflow_job".to_string(),
                 entity_id: job_id.to_string(),
                 payload: serde_json::json!({
                     "previous_state": previous_state.as_str(),
@@ -124,7 +122,7 @@ impl C11CancelStore for SeaOrmC11JobStore {
 
         tx.commit()
             .await
-            .map_err(|e| AppError::Database(format!("commit C11 cancel tx failed: {e}")))?;
+            .map_err(|e| AppError::Database(format!("commit job engine cancel tx failed: {e}")))?;
 
         Ok(CancelOutcome {
             job_id,
@@ -137,7 +135,7 @@ impl C11CancelStore for SeaOrmC11JobStore {
 }
 
 #[async_trait]
-impl C11CancelStore for InMemoryC11JobStore {
+impl WorkflowCancelStore for InMemoryWorkflowJobStore {
     async fn cancel_job_transactional(
         &self,
         job_id: Uuid,
@@ -154,19 +152,19 @@ impl C11CancelStore for InMemoryC11JobStore {
         let now = Utc::now();
 
         let (new_state, immediate_cancelled) = match previous_state {
-            C11JobState::Queued
-            | C11JobState::WaitingDeps
-            | C11JobState::Paused
-            | C11JobState::Retrying => {
-                job.state = C11JobState::Cancelled;
+            WorkflowJobState::Queued
+            | WorkflowJobState::WaitingDeps
+            | WorkflowJobState::Paused
+            | WorkflowJobState::Retrying => {
+                job.state = WorkflowJobState::Cancelled;
                 job.cancel_requested = true;
                 job.updated_at = now;
-                (C11JobState::Cancelled, true)
+                (WorkflowJobState::Cancelled, true)
             }
-            C11JobState::Running => {
+            WorkflowJobState::Running => {
                 job.cancel_requested = true;
                 job.updated_at = now;
-                (C11JobState::Running, false)
+                (WorkflowJobState::Running, false)
             }
             terminal => (terminal, false),
         };
@@ -175,8 +173,8 @@ impl C11CancelStore for InMemoryC11JobStore {
         let audit_entry = audit
             .append_audit(NewAuditEntry {
                 actor: actor.to_string(),
-                action: "c11.job.cancel".to_string(),
-                entity_type: "c11_job".to_string(),
+                action: "workflow.job.cancel".to_string(),
+                entity_type: "workflow_job".to_string(),
                 entity_id: job_id.to_string(),
                 payload: serde_json::json!({
                     "previous_state": previous_state.as_str(),
@@ -202,15 +200,17 @@ impl C11CancelStore for InMemoryC11JobStore {
 mod tests {
     use super::*;
     use crate::lease::FencedLeaseStore;
-    use crate::worker::{C11ClaimRequest, C11JobStore, CatchUpPolicy, NewC11JobSpec, PriorityLane};
+    use crate::worker::{
+        CatchUpPolicy, NewWorkflowJobSpec, PriorityLane, WorkflowClaimRequest, WorkflowJobStore,
+    };
     use app_audit::InMemoryAuditStore;
     use chrono::Duration as ChronoDuration;
 
-    fn make_spec(key: &str) -> NewC11JobSpec {
-        NewC11JobSpec {
-            job_kind: "c13.backfill".to_string(),
+    fn make_spec(key: &str) -> NewWorkflowJobSpec {
+        NewWorkflowJobSpec {
+            job_kind: "lakehouse.backfill".to_string(),
             lane: PriorityLane::MarketLifecycle,
-            initial_state: C11JobState::Queued,
+            initial_state: WorkflowJobState::Queued,
             dag_run_id: None,
             node_key: None,
             idempotency_key: key.to_string(),
@@ -225,35 +225,35 @@ mod tests {
 
     #[tokio::test]
     async fn queued_cancels_immediately_and_running_flags_cooperatively_with_audit() {
-        let store = InMemoryC11JobStore::default();
+        let store = InMemoryWorkflowJobStore::default();
         let audit = InMemoryAuditStore::default();
 
         // 1. Queued job transitions directly to CANCELLED and cannot be claimed afterwards.
         let queued = store
-            .enqueue_c11(make_spec("cancel-queued"))
+            .enqueue_workflow(make_spec("cancel-queued"))
             .await
             .expect("enqueue queued");
         let out_q = store
             .cancel_job_transactional(queued.job_id, "owner", "operator abort", &audit)
             .await
             .expect("cancel queued");
-        assert_eq!(out_q.previous_state, C11JobState::Queued);
-        assert_eq!(out_q.new_state, C11JobState::Cancelled);
+        assert_eq!(out_q.previous_state, WorkflowJobState::Queued);
+        assert_eq!(out_q.new_state, WorkflowJobState::Cancelled);
         assert!(out_q.immediate_cancelled);
 
         // 2. Running job sets cancel_requested = true; finalization respects cancellation.
         let running = store
-            .enqueue_c11(make_spec("cancel-running"))
+            .enqueue_workflow(make_spec("cancel-running"))
             .await
             .expect("enqueue running");
-        let req = C11ClaimRequest {
+        let req = WorkflowClaimRequest {
             lanes: vec![PriorityLane::MarketLifecycle],
             worker_id: "w-1".to_string(),
             lease_secs: 90,
             nvme_low_space_guard_active: false,
         };
         let claimed = store
-            .claim_next_c11(&req, &["c13.backfill".to_string()], Utc::now())
+            .claim_next_workflow(&req, &["lakehouse.backfill".to_string()], Utc::now())
             .await
             .expect("claim")
             .expect("claimed");
@@ -263,8 +263,8 @@ mod tests {
             .cancel_job_transactional(running.job_id, "owner", "stop mid-run", &audit)
             .await
             .expect("cancel running");
-        assert_eq!(out_r.previous_state, C11JobState::Running);
-        assert_eq!(out_r.new_state, C11JobState::Running);
+        assert_eq!(out_r.previous_state, WorkflowJobState::Running);
+        assert_eq!(out_r.new_state, WorkflowJobState::Running);
         assert!(!out_r.immediate_cancelled);
 
         let flags = store
@@ -277,10 +277,13 @@ mod tests {
             .complete_job(running.job_id, claimed.lease_token)
             .await
             .expect("complete");
-        assert_eq!(final_state, C11JobState::Cancelled);
+        assert_eq!(final_state, WorkflowJobState::Cancelled);
 
         // Both cancellations wrote immutable audit records.
-        let logs = audit.list_audit(10, Some("c11_job")).await.expect("audit");
+        let logs = audit
+            .list_audit(10, Some("workflow_job"))
+            .await
+            .expect("audit");
         assert_eq!(logs.len(), 2);
     }
 }

@@ -1,6 +1,6 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 //! `tf-p4-f3-t5`: Verify `FaerCovarianceBackend` correlation cluster cap (`Corr > 0.65 -> sum w <= 0.35`),
-//! vol targeting (`target_ann_vol = 0.12`, `k_vol <= 1.0`), `PRE-C06-06` unapproved -> Shadow,
+//! vol targeting (`target_ann_vol = 0.12`, `k_vol <= 1.0`), unapproved -> Shadow,
 //! and `50_000`-bar prefix-truncation causality (`0` future-leakage mismatches).
 
 use tf_regime::allocator::{
@@ -12,7 +12,7 @@ use tf_regime::hmm_forward::{default_intraday_hmm, default_macro_hmm};
 use uuid::Uuid;
 
 #[test]
-fn allocator_cluster_cap_vol_target_pre_c06_06_and_50k_prefix_causality() {
+fn allocator_cluster_cap_vol_target_and_50k_prefix_causality() {
     let backend = FaerCovarianceBackend;
     let t = 60_usize;
 
@@ -33,25 +33,25 @@ fn allocator_cluster_cap_vol_target_pre_c06_06_and_50k_prefix_causality() {
         StrategyAllocationInput {
             strategy_id: Uuid::from_bytes([1; 16]),
             affinity_lcb: 0.85,
-            c18_approved_live: true,
+            governance_approved_live: true,
             daily_returns: base.clone(),
         },
         StrategyAllocationInput {
             strategy_id: Uuid::from_bytes([2; 16]),
             affinity_lcb: 0.80,
-            c18_approved_live: true,
+            governance_approved_live: true,
             daily_returns: corr_clone,
         },
         StrategyAllocationInput {
             strategy_id: Uuid::from_bytes([3; 16]),
             affinity_lcb: 0.70,
-            c18_approved_live: true,
+            governance_approved_live: true,
             daily_returns: orth,
         },
         StrategyAllocationInput {
             strategy_id: Uuid::from_bytes([4; 16]),
             affinity_lcb: 0.95,
-            c18_approved_live: false, // PRE-C06-06 -> MUST be Shadow with weight 0.0
+            governance_approved_live: false, // -> MUST be Shadow with weight 0.0
             daily_returns: base,
         },
     ];

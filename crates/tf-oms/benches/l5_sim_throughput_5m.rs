@@ -1,5 +1,5 @@
 //! Criterion throughput benchmark proving `>= 1,500,000 ticks/sec` single-core L5 matching
-//! (`tf-p2-f1-t6`, `NFR-C02-02`).
+//! (`tf-p2-f1-t6`).
 
 use criterion::{Criterion, Throughput, criterion_group, criterion_main};
 use std::hint::black_box;

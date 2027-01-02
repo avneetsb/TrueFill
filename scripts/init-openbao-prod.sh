@@ -9,9 +9,13 @@ cd "${ROOT_DIR}"
 
 CERT_DIR="${ROOT_DIR}/infra/openbao/certs"
 UNSEAL_FILE="${ROOT_DIR}/infra/openbao/unseal-keys.json"
+ADMIN_TOKEN_FILE="${ROOT_DIR}/infra/openbao/vault-admin-token"
+KEY_SHARES=3
+KEY_THRESHOLD=2
 FORCE=0
 DO_INIT=0
 DO_UNSEAL=0
+PROVISION_ADMIN_TOKEN=0
 DRY_RUN=0
 
 usage() {
@@ -19,12 +23,16 @@ usage() {
 Usage: ./scripts/init-openbao-prod.sh [options]
 
 Options:
-  --cert-dir <dir>   Output directory for generated CA/server certs (default: ./infra/openbao/certs)
-  --force            Overwrite existing CA/server certificates
-  --init             Start prod OpenBao, run operator init, save unseal-keys.json (0600), unseal, enable KVv2
-  --unseal           Unseal a sealed prod OpenBao instance using ./infra/openbao/unseal-keys.json
-  --dry-run          Preview actions without creating files or touching containers
-  -h, --help         Show this help
+  --cert-dir <dir>              Output directory for generated CA/server certs (default: ./infra/openbao/certs)
+  --shares <n>                  Shamir key share count for --init (default: 3)
+  --threshold <t>               Shamir unlock threshold for --init (default: 2)
+  --force                       Overwrite existing CA/server certificates
+  --init                        Start prod OpenBao, run operator init, save unseal-keys.json (0600),
+                                unseal, enable KVv2 + Transit Ed25519 signer, and install all 7 ACL policies
+  --unseal                      Unseal a sealed prod OpenBao instance using ./infra/openbao/unseal-keys.json
+  --provision-vault-admin-token Mint a renewable least-privilege vault-admin token (0600) instead of root token
+  --dry-run                     Preview actions without creating files or touching containers
+  -h, --help                    Show this help
 EOF
 }
 
@@ -35,9 +43,20 @@ while [[ $# -gt 0 ]]; do
       CERT_DIR="$2"
       shift 2
       ;;
+    --shares)
+      [[ $# -ge 2 ]] || { echo "[OPENBAO ERROR] --shares requires a number" >&2; exit 1; }
+      KEY_SHARES="$2"
+      shift 2
+      ;;
+    --threshold)
+      [[ $# -ge 2 ]] || { echo "[OPENBAO ERROR] --threshold requires a number" >&2; exit 1; }
+      KEY_THRESHOLD="$2"
+      shift 2
+      ;;
     --force) FORCE=1; shift ;;
     --init) DO_INIT=1; shift ;;
     --unseal) DO_UNSEAL=1; shift ;;
+    --provision-vault-admin-token) PROVISION_ADMIN_TOKEN=1; shift ;;
     --dry-run) DRY_RUN=1; shift ;;
     -h|--help) usage; exit 0 ;;
     *) echo "[OPENBAO ERROR] Unknown option: $1" >&2; usage; exit 1 ;;
@@ -69,7 +88,8 @@ if [[ "${DRY_RUN}" -eq 1 ]]; then
   echo "[DRY-RUN]   - Host-only CA key:   ${PRIVATE_DIR}/ca.key (0600, never mounted)"
   echo "[DRY-RUN]   - Public CA cert:     ${CA_DIR}/ca.crt (0644, mounted /openbao/ca:ro)"
   echo "[DRY-RUN]   - Server cert & key:  ${SERVER_DIR}/server.{crt,key} (mounted strictly into openbao)"
-  echo "[DRY-RUN] Flags: force=${FORCE} init=${DO_INIT} unseal=${DO_UNSEAL}"
+  echo "[DRY-RUN] Shares/Threshold: ${KEY_SHARES}/${KEY_THRESHOLD}"
+  echo "[DRY-RUN] Flags: force=${FORCE} init=${DO_INIT} unseal=${DO_UNSEAL} provision_admin_token=${PROVISION_ADMIN_TOKEN}"
   exit 0
 fi
 
@@ -122,12 +142,19 @@ EOF
   echo "[OPENBAO OK] Generated CA and OpenBao TLS certs under ${CERT_DIR}."
 }
 
-extract_unseal_key() {
+extract_unseal_keys() {
   if [[ ! -s "${UNSEAL_FILE}" ]]; then
     echo "[OPENBAO ERROR] Unseal keys file missing or empty: ${UNSEAL_FILE}" >&2
     exit 1
   fi
-  python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d["unseal_keys_b64"][0])' "${UNSEAL_FILE}"
+  python3 -c '
+import json, sys
+d = json.load(open(sys.argv[1]))
+keys = d["unseal_keys_b64"]
+status_t = int(sys.argv[2])
+for k in keys[:max(1, min(status_t, len(keys)))]:
+    print(k)
+' "${UNSEAL_FILE}" "${KEY_THRESHOLD}"
 }
 
 extract_root_token() {
@@ -151,11 +178,48 @@ wait_for_tls() {
 }
 
 do_unseal() {
-  local unseal_key
-  unseal_key="$(extract_unseal_key)"
-  echo "Unsealing OpenBao..."
-  docker compose "${COMPOSE_ARGS[@]}" exec -T openbao bao operator unseal "${unseal_key}" >/dev/null
+  local status_json
+  status_json="$(docker compose "${COMPOSE_ARGS[@]}" exec -T openbao bao status -format=json || true)"
+  local detected_t
+  detected_t="$(python3 -c 'import json,sys; print(json.loads(sys.argv[1]).get("t", 2))' "${status_json}" 2>/dev/null || echo "${KEY_THRESHOLD}")"
+  KEY_THRESHOLD="${detected_t}"
+
+  echo "Unsealing OpenBao (threshold ${KEY_THRESHOLD})..."
+  while IFS= read -r unseal_key; do
+    [[ -n "${unseal_key}" ]] || continue
+    docker compose "${COMPOSE_ARGS[@]}" exec -T openbao bao operator unseal "${unseal_key}" >/dev/null
+  done < <(extract_unseal_keys)
   echo "[OPENBAO OK] OpenBao unsealed."
+}
+
+install_engines_and_policies() {
+  local root_token="$1"
+  docker compose "${COMPOSE_ARGS[@]}" exec -T -e "BAO_TOKEN=${root_token}" openbao \
+    sh -eu -c '
+      bao secrets list -format=json | grep -q "\"secret/\"" || bao secrets enable -path=secret kv-v2
+      bao secrets list -format=json | grep -q "\"transit/\"" || bao secrets enable transit
+      bao read transit/keys/truefill-cert-signer >/dev/null 2>&1 \
+        || bao write -f transit/keys/truefill-cert-signer type=ed25519 exportable=false
+      for name in autofactory live paper watchdog backup broker-hub-writer vault-admin cert-signer; do
+        file="/openbao/policies/${name}.hcl"
+        if [ -f "${file}" ]; then
+          bao policy write "${name}" "${file}" >/dev/null
+          echo "Installed ACL policy: ${name}"
+        fi
+      done
+    '
+  echo "[OPENBAO OK] Verified KVv2 secret/, non-exportable Transit Ed25519 signer, and all 8 ACL policies."
+}
+
+provision_admin_token() {
+  local root_token
+  root_token="$(extract_root_token)"
+  echo "Minting renewable least-privilege vault-admin token (zero KV readback)..."
+  docker compose "${COMPOSE_ARGS[@]}" exec -T -e "BAO_TOKEN=${root_token}" openbao \
+    bao token create -policy=vault-admin -orphan -period=720h -display-name=truefill-api-gateway -field=token > "${ADMIN_TOKEN_FILE}"
+  chmod 0600 "${ADMIN_TOKEN_FILE}"
+  echo "[OPENBAO OK] Saved least-privilege vault-admin token to ${ADMIN_TOKEN_FILE} (mode 0600)."
+  echo "[OPENBAO NOTE] Set OPENBAO_TOKEN from this file and revoke/store the root token offline."
 }
 
 do_init() {
@@ -170,9 +234,9 @@ do_init() {
   if [[ "${is_init}" == "true" ]]; then
     echo "[OPENBAO OK] OpenBao is already initialized."
   else
-    echo "Initializing OpenBao Raft cluster (1 share / threshold 1 for solo operator)..."
+    echo "Initializing OpenBao Raft cluster (${KEY_SHARES} shares / threshold ${KEY_THRESHOLD})..."
     docker compose "${COMPOSE_ARGS[@]}" exec -T openbao \
-      bao operator init -key-shares=1 -key-threshold=1 -format=json > "${UNSEAL_FILE}"
+      bao operator init -key-shares="${KEY_SHARES}" -key-threshold="${KEY_THRESHOLD}" -format=json > "${UNSEAL_FILE}"
     chmod 0600 "${UNSEAL_FILE}"
     echo "[OPENBAO OK] Saved init/unseal keys to ${UNSEAL_FILE} (mode 0600 — store an encrypted offline copy!)."
   fi
@@ -187,9 +251,10 @@ do_init() {
   if [[ -s "${UNSEAL_FILE}" ]]; then
     local root_token
     root_token="$(extract_root_token)"
-    docker compose "${COMPOSE_ARGS[@]}" exec -T -e "BAO_TOKEN=${root_token}" openbao \
-      sh -eu -c 'bao secrets list -format=json | grep -q "\"secret/\"" || bao secrets enable -path=secret kv-v2'
-    echo "[OPENBAO OK] Verified KVv2 secrets engine enabled at secret/."
+    install_engines_and_policies "${root_token}"
+    if [[ "${PROVISION_ADMIN_TOKEN}" -eq 1 ]]; then
+      provision_admin_token
+    fi
   fi
 }
 
@@ -199,4 +264,7 @@ if [[ "${DO_INIT}" -eq 1 ]]; then
 elif [[ "${DO_UNSEAL}" -eq 1 ]]; then
   wait_for_tls
   do_unseal
+elif [[ "${PROVISION_ADMIN_TOKEN}" -eq 1 ]]; then
+  wait_for_tls
+  provision_admin_token
 fi

@@ -1,16 +1,16 @@
-//! C11 Market-Calendar Cron DSL parser, Kahn DAG topological validator, `HARD_BLOCK` vs
+//! Job Engine Market-Calendar Cron DSL parser, Kahn DAG topological validator, `HARD_BLOCK` vs
 //! `DEGRADED_CONTINUE` edge evaluator, and `DAG_PRE_MARKET_READINESS` (`08:30 IST`).
 
-use crate::worker::{C11JobState, CatchUpPolicy, PriorityLane};
+use crate::worker::{CatchUpPolicy, PriorityLane, WorkflowJobState};
 use chrono::{Duration as ChronoDuration, NaiveDate, NaiveTime, Timelike};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet, VecDeque};
-use tf_rules::calendar::{C10Calendar, MarketCalendar, MarketTriggerSpec, SessionPhase};
+use tf_rules::calendar::{MarketCalendar, MarketTriggerSpec, RulesCalendar, SessionPhase};
 use tf_rules::{MarketSegment, RulesError, RulesExchange};
 use thiserror::Error;
 
-/// Minimum required forward calendar coverage (`PRE-C11-02`: `30` days).
-pub const PRE_C11_02_COVERAGE_DAYS: i64 = 30;
+/// Minimum required forward calendar coverage (`30` days).
+pub const COVERAGE_DAYS: i64 = 30;
 
 /// Canonical `DAG_PRE_MARKET_READINESS` Market-Calendar Cron DSL trigger (`08:30 IST`).
 pub const PRE_MARKET_READINESS_CRON_DSL: &str =
@@ -30,12 +30,12 @@ pub enum DagError {
     /// DAG graph contains a cycle or references an unknown node key.
     #[error("invalid DAG topology: {0}")]
     InvalidTopology(String),
-    /// C10 holiday calendar coverage failed `PRE-C11-02` (`< 30 d` coverage).
-    #[error("calendar coverage check failed (PRE-C11-02): {0}")]
+    /// holiday calendar coverage failed (`< 30 d` coverage).
+    #[error("calendar coverage check failed: {0}")]
     CalendarCoverage(#[from] RulesError),
 }
 
-/// Anchor time token supported by the C11 Market-Calendar Cron DSL.
+/// Anchor time token supported by the Job Engine Market-Calendar Cron DSL.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum CronAnchor {
     /// NSE regular open (`09:15 IST`).
@@ -50,7 +50,7 @@ pub enum CronAnchor {
     BseClose,
     /// MCX open (`09:00 IST`).
     McxOpen,
-    /// MCX evening close (`23:30 IST` US-DST or `23:55 IST` US-Std via C10).
+    /// MCX evening close (`23:30 IST` US-DST or `23:55 IST` US-Std via market rules).
     McxClose,
     /// Fixed IST wall-clock time `FIXED_IST(HH:MM)`.
     FixedIst {
@@ -61,7 +61,7 @@ pub enum CronAnchor {
     },
 }
 
-/// Parsed C11 Market-Calendar Cron DSL expression.
+/// Parsed Job Engine Market-Calendar Cron DSL expression.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MarketCronExpr {
     /// Base session anchor.
@@ -81,7 +81,7 @@ pub struct MarketCronExpr {
 }
 
 impl MarketCronExpr {
-    /// Parse a canonical C11 Market-Calendar Cron DSL expression.
+    /// Parse a canonical Job Engine Market-Calendar Cron DSL expression.
     pub fn parse(raw: &str) -> Result<Self, DagError> {
         let trimmed = raw.trim();
         if trimmed.is_empty() {
@@ -155,7 +155,7 @@ impl MarketCronExpr {
         u32::try_from(total_mins * 60).unwrap_or(0)
     }
 
-    /// Convert to a [`MarketTriggerSpec`] for C10 calendar evaluation on `trading_date`.
+    /// Convert to a [`MarketTriggerSpec`] for calendar evaluation on `trading_date`.
     #[must_use]
     pub fn to_trigger_spec(&self, trading_date: NaiveDate) -> MarketTriggerSpec {
         let segment = match self.exchange {
@@ -293,7 +293,7 @@ pub enum DagRunState {
 pub struct DagNodeSpec {
     /// Unique key inside the DAG (e.g. `auth_dhan`, `sync_span`).
     pub node_key: String,
-    /// Registered C11 job kind.
+    /// Registered job kind.
     pub job_kind: String,
     /// Execution lane.
     pub lane: PriorityLane,
@@ -310,7 +310,7 @@ pub struct DagEdgeSpec {
     pub failure_policy: DagFailurePolicy,
 }
 
-/// Declarative C11 DAG topology.
+/// Declarative DAG topology.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DagDefinition {
     /// Canonical DAG identifier (e.g. `DAG_PRE_MARKET_READINESS`).
@@ -393,14 +393,14 @@ impl DagDefinition {
     /// Return all `WaitingDeps` nodes whose incoming dependencies are satisfied under
     /// `HARD_BLOCK` and `DEGRADED_CONTINUE` rules.
     #[must_use]
-    pub fn runnable_nodes(&self, states: &HashMap<String, C11JobState>) -> Vec<String> {
+    pub fn runnable_nodes(&self, states: &HashMap<String, WorkflowJobState>) -> Vec<String> {
         let mut out = Vec::new();
         for node in &self.nodes {
             let current = states
                 .get(&node.node_key)
                 .copied()
-                .unwrap_or(C11JobState::WaitingDeps);
-            if current != C11JobState::WaitingDeps {
+                .unwrap_or(WorkflowJobState::WaitingDeps);
+            if current != WorkflowJobState::WaitingDeps {
                 continue;
             }
             let incoming: Vec<&DagEdgeSpec> = self
@@ -412,15 +412,15 @@ impl DagDefinition {
                 let p_state = states
                     .get(&edge.parent)
                     .copied()
-                    .unwrap_or(C11JobState::WaitingDeps);
+                    .unwrap_or(WorkflowJobState::WaitingDeps);
                 match edge.failure_policy {
-                    DagFailurePolicy::HardBlock => p_state == C11JobState::Succeeded,
+                    DagFailurePolicy::HardBlock => p_state == WorkflowJobState::Succeeded,
                     DagFailurePolicy::DegradedContinue => matches!(
                         p_state,
-                        C11JobState::Succeeded
-                            | C11JobState::DeadLetter
-                            | C11JobState::Cancelled
-                            | C11JobState::SkippedHoliday
+                        WorkflowJobState::Succeeded
+                            | WorkflowJobState::DeadLetter
+                            | WorkflowJobState::Cancelled
+                            | WorkflowJobState::SkippedHoliday
                     ),
                 }
             });
@@ -433,7 +433,7 @@ impl DagDefinition {
 
     /// Derive the aggregate [`DagRunState`] from individual node execution states.
     #[must_use]
-    pub fn evaluate_state(&self, states: &HashMap<String, C11JobState>) -> DagRunState {
+    pub fn evaluate_state(&self, states: &HashMap<String, WorkflowJobState>) -> DagRunState {
         let mut any_degraded_failure = false;
         let mut any_hard_failure = false;
         let mut any_pending = false;
@@ -442,10 +442,10 @@ impl DagDefinition {
             let st = states
                 .get(&node.node_key)
                 .copied()
-                .unwrap_or(C11JobState::WaitingDeps);
+                .unwrap_or(WorkflowJobState::WaitingDeps);
             match st {
-                C11JobState::Succeeded | C11JobState::SkippedHoliday => {}
-                C11JobState::DeadLetter | C11JobState::Cancelled => {
+                WorkflowJobState::Succeeded | WorkflowJobState::SkippedHoliday => {}
+                WorkflowJobState::DeadLetter | WorkflowJobState::Cancelled => {
                     let outgoing: Vec<&DagEdgeSpec> = self
                         .edges
                         .iter()
@@ -461,13 +461,13 @@ impl DagDefinition {
                         any_hard_failure = true;
                     }
                 }
-                C11JobState::Queued
-                | C11JobState::WaitingDeps
-                | C11JobState::Running
-                | C11JobState::Retrying => {
+                WorkflowJobState::Queued
+                | WorkflowJobState::WaitingDeps
+                | WorkflowJobState::Running
+                | WorkflowJobState::Retrying => {
                     any_pending = true;
                 }
-                C11JobState::Paused => {
+                WorkflowJobState::Paused => {
                     return DagRunState::Paused;
                 }
             }
@@ -487,12 +487,12 @@ impl DagDefinition {
     }
 }
 
-/// Quiet C12 `P3` notification descriptor emitted when a DAG short-circuits on a full holiday.
+/// Quiet `P3` notification descriptor emitted when a DAG short-circuits on a full holiday.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HolidaySkipNotice {
-    /// Canonical C12 event code (`C11_HOLIDAY_DAG_SKIPPED`).
+    /// Canonical alerting event code (`WORKFLOW_HOLIDAY_DAG_SKIPPED`).
     pub event_code: String,
-    /// Quiet C12 severity (`P3`).
+    /// Quiet alerting severity (`P3`).
     pub severity: String,
     /// Skipped DAG name.
     pub dag_name: String,
@@ -514,18 +514,18 @@ pub enum DagScheduleDecision {
     SkippedHoliday(HolidaySkipNotice),
 }
 
-/// Verify `PRE-C11-02` (`>= 30 d` calendar coverage) and decide whether `dag` executes or
+/// Verify (`>= 30 d` calendar coverage) and decide whether `dag` executes or
 /// short-circuits to `SKIPPED_HOLIDAY` on `trading_date`.
 pub fn evaluate_dag_schedule(
     dag: &DagDefinition,
-    calendar: &dyn C10Calendar,
+    calendar: &dyn RulesCalendar,
     trading_date: NaiveDate,
 ) -> Result<DagScheduleDecision, DagError> {
     let parsed = MarketCronExpr::parse(&dag.trigger_dsl)?;
     let order = dag.topological_order()?;
 
-    // PRE-C11-02: fail closed if C10 holiday coverage does not extend at least 30 days ahead.
-    let horizon = trading_date + ChronoDuration::days(PRE_C11_02_COVERAGE_DAYS);
+    // fail closed if market rules holiday coverage does not extend at least 30 days ahead.
+    let horizon = trading_date + ChronoDuration::days(COVERAGE_DAYS);
     calendar.verify_coverage(trading_date, horizon)?;
 
     if parsed.skip_holidays || parsed.trading_days_only {
@@ -542,7 +542,7 @@ pub fn evaluate_dag_schedule(
         };
         if phase == SessionPhase::Holiday {
             return Ok(DagScheduleDecision::SkippedHoliday(HolidaySkipNotice {
-                event_code: "C11_HOLIDAY_DAG_SKIPPED".to_string(),
+                event_code: "WORKFLOW_HOLIDAY_DAG_SKIPPED".to_string(),
                 severity: "P3".to_string(),
                 dag_name: dag.dag_name.clone(),
                 trading_date,
@@ -566,52 +566,52 @@ pub fn build_pre_market_readiness_dag() -> DagDefinition {
     let nodes = vec![
         DagNodeSpec {
             node_key: "auth_dhan".to_string(),
-            job_kind: "c01.auth.dhan".to_string(),
+            job_kind: "broker.auth.dhan".to_string(),
             lane: PriorityLane::CriticalOps,
         },
         DagNodeSpec {
             node_key: "auth_zerodha".to_string(),
-            job_kind: "c01.auth.zerodha".to_string(),
+            job_kind: "broker.auth.zerodha".to_string(),
             lane: PriorityLane::CriticalOps,
         },
         DagNodeSpec {
             node_key: "auth_fyers".to_string(),
-            job_kind: "c01.auth.fyers".to_string(),
+            job_kind: "broker.auth.fyers".to_string(),
             lane: PriorityLane::CriticalOps,
         },
         DagNodeSpec {
             node_key: "sync_instrument_masters".to_string(),
-            job_kind: "c13.sync.instrument_masters".to_string(),
+            job_kind: "lakehouse.sync.instrument_masters".to_string(),
             lane: PriorityLane::CriticalOps,
         },
         DagNodeSpec {
             node_key: "sync_ncl_span".to_string(),
-            job_kind: "c13.sync.ncl_span".to_string(),
+            job_kind: "lakehouse.sync.ncl_span".to_string(),
             lane: PriorityLane::CriticalOps,
         },
         DagNodeSpec {
             node_key: "sync_bans_corp_actions".to_string(),
-            job_kind: "c10.sync.bans_and_corp_actions".to_string(),
+            job_kind: "rules.sync.bans_and_corp_actions".to_string(),
             lane: PriorityLane::CriticalOps,
         },
         DagNodeSpec {
             node_key: "margin_sync".to_string(),
-            job_kind: "c01.margin.sync_live_state".to_string(),
+            job_kind: "broker.margin.sync_live_state".to_string(),
             lane: PriorityLane::CriticalOps,
         },
         DagNodeSpec {
             node_key: "lane3_pause_check".to_string(),
-            job_kind: "c11.lane3.preempt_verify".to_string(),
+            job_kind: "workflow.lane3.preempt_verify".to_string(),
             lane: PriorityLane::CriticalOps,
         },
         DagNodeSpec {
             node_key: "regime_kernel_warmup".to_string(),
-            job_kind: "c06.c09.premarket_warmup".to_string(),
+            job_kind: "regime.kernel.premarket_warmup".to_string(),
             lane: PriorityLane::MarketLifecycle,
         },
         DagNodeSpec {
             node_key: "green_light_card".to_string(),
-            job_kind: "c12.digest.pre_market_green_light".to_string(),
+            job_kind: "alert.digest.pre_market_green_light".to_string(),
             lane: PriorityLane::CriticalOps,
         },
     ];
@@ -722,10 +722,10 @@ mod tests {
                 ref event_code,
                 ref severity,
                 ..
-            }) if event_code == "C11_HOLIDAY_DAG_SKIPPED" && severity == "P3"
+            }) if event_code == "WORKFLOW_HOLIDAY_DAG_SKIPPED" && severity == "P3"
         ));
 
-        // 2. PRE-C11-02 fails closed if calendar coverage < 30 days ahead.
+        // 2. fails closed if calendar coverage < 30 days ahead.
         let short_cal = MarketCalendar::with_default_broker_windows(20260420);
         assert!(matches!(
             evaluate_dag_schedule(&dag, &short_cal, trading_day),
@@ -743,10 +743,10 @@ mod tests {
         ));
 
         // 4. Single-broker auth failure (Fyers CAPTCHA) lets margin_sync run -> DEGRADED_SUCCEEDED.
-        let mut states: HashMap<String, C11JobState> = dag
+        let mut states: HashMap<String, WorkflowJobState> = dag
             .nodes
             .iter()
-            .map(|n| (n.node_key.clone(), C11JobState::WaitingDeps))
+            .map(|n| (n.node_key.clone(), WorkflowJobState::WaitingDeps))
             .collect();
         for key in [
             "auth_dhan",
@@ -755,9 +755,9 @@ mod tests {
             "sync_ncl_span",
             "sync_bans_corp_actions",
         ] {
-            states.insert(key.to_string(), C11JobState::Succeeded);
+            states.insert(key.to_string(), WorkflowJobState::Succeeded);
         }
-        states.insert("auth_fyers".to_string(), C11JobState::DeadLetter);
+        states.insert("auth_fyers".to_string(), WorkflowJobState::DeadLetter);
 
         let runnable = dag.runnable_nodes(&states);
         assert_eq!(runnable, vec!["margin_sync".to_string()]);
@@ -767,13 +767,13 @@ mod tests {
             "regime_kernel_warmup",
             "green_light_card",
         ] {
-            states.insert(key.to_string(), C11JobState::Succeeded);
+            states.insert(key.to_string(), WorkflowJobState::Succeeded);
         }
         assert_eq!(dag.evaluate_state(&states), DagRunState::DegradedSucceeded);
 
         // 5. HARD_BLOCK failure (NCL SPAN sync failed) blocks margin_sync and fails the DAG.
-        states.insert("sync_ncl_span".to_string(), C11JobState::DeadLetter);
-        states.insert("margin_sync".to_string(), C11JobState::WaitingDeps);
+        states.insert("sync_ncl_span".to_string(), WorkflowJobState::DeadLetter);
+        states.insert("margin_sync".to_string(), WorkflowJobState::WaitingDeps);
         assert!(dag.runnable_nodes(&states).is_empty());
         assert_eq!(dag.evaluate_state(&states), DagRunState::Failed);
     }

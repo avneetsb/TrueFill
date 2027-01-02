@@ -1,5 +1,5 @@
 #![forbid(unsafe_code)]
-//! TrueFill C13 Medallion lakehouse (Bronze/Silver/Gold Parquet, `CompactL5Codec` v2,
+//! TrueFill Medallion lakehouse (Bronze/Silver/Gold Parquet, `CompactL5Codec` v2,
 //! zero-disk synth streaming, Storage v2 `DeltaTickDedup` + `ZSTD(19)`, `DQ-01..07`,
 //! DataFusion read-only SQL engine, PIT `ASOF JOIN`, BLAKE3 Merkle sealing, `rclone crypt`
 //! backup/restore drills, and all 18 SSRF-hardened external updaters).
@@ -28,7 +28,7 @@ pub mod delta_dedup;
 pub mod dq;
 /// IST-anchored Gold bar materializer & lazy `Float16` Greek virtualization (`tf-p1-f6-t4`).
 pub mod gold;
-/// Continuous single-host `host_probe` auto-scaling & cold offload C21 tax immunity (`tf-p1-f11-t3`).
+/// Continuous single-host `host_probe` auto-scaling & cold offload tax immunity (`tf-p1-f11-t3`).
 pub mod host_probe;
 /// Seam `S8` dial-time SSRF DNS guard, `zip-slip` extractor & `CircuitProbeGuard` (`tf-p1-f7-t1`).
 pub mod http_guard;
@@ -124,7 +124,7 @@ pub fn build_silver_writer_props(zstd_level: i32) -> Result<WriterProperties, La
         .set_column_encoding(ColumnPath::from("bid_px_0"), Encoding::DELTA_BINARY_PACKED)
         .set_column_encoding(ColumnPath::from("ask_px_0"), Encoding::DELTA_BINARY_PACKED)
         .set_dictionary_enabled(true)
-        .set_created_by("truefill-c13-compact-l5-v2".to_owned())
+        .set_created_by("truefill-lakehouse-compact-l5-v2".to_owned())
         .build())
 }
 

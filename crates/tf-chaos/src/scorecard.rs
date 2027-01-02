@@ -1,5 +1,5 @@
-//! C20 Chaos Scorecard Schema, Exit Codes `0..=5`, Atomic JSON/Markdown Writer, and Forensic
-//! Failure Bundle Exporter (`tf-p2-f8-t3`, `FR-C20-05`, §6.4).
+//! Chaos Scorecard Schema, Exit Codes `0..=5`, Atomic JSON/Markdown Writer, and Forensic
+//! Failure Bundle Exporter (`tf-p2-f8-t3`, §6.4).
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -8,7 +8,7 @@ use chrono::Utc;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-/// Exact C20 CI exit codes (`0..=5`, matching `m0020` `CHECK (ci_exit_code BETWEEN 0 AND 5)`).
+/// Exact Chaos Harness CI exit codes (`0..=5`, matching `m0020` `CHECK (ci_exit_code BETWEEN 0 AND 5)`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[repr(u8)]
 pub enum ChaosExitCode {
@@ -55,7 +55,7 @@ pub struct DrillOutcome {
     pub failure_bundle_dir: Option<String>,
 }
 
-/// Complete C20 chaos scorecard matching §6.4 and `m0020` `chaos_scorecards`.
+/// Complete chaos scorecard matching §6.4 and `m0020` `chaos_scorecards`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ChaosScorecard {
     /// Unique chaos run UUIDv7.
@@ -125,7 +125,7 @@ impl ChaosScorecard {
     #[must_use]
     pub fn render_markdown(&self) -> String {
         let mut md = format!(
-            "# TrueFill C20 Chaos Verification Scorecard\n\n\
+            "# TrueFill Chaos Verification Scorecard\n\n\
              - **Run ID:** `{}`\n\
              - **Status:** `{}` (exit `{}`)\n\
              - **Drills Passed:** `{}/{}`\n\
@@ -177,7 +177,7 @@ impl ChaosScorecard {
 }
 
 /// Write a forensic failure reproducer bundle under `artifacts/chaos/<run_id>/<drill_id>/`
-/// containing `wal.parquet` (placeholder/WAL slice), `mock_broker.jsonl`, and `c12_alerts.json`.
+/// containing `wal.parquet` (placeholder/WAL slice), `mock_broker.jsonl`, and `alert_events.json`.
 pub fn write_failure_bundle(
     artifacts_root: &Path,
     run_id: Uuid,
@@ -202,7 +202,7 @@ pub fn write_failure_bundle(
     )
     .map_err(|e| e.to_string())?;
     fs::write(
-        dir.join("c12_alerts.json"),
+        dir.join("alert_events.json"),
         serde_json::to_vec_pretty(&serde_json::json!({
             "drill_id": drill.drill_id,
             "passed": drill.passed,

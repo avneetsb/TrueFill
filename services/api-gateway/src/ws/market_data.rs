@@ -7,13 +7,15 @@
 
 use crate::AppState;
 use app_auth::AuthProvider;
+use app_auth::session_store::ACCESS_COOKIE_NAME;
 use app_core::AppError;
 use app_events::EventPublisher;
-use app_http::ApiError;
-use axum::extract::State;
+use app_http::{ApiError, ErrorBody};
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
-use axum::http::HeaderMap;
-use axum::response::Response;
+use axum::extract::{Extension, State};
+use axum::http::{HeaderMap, StatusCode};
+use axum::response::{IntoResponse, Response};
+use chrono::Utc;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::Arc;
@@ -21,6 +23,7 @@ use std::time::Duration;
 use tf_core::instrument::InstrumentKey;
 use tf_core::market_data::TickL5;
 use tokio::sync::Mutex;
+use uuid::Uuid;
 
 /// Canonical NATS subject emitted when an instrument's subscriber count transitions `0 -> 1`.
 pub(crate) const SUBJECT_BROKER_SUB_ADD: &str = "tf.broker.sub.add";
@@ -30,6 +33,12 @@ pub(crate) const SUBJECT_BROKER_SUB_REMOVE: &str = "tf.broker.sub.remove";
 pub(crate) const MARKET_DATA_CONFLATION_MS: u64 = 100;
 /// Bounded per-client frame queue ceiling (`1_024` frames with drop-oldest eviction).
 pub(crate) const MAX_CLIENT_QUEUE_FRAMES: usize = 1_024;
+/// Maximum concurrent instrument subscriptions allowed per WebSocket client (DoS guard).
+pub(crate) const MAX_INSTRUMENTS_PER_CLIENT: usize = 500;
+/// Idle WebSocket keepalive ping interval (`5_000 ms`).
+pub(crate) const MARKET_DATA_HEARTBEAT_MS: u64 = 5_000;
+/// Error code emitted when exceeding `MAX_INSTRUMENTS_PER_CLIENT`.
+pub(crate) const WS_ERR_INSTRUMENT_LIMIT: &str = "WS_ERR_INSTRUMENT_LIMIT";
 
 /// Inbound JSON command frame accepted over `WSS /ws/v1/market-data`.
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -184,45 +193,183 @@ impl ConflatedClientQueue {
     }
 }
 
-fn authenticate_ws_headers(state: &AppState, headers: &HeaderMap) -> Result<(), ApiError> {
+fn extract_named_cookie_md(headers: &HeaderMap, name: &str) -> Option<String> {
+    let raw = headers.get("cookie")?.to_str().ok()?;
+    for pair in raw.split(';') {
+        let trimmed = pair.trim();
+        if let Some((k, v)) = trimmed.split_once('=')
+            && k.trim() == name
+        {
+            return Some(v.trim().to_string());
+        }
+    }
+    None
+}
+
+async fn authenticate_ws_request(
+    state: &AppState,
+    headers: &HeaderMap,
+    ext_op: Option<&api_gateway::zero_trust::AuthenticatedOperator>,
+) -> Result<(Option<Uuid>, Option<Uuid>), Response> {
+    if !state.auth_gateway.verify_ws_origin(headers) {
+        return Err(ErrorBody::new(
+            StatusCode::FORBIDDEN,
+            "ERR_CSWSH_ORIGIN",
+            "Cross-origin WebSocket upgrade rejected.",
+            None,
+        )
+        .into_response());
+    }
+    if let Some(op) = ext_op {
+        if op.is_locked {
+            return Err(ErrorBody::new(
+                StatusCode::LOCKED,
+                "ERR_SESSION_LOCKED",
+                "Session is idle-locked; unlock before connecting market-data stream.",
+                None,
+            )
+            .into_response());
+        }
+        return Ok((op.session_id, op.family_id));
+    }
+    if let Some(access_tok) = extract_named_cookie_md(headers, ACCESS_COOKIE_NAME) {
+        match state
+            .auth_gateway
+            .sessions
+            .verify_access(&access_tok, Utc::now())
+            .await
+        {
+            Ok((claims, is_locked)) => {
+                if is_locked {
+                    return Err(ErrorBody::new(
+                        StatusCode::LOCKED,
+                        "ERR_SESSION_LOCKED",
+                        "Session is idle-locked.",
+                        None,
+                    )
+                    .into_response());
+                }
+                return Ok((Some(claims.session_id), Some(claims.family_id)));
+            }
+            Err(_) => {
+                return Err(ErrorBody::new(
+                    StatusCode::UNAUTHORIZED,
+                    "ERR_UNAUTHORIZED",
+                    "invalid or revoked session for /ws/v1/market-data",
+                    None,
+                )
+                .into_response());
+            }
+        }
+    }
     if let Some(key) = headers.get("x-api-key").and_then(|v| v.to_str().ok()) {
-        state.auth.verify_api_key(key)?;
-        return Ok(());
+        if key.starts_with("tf_ak_") {
+            state
+                .auth_gateway
+                .api_keys
+                .verify_bearer_key(
+                    key,
+                    app_auth::api_keys::ApiKeyScope::ReadOverview,
+                    Utc::now(),
+                )
+                .map_err(|e| {
+                    ErrorBody::new(StatusCode::UNAUTHORIZED, "ERR_API_KEY", e.to_string(), None)
+                        .into_response()
+                })?;
+            return Ok((None, None));
+        }
+        state
+            .auth
+            .verify_api_key(key)
+            .map_err(|e| ApiError::new(e).into_response())?;
+        return Ok((None, None));
     }
     if let Some(authz) = headers.get("authorization").and_then(|v| v.to_str().ok()) {
         if let Some(bearer) = authz.strip_prefix("Bearer ") {
-            state.auth.verify_session(bearer)?;
-            return Ok(());
+            if state.auth.verify_session(bearer).is_ok() {
+                return Ok((None, None));
+            }
+            if let Ok((claims, is_locked)) = state
+                .auth_gateway
+                .sessions
+                .verify_access(bearer, Utc::now())
+                .await
+            {
+                if is_locked {
+                    return Err(ErrorBody::new(
+                        StatusCode::LOCKED,
+                        "ERR_SESSION_LOCKED",
+                        "Session is idle-locked.",
+                        None,
+                    )
+                    .into_response());
+                }
+                return Ok((Some(claims.session_id), Some(claims.family_id)));
+            }
         }
         if let Some(key) = authz.strip_prefix("ApiKey ") {
-            state.auth.verify_api_key(key)?;
-            return Ok(());
+            state
+                .auth
+                .verify_api_key(key)
+                .map_err(|e| ApiError::new(e).into_response())?;
+            return Ok((None, None));
         }
     }
     Err(ApiError::new(AppError::Unauthorized(
         "missing credentials for /ws/v1/market-data".to_string(),
-    )))
+    ))
+    .into_response())
 }
 
 /// Axum upgrade handler for `GET /ws/v1/market-data`.
 pub(crate) async fn market_data_ws_handler(
     State(state): State<AppState>,
+    ext_op: Option<Extension<api_gateway::zero_trust::AuthenticatedOperator>>,
     headers: HeaderMap,
     ws: Result<WebSocketUpgrade, axum::extract::ws::rejection::WebSocketUpgradeRejection>,
-) -> Result<Response, ApiError> {
-    authenticate_ws_headers(&state, &headers)?;
-    let ws = ws.map_err(|e| ApiError::new(AppError::Validation(e.to_string())))?;
-    Ok(ws.on_upgrade(move |socket| serve_market_data_socket(state, socket)))
+) -> Result<Response, Response> {
+    let (session_id, family_id) =
+        authenticate_ws_request(&state, &headers, ext_op.as_ref().map(|e| &e.0)).await?;
+    let ws = ws.map_err(|e| ApiError::new(AppError::Validation(e.to_string())).into_response())?;
+    Ok(ws.on_upgrade(move |socket| serve_market_data_socket(state, socket, session_id, family_id)))
 }
 
-async fn serve_market_data_socket(state: AppState, mut socket: WebSocket) {
+async fn serve_market_data_socket(
+    state: AppState,
+    mut socket: WebSocket,
+    session_id: Option<Uuid>,
+    family_id: Option<Uuid>,
+) {
     let mut client_subs: HashSet<InstrumentKey> = HashSet::new();
     let mut queue = ConflatedClientQueue::new(MAX_CLIENT_QUEUE_FRAMES);
+    let mut auth_ev_rx = state.auth_gateway.subscribe_session_events();
     let mut flush_tick = tokio::time::interval(Duration::from_millis(MARKET_DATA_CONFLATION_MS));
     flush_tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+    let mut ping_tick = tokio::time::interval(Duration::from_millis(MARKET_DATA_HEARTBEAT_MS));
+    ping_tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+    let _ = ping_tick.tick().await;
 
     loop {
         tokio::select! {
+            ev_res = auth_ev_rx.recv() => {
+                if let Ok(ev) = ev_res {
+                    let revoked_self = match ev.event_type.as_str() {
+                        "SESSION_REVOKED" => session_id.is_some() && ev.session_id == session_id,
+                        "FAMILY_REVOKED" => family_id.is_some() && ev.family_id == family_id,
+                        "SESSIONS_REVOKED_OTHERS" => session_id.is_some() && ev.session_id != session_id,
+                        _ => false,
+                    };
+                    if revoked_self {
+                        let _ = socket.send(Message::Close(None)).await;
+                        break;
+                    }
+                }
+            }
+            _ = ping_tick.tick() => {
+                if socket.send(Message::Ping(Vec::new().into())).await.is_err() {
+                    break;
+                }
+            }
             _ = flush_tick.tick() => {
                 queue.flush_conflation_window();
                 while let Some(frame) = queue.pop_outbound() {
@@ -242,6 +389,18 @@ async fn serve_market_data_socket(state: AppState, mut socket: WebSocket) {
                                 MarketDataClientCommand::Subscribe { instrument_keys } => {
                                     for raw_k in instrument_keys {
                                         let key = InstrumentKey(raw_k);
+                                        if !client_subs.contains(&key)
+                                            && client_subs.len() >= MAX_INSTRUMENTS_PER_CLIENT
+                                        {
+                                            let err = serde_json::json!({
+                                                "error": WS_ERR_INSTRUMENT_LIMIT,
+                                                "message": format!("Exceeded maximum of {MAX_INSTRUMENTS_PER_CLIENT} instrument subscriptions"),
+                                            });
+                                            if let Ok(text) = serde_json::to_string(&err) {
+                                                let _ = socket.send(Message::Text(text.into())).await;
+                                            }
+                                            break;
+                                        }
                                         if client_subs.insert(key) {
                                             let _ = state
                                                 .market_data_subs
@@ -263,6 +422,9 @@ async fn serve_market_data_socket(state: AppState, mut socket: WebSocket) {
                                 }
                             }
                         }
+                    }
+                    Some(Ok(Message::Ping(payload))) => {
+                        let _ = socket.send(Message::Pong(payload)).await;
                     }
                     Some(Ok(Message::Close(_))) | None | Some(Err(_)) => {
                         break;

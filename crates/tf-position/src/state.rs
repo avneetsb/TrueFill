@@ -1,5 +1,5 @@
-//! Pure deterministic C07 `ManagedPosition`, `Tranche`, `RegimeDirective`, and C08-tagged
-//! `TaggedAdjustment` types (`tf-p3-f5-t2`, `ARCH-01`, `ADR-C07-03`).
+//! Pure deterministic Position Manager `ManagedPosition`, `Tranche`, `RegimeDirective`, and decision ledger-tagged
+//! `TaggedAdjustment` types (`tf-p3-f5-t2`, `ARCH-01`).
 
 use serde::{Deserialize, Serialize};
 use smallvec::SmallVec;
@@ -30,7 +30,7 @@ pub enum PositionSide {
     Short,
 }
 
-/// C06 regime safety directive gating C07 risk-increasing adjustments.
+/// regime safety directive gating position manager risk-increasing adjustments.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum RegimeDirective {
@@ -60,9 +60,9 @@ pub enum AdjustmentActionType {
     RollExpiry,
     /// 1-paise exact Free-Trade spread conversion.
     ConvertFreeSpread,
-    /// Cost-aware Whalley-Wilmott Delta/Gamma hedge (`c07_action = DELTA_HEDGE`).
+    /// Cost-aware Whalley-Wilmott Delta/Gamma hedge (`position_action = DELTA_HEDGE`).
     DeltaHedge,
-    /// Blocked adjustment emitted to C08 audit log.
+    /// Blocked adjustment emitted to decision ledger audit log.
     Rejected,
 }
 
@@ -70,13 +70,13 @@ pub enum AdjustmentActionType {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum AdjustmentOutcome {
-    /// Adjustment accepted and emitted to C09/C02.
+    /// Adjustment accepted and emitted to kernel/OMS.
     Executed,
-    /// Blocked by C03 margin/SPAN check.
-    BlockedC03,
-    /// Blocked by C16 user policy constraint.
-    BlockedC16,
-    /// Blocked by C07 safety guard (House-Money, anti-martingale, MWPL, stale Greeks, etc.).
+    /// Blocked by margin/SPAN check.
+    BlockedRms,
+    /// Blocked by user policy constraint.
+    BlockedPolicy,
+    /// Blocked by position manager safety guard (House-Money, anti-martingale, MWPL, stale Greeks, etc.).
     BlockedGuard,
 }
 
@@ -103,14 +103,14 @@ impl Tranche {
     }
 }
 
-/// Live C07 managed position state (`SmallVec` `<= 5` tranches, zero heap allocs on hot path).
+/// Live managed position state (`SmallVec` `<= 5` tranches, zero heap allocs on hot path).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ManagedPosition {
     /// Unique managed position UUID.
     pub position_id: Uuid,
     /// Owning strategy UUID.
     pub strategy_id: Uuid,
-    /// Canonical C07 `PositionMgmtSpec` BLAKE3 hash.
+    /// Canonical Position Manager `PositionMgmtSpec` BLAKE3 hash.
     pub spec_hash: [u8; 32],
     /// Underlying instrument key.
     pub instrument_key: InstrumentKey,
@@ -126,7 +126,7 @@ pub struct ManagedPosition {
     pub locked_risk_paise: Paise,
     /// Cumulative realized partial profit/loss in exact paise (positive = profit banked).
     pub realized_partial_pnl_paise: Paise,
-    /// True ONLY once exchange-resident Disaster SL-L / combined stop update is confirmed (`PRE-C07-06`).
+    /// True ONLY once exchange-resident Disaster SL-L / combined stop update is confirmed.
     pub stop_lock_confirmed: bool,
     /// Active open tranches (`<= 5` stack-allocated).
     pub tranches: SmallVec<[Tranche; 5]>,
@@ -185,14 +185,14 @@ impl ManagedPosition {
     }
 }
 
-/// Canonical adjustment emitted by C07 into C09 Step 7 and C08 `trade_actions` (`tf.ledger.events`).
+/// Canonical adjustment emitted by position manager into Kernel Step 7 and decision ledger `trade_actions` (`tf.ledger.events`).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct TaggedAdjustment {
     /// Target position UUID.
     pub position_id: Uuid,
-    /// Discrete C07 action type.
+    /// Discrete position manager action type.
     pub action_type: AdjustmentActionType,
-    /// Mandatory C03/C19 order intent classification.
+    /// Mandatory RMS/kill switch order intent classification.
     pub order_intent: OrderIntent,
     /// Execution/block outcome.
     pub outcome: AdjustmentOutcome,
@@ -204,6 +204,6 @@ pub struct TaggedAdjustment {
     pub est_cost_paise: Paise,
     /// Optional rejection diagnostic when `outcome != Executed`.
     pub reject_reason: Option<String>,
-    /// C08 `trade_actions.payload_json` attribution metadata (`source`, `c07_action`, etc.).
-    pub c08_payload: serde_json::Value,
+    /// Decision ledger `trade_actions.payload_json` attribution metadata (`source`, `position_action`, etc.).
+    pub ledger_payload: serde_json::Value,
 }

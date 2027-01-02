@@ -18,6 +18,9 @@ jobs:
     name: Quality, OSS License, Arch, Docs & Tests
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    env:
+      CARGO_PROFILE_TEST_DEBUG: "0"
+      RUST_MIN_STACK: "16777216"
     steps:
       - uses: actions/checkout@v7
         with:

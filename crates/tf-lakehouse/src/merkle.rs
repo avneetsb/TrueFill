@@ -1,18 +1,18 @@
 //! Deterministic domain-separated BLAKE3 Merkle `dataset_snapshot_hash` sealer (`tf-p1-f6-t6`).
 //!
-//! Matches `C13` `FR-C13-07` & `SUB-C10-C11-C12-C13` §6.5 domain tags verbatim:
+//! Matches data pipeline domain tags verbatim:
 //! - Leaf tag: `"TF_SNAP_LEAF_V1\0"`
 //! - Internal node tag: `"TF_SNAP_NODE_V1\0"`
-//! - Root tag: `"TF_SNAP_ROOT_V1\0"` folding C10's 32-byte `rules_snapshot_hash`.
+//! - Root tag: `"TF_SNAP_ROOT_V1\0"` folding 32-byte `rules_snapshot_hash`.
 
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-/// Domain separation prefix for Merkle leaves (`FR-C13-07`).
+/// Domain separation prefix for Merkle leaves.
 pub const SNAP_LEAF_DOMAIN: &[u8] = b"TF_SNAP_LEAF_V1\0";
-/// Domain separation prefix for internal Merkle nodes (`FR-C13-07`).
+/// Domain separation prefix for internal Merkle nodes.
 pub const SNAP_NODE_DOMAIN: &[u8] = b"TF_SNAP_NODE_V1\0";
-/// Domain separation prefix for final sealed root folding `rules_snapshot_hash` (`FR-C13-07`).
+/// Domain separation prefix for final sealed root folding `rules_snapshot_hash`.
 pub const SNAP_ROOT_DOMAIN: &[u8] = b"TF_SNAP_ROOT_V1\0";
 /// NATS subject emitted on `TF_GOVERNANCE_RISK` after sealing a dataset snapshot.
 pub const SUBJECT_PARTITION_SEALED: &str = "tf.lakehouse.partition.sealed";
@@ -51,7 +51,7 @@ pub struct SnapshotPartitionLeaf {
 pub struct SealedDatasetSnapshot {
     /// 32-byte domain-separated BLAKE3 `dataset_snapshot_hash`.
     pub dataset_snapshot_hash: [u8; 32],
-    /// 32-byte C10 `rules_snapshot_hash` bound into the Merkle root.
+    /// 32-byte `rules_snapshot_hash` bound into the Merkle root.
     pub rules_snapshot_hash: [u8; 32],
     /// Lexicographically sorted constituent leaves.
     pub ordered_leaves: Vec<SnapshotPartitionLeaf>,
@@ -164,7 +164,7 @@ mod tests {
 
     #[test]
     fn deterministic_root_and_tamper_detect() {
-        let rules_hash = *blake3::hash(b"c10-rules-v1").as_bytes();
+        let rules_hash = *blake3::hash(b"rules-v1").as_bytes();
         let l1 = leaf("silver/date=2026-12-29/a.parquet", b"part-a", 1_000);
         let l2 = leaf("silver/date=2026-12-30/b.parquet", b"part-b", 2_500);
         let l3 = leaf("silver/date=2026-12-30/c.parquet", b"part-c", 500);
