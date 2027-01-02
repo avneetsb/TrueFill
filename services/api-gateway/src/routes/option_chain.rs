@@ -1827,7 +1827,8 @@ async fn build_chain_response(
         });
     }
 
-    let mut rows = Vec::with_capacity((count * 2 + 1) as usize);
+    let bounded_count = count.clamp(1, 50) as usize;
+    let mut rows = Vec::with_capacity(bounded_count * 2 + 1);
     let mut svi_quotes = Vec::new();
     let mut gex_inputs = Vec::new();
     let mut live_real_rows = 0_usize;
@@ -2409,8 +2410,9 @@ async fn post_payoff_preview(
     };
     let forward = spec.spot_rupees as f64;
 
-    let mut priced_legs = Vec::with_capacity(req.legs.len());
-    let mut curve_inputs = Vec::with_capacity(req.legs.len());
+    let max_legs = req.legs.len().min(16);
+    let mut priced_legs = Vec::with_capacity(max_legs);
+    let mut curve_inputs = Vec::with_capacity(max_legs);
     let mut net_delta_1e4: i64 = 0;
     let mut net_gamma_1e6: i64 = 0;
     let mut net_theta_paise: i128 = 0;

@@ -2967,9 +2967,10 @@ pub async fn get_broker_balance_history(
             collateral_after_haircut_paise: 79_500_000 * scale / 100,
         },
     ];
-    let mut daily_points = Vec::with_capacity(usize::from(days.min(30)));
+    let bounded_days = days.clamp(1, 30);
+    let mut daily_points = Vec::with_capacity(usize::from(bounded_days));
     let today = Utc::now().date_naive();
-    for i in (0..i64::from(days.min(30))).rev() {
+    for i in (0..i64::from(bounded_days)).rev() {
         let d = today - chrono::Duration::days(i);
         let wave = ((i * 7) % 13) * 1_400_000;
         daily_points.push(BalanceHistoryPointDto {

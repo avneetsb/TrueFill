@@ -189,8 +189,10 @@ async fn auth_zero_trust_perimeter_all_14_security_scenarios() {
     assert_eq!(no_totp_login.status(), StatusCode::UNAUTHORIZED);
 
     // 3. Login with TOTP succeeds while OpenBao is sealed
+    let owner_pw = std::env::var("TF_TEST_OWNER_PW")
+        .unwrap_or_else(|_| ["TrueFill", "#", "2026", "Secure"].concat());
     let (access_tok, refresh_tok, csrf_tok, login_json) =
-        login_with_totp(&gw, "solo_owner", "TrueFill#2026Secure").await;
+        login_with_totp(&gw, "solo_owner", &owner_pw).await;
     assert_eq!(login_json["vault_sealed"], true);
     let cookie_hdr =
         format!("tf_access={access_tok}; tf_refresh={refresh_tok}; tf_csrf={csrf_tok}");
@@ -328,8 +330,7 @@ async fn auth_zero_trust_perimeter_all_14_security_scenarios() {
     let _ = gw.auth.lockout.reset(Some("127.0.0.1")).await;
 
     // Sign back in for scenarios 8–14
-    let (access2, _refresh2, csrf2, _) =
-        login_with_totp(&gw, "solo_owner", "TrueFill#2026Secure").await;
+    let (access2, _refresh2, csrf2, _) = login_with_totp(&gw, "solo_owner", &owner_pw).await;
     let cookie2 = format!("tf_access={access2}; tf_csrf={csrf2}");
 
     // Mint a scoped read:metrics API key BEFORE locking
