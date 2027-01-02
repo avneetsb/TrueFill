@@ -257,7 +257,7 @@ describe("requestJson", () => {
     expect(mockFetch.mock.calls[1]?.[0]).toBe("/api/v1/regime/current");
     expect(mockFetch.mock.calls[2]?.[0]).toBe("/api/v1/regime/affinity-matrix");
     expect(mockFetch.mock.calls[3]?.[0]).toBe("/api/v1/regime/allocations");
-    expect(mockFetch.mock.calls[4]?.[0]).toBe("/api/v1/compute/status");
+    expect(mockFetch.mock.calls[4]?.[0]).toBe("/api/v1/system/compute/status");
     expect(mockFetch.mock.calls[5]?.[0]).toBe("/api/v1/ml/models/abcd/clear-fallback");
     const headers = mockFetch.mock.calls[5]?.[1]?.headers as Headers | Record<string, string>;
     const totpVal =

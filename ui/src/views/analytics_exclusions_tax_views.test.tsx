@@ -29,7 +29,7 @@ describe("analytics_exclusions_tax_views", () => {
     expect(taxHtml).toContain("Speculative (Intraday Equity)");
     expect(taxHtml).toContain("Non-Speculative (F&amp;O &amp; MCX)");
     expect(taxHtml).toContain("Family HUF (PQRST****Z)");
-    expect(taxHtml).toContain("Offline AIS/TIS Reconciliation");
+    expect(taxHtml).toContain("AIS / TIS &amp; Family PAN");
 
     for (const html of [covHtml, excHtml, taxHtml]) {
       expect(html).not.toMatch(INTERNAL_SPEC_CODE_RE);
