@@ -6,12 +6,19 @@ use chrono::Utc;
 use clap::Parser;
 use tf_cli::{
     ArchiveSubcommand, HostSubcommand, PortableSubcommand, TfCli, TfCommand,
-    analytics::execute_analytics_command, archive::run_migrate_off_gdrive,
-    auth::execute_auth_command, brokers::execute_brokers_command,
-    chaos_sanitize::execute_chaos_command, kill::execute_kill_command,
-    monitor::execute_monitor_command, portable::run_portable_export,
-    replay::execute_replay_command, screener::execute_screener_command,
-    vault::execute_vault_command,
+    analytics::execute_analytics_command,
+    archive::run_migrate_off_gdrive,
+    auth::execute_auth_command_live,
+    brokers::execute_brokers_command,
+    certs::execute_certs_command,
+    chaos_sanitize::execute_chaos_command,
+    kill::execute_kill_command,
+    monitor::execute_monitor_command_live,
+    portable::{run_portable_export, run_portable_import_cli},
+    replay::execute_replay_command,
+    screener::execute_screener_command,
+    tax::run as execute_tax_command,
+    vault::execute_vault_command_live,
 };
 use tf_lakehouse::host_probe::{compute_host_budget, probe_local_host, write_host_auto_env};
 
@@ -28,13 +35,13 @@ fn main() -> anyhow::Result<()> {
                 println!("{}", serde_json::to_string_pretty(&budget)?);
             } else {
                 println!(
-                    "Detected {} ({}) -> wrote {} (docker_ram={}GB, backend={:?}, c14_memo={}GiB)",
+                    "Detected {} ({}) -> wrote {} (docker_ram={}GB, backend={:?}, registry_memo={}GiB)",
                     hw.os,
                     hw.arch,
                     out.display(),
                     budget.docker_ram_gb,
                     budget.compute_backend,
-                    budget.c14_memo_gib
+                    budget.registry_memo_gib
                 );
             }
         }
@@ -60,14 +67,9 @@ fn main() -> anyhow::Result<()> {
                 vault_dir,
                 target_dir,
             } => {
-                println!(
-                    "{}",
-                    serde_json::json!({
-                        "status": "ready_for_db_lock_store",
-                        "vault_dir": vault_dir,
-                        "target_dir": target_dir
-                    })
-                );
+                let report =
+                    run_portable_import_cli("local-host", &vault_dir, &target_dir, Utc::now())?;
+                println!("{}", serde_json::to_string_pretty(&report)?);
             }
         },
         TfCommand::Archive {
@@ -103,11 +105,24 @@ fn main() -> anyhow::Result<()> {
             println!("{}", serde_json::to_string_pretty(&out)?);
         }
         TfCommand::Auth { sub } => {
-            let out = execute_auth_command(&sub).map_err(anyhow::Error::msg)?;
+            let cfg = app_config::AppConfig::from_env()
+                .map_err(|e| anyhow::anyhow!("failed loading config for tf-cli auth: {e}"))?;
+            let rt = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()?;
+            let out = rt
+                .block_on(execute_auth_command_live(&sub, &cfg))
+                .map_err(anyhow::Error::msg)?;
             println!("{}", serde_json::to_string_pretty(&out)?);
         }
         TfCommand::Vault { sub } => {
-            let out = execute_vault_command(&sub).map_err(anyhow::Error::msg)?;
+            let cfg = app_config::AppConfig::from_env_raw()?;
+            let rt = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()?;
+            let out = rt
+                .block_on(execute_vault_command_live(&sub, &cfg))
+                .map_err(anyhow::Error::msg)?;
             println!("{}", serde_json::to_string_pretty(&out)?);
         }
         TfCommand::Brokers { sub } => {
@@ -115,8 +130,23 @@ fn main() -> anyhow::Result<()> {
             println!("{}", serde_json::to_string_pretty(&out)?);
         }
         TfCommand::Monitor { sub } => {
-            let out = execute_monitor_command(&sub).map_err(anyhow::Error::msg)?;
+            let rt = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()?;
+            let out = rt
+                .block_on(execute_monitor_command_live(&sub, None))
+                .map_err(anyhow::Error::msg)?;
             println!("{}", serde_json::to_string_pretty(&out)?);
+        }
+        TfCommand::Certs { sub } => {
+            let out = execute_certs_command(&sub).map_err(anyhow::Error::msg)?;
+            println!("{}", serde_json::to_string_pretty(&out)?);
+            if out.exit_code != 0 {
+                std::process::exit(out.exit_code);
+            }
+        }
+        TfCommand::Tax { sub } => {
+            execute_tax_command(sub, cli.json)?;
         }
     }
     Ok(())

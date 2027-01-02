@@ -4,7 +4,7 @@
 
 use crate::checkpoint::CheckpointCursor;
 use crate::worker::{
-    C11JobState, CatchUpPolicy, InMemoryC11JobStore, PriorityLane, SeaOrmC11JobStore,
+    CatchUpPolicy, InMemoryWorkflowJobStore, PriorityLane, SeaOrmWorkflowJobStore, WorkflowJobState,
 };
 use app_core::{AppError, AppResult};
 use async_trait::async_trait;
@@ -46,7 +46,7 @@ pub struct DlqRecord {
     pub quarantined_at: DateTime<Utc>,
 }
 
-/// Summary counters returned by [`C11ReaperStore::reap_stale_leases`].
+/// Summary counters returned by [`WorkflowReaperStore::reap_stale_leases`].
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ReapSummary {
     /// Stale jobs re-queued into `RETRYING` with backoff.
@@ -94,7 +94,7 @@ pub fn checkpoint_advanced(
 
 /// Port for stale-lease reaping and DLQ inspection.
 #[async_trait]
-pub trait C11ReaperStore: Send + Sync {
+pub trait WorkflowReaperStore: Send + Sync {
     /// Scan `state = 'RUNNING' AND lease_expires_at < now` and requeue, quarantine, or reset
     /// recurring jobs atomically.
     async fn reap_stale_leases(&self, now: DateTime<Utc>) -> AppResult<ReapSummary>;
@@ -134,7 +134,7 @@ struct DlqDbRow {
 }
 
 #[async_trait]
-impl C11ReaperStore for SeaOrmC11JobStore {
+impl WorkflowReaperStore for SeaOrmWorkflowJobStore {
     async fn reap_stale_leases(&self, now: DateTime<Utc>) -> AppResult<ReapSummary> {
         let backend = self.db.conn().get_database_backend();
         let tx =
@@ -330,14 +330,14 @@ impl C11ReaperStore for SeaOrmC11JobStore {
 }
 
 #[async_trait]
-impl C11ReaperStore for InMemoryC11JobStore {
+impl WorkflowReaperStore for InMemoryWorkflowJobStore {
     async fn reap_stale_leases(&self, now: DateTime<Utc>) -> AppResult<ReapSummary> {
         let mut map = self.jobs.write().await;
         let mut dlq = self.dlq.write().await;
         let mut summary = ReapSummary::default();
 
         for job in map.values_mut() {
-            let is_stale = job.state == C11JobState::Running
+            let is_stale = job.state == WorkflowJobState::Running
                 && job.lease_expires_at.is_some_and(|exp| exp < now);
             if !is_stale {
                 continue;
@@ -359,7 +359,7 @@ impl C11ReaperStore for InMemoryC11JobStore {
             let exhausted = job.attempt >= job.max_attempts;
 
             if job.market_trigger_spec.is_some() && !is_poison {
-                job.state = C11JobState::Queued;
+                job.state = WorkflowJobState::Queued;
                 job.attempt = 0;
                 job.worker_id = None;
                 job.lease_expires_at = None;
@@ -379,7 +379,7 @@ impl C11ReaperStore for InMemoryC11JobStore {
                 } else {
                     "max_attempts exhausted after stale lease"
                 };
-                job.state = C11JobState::DeadLetter;
+                job.state = WorkflowJobState::DeadLetter;
                 job.worker_id = None;
                 job.lease_expires_at = None;
                 job.last_error = Some(reason.to_string());
@@ -405,7 +405,7 @@ impl C11ReaperStore for InMemoryC11JobStore {
                     u64::from_le_bytes(job.job_id.as_bytes()[0..8].try_into().unwrap_or([0_u8; 8]))
                         ^ u64::try_from(job.attempt.max(0)).unwrap_or(0);
                 let backoff = compute_full_jitter_backoff_secs(job.attempt, seed);
-                job.state = C11JobState::Retrying;
+                job.state = WorkflowJobState::Retrying;
                 job.worker_id = None;
                 job.lease_expires_at = None;
                 job.run_after = now + ChronoDuration::seconds(i64::try_from(backoff).unwrap_or(1));
@@ -428,10 +428,10 @@ mod tests {
     use super::*;
     use crate::checkpoint::CHECKPOINT_SCHEMA_VERSION;
     use crate::lease::FencedLeaseStore;
-    use crate::worker::{C11ClaimRequest, C11JobStore, NewC11JobSpec};
+    use crate::worker::{NewWorkflowJobSpec, WorkflowClaimRequest, WorkflowJobStore};
 
-    fn claim_req() -> C11ClaimRequest {
-        C11ClaimRequest {
+    fn claim_req() -> WorkflowClaimRequest {
+        WorkflowClaimRequest {
             lanes: vec![PriorityLane::MarketLifecycle],
             worker_id: "w-reap".to_string(),
             lease_secs: 90,
@@ -441,13 +441,13 @@ mod tests {
 
     #[tokio::test]
     async fn poison_pill_quarantines_after_three_crashes_without_checkpoint_progress() {
-        let store = InMemoryC11JobStore::default();
+        let store = InMemoryWorkflowJobStore::default();
         let mut now = Utc::now();
         let job = store
-            .enqueue_c11(NewC11JobSpec {
-                job_kind: "c13.compact".to_string(),
+            .enqueue_workflow(NewWorkflowJobSpec {
+                job_kind: "lakehouse.compact".to_string(),
                 lane: PriorityLane::MarketLifecycle,
-                initial_state: C11JobState::Queued,
+                initial_state: WorkflowJobState::Queued,
                 dag_run_id: None,
                 node_key: None,
                 idempotency_key: "poison-pill-test".to_string(),
@@ -461,12 +461,12 @@ mod tests {
             .await
             .expect("enqueue");
 
-        let kinds = vec!["c13.compact".to_string()];
+        let kinds = vec!["lakehouse.compact".to_string()];
 
         // Crash 1 & Crash 2 -> requeued with backoff.
         for crash_num in 1..=2 {
             let claimed = store
-                .claim_next_c11(&claim_req(), &kinds, now)
+                .claim_next_workflow(&claim_req(), &kinds, now)
                 .await
                 .expect("claim")
                 .expect("claimed");
@@ -482,7 +482,7 @@ mod tests {
 
         // Crash 3 with still-unchanged checkpoint -> quarantined into DLQ with poison_pill = true.
         let claimed3 = store
-            .claim_next_c11(&claim_req(), &kinds, now)
+            .claim_next_workflow(&claim_req(), &kinds, now)
             .await
             .expect("claim 3")
             .expect("claimed 3");
@@ -501,15 +501,15 @@ mod tests {
 
     #[tokio::test]
     async fn advancing_checkpoint_resets_crash_streak_and_recurring_honors_catchup_policy() {
-        let store = InMemoryC11JobStore::default();
+        let store = InMemoryWorkflowJobStore::default();
         let mut now = Utc::now();
 
         // 1. Job that advances its checkpoint survives > 3 crashes without poison pill.
         let prog = store
-            .enqueue_c11(NewC11JobSpec {
-                job_kind: "c08.post_exit".to_string(),
+            .enqueue_workflow(NewWorkflowJobSpec {
+                job_kind: "ledger.post_exit".to_string(),
                 lane: PriorityLane::MarketLifecycle,
-                initial_state: C11JobState::Queued,
+                initial_state: WorkflowJobState::Queued,
                 dag_run_id: None,
                 node_key: None,
                 idempotency_key: "advancing-cp".to_string(),
@@ -525,11 +525,11 @@ mod tests {
 
         for step in 1_u64..=4 {
             let claimed = store
-                .claim_next_c11(&claim_req(), &["c08.post_exit".to_string()], now)
+                .claim_next_workflow(&claim_req(), &["ledger.post_exit".to_string()], now)
                 .await
                 .expect("claim")
                 .expect("claimed");
-            let cursor = CheckpointCursor::C08PostExit {
+            let cursor = CheckpointCursor::LedgerPostExit {
                 schema_version: CHECKPOINT_SCHEMA_VERSION,
                 last_decision_id: Uuid::now_v7(),
                 horizon_code: "+5m".to_string(),
@@ -552,10 +552,10 @@ mod tests {
         // 2. Recurring stale jobs reset according to COALESCE_LATEST vs RUN_EACH.
         let stale_anchor = now - ChronoDuration::minutes(30);
         let coalesce = store
-            .enqueue_c11(NewC11JobSpec {
+            .enqueue_workflow(NewWorkflowJobSpec {
                 job_kind: "sys.recurring".to_string(),
                 lane: PriorityLane::MarketLifecycle,
-                initial_state: C11JobState::Queued,
+                initial_state: WorkflowJobState::Queued,
                 dag_run_id: None,
                 node_key: None,
                 idempotency_key: "rec-coalesce".to_string(),
@@ -572,10 +572,10 @@ mod tests {
             .await
             .expect("enqueue coalesce");
         let run_each = store
-            .enqueue_c11(NewC11JobSpec {
+            .enqueue_workflow(NewWorkflowJobSpec {
                 job_kind: "sys.recurring".to_string(),
                 lane: PriorityLane::MarketLifecycle,
-                initial_state: C11JobState::Queued,
+                initial_state: WorkflowJobState::Queued,
                 dag_run_id: None,
                 node_key: None,
                 idempotency_key: "rec-runeach".to_string(),
@@ -591,11 +591,11 @@ mod tests {
 
         let kinds = vec!["sys.recurring".to_string()];
         let _ = store
-            .claim_next_c11(&claim_req(), &kinds, now)
+            .claim_next_workflow(&claim_req(), &kinds, now)
             .await
             .expect("c1");
         let _ = store
-            .claim_next_c11(&claim_req(), &kinds, now)
+            .claim_next_workflow(&claim_req(), &kinds, now)
             .await
             .expect("c2");
         store
@@ -609,18 +609,18 @@ mod tests {
         assert_eq!(summary.recurring_reset, 2);
 
         let c_after = store
-            .get_c11(coalesce.job_id)
+            .get_workflow(coalesce.job_id)
             .await
             .expect("get")
             .expect("exists");
         let r_after = store
-            .get_c11(run_each.job_id)
+            .get_workflow(run_each.job_id)
             .await
             .expect("get")
             .expect("exists");
-        assert_eq!(c_after.state, C11JobState::Queued);
+        assert_eq!(c_after.state, WorkflowJobState::Queued);
         assert_eq!(c_after.run_after, now);
-        assert_eq!(r_after.state, C11JobState::Queued);
+        assert_eq!(r_after.state, WorkflowJobState::Queued);
         assert_eq!(
             r_after.run_after,
             stale_anchor + ChronoDuration::seconds(60)

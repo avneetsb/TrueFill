@@ -1,12 +1,12 @@
 //! Family 5: Black-76 Volatility & Options Microstructure (`IVRank`/`IVP`, `Skew25D`,
-//! `TermStructure`, `DealerGEX` with `< 12` strikes `Degraded` guard per `PRE-C04-06`,
-//! `OIBuildup4Q`, `PCR`, `VRP`) powered directly by `tf-black76` (`SUB-C04 §1.6`).
+//! `TermStructure`, `DealerGEX` with `< 12` strikes `Degraded` guard,
+//! `OIBuildup4Q`, `PCR`, `VRP`) powered directly by `tf-black76`.
 
 use tf_black76::{SECONDS_PER_YEAR, StrikeGexInput, black76_greeks, compute_chain_gex};
 
 use crate::features::{FeatureStatus, safe_div};
 
-/// Minimum valid strikes required for `DealerGEX` (`PRE-C04-06`); fewer returns `Degraded`.
+/// Minimum valid strikes required for `DealerGEX`; fewer returns `Degraded`.
 pub const MIN_GEX_VALID_STRIKES: usize = 12;
 const IV_HIST_CAP: usize = 252;
 const RV_CAP: usize = 21;
@@ -225,7 +225,7 @@ impl GreeksFamilyState {
                 (0.0, 0.0, 0.0)
             };
 
-        // DealerGEX via tf-black76 (`PRE-C04-06`: < 12 valid strikes -> FeatureStatus::Degraded)
+        // DealerGEX via tf-black76 (< 12 valid strikes -> FeatureStatus::Degraded)
         let (dealer_gex_ratio, gex_status) = if c.strikes.len() < MIN_GEX_VALID_STRIKES {
             (0.0, FeatureStatus::Degraded)
         } else {

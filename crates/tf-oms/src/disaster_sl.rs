@@ -158,7 +158,7 @@ pub enum DisasterSlBrokerEvent {
         /// Filled quantity reported by broker.
         filled_qty: u32,
     },
-    /// Broker rejected SL-L attachment (triggers C12 `P0`).
+    /// Broker rejected SL-L attachment (triggers Alerting `P0`).
     AttachRejected {
         /// Broker reject reason.
         reason: String,
@@ -184,7 +184,7 @@ pub enum SlBrokerEventOutcome {
         /// Filled SL quantity.
         sl_filled_qty: u32,
     },
-    /// Attachment failed -> emit C12 `P0` alert and trigger protective flatten.
+    /// Attachment failed -> emit `P0` alert and trigger protective flatten.
     AttachFailedP0 {
         /// Broker rejection detail.
         reason: String,

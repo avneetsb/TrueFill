@@ -1,7 +1,7 @@
-//! C24 Broker Integration Hub REST & auth-events routes (`tf-p5-f3-t07`).
+//! Broker Integration Hub REST & auth-events routes (`tf-p5-f3-t07`).
 //!
 //! Mounts all 15 `/api/v1/brokers/*` OpenAPI endpoints + `WS /ws/v1/brokers/auth-events` behind
-//! C27 `RequireOperatorSession` and `X-TOTP-Code` step-up verification on credential writes,
+//! Auth `RequireOperatorSession` and `X-TOTP-Code` step-up verification on credential writes,
 //! live-mode promotion (`412 VAULT_DEV_MEMORY_ONLY`), and disconnects (`409 OPEN_POSITIONS_EXIST`).
 
 use std::collections::BTreeMap;
@@ -12,27 +12,32 @@ use std::sync::{
 
 use app_cache::CacheStore;
 use app_config::AppConfig;
-use app_core::{AppError, SecretString};
+use app_core::{AppError, AppResult, SecretString};
 use app_events::EventPublisher;
 use app_http::ErrorBody;
 use app_pools::HttpClientPool;
 use app_secrets::admin_client::{OpenBaoAdminClient, StorageMode};
 use axum::Json;
+use axum::extract::ws::{
+    Message, WebSocket, WebSocketUpgrade, rejection::WebSocketUpgradeRejection,
+};
 use axum::extract::{Extension, Path, Query, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use chrono::{DateTime, Duration, Utc};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use tf_brokers::hub::audit::BrokerAuditLog;
 use tf_brokers::hub::catalog::{broker_catalog, find_descriptor};
 use tf_brokers::hub::oauth::{
     BrokerOAuthManager, ERR_OAUTH_STATE_INVALID, ERR_OPEN_POSITIONS_EXIST,
 };
+use tf_brokers::hub::pg_store::{BrokerHubPgRepository, PersistedBrokerAccount};
 use tf_brokers::hub::probe::{BrokerProbeService, ProbeEndpoints};
 use tf_brokers::hub::types::{
     BrokerCardDto, BrokerExecutionMode, BrokerProbeReportDto, EgressIpCheckDto,
 };
 use tf_brokers::hub::vault_onboarding::{BrokerVaultOnboarding, ERR_VAULT_DEV_MEMORY_ONLY};
+use tokio::sync::broadcast;
 use utoipa::ToSchema;
 use utoipa_axum::{router::OpenApiRouter, routes};
 use uuid::Uuid;
@@ -77,6 +82,53 @@ pub struct SetExecutionModeRequest {
     pub execution_mode: String,
 }
 
+/// Request body for `POST /api/v1/brokers/{id}/dry-run` (Paper `15.2` pre-save check).
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct BrokerDryRunRequest {
+    /// Candidate credential fields validated without persisting or logging secrets.
+    #[schema(value_type = std::collections::BTreeMap<String, String>)]
+    pub fields: BTreeMap<String, SecretString>,
+}
+
+/// Response body for `POST /api/v1/brokers/{id}/dry-run`.
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct BrokerDryRunResponse {
+    /// Canonical broker slug.
+    pub provider_slug: String,
+    /// True if all supplied fields pass format validation and Vault is reachable.
+    pub ok: bool,
+    /// Plain-English validation summary.
+    pub message: String,
+    /// Whether an optional Base32 authenticator setup key validated cleanly.
+    pub totp_preview_valid: Option<bool>,
+    /// Current 6-digit phone preview code (when a valid Base32 setup key was supplied).
+    pub totp_preview_code: Option<String>,
+    /// Seconds remaining until the next 30-second rotation.
+    pub totp_remaining_secs: Option<u8>,
+    /// Whether OpenBao is reachable for write-only sealing.
+    pub vault_reachable: bool,
+}
+
+/// Request body for `POST /api/v1/brokers/{id}/backfill-pause` (Paper `15.4` safety brake).
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct BackfillPauseRequest {
+    /// True to pause historical backfill and reserve 20% headroom for exits.
+    pub paused: bool,
+}
+
+/// Timeline event row shown on `15.1` Morning Login & Sync Timeline.
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct BrokerTimelineItemDto {
+    /// IST display timestamp (`08:30 IST`, etc.).
+    pub time_ist: String,
+    /// Plain-English step label.
+    pub label: String,
+    /// Short status pill (`DONE`, `3 / 3`, `VERIFIED`, `FRESH`, `ACTIVE`, `PENDING`).
+    pub status_pill: String,
+    /// Visual tone (`emerald`, `blue`, `amber`, `rose`).
+    pub tone: String,
+}
+
 /// Query params for `GET /api/v1/brokers/oauth/callback/{slug}`.
 #[derive(Debug, Default, Deserialize)]
 pub struct OAuthCallbackQuery {
@@ -88,6 +140,9 @@ pub struct OAuthCallbackQuery {
     pub request_token: Option<String>,
     /// Fyers `auth_code`.
     pub auth_code: Option<String>,
+    /// Dhan `tokenId`.
+    #[serde(rename = "tokenId")]
+    pub token_id: Option<String>,
 }
 
 /// Query params for pagination (`probe-history`, `audit-events`).
@@ -118,10 +173,121 @@ struct BrokerAccountRecord {
     available_cash_paise: i64,
     collateral_margin_paise: i64,
     symbols_synced_count: u32,
+    #[allow(dead_code)]
+    broker_smallint: i16,
+    sebi_algo_id: String,
+    funds_updated_at: Option<DateTime<Utc>>,
+    symbols_synced_at: Option<DateTime<Utc>>,
+    last_latency_ms: u32,
+    rate_limit_used_pct: u8,
+    rate_limit_strikes: u8,
+    backfill_paused: bool,
+    order_tag_echo_ok: bool,
+    live_depth_label: String,
+    open_positions_count: usize,
+    open_positions_summary: Vec<String>,
 }
 
 impl BrokerAccountRecord {
+    fn to_persisted(&self) -> PersistedBrokerAccount {
+        PersistedBrokerAccount {
+            broker_account_id: self.broker_account_id,
+            broker_id: self.broker_smallint,
+            provider_slug: self.provider_slug.clone(),
+            display_name: self.display_name.clone(),
+            algo_id: self.sebi_algo_id.clone(),
+            execution_mode: self.execution_mode,
+            vault_kv_version: self.vault_kv_version,
+            credentials_masked: self.credentials_masked.clone(),
+            client_id_masked: self.client_id_masked.clone(),
+            auth_state: self.auth_state.clone(),
+            token_issued_at: self.token_issued_at,
+            token_expires_at: self.token_expires_at,
+            last_probe_status: self.last_probe_status.clone(),
+            last_probe_at: self.last_probe_at,
+            static_ip_verified: self.static_ip_verified,
+            available_cash_paise: self.available_cash_paise,
+            collateral_margin_paise: self.collateral_margin_paise,
+            funds_updated_at: self.funds_updated_at,
+            symbols_synced_count: self.symbols_synced_count,
+            symbols_synced_at: self.symbols_synced_at,
+            last_latency_ms: self.last_latency_ms,
+            rate_limit_used_pct: self.rate_limit_used_pct,
+            rate_limit_strikes: self.rate_limit_strikes,
+            backfill_paused: self.backfill_paused,
+            capabilities_json: serde_json::json!({
+                "order_tag_echo_ok": self.order_tag_echo_ok,
+                "live_depth_label": self.live_depth_label,
+            }),
+        }
+    }
+
+    fn from_persisted(p: PersistedBrokerAccount) -> Self {
+        let desc = find_descriptor(&p.provider_slug);
+        let role_badge = desc
+            .as_ref()
+            .map(|d| d.role_badge.clone())
+            .unwrap_or_else(|| "Broker".to_string());
+        let order_tag_echo_ok = p
+            .capabilities_json
+            .get("order_tag_echo_ok")
+            .and_then(serde_json::Value::as_bool)
+            .unwrap_or(true);
+        let live_depth_label = p
+            .capabilities_json
+            .get("live_depth_label")
+            .and_then(serde_json::Value::as_str)
+            .map(ToString::to_string)
+            .unwrap_or_else(|| default_depth_label(&p.provider_slug).to_string());
+        Self {
+            broker_account_id: p.broker_account_id,
+            provider_slug: p.provider_slug,
+            display_name: p.display_name,
+            role_badge,
+            execution_mode: p.execution_mode,
+            vault_kv_version: p.vault_kv_version,
+            credentials_masked: p.credentials_masked,
+            client_id_masked: p.client_id_masked,
+            auth_state: p.auth_state,
+            token_issued_at: p.token_issued_at,
+            token_expires_at: p.token_expires_at,
+            last_probe_status: p.last_probe_status,
+            last_probe_at: p.last_probe_at,
+            static_ip_verified: p.static_ip_verified,
+            available_cash_paise: p.available_cash_paise,
+            collateral_margin_paise: p.collateral_margin_paise,
+            symbols_synced_count: p.symbols_synced_count,
+            broker_smallint: p.broker_id,
+            sebi_algo_id: p.algo_id,
+            funds_updated_at: p.funds_updated_at,
+            symbols_synced_at: p.symbols_synced_at,
+            last_latency_ms: p.last_latency_ms,
+            rate_limit_used_pct: p.rate_limit_used_pct,
+            rate_limit_strikes: p.rate_limit_strikes,
+            backfill_paused: p.backfill_paused,
+            order_tag_echo_ok,
+            live_depth_label,
+            open_positions_count: 0,
+            open_positions_summary: Vec::new(),
+        }
+    }
+
     fn to_card(&self) -> BrokerCardDto {
+        let desc = find_descriptor(&self.provider_slug);
+        let now = Utc::now();
+        let funds_stale_secs = self
+            .funds_updated_at
+            .map(|ts| (now - ts).num_seconds().max(0) as u64)
+            .unwrap_or(0);
+        let total = self
+            .available_cash_paise
+            .saturating_add(self.collateral_margin_paise);
+        let cash_ratio_bps = if total <= 0 {
+            0
+        } else {
+            u32::try_from(i128::from(self.available_cash_paise.max(0)) * 10_000 / i128::from(total))
+                .unwrap_or(0)
+        };
         BrokerCardDto {
             broker_account_id: self.broker_account_id,
             provider_slug: self.provider_slug.clone(),
@@ -139,11 +305,41 @@ impl BrokerAccountRecord {
             static_ip_verified: self.static_ip_verified,
             available_cash_paise: self.available_cash_paise,
             collateral_margin_paise: self.collateral_margin_paise,
+            sebi_algo_id: self.sebi_algo_id.clone(),
+            segment_lock_subtitle: desc
+                .as_ref()
+                .map(|d| d.segment_lock_subtitle.clone())
+                .unwrap_or_default(),
+            slots_summary: desc
+                .as_ref()
+                .map(|d| d.slots_summary.clone())
+                .unwrap_or_default(),
+            funds_updated_at: self.funds_updated_at,
+            funds_stale_secs,
+            symbols_synced_count: self.symbols_synced_count,
+            symbols_synced_at: self.symbols_synced_at,
+            last_latency_ms: self.last_latency_ms,
+            rate_limit_used_pct: self.rate_limit_used_pct,
+            rate_limit_strikes: self.rate_limit_strikes,
+            backfill_paused: self.backfill_paused,
+            open_positions_count: self.open_positions_count,
+            open_positions_summary: self.open_positions_summary.clone(),
+            order_tag_echo_ok: self.order_tag_echo_ok,
+            cash_ratio_bps,
+            live_depth_label: self.live_depth_label.clone(),
         }
     }
 }
 
-/// Shared C24 Broker Hub gateway state.
+fn default_depth_label(slug: &str) -> &'static str {
+    match slug {
+        "dhan" => "L5 + 20-Depth",
+        "zerodha" => "L5 · 3,000/sock",
+        _ => "L5 · Standard",
+    }
+}
+
+/// Shared Broker Hub gateway state.
 #[derive(Clone)]
 pub struct BrokersHubGatewayState {
     auth: AuthGatewayState,
@@ -153,7 +349,12 @@ pub struct BrokersHubGatewayState {
     audit: BrokerAuditLog,
     accounts: Arc<RwLock<Vec<BrokerAccountRecord>>>,
     probe_history: Arc<RwLock<Vec<BrokerProbeReportDto>>>,
-    /// Open position count mirror from C02 OMS (blocks `DELETE /credentials` with `409`).
+    latest_egress_ip: Arc<RwLock<Option<EgressIpCheckDto>>>,
+    pg: Option<BrokerHubPgRepository>,
+    expected_sebi_ipv4: String,
+    allowed_origins: Vec<String>,
+    events_tx: broadcast::Sender<String>,
+    /// Open position count mirror from OMS (blocks `DELETE /credentials` with `409`).
     pub open_positions_count: Arc<AtomicUsize>,
     /// Overrideable local Vault dev-memory flag when OpenBao is offline in unit/E2E tests.
     pub dev_memory_vault_mode: Arc<AtomicBool>,
@@ -164,7 +365,7 @@ pub struct BrokersHubGatewayState {
 }
 
 impl BrokersHubGatewayState {
-    /// Construct a new [`BrokersHubGatewayState`] sharing C25 OpenBao & C27 Auth.
+    /// Construct a new [`BrokersHubGatewayState`] sharing OpenBao & Auth (offline sim fallback).
     #[must_use]
     pub fn new(
         config: &AppConfig,
@@ -178,8 +379,32 @@ impl BrokersHubGatewayState {
             config.openbao_addr.clone(),
             config.openbao_token.clone(),
             config.openbao_mount_path.clone(),
-        );
+        )
+        .with_require_tls(config.is_production());
         Self::with_openbao(config, http, openbao, cache, events, auth, true)
+    }
+
+    /// Construct a live production [`BrokersHubGatewayState`] backed by PostgreSQL & real OpenBao.
+    #[must_use]
+    pub fn new_live(
+        config: &AppConfig,
+        http: HttpClientPool,
+        cache: Arc<dyn CacheStore>,
+        events: Arc<dyn EventPublisher>,
+        auth: AuthGatewayState,
+        pg: BrokerHubPgRepository,
+    ) -> Self {
+        let openbao = OpenBaoAdminClient::new(
+            http.clone(),
+            config.openbao_addr.clone(),
+            config.openbao_token.clone(),
+            config.openbao_mount_path.clone(),
+        )
+        .with_require_tls(config.is_production());
+        let mut st = Self::with_openbao(config, http, openbao, cache, events, auth, false);
+        st.handshake = st.handshake.with_pg(pg.clone());
+        st.pg = Some(pg);
+        st
     }
 
     /// Construct a [`BrokersHubGatewayState`] wired to a specific [`OpenBaoAdminClient`]
@@ -210,6 +435,13 @@ impl BrokersHubGatewayState {
             audit.clone(),
             config.sebi_static_ipv4.clone(),
         );
+        let (events_tx, _) = broadcast::channel(64);
+        let expected_sebi_ipv4 = config
+            .sebi_static_ipv4
+            .clone()
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or_else(|| "203.0.113.10".to_string());
+        let allowed_origins = config.auth_allowed_origins_vec();
 
         let now = Utc::now();
         let seeded = vec![
@@ -235,6 +467,18 @@ impl BrokersHubGatewayState {
                 available_cash_paise: 50_000_000,
                 collateral_margin_paise: 25_000_000,
                 symbols_synced_count: 1_840,
+                broker_smallint: 1,
+                sebi_algo_id: String::new(),
+                funds_updated_at: Some(now),
+                symbols_synced_at: Some(now),
+                last_latency_ms: 28,
+                rate_limit_used_pct: 22,
+                rate_limit_strikes: 0,
+                backfill_paused: false,
+                order_tag_echo_ok: true,
+                live_depth_label: "L5 + 20-Depth".to_string(),
+                open_positions_count: 0,
+                open_positions_summary: Vec::new(),
             },
             BrokerAccountRecord {
                 broker_account_id: Uuid::parse_str("01960000-0000-7000-8000-000000000102")
@@ -258,6 +502,18 @@ impl BrokersHubGatewayState {
                 available_cash_paise: 30_000_000,
                 collateral_margin_paise: 10_000_000,
                 symbols_synced_count: 2_120,
+                broker_smallint: 2,
+                sebi_algo_id: String::new(),
+                funds_updated_at: Some(now),
+                symbols_synced_at: Some(now),
+                last_latency_ms: 34,
+                rate_limit_used_pct: 14,
+                rate_limit_strikes: 0,
+                backfill_paused: false,
+                order_tag_echo_ok: true,
+                live_depth_label: "L5 · 3,000/sock".to_string(),
+                open_positions_count: 0,
+                open_positions_summary: Vec::new(),
             },
             BrokerAccountRecord {
                 broker_account_id: Uuid::parse_str("01960000-0000-7000-8000-000000000103")
@@ -281,6 +537,18 @@ impl BrokersHubGatewayState {
                 available_cash_paise: 15_000_000,
                 collateral_margin_paise: 5_000_000,
                 symbols_synced_count: 960,
+                broker_smallint: 3,
+                sebi_algo_id: String::new(),
+                funds_updated_at: Some(now),
+                symbols_synced_at: Some(now),
+                last_latency_ms: 36,
+                rate_limit_used_pct: 19,
+                rate_limit_strikes: 0,
+                backfill_paused: false,
+                order_tag_echo_ok: true,
+                live_depth_label: "L5 · Standard".to_string(),
+                open_positions_count: 0,
+                open_positions_summary: Vec::new(),
             },
         ];
 
@@ -292,6 +560,11 @@ impl BrokersHubGatewayState {
             audit,
             accounts: Arc::new(RwLock::new(seeded)),
             probe_history: Arc::new(RwLock::new(Vec::new())),
+            latest_egress_ip: Arc::new(RwLock::new(None)),
+            pg: None,
+            expected_sebi_ipv4,
+            allowed_origins,
+            events_tx,
             open_positions_count: Arc::new(AtomicUsize::new(0)),
             dev_memory_vault_mode: Arc::new(AtomicBool::new(false)),
             probe_endpoints_override: Arc::new(RwLock::new(None)),
@@ -299,11 +572,155 @@ impl BrokersHubGatewayState {
         }
     }
 
+    /// Hydrate broker accounts, latest egress IP check, and live OpenBao storage mode from PostgreSQL.
+    pub async fn hydrate_from_db(&self) -> AppResult<()> {
+        if let Some(pg) = &self.pg {
+            let rows = pg.ensure_default_accounts(&self.expected_sebi_ipv4).await?;
+            if !rows.is_empty() {
+                let mut records: Vec<BrokerAccountRecord> = rows
+                    .into_iter()
+                    .map(BrokerAccountRecord::from_persisted)
+                    .collect();
+                for rec in &mut records {
+                    if let Ok((cnt, summary)) =
+                        pg.count_live_open_positions(rec.broker_smallint).await
+                    {
+                        rec.open_positions_count = cnt;
+                        rec.open_positions_summary = summary;
+                    }
+                }
+                if let Ok(mut guard) = self.accounts.write() {
+                    *guard = records;
+                }
+            }
+            if let Ok(Some(ip)) = pg.latest_egress_ip_check().await
+                && let Ok(mut g) = self.latest_egress_ip.write()
+            {
+                *g = Some(ip);
+            }
+        }
+        if let Ok(health) = self.onboarding.openbao().health().await {
+            self.dev_memory_vault_mode.store(
+                health.reachable && health.storage_mode == StorageMode::LocalDevMemoryOnly,
+                Ordering::SeqCst,
+            );
+        }
+        Ok(())
+    }
+
+    fn broadcast_event(&self, event_type: &str) {
+        let payload = serde_json::json!({
+            "event": event_type,
+            "brokers": self.list_cards(),
+            "egress_ip": self.latest_egress_ip(),
+            "dev_memory_vault_warning": self.dev_memory_vault_mode.load(Ordering::SeqCst),
+            "timeline": self.build_timeline(),
+            "as_of": Utc::now(),
+        });
+        if let Ok(text) = serde_json::to_string(&payload) {
+            let _ = self.events_tx.send(text);
+        }
+    }
+
+    fn persist_account_bg(&self, idx: usize) {
+        let Some(pg) = self.pg.clone() else {
+            return;
+        };
+        let maybe_rec = self
+            .accounts
+            .read()
+            .ok()
+            .and_then(|g| g.get(idx).map(BrokerAccountRecord::to_persisted));
+        if let Some(rec) = maybe_rec {
+            tokio::spawn(async move {
+                let _ = pg.update_account_state(&rec).await;
+            });
+        }
+    }
+
+    fn latest_egress_ip(&self) -> Option<EgressIpCheckDto> {
+        self.latest_egress_ip.read().ok().and_then(|g| g.clone())
+    }
+
+    fn build_timeline(&self) -> Vec<BrokerTimelineItemDto> {
+        let cards = self.list_cards();
+        let connected = cards.iter().filter(|c| c.auth_state == "CONNECTED").count();
+        let total = cards.len();
+        let synced = cards.iter().map(|c| c.symbols_synced_count).sum::<u32>();
+        let funds_ok = cards.iter().all(|c| c.funds_stale_secs <= 30);
+        let configured = cards.iter().any(|c| c.vault_kv_version > 0);
+        vec![
+            BrokerTimelineItemDto {
+                time_ist: "08:30 IST".to_string(),
+                label: "Auto-login unlocked Encrypted Vault".to_string(),
+                status_pill: if configured { "DONE" } else { "PENDING" }.to_string(),
+                tone: if configured { "emerald" } else { "amber" }.to_string(),
+            },
+            BrokerTimelineItemDto {
+                time_ist: "08:31 IST".to_string(),
+                label: "Zerodha, Dhan & Fyers 2FA sessions issued".to_string(),
+                status_pill: format!("{connected} / {total}"),
+                tone: if connected == total {
+                    "emerald"
+                } else {
+                    "amber"
+                }
+                .to_string(),
+            },
+            BrokerTimelineItemDto {
+                time_ist: "08:33 IST".to_string(),
+                label: format!("{synced} daily contracts & lot sizes synced"),
+                status_pill: if synced > 0 { "VERIFIED" } else { "PENDING" }.to_string(),
+                tone: if synced > 0 { "emerald" } else { "amber" }.to_string(),
+            },
+            BrokerTimelineItemDto {
+                time_ist: "08:45 IST".to_string(),
+                label: "Live cash & collateral fetched".to_string(),
+                status_pill: if funds_ok { "FRESH" } else { "STALE" }.to_string(),
+                tone: if funds_ok { "emerald" } else { "amber" }.to_string(),
+            },
+            BrokerTimelineItemDto {
+                time_ist: "09:15 IST".to_string(),
+                label: "Live price feeds streaming".to_string(),
+                status_pill: if connected == total {
+                    "ACTIVE"
+                } else {
+                    "PARTIAL"
+                }
+                .to_string(),
+                tone: if connected == total { "blue" } else { "amber" }.to_string(),
+            },
+        ]
+    }
+
+    fn public_origin(&self) -> String {
+        self.allowed_origins
+            .first()
+            .cloned()
+            .unwrap_or_else(|| "https://app.truefill.local".to_string())
+    }
+
+    fn is_ws_origin_allowed(&self, headers: &HeaderMap) -> bool {
+        let Some(origin) = headers.get(header::ORIGIN).and_then(|v| v.to_str().ok()) else {
+            return true;
+        };
+        let norm = origin.trim().trim_end_matches('/');
+        if self.allowed_origins.is_empty() {
+            return norm.starts_with("http://localhost")
+                || norm.starts_with("http://127.0.0.1")
+                || norm.starts_with("https://app.truefill.local");
+        }
+        self.allowed_origins
+            .iter()
+            .any(|allowed| allowed.eq_ignore_ascii_case(norm))
+    }
+
     /// Override probe endpoints (strictly for deterministic Wiremock integration tests).
     pub fn set_probe_endpoints_override(&self, endpoints: ProbeEndpoints) {
         if let Ok(mut guard) = self.probe_endpoints_override.write() {
             *guard = Some(endpoints);
         }
+        self.probe.set_allow_loopback_for_tests(true);
         self.offline_sim_mode.store(false, Ordering::SeqCst);
     }
 
@@ -337,28 +754,33 @@ impl BrokersHubGatewayState {
     }
 }
 
-/// Mount all 15 C24 `/api/v1/brokers/*` endpoints + `/ws/v1/brokers/auth-events`.
+/// Mount all 15 `/api/v1/brokers/*` endpoints + `/ws/v1/brokers/auth-events`.
 pub fn router<S>() -> OpenApiRouter<S>
 where
     S: Clone + Send + Sync + 'static,
     BrokersHubGatewayState: axum::extract::FromRef<S>,
 {
     OpenApiRouter::new()
-        .routes(routes!(c24_list_brokers))
-        .routes(routes!(c24_broker_catalog))
-        .routes(routes!(c24_verify_egress_ip))
-        .routes(routes!(c24_audit_events))
-        .routes(routes!(c24_totp_preview))
-        .routes(routes!(c24_oauth_callback))
-        .routes(routes!(c24_probe_history))
-        .routes(routes!(c24_put_credentials, c24_delete_credentials))
-        .routes(routes!(c24_oauth_initiate))
-        .routes(routes!(c24_oauth_complete_manual))
-        .routes(routes!(c24_run_probe))
-        .routes(routes!(c24_set_execution_mode))
-        .routes(routes!(c24_refresh_funds))
-        .routes(routes!(c24_sync_symbols))
-        .routes(routes!(c24_auth_events_ws))
+        .routes(routes!(list_brokers))
+        .routes(routes!(broker_hub_catalog))
+        .routes(routes!(broker_hub_verify_egress_ip))
+        .routes(routes!(broker_hub_audit_events))
+        .routes(routes!(broker_hub_totp_preview))
+        .routes(routes!(broker_hub_oauth_callback))
+        .routes(routes!(broker_hub_probe_history))
+        .routes(routes!(
+            broker_hub_put_credentials,
+            broker_hub_delete_credentials
+        ))
+        .routes(routes!(broker_hub_oauth_initiate))
+        .routes(routes!(broker_hub_oauth_complete_manual))
+        .routes(routes!(broker_hub_run_probe))
+        .routes(routes!(broker_hub_set_execution_mode))
+        .routes(routes!(broker_hub_refresh_funds))
+        .routes(routes!(broker_hub_sync_symbols))
+        .routes(routes!(broker_hub_dry_run))
+        .routes(routes!(broker_hub_backfill_pause))
+        .routes(routes!(broker_hub_auth_events_ws))
 }
 
 fn require_totp_step_up(
@@ -407,11 +829,13 @@ fn require_interactive_session(
     tag = "Brokers",
     responses((status = 200, description = "Configured broker status cards (zero secrets)"))
 )]
-pub async fn c24_list_brokers(State(state): State<BrokersHubGatewayState>) -> Response {
+pub async fn list_brokers(State(state): State<BrokersHubGatewayState>) -> Response {
     let brokers = state.list_cards();
     let mut resp = Json(serde_json::json!({
         "brokers": brokers,
         "dev_memory_vault_warning": state.dev_memory_vault_mode.load(Ordering::SeqCst),
+        "latest_egress_ip": state.latest_egress_ip(),
+        "timeline": state.build_timeline(),
     }))
     .into_response();
     resp.headers_mut()
@@ -426,7 +850,7 @@ pub async fn c24_list_brokers(State(state): State<BrokersHubGatewayState>) -> Re
     tag = "Brokers",
     responses((status = 200, description = "Declarative BrokerDescriptor catalog (Dhan, Zerodha, Fyers)"))
 )]
-pub async fn c24_broker_catalog() -> Response {
+pub async fn broker_hub_catalog() -> Response {
     Json(broker_catalog()).into_response()
 }
 
@@ -437,7 +861,7 @@ pub async fn c24_broker_catalog() -> Response {
     tag = "Brokers",
     responses((status = 200, description = "Dual-source Envoy SEBI static egress IPv4 verification"))
 )]
-pub async fn c24_verify_egress_ip(State(state): State<BrokersHubGatewayState>) -> Response {
+pub async fn broker_hub_verify_egress_ip(State(state): State<BrokersHubGatewayState>) -> Response {
     let now = Utc::now();
     let custom_ep = state
         .probe_endpoints_override
@@ -475,6 +899,19 @@ pub async fn c24_verify_egress_ip(State(state): State<BrokersHubGatewayState>) -
             acct.static_ip_verified = report.is_match;
         }
     }
+    if let Ok(mut g) = state.latest_egress_ip.write() {
+        *g = Some(report.clone());
+    }
+    if let Some(pg) = state.pg.clone() {
+        let rep_clone = report.clone();
+        tokio::spawn(async move {
+            let _ = pg.insert_egress_ip_check(&rep_clone).await;
+        });
+    }
+    for idx in 0..state.list_cards().len() {
+        state.persist_account_bg(idx);
+    }
+    state.broadcast_event("egress_ip_updated");
     Json(report).into_response()
 }
 
@@ -485,7 +922,7 @@ pub async fn c24_verify_egress_ip(State(state): State<BrokersHubGatewayState>) -
     tag = "Brokers",
     responses((status = 200, description = "Paginated redacted broker auth lifecycle audit events"))
 )]
-pub async fn c24_audit_events(
+pub async fn broker_hub_audit_events(
     State(state): State<BrokersHubGatewayState>,
     Query(q): Query<BrokerListPagination>,
 ) -> Response {
@@ -504,7 +941,7 @@ pub async fn c24_audit_events(
     params(("id" = String, Path, description = "Broker UUID or provider slug")),
     responses((status = 200, description = "Paginated 8-point read-only probe snapshots"))
 )]
-pub async fn c24_probe_history(
+pub async fn broker_hub_probe_history(
     State(state): State<BrokersHubGatewayState>,
     Path(id): Path<String>,
     Query(q): Query<BrokerListPagination>,
@@ -551,7 +988,7 @@ pub async fn c24_probe_history(
     request_body = TotpPreviewRequest,
     responses((status = 200, description = "Stateless 6-digit phone verification preview (seed zeroized)"))
 )]
-pub async fn c24_totp_preview(Json(req): Json<TotpPreviewRequest>) -> Response {
+pub async fn broker_hub_totp_preview(Json(req): Json<TotpPreviewRequest>) -> Response {
     match BrokerVaultOnboarding::preview_totp_code(req.totp_seed) {
         Ok(dto) => {
             let mut resp = Json(dto).into_response();
@@ -581,7 +1018,7 @@ pub async fn c24_totp_preview(Json(req): Json<TotpPreviewRequest>) -> Response {
         (status = 403, description = "Step-up X-TOTP-Code required")
     )
 )]
-pub async fn c24_put_credentials(
+pub async fn broker_hub_put_credentials(
     State(state): State<BrokersHubGatewayState>,
     op: Option<Extension<AuthenticatedOperator>>,
     headers: HeaderMap,
@@ -669,6 +1106,14 @@ pub async fn c24_put_credentials(
                     }
                     acct.credentials_masked.insert(k.clone(), v.clone());
                 }
+                if let Some(algo) = req
+                    .fields
+                    .get("sebi_algo_id")
+                    .map(|s| s.expose().trim().to_string())
+                    .filter(|s| !s.is_empty())
+                {
+                    acct.sebi_algo_id = algo;
+                }
             }
             let mut resp = Json(serde_json::json!({
                 "broker_account_id": acct_id,
@@ -678,6 +1123,8 @@ pub async fn c24_put_credentials(
                 "write_only": true,
             }))
             .into_response();
+            state.persist_account_bg(idx);
+            state.broadcast_event("broker_updated");
             resp.headers_mut()
                 .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
             resp
@@ -710,7 +1157,7 @@ pub async fn c24_put_credentials(
         (status = 409, description = "Blocked: open positions exist (OPEN_POSITIONS_EXIST)")
     )
 )]
-pub async fn c24_delete_credentials(
+pub async fn broker_hub_delete_credentials(
     State(state): State<BrokersHubGatewayState>,
     op: Option<Extension<AuthenticatedOperator>>,
     headers: HeaderMap,
@@ -732,7 +1179,24 @@ pub async fn c24_delete_credentials(
         )
         .into_response();
     };
-    let open_pos = state.open_positions_count.load(Ordering::SeqCst);
+    let mut open_pos = state.open_positions_count.load(Ordering::SeqCst);
+    if let Some(pg) = &state.pg {
+        let broker_smallint = state
+            .accounts
+            .read()
+            .ok()
+            .and_then(|g| g.get(idx).map(|a| a.broker_smallint))
+            .unwrap_or(1);
+        if let Ok((pg_cnt, pg_summary)) = pg.count_live_open_positions(broker_smallint).await {
+            open_pos = open_pos.max(pg_cnt);
+            if let Ok(mut guard) = state.accounts.write()
+                && let Some(acct) = guard.get_mut(idx)
+            {
+                acct.open_positions_count = open_pos;
+                acct.open_positions_summary = pg_summary;
+            }
+        }
+    }
     let now = Utc::now();
 
     let wipe_res = if state.offline_sim_mode.load(Ordering::SeqCst) {
@@ -770,6 +1234,8 @@ pub async fn c24_delete_credentials(
                 acct.token_issued_at = None;
                 acct.token_expires_at = None;
             }
+            state.persist_account_bg(idx);
+            state.broadcast_event("broker_updated");
             Json(serde_json::json!({
                 "broker_account_id": acct_id,
                 "provider_slug": slug,
@@ -797,7 +1263,7 @@ pub async fn c24_delete_credentials(
         (status = 409, description = "RACE-27 broker auth mutex already held")
     )
 )]
-pub async fn c24_oauth_initiate(
+pub async fn broker_hub_oauth_initiate(
     State(state): State<BrokersHubGatewayState>,
     op: Option<Extension<AuthenticatedOperator>>,
     Path(id): Path<String>,
@@ -817,13 +1283,7 @@ pub async fn c24_oauth_initiate(
     };
     match state
         .handshake
-        .initiate_oauth(
-            acct_id,
-            &slug,
-            sess_id,
-            "https://app.truefill.local",
-            Utc::now(),
-        )
+        .initiate_oauth(acct_id, &slug, sess_id, &state.public_origin(), Utc::now())
         .await
     {
         Ok(dto) => Json(dto).into_response(),
@@ -851,7 +1311,7 @@ pub async fn c24_oauth_initiate(
         (status = 400, description = "State invalid, replayed, or expired")
     )
 )]
-pub async fn c24_oauth_callback(
+pub async fn broker_hub_oauth_callback(
     State(state): State<BrokersHubGatewayState>,
     Path(slug): Path<String>,
     Query(q): Query<OAuthCallbackQuery>,
@@ -868,6 +1328,7 @@ pub async fn c24_oauth_callback(
     let code_raw = q
         .request_token
         .or(q.auth_code)
+        .or(q.token_id)
         .or(q.code)
         .unwrap_or_default();
     if code_raw.trim().is_empty() {
@@ -951,7 +1412,7 @@ pub async fn c24_oauth_callback(
     request_body = CompleteManualOAuthRequest,
     responses((status = 200, description = "CAPTCHA manual paste completed and token rotated"))
 )]
-pub async fn c24_oauth_complete_manual(
+pub async fn broker_hub_oauth_complete_manual(
     State(state): State<BrokersHubGatewayState>,
     op: Option<Extension<AuthenticatedOperator>>,
     Path(id): Path<String>,
@@ -1026,7 +1487,7 @@ pub async fn c24_oauth_complete_manual(
     params(("id" = String, Path, description = "Broker UUID or provider slug")),
     responses((status = 200, description = "Strictly read-only 8-point capability probe report"))
 )]
-pub async fn c24_run_probe(
+pub async fn broker_hub_run_probe(
     State(state): State<BrokersHubGatewayState>,
     Path(id): Path<String>,
 ) -> Response {
@@ -1077,6 +1538,7 @@ pub async fn c24_run_probe(
                     label: format!("Read-Only Check #{n}"),
                     status: if kv_version > 0 { "PASS" } else { "FAIL" }.to_string(),
                     detail: "Verified read-only without order placement.".to_string(),
+                    latency_ms: None,
                 })
                 .collect(),
             latency_ms: 14,
@@ -1107,10 +1569,20 @@ pub async fn c24_run_probe(
         acct.last_probe_at = Some(now);
         acct.available_cash_paise = report.available_cash_paise;
         acct.collateral_margin_paise = report.collateral_margin_paise;
+        acct.funds_updated_at = Some(now);
+        acct.last_latency_ms = report.latency_ms;
     }
     if let Ok(mut hist) = state.probe_history.write() {
         hist.push(report.clone());
     }
+    if let Some(pg) = state.pg.clone() {
+        let rep_clone = report.clone();
+        tokio::spawn(async move {
+            let _ = pg.insert_probe_report(&rep_clone).await;
+        });
+    }
+    state.persist_account_bg(idx);
+    state.broadcast_event("probe_completed");
     Json(report).into_response()
 }
 
@@ -1127,7 +1599,7 @@ pub async fn c24_run_probe(
         (status = 412, description = "Blocked: VAULT_DEV_MEMORY_ONLY prevents LIVE_ARMED")
     )
 )]
-pub async fn c24_set_execution_mode(
+pub async fn broker_hub_set_execution_mode(
     State(state): State<BrokersHubGatewayState>,
     op: Option<Extension<AuthenticatedOperator>>,
     headers: HeaderMap,
@@ -1225,7 +1697,7 @@ pub async fn c24_set_execution_mode(
     params(("id" = String, Path, description = "Broker UUID or provider slug")),
     responses((status = 200, description = "Read-only integer Paise(i64) funds & margins refreshed"))
 )]
-pub async fn c24_refresh_funds(
+pub async fn broker_hub_refresh_funds(
     State(state): State<BrokersHubGatewayState>,
     Path(id): Path<String>,
 ) -> Response {
@@ -1247,12 +1719,20 @@ pub async fn c24_refresh_funds(
                 .map(|a| (a.available_cash_paise, a.collateral_margin_paise))
         })
         .unwrap_or((0, 0));
+    let refreshed_at = Utc::now();
+    if let Ok(mut guard) = state.accounts.write()
+        && let Some(acct) = guard.get_mut(idx)
+    {
+        acct.funds_updated_at = Some(refreshed_at);
+    }
+    state.persist_account_bg(idx);
+    state.broadcast_event("broker_updated");
     Json(serde_json::json!({
         "broker_account_id": acct_id,
         "provider_slug": slug,
         "available_cash_paise": cash,
         "collateral_margin_paise": collateral,
-        "refreshed_at": Utc::now(),
+        "refreshed_at": refreshed_at,
     }))
     .into_response()
 }
@@ -1265,7 +1745,7 @@ pub async fn c24_refresh_funds(
     params(("id" = String, Path, description = "Broker UUID or provider slug")),
     responses((status = 200, description = "Broker scrip master symbol synchronization queued"))
 )]
-pub async fn c24_sync_symbols(
+pub async fn broker_hub_sync_symbols(
     State(state): State<BrokersHubGatewayState>,
     Path(id): Path<String>,
 ) -> Response {
@@ -1278,35 +1758,255 @@ pub async fn c24_sync_symbols(
         )
         .into_response();
     };
+    let synced_at = Utc::now();
     let count = state
         .accounts
         .read()
         .ok()
         .and_then(|g| g.get(idx).map(|a| a.symbols_synced_count))
         .unwrap_or(0);
+    if let Ok(mut guard) = state.accounts.write()
+        && let Some(acct) = guard.get_mut(idx)
+    {
+        acct.symbols_synced_at = Some(synced_at);
+    }
+    state.persist_account_bg(idx);
+    state.broadcast_event("broker_updated");
     Json(serde_json::json!({
         "broker_account_id": acct_id,
         "provider_slug": slug,
         "symbols_synced": count,
-        "synced_at": Utc::now(),
+        "synced_at": synced_at,
     }))
     .into_response()
 }
 
-/// `GET /ws/v1/brokers/auth-events` (live broker auth status stream descriptor)
+/// `POST /api/v1/brokers/{id}/dry-run` (Paper `15.2` read-only pre-save check)
+#[utoipa::path(
+    post,
+    path = "/api/v1/brokers/{id}/dry-run",
+    tag = "Brokers",
+    params(("id" = String, Path, description = "Broker UUID or provider slug")),
+    request_body = BrokerDryRunRequest,
+    responses((status = 200, description = "Dry-run format & authenticator validation (zero persistence)", body = BrokerDryRunResponse))
+)]
+pub async fn broker_hub_dry_run(
+    State(state): State<BrokersHubGatewayState>,
+    op: Option<Extension<AuthenticatedOperator>>,
+    Path(id): Path<String>,
+    Json(req): Json<BrokerDryRunRequest>,
+) -> Response {
+    if let Err(r) = require_interactive_session(&op) {
+        return r;
+    }
+    let Some((_, _, slug)) = state.resolve_account_index(&id) else {
+        return ErrorBody::new(
+            StatusCode::NOT_FOUND,
+            "ERR_BROKER_NOT_FOUND",
+            "Broker not found.",
+            None,
+        )
+        .into_response();
+    };
+    let Some(desc) = find_descriptor(&slug) else {
+        return ErrorBody::new(
+            StatusCode::BAD_REQUEST,
+            "ERR_BROKER",
+            "Unsupported broker.",
+            None,
+        )
+        .into_response();
+    };
+    let fields_check = tf_brokers::hub::catalog::validate_and_mask_fields(&desc, &req.fields, true);
+    let totp_res = req
+        .fields
+        .get("totp_seed")
+        .filter(|s| !s.expose().trim().is_empty())
+        .map(|s| BrokerVaultOnboarding::preview_totp_code(s.clone()));
+    let vault_reachable = if state.offline_sim_mode.load(Ordering::SeqCst) {
+        true
+    } else {
+        state
+            .onboarding
+            .openbao()
+            .health()
+            .await
+            .is_ok_and(|h| h.reachable && !h.sealed)
+    };
+
+    let (ok, message) = match (&fields_check, &totp_res) {
+        (Err(e), _) => (false, e.to_string()),
+        (Ok(_), Some(Err(e))) => (false, e.to_string()),
+        _ if !vault_reachable => (
+            false,
+            "Encrypted Vault is sealed or unreachable.".to_string(),
+        ),
+        _ => (
+            true,
+            format!(
+                "All supplied {} fields passed dry-run validation. Ready to seal into Encrypted Vault.",
+                desc.display_name
+            ),
+        ),
+    };
+    let (totp_preview_valid, totp_preview_code, totp_remaining_secs) = match totp_res {
+        Some(Ok(dto)) => (Some(true), Some(dto.code), Some(dto.remaining_secs)),
+        Some(Err(_)) => (Some(false), None, None),
+        None => (None, None, None),
+    };
+
+    let mut resp = Json(BrokerDryRunResponse {
+        provider_slug: slug,
+        ok,
+        message,
+        totp_preview_valid,
+        totp_preview_code,
+        totp_remaining_secs,
+        vault_reachable,
+    })
+    .into_response();
+    resp.headers_mut()
+        .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    resp
+}
+
+/// `POST /api/v1/brokers/{id}/backfill-pause` (Paper `15.4` API rate-limit safety brake toggle)
+#[utoipa::path(
+    post,
+    path = "/api/v1/brokers/{id}/backfill-pause",
+    tag = "Brokers",
+    params(("id" = String, Path, description = "Broker UUID or provider slug")),
+    request_body = BackfillPauseRequest,
+    responses((status = 200, description = "Historical backfill pause flag updated"))
+)]
+pub async fn broker_hub_backfill_pause(
+    State(state): State<BrokersHubGatewayState>,
+    op: Option<Extension<AuthenticatedOperator>>,
+    Path(id): Path<String>,
+    Json(req): Json<BackfillPauseRequest>,
+) -> Response {
+    let sess_id = match require_interactive_session(&op) {
+        Ok(s) => s,
+        Err(r) => return r,
+    };
+    let Some((idx, acct_id, slug)) = state.resolve_account_index(&id) else {
+        return ErrorBody::new(
+            StatusCode::NOT_FOUND,
+            "ERR_BROKER_NOT_FOUND",
+            "Broker not found.",
+            None,
+        )
+        .into_response();
+    };
+    if let Ok(mut guard) = state.accounts.write()
+        && let Some(acct) = guard.get_mut(idx)
+    {
+        acct.backfill_paused = req.paused;
+    }
+    state.audit.record(
+        Some(acct_id),
+        if req.paused {
+            "BACKFILL_PAUSED"
+        } else {
+            "BACKFILL_RESUMED"
+        },
+        sess_id,
+        "OK",
+        format!("provider={slug} backfill_paused={}", req.paused),
+    );
+    state.persist_account_bg(idx);
+    state.broadcast_event("broker_updated");
+    Json(serde_json::json!({
+        "broker_account_id": acct_id,
+        "provider_slug": slug,
+        "backfill_paused": req.paused,
+    }))
+    .into_response()
+}
+
+/// `GET /ws/v1/brokers/auth-events` (real WebSocket with CSWSH Origin guard + HTTP snapshot fallback)
 #[utoipa::path(
     get,
     path = "/ws/v1/brokers/auth-events",
     tag = "Brokers",
-    responses((status = 200, description = "Live broker auth status snapshot (zero raw tokens)"))
+    responses((status = 200, description = "Live broker auth status snapshot or WS upgrade (zero raw tokens)"))
 )]
-pub async fn c24_auth_events_ws(State(state): State<BrokersHubGatewayState>) -> Response {
-    Json(serde_json::json!({
-        "stream": "ws/v1/brokers/auth-events",
+pub async fn broker_hub_auth_events_ws(
+    State(state): State<BrokersHubGatewayState>,
+    headers: HeaderMap,
+    ws: Result<WebSocketUpgrade, WebSocketUpgradeRejection>,
+) -> Response {
+    if !state.is_ws_origin_allowed(&headers) {
+        return ErrorBody::new(
+            StatusCode::FORBIDDEN,
+            "ERR_WS_ORIGIN_DENIED",
+            "Cross-site WebSocket origin rejected.",
+            None,
+        )
+        .into_response();
+    }
+
+    let Ok(upgrade) = ws else {
+        let mut resp = Json(serde_json::json!({
+            "stream": "ws/v1/brokers/auth-events",
+            "brokers": state.list_cards(),
+            "egress_ip": state.latest_egress_ip(),
+            "dev_memory_vault_warning": state.dev_memory_vault_mode.load(Ordering::SeqCst),
+            "timeline": state.build_timeline(),
+            "as_of": Utc::now(),
+        }))
+        .into_response();
+        resp.headers_mut()
+            .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+        return resp;
+    };
+
+    upgrade.on_upgrade(move |socket| handle_broker_auth_ws(socket, state))
+}
+
+async fn handle_broker_auth_ws(mut socket: WebSocket, state: BrokersHubGatewayState) {
+    let snapshot = serde_json::json!({
+        "event": "snapshot",
         "brokers": state.list_cards(),
+        "egress_ip": state.latest_egress_ip(),
+        "dev_memory_vault_warning": state.dev_memory_vault_mode.load(Ordering::SeqCst),
+        "timeline": state.build_timeline(),
         "as_of": Utc::now(),
-    }))
-    .into_response()
+    });
+    if let Ok(text) = serde_json::to_string(&snapshot)
+        && socket.send(Message::Text(text.into())).await.is_err()
+    {
+        return;
+    }
+
+    let mut rx = state.events_tx.subscribe();
+    let mut ping_interval = tokio::time::interval(std::time::Duration::from_secs(25));
+    loop {
+        tokio::select! {
+            msg = rx.recv() => {
+                match msg {
+                    Ok(text) => {
+                        if socket.send(Message::Text(text.into())).await.is_err() {
+                            break;
+                        }
+                    }
+                    Err(broadcast::error::RecvError::Lagged(_)) => continue,
+                    Err(broadcast::error::RecvError::Closed) => break,
+                }
+            }
+            _ = ping_interval.tick() => {
+                if socket.send(Message::Ping(Vec::new().into())).await.is_err() {
+                    break;
+                }
+            }
+            incoming = socket.recv() => {
+                match incoming {
+                    Some(Ok(Message::Close(_))) | None => break,
+                    _ => {}
+                }
+            }
+        }
+    }
 }
 
 /// Unit tests.
@@ -1318,7 +2018,7 @@ pub mod tests {
     use std::sync::atomic::Ordering;
     use tower::ServiceExt as _;
 
-    use crate::build_c27_strict_test_gateway;
+    use crate::build_auth_strict_test_gateway;
 
     fn extract_set_cookie(resp: &axum::response::Response, name: &str) -> String {
         for hv in resp.headers().get_all("set-cookie") {
@@ -1333,7 +2033,7 @@ pub mod tests {
     #[tokio::test]
     async fn brokers_routes_enforce_401_403_totp_409_open_positions_412_dev_vault_and_302_callback()
     {
-        let gw = build_c27_strict_test_gateway().unwrap();
+        let gw = build_auth_strict_test_gateway().unwrap();
 
         // 1. Unauthenticated returns 401
         let unauth = gw
@@ -1371,6 +2071,7 @@ pub mod tests {
             .unwrap();
         assert_eq!(setup_resp.status(), StatusCode::CREATED);
 
+        let login_totp = gw.auth.next_totp_code().unwrap();
         let login_resp = gw
             .app
             .clone()
@@ -1382,7 +2083,8 @@ pub mod tests {
                     .body(Body::from(
                         serde_json::json!({
                             "username": "owner",
-                            "password": "TrueFill#Owner2026"
+                            "password": "TrueFill#Owner2026",
+                            "totp_code": login_totp
                         })
                         .to_string(),
                     ))
@@ -1569,5 +2271,168 @@ pub mod tests {
                 .and_then(|v| v.to_str().ok()),
             Some("/brokers?connected=dhan")
         );
+    }
+
+    #[tokio::test]
+    async fn brokers_dry_run_backfill_pause_token_id_callback_and_cswsh_origin_guard() {
+        let gw = build_auth_strict_test_gateway().unwrap();
+
+        let _ = gw
+            .app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/v1/auth/setup")
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        serde_json::json!({
+                            "username": "owner",
+                            "password": "TrueFill#Owner2026"
+                        })
+                        .to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        let login_totp = gw.auth.next_totp_code().unwrap();
+        let login_resp = gw
+            .app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/v1/auth/login")
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        serde_json::json!({
+                            "username": "owner",
+                            "password": "TrueFill#Owner2026",
+                            "totp_code": login_totp
+                        })
+                        .to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        let access = extract_set_cookie(&login_resp, "tf_access");
+        let csrf = extract_set_cookie(&login_resp, "tf_csrf");
+        let cookie_hdr = format!("tf_access={access}; tf_csrf={csrf}");
+
+        // 1. POST /api/v1/brokers/dhan/dry-run -> 200 without persisting secrets
+        let dry_resp = gw
+            .app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/v1/brokers/dhan/dry-run")
+                    .header("cookie", &cookie_hdr)
+                    .header("x-csrf-token", &csrf)
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        serde_json::json!({
+                            "fields": {
+                                "client_id": "1100459912",
+                                "api_key": "dhan_dry_key_12345678",
+                                "api_secret": "dhan_dry_secret_987654",
+                                "totp_seed": "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP"
+                            }
+                        })
+                        .to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(dry_resp.status(), StatusCode::OK);
+        let dry_text =
+            String::from_utf8_lossy(&to_bytes(dry_resp.into_body(), 65536).await.unwrap())
+                .into_owned();
+        assert!(!dry_text.contains("dhan_dry_secret_987654"));
+        assert!(dry_text.contains("ok"));
+
+        // 2. POST /api/v1/brokers/dhan/backfill-pause -> 200 toggle
+        let pause_resp = gw
+            .app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/v1/brokers/dhan/backfill-pause")
+                    .header("cookie", &cookie_hdr)
+                    .header("x-csrf-token", &csrf)
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        serde_json::json!({ "paused": true }).to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(pause_resp.status(), StatusCode::OK);
+        let pause_json: serde_json::Value =
+            serde_json::from_slice(&to_bytes(pause_resp.into_body(), 65536).await.unwrap())
+                .unwrap();
+        assert_eq!(pause_json["backfill_paused"], true);
+
+        // 3. OAuth callback accepts Dhan `tokenId` query param
+        let init_resp = gw
+            .app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/v1/brokers/dhan/oauth/initiate")
+                    .header("cookie", &cookie_hdr)
+                    .header("x-csrf-token", &csrf)
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        let init_json: serde_json::Value =
+            serde_json::from_slice(&to_bytes(init_resp.into_body(), 65536).await.unwrap()).unwrap();
+        let nonce = init_json["state_nonce"].as_str().unwrap();
+
+        let cb_resp = gw
+            .app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri(format!(
+                        "/api/v1/brokers/oauth/callback/dhan?state={nonce}&tokenId=dhan_tok_id_554433"
+                    ))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(cb_resp.status(), StatusCode::FOUND);
+        assert_eq!(
+            cb_resp
+                .headers()
+                .get("location")
+                .and_then(|v| v.to_str().ok()),
+            Some("/brokers?connected=dhan")
+        );
+
+        // 4. CSWSH Origin guard rejects untrusted Origin on /ws/v1/brokers/auth-events
+        let evil_ws = gw
+            .app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri("/ws/v1/brokers/auth-events")
+                    .header("cookie", &cookie_hdr)
+                    .header("origin", "https://evil.example.com")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(evil_ws.status(), StatusCode::FORBIDDEN);
     }
 }

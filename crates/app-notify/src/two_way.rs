@@ -1,10 +1,10 @@
 //! Two-way Telegram Bot webhook command processor enforcing constant-time secret header
 //! verification, numeric `i64` `chat.id`/`from.id` allowlist, silent `200 OK` unauthorized
-//! drop + `C12_UNAUTHORIZED_TELEGRAM_CMD` (`P1`), single-use `300 s` HMAC nonces + RFC 6238
+//! drop + `ALERT_UNAUTHORIZED_TELEGRAM_CMD` (`P1`), single-use `300 s` HMAC nonces + RFC 6238
 //! TOTP for `/approve`/`/reject`, and zero-TOTP emergency `/kill <scope> <mode>` forwarding
 //! to `http://127.0.0.1:9199/oob-kill/trip`.
 
-use crate::dispatcher::{C12Dispatcher, C12Severity, ScrubbedAlert};
+use crate::dispatcher::{AlertDispatcher, AlertSeverity, ScrubbedAlert};
 use crate::scrubber::{RedactedText, SecretScrubber};
 use app_audit::{AuditStore, NewAuditEntry};
 use app_core::{AppError, AppResult, SecretString};
@@ -26,7 +26,7 @@ type HmacSha256 = Hmac<Sha256>;
 /// Default single-use Telegram approval/rejection nonce TTL (`300 s`).
 pub const TELEGRAM_NONCE_TTL_SECS: i64 = 300;
 
-/// Canonical loopback OOB kill-switch endpoint on C19.
+/// Canonical loopback OOB kill-switch endpoint on kill switch.
 pub const DEFAULT_OOB_KILL_URL: &str = "http://127.0.0.1:9199/oob-kill/trip";
 
 /// Allowed emergency kill modes accepted by `/kill <scope> <mode>`.
@@ -49,7 +49,7 @@ pub struct TelegramWebhookConfig {
     pub oob_kill_url: String,
 }
 
-/// Incoming Telegram Bot webhook update payload (subset required by C12).
+/// Incoming Telegram Bot webhook update payload (subset required by alerting).
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct TelegramUpdate {
     /// Telegram update sequence ID.
@@ -241,7 +241,7 @@ pub struct OobKillTripRequest {
     pub actor_user_id: i64,
 }
 
-/// Response returned by C19 `/oob-kill/trip`.
+/// Response returned by `/oob-kill/trip`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OobKillTripResponse {
     /// Monotonic latch sequence number.
@@ -250,7 +250,7 @@ pub struct OobKillTripResponse {
     pub open_orders_cancelling: u32,
 }
 
-/// Port forwarding emergency zero-TOTP `/kill` commands to C19 `/oob-kill/trip`.
+/// Port forwarding emergency zero-TOTP `/kill` commands to `/oob-kill/trip`.
 #[async_trait]
 pub trait OobKillForwarder: Send + Sync {
     /// Trip the out-of-band kill switch immediately.
@@ -323,7 +323,7 @@ pub struct TelegramCommandHandler {
     nonces: Arc<dyn NonceStore>,
     kill_forwarder: Arc<dyn OobKillForwarder>,
     audit: Arc<dyn AuditStore>,
-    dispatcher: Option<Arc<C12Dispatcher>>,
+    dispatcher: Option<Arc<AlertDispatcher>>,
 }
 
 impl TelegramCommandHandler {
@@ -334,7 +334,7 @@ impl TelegramCommandHandler {
         nonces: Arc<dyn NonceStore>,
         kill_forwarder: Arc<dyn OobKillForwarder>,
         audit: Arc<dyn AuditStore>,
-        dispatcher: Option<Arc<C12Dispatcher>>,
+        dispatcher: Option<Arc<AlertDispatcher>>,
     ) -> Self {
         Self {
             config,
@@ -501,7 +501,7 @@ impl TelegramCommandHandler {
                             .audit
                             .append_audit(NewAuditEntry {
                                 actor: format!("telegram:{actor_uid}"),
-                                action: "c12.telegram.approve".to_string(),
+                                action: "alert.telegram.approve".to_string(),
                                 entity_type: "action_request".to_string(),
                                 entity_id: req_id.to_string(),
                                 payload: serde_json::json!({ "status": "ACCEPTED" }),
@@ -549,7 +549,7 @@ impl TelegramCommandHandler {
                             .audit
                             .append_audit(NewAuditEntry {
                                 actor: format!("telegram:{actor_uid}"),
-                                action: "c12.telegram.reject".to_string(),
+                                action: "alert.telegram.reject".to_string(),
                                 entity_type: "action_request".to_string(),
                                 entity_id: req_id.to_string(),
                                 payload: serde_json::json!({
@@ -609,7 +609,7 @@ impl TelegramCommandHandler {
                     .audit
                     .append_audit(NewAuditEntry {
                         actor: format!("telegram:{actor_uid}"),
-                        action: "c19.oob_kill.trip".to_string(),
+                        action: "oob_kill.trip".to_string(),
                         entity_type: "kill_latch".to_string(),
                         entity_id: scope.clone(),
                         payload: serde_json::json!({
@@ -638,7 +638,7 @@ impl TelegramCommandHandler {
             .audit
             .append_audit(NewAuditEntry {
                 actor: from_id.map_or_else(|| "unknown".to_string(), |id| format!("telegram:{id}")),
-                action: "C12_UNAUTHORIZED_TELEGRAM_CMD".to_string(),
+                action: "ALERT_UNAUTHORIZED_TELEGRAM_CMD".to_string(),
                 entity_type: "telegram_webhook".to_string(),
                 entity_id: chat_id.map_or_else(|| "none".to_string(), |id| id.to_string()),
                 payload: serde_json::json!({ "reason": reason }),
@@ -647,9 +647,9 @@ impl TelegramCommandHandler {
 
         if let Some(dispatcher) = &self.dispatcher {
             let alert = ScrubbedAlert::from_raw(
-                "C12_UNAUTHORIZED_TELEGRAM_CMD",
-                "C12",
-                C12Severity::P1,
+                "ALERT_UNAUTHORIZED_TELEGRAM_CMD",
+                "ALERTING",
+                AlertSeverity::P1,
                 Some(format!("unauth-tg:{reason}")),
                 true,
                 "Unauthorized Telegram webhook command dropped",

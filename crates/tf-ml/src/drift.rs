@@ -1,6 +1,6 @@
-//! C05 10-bin Laplace-smoothed PSI (`window = 200`, `min = 50`, `eps = 1e-6`) + 50-trade rolling
-//! Brier Score drift monitor (`tf-p4-f2-t2`), Prometheus metric emitters (`tf_c05_psi`,
-//! `tf_c05_brier_delta`), and Stage 5 OOS Sharpe ablation gate (`tf-p4-f2-t5`).
+//! ML runtime 10-bin Laplace-smoothed PSI (`window = 200`, `min = 50`, `eps = 1e-6`) + 50-trade rolling
+//! Brier Score drift monitor (`tf-p4-f2-t2`), Prometheus metric emitters (`tf_ml_psi`,
+//! `tf_ml_brier_delta`), and Stage 5 OOS Sharpe ablation gate (`tf-p4-f2-t5`).
 
 use std::collections::VecDeque;
 
@@ -34,7 +34,7 @@ pub enum ModelHealthState {
     Healthy,
     /// Moderate shift (`0.15 <= PSI < 0.25`), caps ML multiplier at `0.75x`.
     WarnPsi,
-    /// Severe drift (`PSI >= 0.25` or `brier_delta >= +0.05`): reverts immediately to base C04.
+    /// Severe drift (`PSI >= 0.25` or `brier_delta >= +0.05`): reverts immediately to base strategy discovery.
     FallbackDegraded,
 }
 
@@ -55,7 +55,7 @@ impl ModelHealthState {
         match self {
             Self::Healthy => 1.0,
             Self::WarnPsi => WARN_PSI_MAX_MULT,
-            Self::FallbackDegraded => 1.0, // Reverts to clean base C04 at 1.0x
+            Self::FallbackDegraded => 1.0, // Reverts to clean base strategy discovery at 1.0x
         }
     }
 }
@@ -197,7 +197,7 @@ impl DriftMonitor {
         self.recent_brier_sq_err.clear();
     }
 
-    /// Evaluate current health state and emit `tf_c05_psi` / `tf_c05_brier_delta` Prometheus gauges.
+    /// Evaluate current health state and emit `tf_ml_psi` / `tf_ml_brier_delta` Prometheus gauges.
     #[must_use]
     pub fn evaluate(&mut self) -> DriftSnapshot {
         let window_signals = self.recent_probs.len();
@@ -230,8 +230,8 @@ impl DriftMonitor {
             ModelHealthState::Healthy
         };
 
-        metrics::gauge!("tf_c05_psi", "model" => self.model_label.clone()).set(psi);
-        metrics::gauge!("tf_c05_brier_delta", "model" => self.model_label.clone()).set(brier_delta);
+        metrics::gauge!("tf_ml_psi", "model" => self.model_label.clone()).set(psi);
+        metrics::gauge!("tf_ml_brier_delta", "model" => self.model_label.clone()).set(brier_delta);
 
         DriftSnapshot {
             window_signals,
@@ -247,21 +247,21 @@ impl DriftMonitor {
 
 /// Canonical rejection status emitted when an ML overlay fails Stage 5 ablation (`tf-p4-f2-t5`).
 pub const STATUS_ABLATION_REJECTED_BLOAT: &str = "ABLATION_REJECTED_BLOAT";
-/// Canonical pass status emitted when ML overlay beats raw C04 cleanly.
+/// Canonical pass status emitted when ML overlay beats raw strategy discovery cleanly.
 pub const STATUS_ABLATION_PASSED: &str = "ABLATION_PASSED";
 
-/// Metrics compared by the C05 Stage 5 OOS Sharpe ablation lift gate (`tf-p4-f2-t5`).
+/// Metrics compared by the ML Runtime Stage 5 OOS Sharpe ablation lift gate (`tf-p4-f2-t5`).
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct AblationInput {
-    /// Out-of-sample net Sharpe of raw base C04 strategy.
+    /// Out-of-sample net Sharpe of raw base strategy.
     pub raw_oos_sharpe: f64,
-    /// Out-of-sample net Sharpe with C05 ML overlay enabled.
+    /// Out-of-sample net Sharpe with ML overlay enabled.
     pub enhanced_oos_sharpe: f64,
-    /// Raw C04 max drawdown (`bps`).
+    /// Raw strategy discovery max drawdown (`bps`).
     pub raw_max_dd_bps: i64,
     /// ML-enhanced max drawdown (`bps`).
     pub enhanced_max_dd_bps: i64,
-    /// Raw C04 trade count.
+    /// Raw strategy discovery trade count.
     pub raw_trade_count: usize,
     /// ML-enhanced trade count.
     pub enhanced_trade_count: usize,
@@ -282,7 +282,7 @@ pub struct AblationVerdict {
     pub reasons: Vec<String>,
 }
 
-/// Evaluate C05 Stage 5 ablation lift gate (`FR-C05-02`, `tf-p4-f2-t5`):
+/// Evaluate ML Runtime Stage 5 ablation lift gate (`tf-p4-f2-t5`):
 /// 1. `enhanced_oos_sharpe >= raw_oos_sharpe + min_sharpe_lift` (`0.10` default)
 /// 2. `enhanced_max_dd_bps <= raw_max_dd_bps`
 /// 3. `enhanced_trade_count >= 0.50 * raw_trade_count`

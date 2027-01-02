@@ -1,4 +1,4 @@
-//! C08 `rl_learning_snapshots` Evolution Tracker plus Integer Model-vs-Model-vs-Rule-Only
+//! Decision ledger `rl_learning_snapshots` Evolution Tracker plus Integer Model-vs-Model-vs-Rule-Only
 //! and Strategy-vs-Strategy Comparison Matrices (`tf-p3-f7-t7`, `m0022`).
 
 use std::collections::BTreeMap;
@@ -10,9 +10,9 @@ use uuid::Uuid;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum SnapshotEntityKind {
-    /// C05 ML/RL model generation.
+    /// ML/RL model generation.
     Model,
-    /// C04 strategy generation.
+    /// strategy generation.
     Strategy,
 }
 
@@ -72,9 +72,9 @@ pub struct ComparisonTradeObservation {
     pub strategy_id: String,
     /// Model ID (`"RULE_ONLY"` when no ML overlay applied).
     pub model_id: String,
-    /// Pure C04 base rule PnL (`paise`).
+    /// Pure strategy discovery base rule PnL (`paise`).
     pub base_signal_paise: i64,
-    /// C05 ML entry/exit delta (`paise`).
+    /// ML entry/exit delta (`paise`).
     pub ml_entry_exit_paise: i64,
     /// Total net PnL (`paise`).
     pub net_pnl_paise: i64,
@@ -136,7 +136,7 @@ fn profit_factor_bps_from_sums(pos_sum: i128, neg_abs_sum: i128) -> i32 {
     }
 }
 
-/// Compute exact integer **Model vs Model vs Rule-Only** matrix directly from C08 waterfall buckets.
+/// Compute exact integer **Model vs Model vs Rule-Only** matrix directly from decision ledger waterfall buckets.
 #[must_use]
 pub fn build_model_vs_rule_only_comparison(
     obs: &[ComparisonTradeObservation],

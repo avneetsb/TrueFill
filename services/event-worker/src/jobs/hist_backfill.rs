@@ -1,4 +1,4 @@
-//! Rate-budgeted `HIST_BACKFILL` C11 Lane 2 worker (`tf-p1-f13-t5`) honoring per-broker REST
+//! Rate-budgeted `HIST_BACKFILL` Lane 2 worker (`tf-p1-f13-t5`) honoring per-broker REST
 //! ceilings (`Zerodha <= 2/s`, `Dhan <= 3/s`, `Fyers <= 4/s` Standard / `<= 7/s` Prime),
 //! checkpointed via [`app_jobs::checkpoint::CheckpointCursor::Backfill`] and tagging ticks strictly
 //! `Provenance::HistReal (2)`.
@@ -16,7 +16,7 @@ use tf_core::instrument::InstrumentKey;
 use tf_core::market_data::Provenance;
 use tokio::sync::Mutex;
 
-/// C11 Lane 2 handler draining `data_coverage_gaps` / `RACE-23` gap ranges within broker budgets.
+/// Lane 2 handler draining `data_coverage_gaps` / `RACE-23` gap ranges within broker budgets.
 #[derive(Default)]
 pub struct HistBackfillJobHandler {
     budget: Arc<Mutex<BrokerRateBudget>>,
@@ -25,7 +25,7 @@ pub struct HistBackfillJobHandler {
 #[async_trait]
 impl JobHandler for HistBackfillJobHandler {
     fn kind(&self) -> &str {
-        "c01.hist_backfill"
+        "broker.hist_backfill"
     }
 
     async fn execute(

@@ -1,4 +1,4 @@
-//! C12 outbound notification channel adapters (`Telegram`, `PwaPush`, `Ntfy`, `EmailSmtp`)
+//! outbound notification channel adapters (`Telegram`, `PwaPush`, `Ntfy`, `EmailSmtp`)
 //! strictly accepting [`crate::scrubber::RedactedText`] payloads over [`app_pools::HttpClientPool`].
 
 use crate::dispatcher::{ChannelDeliveryError, DeliveryChannel, ScrubbedAlert};

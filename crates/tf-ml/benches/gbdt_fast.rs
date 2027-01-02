@@ -14,7 +14,7 @@ fn bench_gbdt_fast(c: &mut Criterion) {
     let verified = load_verified_ensemble(ensemble, &manifest, &schema_hash).unwrap();
     let row = [0.25_f32; STATE_DIM];
 
-    c.bench_function("c05_flat_tree_500x6_eval_row", |b| {
+    c.bench_function("ml_flat_tree_500x6_eval_row", |b| {
         b.iter(|| black_box(verified.eval_row(black_box(&row))));
     });
 }

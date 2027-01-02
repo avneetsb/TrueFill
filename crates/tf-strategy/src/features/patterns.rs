@@ -1,5 +1,5 @@
 //! Family 2: Confirmed-pivot chart patterns (`SwingZigZag`, `RansacTrendline`, `BreakoutRetest`,
-//! `DoubleTopBottom`, `TriangleFlag`) strictly honoring `ADR-C04-03` confirmation lag `k_confirm`
+//! `DoubleTopBottom`, `TriangleFlag`) strictly honoring confirmation lag `k_confirm`
 //! (zero back-dating, zero repainting, fixed ring storage).
 
 use crate::features::{FeatureStatus, safe_div};
@@ -10,7 +10,7 @@ pub const DEFAULT_K_CONFIRM: usize = 3;
 const BAR_RING_CAP: usize = 32;
 /// Maximum confirmed pivots cached for RANSAC trendlines & double top/bottom detection.
 const PIVOT_CAP: usize = 32;
-/// Maximum deterministic RANSAC pivot pairs evaluated per update (`SUB-C04 §1.3`).
+/// Maximum deterministic RANSAC pivot pairs evaluated per update.
 const MAX_RANSAC_PAIRS: usize = 64;
 
 /// Strictly causal confirmed swing pivot emitted ONLY at `confirmed_at = pivot_bar + k_confirm`.

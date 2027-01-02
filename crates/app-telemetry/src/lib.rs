@@ -1,9 +1,14 @@
 //! Non-blocking async structured logging pool, OpenTelemetry OTLP distributed tracing,
-//! Prometheus metrics exporter, and C26 unified observability console engines
-//! (`log_layer`, `promql_proxy`, `tempo_client`, `support_bundle`).
+//! Prometheus metrics exporter, and unified observability console engines
+//! (`log_layer`, `log_archive`, `pg_store`, `promql_proxy`, `tempo_client`, `support_bundle`).
 
+/// Shared symlink-safe Zstd-19 rolling log archive & historical query engine (`tf-p5-f4-t04`).
+pub mod log_archive;
 /// Bounded lock-free ring buffer & non-blocking scrubbed NATS `TF_LOGS` layer (`tf-p5-f4-t03`).
 pub mod log_layer;
+/// Durable PostgreSQL 17 repository for `m0027` monitor metadata (`monitor_saved_views`,
+/// `monitor_incident_bookmarks`, `monitor_storage_audits`).
+pub mod pg_store;
 /// Allowlisted `PromQueryId` range proxy with 5-minute Valkey degraded fallback (`tf-p5-f4-t05`).
 pub mod promql_proxy;
 /// Dual-scrubbed `<= 10 MiB` BLAKE3 support bundle exporter & `<= 1.28 GB` auditor (`tf-p5-f4-t07`).
@@ -11,14 +16,20 @@ pub mod support_bundle;
 /// Tempo TraceQL waterfall normalizer & Alertmanager non-P0 silence proxy (`tf-p5-f4-t06`).
 pub mod tempo_client;
 
+use std::io;
+use std::path::PathBuf;
+use std::time::Duration;
+
 use app_config::AppConfig;
 use app_core::{AppError, AppResult};
+use log_layer::{LogEntry, RingBufferLogStore, ScrubbedNatsLogLayer};
 use metrics_exporter_prometheus::{Matcher, PrometheusBuilder, PrometheusHandle};
 use opentelemetry::KeyValue;
 use opentelemetry::trace::TracerProvider as _;
 use opentelemetry_otlp::WithExportConfig;
 use opentelemetry_sdk::{Resource, propagation::TraceContextPropagator, trace::SdkTracerProvider};
-use std::io;
+use sysinfo::{Disks, Pid, ProcessesToUpdate, System};
+use tokio::sync::{mpsc, watch};
 use tracing_appender::non_blocking::{NonBlockingBuilder, WorkerGuard};
 use tracing_subscriber::{EnvFilter, fmt, layer::SubscriberExt, util::SubscriberInitExt};
 
@@ -27,13 +38,29 @@ pub const DEFAULT_DURATION_BUCKETS: &[f64] = &[
     0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0,
 ];
 
-/// RAII handle keeping the bounded async log writer thread and OTel trace exporter alive
-/// until graceful shutdown.
+/// RAII handle keeping the bounded async log writer thread, OTel trace exporter, and observability
+/// scrubbed log ring alive until graceful shutdown.
 pub struct LogPoolGuard {
     _guard: WorkerGuard,
     tracer_provider: Option<SdkTracerProvider>,
+    ring: RingBufferLogStore,
+    nats_rx: Option<mpsc::Receiver<(String, LogEntry)>>,
     /// Prometheus scrape handle for `/metrics`.
     pub metrics: PrometheusHandle,
+}
+
+impl LogPoolGuard {
+    /// Clone the process-wide bounded scrubbed log ring store (`4096` entries).
+    #[must_use]
+    pub fn log_ring(&self) -> RingBufferLogStore {
+        self.ring.clone()
+    }
+
+    /// Take ownership of the bounded NATS log publish receiver once to pass into
+    /// [`log_layer::spawn_nats_log_publisher`].
+    pub fn take_nats_log_rx(&mut self) -> Option<mpsc::Receiver<(String, LogEntry)>> {
+        self.nats_rx.take()
+    }
 }
 
 impl Drop for LogPoolGuard {
@@ -59,8 +86,9 @@ impl Drop for LogPoolGuard {
     }
 }
 
-/// Initialize the non-blocking structured logging pool, optional OpenTelemetry OTLP trace
-/// exporter (when `OTEL_EXPORTER_OTLP_ENDPOINT` is configured), and Prometheus metrics recorder.
+/// Initialize the non-blocking structured logging pool, Observability [`ScrubbedNatsLogLayer`] ring buffer,
+/// optional OpenTelemetry OTLP trace exporter (when `OTEL_EXPORTER_OTLP_ENDPOINT` is configured),
+/// and Prometheus metrics recorder.
 ///
 /// Always keep the returned [`LogPoolGuard`] alive for the lifetime of `main()` so buffered
 /// logs and trace spans are flushed cleanly on shutdown.
@@ -101,8 +129,6 @@ pub fn init(service_name: &str, config: &AppConfig) -> AppResult<LogPoolGuard> {
                 Some(tracing_opentelemetry::layer().with_tracer(tracer))
             }
             Err(err) => {
-                // Keep service resilient if collector endpoint is temporarily invalid
-                // while surfacing the configuration issue loudly after subscriber init.
                 otel_warning = Some(format!(
                     "OTLP tracing disabled due to invalid OTEL_EXPORTER_OTLP_ENDPOINT: {err}"
                 ));
@@ -113,16 +139,21 @@ pub fn init(service_name: &str, config: &AppConfig) -> AppResult<LogPoolGuard> {
         None
     };
 
+    let ring = RingBufferLogStore::default();
+    let (nats_layer, nats_rx) = ScrubbedNatsLogLayer::new(service_name, ring.clone());
+
     let init_res = if config.app_log_format.eq_ignore_ascii_case("pretty") {
         tracing_subscriber::registry()
             .with(env_filter)
             .with(otel_layer)
+            .with(nats_layer)
             .with(fmt::layer().pretty().with_writer(non_blocking))
             .try_init()
     } else {
         tracing_subscriber::registry()
             .with(env_filter)
             .with(otel_layer)
+            .with(nats_layer)
             .with(
                 fmt::layer()
                     .json()
@@ -162,7 +193,59 @@ pub fn init(service_name: &str, config: &AppConfig) -> AppResult<LogPoolGuard> {
     Ok(LogPoolGuard {
         _guard: guard,
         tracer_provider,
+        ring,
+        nats_rx: Some(nats_rx),
         metrics,
+    })
+}
+
+/// Spawn a lightweight background sampler updating `process_resident_memory_bytes`,
+/// `tf_process_cpu_pct`, and `tf_disk_headroom_pct` every 10 seconds for Prometheus scraping.
+#[must_use]
+pub fn spawn_process_metrics_sampler(
+    service_name: String,
+    archive_dir: PathBuf,
+    mut shutdown_rx: watch::Receiver<bool>,
+) -> tokio::task::JoinHandle<()> {
+    tokio::spawn(async move {
+        let mut sys = System::new();
+        let pid = Pid::from_u32(std::process::id());
+        let mut disks = Disks::new_with_refreshed_list();
+        let mut tick = tokio::time::interval(Duration::from_secs(10));
+        tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+
+        loop {
+            tokio::select! {
+                _ = shutdown_rx.changed() => {
+                    if *shutdown_rx.borrow() {
+                        break;
+                    }
+                }
+                _ = tick.tick() => {
+                    sys.refresh_processes(ProcessesToUpdate::Some(&[pid]), true);
+                    if let Some(proc_info) = sys.process(pid) {
+                        metrics::gauge!("process_resident_memory_bytes", "service" => service_name.clone())
+                            .set(proc_info.memory() as f64);
+                        metrics::gauge!("tf_process_cpu_pct", "service" => service_name.clone())
+                            .set(f64::from(proc_info.cpu_usage()));
+                    }
+                    disks.refresh(true);
+                    let best_disk = disks
+                        .iter()
+                        .filter(|d| archive_dir.starts_with(d.mount_point()))
+                        .max_by_key(|d| d.mount_point().as_os_str().len())
+                        .or_else(|| disks.iter().next());
+                    if let Some(d) = best_disk {
+                        let total = d.total_space();
+                        if total > 0 {
+                            let pct = (d.available_space() as f64 / total as f64) * 100.0;
+                            metrics::gauge!("tf_disk_headroom_pct", "service" => service_name.clone())
+                                .set(pct);
+                        }
+                    }
+                }
+            }
+        }
     })
 }
 

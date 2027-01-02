@@ -1,12 +1,14 @@
-//! C27 rotating dual-cookie session store (`tf_access` 15m + `tf_refresh` 12h + `tf_csrf`
+//! rotating dual-cookie session store (`tf_access` 15m + `tf_refresh` 12h + `tf_csrf`
 //! double-submit) with `RACE-30` 5-second multi-tab rotation grace and reuse-attack family
 //! revocation (`tf-p5-f1-t03`).
 
 use std::collections::HashMap;
 use std::sync::{Arc, RwLock};
 
+use crate::pg_store::AuthPgRepository;
 use app_cache::CacheStore;
 use app_core::{AppError, AppResult, SecretString};
+use app_pools::DbPool;
 use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use chrono::{DateTime, Duration, Utc};
 use hmac::{Hmac, KeyInit, Mac};
@@ -88,6 +90,8 @@ pub struct SessionRecord {
     pub revoked_at: Option<DateTime<Utc>>,
     /// Redacted revocation reason.
     pub revoke_reason: Option<String>,
+    /// Authentication method (`password_totp`, `passkey`, `recovery_code`, `legacy_dev`).
+    pub auth_method: String,
 }
 
 /// Redacted session view safe for REST/JSON responses (zero token hashes).
@@ -105,6 +109,8 @@ pub struct SessionSummary {
     pub ip_addr: String,
     /// Whether this session is currently idle-locked.
     pub is_locked: bool,
+    /// Authentication method (`password_totp`, `passkey`, `recovery_code`).
+    pub auth_method: String,
     /// Last seen timestamp.
     pub last_seen_at: DateTime<Utc>,
     /// Session expiry timestamp.
@@ -186,7 +192,7 @@ impl Default for SessionStoreConfig {
     }
 }
 
-/// Callback invoked on `C12` `P0` refresh-reuse family revocation alerts.
+/// Callback invoked on Alerting `P0` refresh-reuse family revocation alerts.
 pub type SessionAlertHook = Arc<dyn Fn(&str) + Send + Sync>;
 
 /// Rotating dual-cookie session store backed by Valkey fast-revocation cache + durable store.
@@ -196,9 +202,37 @@ pub struct SessionStore {
     pepper_key: [u8; 32],
     config: SessionStoreConfig,
     cache: Option<Arc<dyn CacheStore>>,
+    db: Option<AuthPgRepository>,
     sessions: Arc<RwLock<HashMap<Uuid, SessionRecord>>>,
     events: Arc<RwLock<Vec<AuthSecurityAudit>>>,
     p0_alert_hook: Option<SessionAlertHook>,
+}
+
+mod secret_string_serde {
+    use app_core::SecretString;
+    use serde::{Deserialize, Deserializer, Serializer};
+
+    pub fn serialize<S: Serializer>(val: &SecretString, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_str(val.expose())
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<SecretString, D::Error> {
+        let raw = String::deserialize(d)?;
+        Ok(SecretString::new(raw))
+    }
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+struct CachedGraceBundle {
+    session_id: Uuid,
+    family_id: Uuid,
+    #[serde(with = "secret_string_serde")]
+    access_token: SecretString,
+    #[serde(with = "secret_string_serde")]
+    refresh_token: SecretString,
+    csrf_token: String,
+    access_expires_at: DateTime<Utc>,
+    session_expires_at: DateTime<Utc>,
 }
 
 impl SessionStore {
@@ -209,10 +243,12 @@ impl SessionStore {
         config: SessionStoreConfig,
         cache: Option<Arc<dyn CacheStore>>,
     ) -> Self {
-        let signing_key =
-            blake3::derive_key("truefill-c27-access-jwt-v1", master_key.expose().as_bytes());
+        let signing_key = blake3::derive_key(
+            "truefill-auth-access-jwt-v1",
+            master_key.expose().as_bytes(),
+        );
         let pepper_key = blake3::derive_key(
-            "truefill-c27-refresh-pepper-v1",
+            "truefill-auth-refresh-pepper-v1",
             master_key.expose().as_bytes(),
         );
         Self {
@@ -220,13 +256,60 @@ impl SessionStore {
             pepper_key,
             config,
             cache,
+            db: None,
             sessions: Arc::new(RwLock::new(HashMap::new())),
             events: Arc::new(RwLock::new(Vec::new())),
             p0_alert_hook: None,
         }
     }
 
-    /// Attach a `C12` `P0` alert hook invoked when a refresh reuse attack revokes a session family.
+    /// Attach durable PostgreSQL persistence (`operator_sessions` + `auth_security_events`).
+    #[must_use]
+    pub fn with_db(mut self, db: DbPool) -> Self {
+        self.db = Some(AuthPgRepository::new(db));
+        self
+    }
+
+    /// Hydrate active sessions and recent security events from PostgreSQL into memory on startup.
+    pub async fn hydrate_from_db(&self, owner_username: &str) -> AppResult<usize> {
+        let Some(db) = &self.db else {
+            return Ok(0);
+        };
+        let active = db.load_active_sessions(owner_username).await?;
+        let count = active.len();
+        {
+            let mut guard = self
+                .sessions
+                .write()
+                .map_err(|_| AppError::Internal("session lock poisoned".to_string()))?;
+            guard.clear();
+            for rec in active {
+                guard.insert(rec.session_id, rec);
+            }
+        }
+        if let Ok((db_events, _)) = db.query_security_events(200).await
+            && let Ok(mut ev_guard) = self.events.write()
+        {
+            *ev_guard = db_events;
+        }
+        Ok(count)
+    }
+
+    /// Verify a `tf_access` token signature and expiration using only `master_key` (used by
+    /// downstream services like `ml-service` and `factory-control` alongside Valkey revocation).
+    pub fn decode_and_verify_access_with_master_key(
+        master_key: &SecretString,
+        token: &str,
+        now: DateTime<Utc>,
+    ) -> AppResult<AccessClaims> {
+        let signing_key = blake3::derive_key(
+            "truefill-auth-access-jwt-v1",
+            master_key.expose().as_bytes(),
+        );
+        verify_access_with_key(&signing_key, token, now)
+    }
+
+    /// Attach a `P0` alert hook invoked when a refresh reuse attack revokes a session family.
     #[must_use]
     pub fn with_p0_alert_hook(mut self, hook: SessionAlertHook) -> Self {
         self.p0_alert_hook = Some(hook);
@@ -331,6 +414,7 @@ impl SessionStore {
             expires_at: session_expires_at,
             revoked_at: None,
             revoke_reason: None,
+            auth_method: "password_totp".to_string(),
         };
 
         let mut guard = self
@@ -347,6 +431,90 @@ impl SessionStore {
             detail_redacted: format!("session_id={session_id} device={device_label}"),
             created_at: now,
         });
+
+        Ok(IssuedSessionBundle {
+            session_id,
+            family_id,
+            access_token: SecretString::new(access_token),
+            refresh_token: SecretString::new(refresh_token),
+            csrf_token,
+            access_expires_at,
+            session_expires_at,
+            grace_reused: false,
+        })
+    }
+
+    /// Mint and durably persist a brand-new dual-cookie session with an explicit `auth_method`.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn issue_session_persisted(
+        &self,
+        operator_id: Uuid,
+        username: &str,
+        device_label: &str,
+        user_agent_short: &str,
+        ip_addr: &str,
+        auth_method: &str,
+        now: DateTime<Utc>,
+    ) -> AppResult<IssuedSessionBundle> {
+        let session_id = Uuid::now_v7();
+        let family_id = Uuid::now_v7();
+        let refresh_token = random_token(32);
+        let csrf_token = random_token(24);
+        let access_expires_at = now + Duration::minutes(self.config.access_ttl_mins);
+        let session_expires_at = now + Duration::hours(self.config.session_ttl_hours);
+        let access_token = self.sign_access(&AccessClaims {
+            session_id,
+            family_id,
+            operator_id,
+            username: username.to_string(),
+            iat: now.timestamp(),
+            exp: access_expires_at.timestamp(),
+        })?;
+        let refresh_hash = self.hash_refresh_token(&refresh_token)?;
+
+        let rec = SessionRecord {
+            session_id,
+            family_id,
+            operator_id,
+            username: username.to_string(),
+            refresh_token_hash: refresh_hash,
+            prev_refresh_token_hash: None,
+            prev_token_grace_until: None,
+            grace_access_token: None,
+            grace_refresh_token: None,
+            grace_csrf_token: None,
+            device_label: device_label.to_string(),
+            user_agent_short: user_agent_short.to_string(),
+            ip_addr: ip_addr.to_string(),
+            is_locked: false,
+            last_seen_at: now,
+            expires_at: session_expires_at,
+            revoked_at: None,
+            revoke_reason: None,
+            auth_method: auth_method.to_string(),
+        };
+
+        if let Some(db) = &self.db {
+            db.insert_session(&rec).await?;
+        }
+        {
+            let mut guard = self
+                .sessions
+                .write()
+                .map_err(|_| AppError::Internal("session lock poisoned".to_string()))?;
+            guard.insert(session_id, rec);
+        }
+
+        self.record_event_persisted(AuthSecurityAudit {
+            event_type: "SESSION_ISSUED".to_string(),
+            operator_id: Some(operator_id),
+            ip_addr: ip_addr.to_string(),
+            detail_redacted: format!(
+                "session_id={session_id} device={device_label} method={auth_method}"
+            ),
+            created_at: now,
+        })
+        .await;
 
         Ok(IssuedSessionBundle {
             session_id,
@@ -478,7 +646,7 @@ impl SessionStore {
                 let revoked = self
                     .revoke_family(family_id, "REFRESH_REUSE_FAMILY_REVOKED", ip_addr, now)
                     .await?;
-                self.push_event(AuthSecurityAudit {
+                self.record_event_persisted(AuthSecurityAudit {
                     event_type: "REFRESH_REUSE_FAMILY_REVOKED".to_string(),
                     operator_id: Some(operator_id),
                     ip_addr: ip_addr.to_string(),
@@ -486,7 +654,8 @@ impl SessionStore {
                         "family_id={family_id} revoked_sessions={revoked} reason=refresh_replay_after_grace"
                     ),
                     created_at: now,
-                });
+                })
+                .await;
                 if let Some(hook) = &self.p0_alert_hook {
                     hook(&format!(
                         "P0 REFRESH_REUSE_FAMILY_REVOKED family_id={family_id} ip={ip_addr}"
@@ -503,7 +672,7 @@ impl SessionStore {
                 let new_refresh_hash = self.hash_refresh_token(&new_refresh)?;
                 let access_expires_at = now + Duration::minutes(self.config.access_ttl_mins);
 
-                let (family_id, operator_id, username, session_expires_at) = {
+                let (family_id, operator_id, username, session_expires_at, prev_hash) = {
                     let guard = self
                         .sessions
                         .read()
@@ -516,6 +685,7 @@ impl SessionStore {
                         rec.operator_id,
                         rec.username.clone(),
                         rec.expires_at,
+                        rec.refresh_token_hash,
                     )
                 };
 
@@ -529,6 +699,33 @@ impl SessionStore {
                 })?;
 
                 let grace_until = now + Duration::seconds(self.config.grace_window_secs);
+                if let Some(db) = &self.db {
+                    db.update_session_rotation(
+                        session_id,
+                        &new_refresh_hash,
+                        &prev_hash,
+                        grace_until,
+                        now,
+                    )
+                    .await?;
+                }
+                if let Some(cache) = &self.cache {
+                    let cached = CachedGraceBundle {
+                        session_id,
+                        family_id,
+                        access_token: SecretString::new(new_access.clone()),
+                        refresh_token: SecretString::new(new_refresh.clone()),
+                        csrf_token: new_csrf.clone(),
+                        access_expires_at,
+                        session_expires_at,
+                    };
+                    if let Ok(raw) = serde_json::to_string(&cached) {
+                        let ttl = (self.config.grace_window_secs.max(1) + 2) as u64;
+                        let _ = cache
+                            .set_raw(&format!("auth:grace:{session_id}"), &raw, ttl)
+                            .await;
+                    }
+                }
                 {
                     let mut guard = self
                         .sessions
@@ -537,7 +734,7 @@ impl SessionStore {
                     let rec = guard.get_mut(&session_id).ok_or_else(|| {
                         AppError::Unauthorized("session missing during write".to_string())
                     })?;
-                    rec.prev_refresh_token_hash = Some(rec.refresh_token_hash);
+                    rec.prev_refresh_token_hash = Some(prev_hash);
                     rec.prev_token_grace_until = Some(grace_until);
                     rec.refresh_token_hash = new_refresh_hash;
                     rec.grace_access_token = Some(SecretString::new(new_access.clone()));
@@ -598,7 +795,33 @@ impl SessionStore {
         Ok(())
     }
 
-    /// Revoke a single session and record its fast-revocation marker in Valkey.
+    /// Mark a session idle-locked and persist to PostgreSQL when configured.
+    pub async fn lock_session_persisted(
+        &self,
+        session_id: Uuid,
+        now: DateTime<Utc>,
+    ) -> AppResult<()> {
+        self.lock_session(session_id, now)?;
+        if let Some(db) = &self.db {
+            db.set_session_locked(session_id, true, now).await?;
+        }
+        Ok(())
+    }
+
+    /// Clear idle-lock on an active session and persist to PostgreSQL when configured.
+    pub async fn unlock_session_persisted(
+        &self,
+        session_id: Uuid,
+        now: DateTime<Utc>,
+    ) -> AppResult<()> {
+        self.unlock_session(session_id, now)?;
+        if let Some(db) = &self.db {
+            db.set_session_locked(session_id, false, now).await?;
+        }
+        Ok(())
+    }
+
+    /// Revoke a single session and record its fast-revocation marker in Valkey + PostgreSQL.
     pub async fn revoke_session(
         &self,
         session_id: Uuid,
@@ -614,6 +837,9 @@ impl SessionStore {
                 rec.revoked_at = Some(now);
                 rec.revoke_reason = Some(reason.to_string());
             }
+        }
+        if let Some(db) = &self.db {
+            db.revoke_session(session_id, reason, now).await?;
         }
         if let Some(cache) = &self.cache {
             let ttl_secs = (self.config.session_ttl_hours * 3600).max(900) as u64;
@@ -647,6 +873,9 @@ impl SessionStore {
             }
             affected
         };
+        if let Some(db) = &self.db {
+            let _ = db.revoke_family(family_id, reason, now).await?;
+        }
         if let Some(cache) = &self.cache {
             let ttl_secs = (self.config.session_ttl_hours * 3600).max(900) as u64;
             for sid in &ids {
@@ -720,6 +949,7 @@ impl SessionStore {
                 user_agent_short: r.user_agent_short.clone(),
                 ip_addr: r.ip_addr.clone(),
                 is_locked: r.is_locked,
+                auth_method: r.auth_method.clone(),
                 last_seen_at: r.last_seen_at,
                 expires_at: r.expires_at,
                 is_current: current_session_id == Some(r.session_id),
@@ -738,9 +968,25 @@ impl SessionStore {
         Ok(guard.clone())
     }
 
-    /// Record an external security event into the append-only audit log.
+    /// Record an external security event into the append-only audit log (in-memory only).
     pub fn record_event(&self, event: AuthSecurityAudit) {
         self.push_event(event);
+    }
+
+    /// Record an external security event into both memory and immutable PostgreSQL `auth_security_events`.
+    pub async fn record_event_persisted(&self, event: AuthSecurityAudit) {
+        if let Some(db) = &self.db
+            && let Err(err) = db.append_security_event(&event).await
+        {
+            tracing::warn!(error = %err, event_type = %event.event_type, "failed to persist auth_security_events row");
+        }
+        self.push_event(event);
+    }
+
+    /// Return the attached PostgreSQL repository, if configured.
+    #[must_use]
+    pub fn pg_repo(&self) -> Option<&AuthPgRepository> {
+        self.db.as_ref()
     }
 
     fn push_event(&self, event: AuthSecurityAudit) {
@@ -762,39 +1008,7 @@ impl SessionStore {
     }
 
     fn decode_and_verify_access(&self, token: &str, now: DateTime<Utc>) -> AppResult<AccessClaims> {
-        let mut parts = token.split('.');
-        let (Some(ver), Some(payload_b64), Some(sig_b64), None) =
-            (parts.next(), parts.next(), parts.next(), parts.next())
-        else {
-            return Err(AppError::Unauthorized("malformed access token".to_string()));
-        };
-        if ver != "tfv1" {
-            return Err(AppError::Unauthorized(
-                "unsupported access token version".to_string(),
-            ));
-        }
-        let sig_input = format!("{ver}.{payload_b64}");
-        let mut mac = HmacSha256::new_from_slice(&self.signing_key)
-            .map_err(|e| AppError::Internal(format!("hmac init failed: {e}")))?;
-        mac.update(sig_input.as_bytes());
-        let expected = mac.finalize().into_bytes();
-        let provided = URL_SAFE_NO_PAD
-            .decode(sig_b64)
-            .map_err(|_| AppError::Unauthorized("invalid access token signature".to_string()))?;
-        if provided.len() != expected.len() || !bool::from(provided.ct_eq(&expected)) {
-            return Err(AppError::Unauthorized(
-                "access token signature mismatch".to_string(),
-            ));
-        }
-        let raw = URL_SAFE_NO_PAD
-            .decode(payload_b64)
-            .map_err(|_| AppError::Unauthorized("invalid access token payload".to_string()))?;
-        let claims: AccessClaims = serde_json::from_slice(&raw)
-            .map_err(|_| AppError::Unauthorized("invalid access token claims".to_string()))?;
-        if now.timestamp() >= claims.exp {
-            return Err(AppError::Unauthorized("access token expired".to_string()));
-        }
-        Ok(claims)
+        verify_access_with_key(&self.signing_key, token, now)
     }
 
     fn hash_refresh_token(&self, token: &str) -> AppResult<[u8; 32]> {
@@ -806,6 +1020,46 @@ impl SessionStore {
         out.copy_from_slice(&bytes);
         Ok(out)
     }
+}
+
+fn verify_access_with_key(
+    signing_key: &[u8; 32],
+    token: &str,
+    now: DateTime<Utc>,
+) -> AppResult<AccessClaims> {
+    let mut parts = token.split('.');
+    let (Some(ver), Some(payload_b64), Some(sig_b64), None) =
+        (parts.next(), parts.next(), parts.next(), parts.next())
+    else {
+        return Err(AppError::Unauthorized("malformed access token".to_string()));
+    };
+    if ver != "tfv1" {
+        return Err(AppError::Unauthorized(
+            "unsupported access token version".to_string(),
+        ));
+    }
+    let sig_input = format!("{ver}.{payload_b64}");
+    let mut mac = HmacSha256::new_from_slice(signing_key)
+        .map_err(|e| AppError::Internal(format!("hmac init failed: {e}")))?;
+    mac.update(sig_input.as_bytes());
+    let expected = mac.finalize().into_bytes();
+    let provided = URL_SAFE_NO_PAD
+        .decode(sig_b64)
+        .map_err(|_| AppError::Unauthorized("invalid access token signature".to_string()))?;
+    if provided.len() != expected.len() || !bool::from(provided.ct_eq(&expected)) {
+        return Err(AppError::Unauthorized(
+            "access token signature mismatch".to_string(),
+        ));
+    }
+    let raw = URL_SAFE_NO_PAD
+        .decode(payload_b64)
+        .map_err(|_| AppError::Unauthorized("invalid access token payload".to_string()))?;
+    let claims: AccessClaims = serde_json::from_slice(&raw)
+        .map_err(|_| AppError::Unauthorized("invalid access token claims".to_string()))?;
+    if now.timestamp() >= claims.exp {
+        return Err(AppError::Unauthorized("access token expired".to_string()));
+    }
+    Ok(claims)
 }
 
 fn random_token(num_bytes: usize) -> String {
@@ -828,7 +1082,7 @@ pub mod tests {
         let p0_hits = Arc::new(AtomicUsize::new(0));
         let p0_clone = Arc::clone(&p0_hits);
         let store = SessionStore::new(
-            &SecretString::new("test-c27-master-signing-secret-32b"),
+            &SecretString::new("test-auth-master-signing-secret-32b"),
             SessionStoreConfig::default(),
             Some(cache),
         )
@@ -924,7 +1178,7 @@ pub mod tests {
     #[tokio::test]
     async fn csrf_double_submit_and_idle_lock_toggling() {
         let store = SessionStore::new(
-            &SecretString::new("test-c27-csrf-lock-secret"),
+            &SecretString::new("test-auth-csrf-lock-secret"),
             SessionStoreConfig::default(),
             None,
         );

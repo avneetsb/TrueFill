@@ -1,5 +1,5 @@
-//! Eight-class C12 secret scrubber (`SCRUB-01..08`) producing the opaque [`RedactedText`]
-//! newtype, recursive JSON scrubber, and `PRE-C12-04` 12-canary boot self-test.
+//! Eight-class alerting secret scrubber (`SCRUB-01..08`) producing the opaque [`RedactedText`]
+//! newtype, recursive JSON scrubber, and 12-canary boot self-test.
 
 use regex::Regex;
 use serde::Serialize;
@@ -7,13 +7,13 @@ use std::fmt;
 use std::sync::LazyLock;
 use thiserror::Error;
 
-/// POSIX `EX_SOFTWARE` exit code returned when `PRE-C12-04` canary self-test fails.
+/// POSIX `EX_SOFTWARE` exit code returned when canary self-test fails.
 pub const EX_SOFTWARE: i32 = 70;
 
 /// Opaque, guaranteed-scrubbed UTF-8 text.
 ///
 /// The inner `String` is strictly private so callers can only construct a non-empty
-/// [`RedactedText`] through [`SecretScrubber::scrub`], enforcing `ARCH-10` across all C12
+/// [`RedactedText`] through [`SecretScrubber::scrub`], enforcing `ARCH-10` across all alerting
 /// persistence and outbound channel adapters.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize)]
 #[serde(transparent)]
@@ -62,7 +62,7 @@ pub enum ScrubberError {
         /// Recommended process exit code (`EX_SOFTWARE = 70`).
         exit_code: i32,
     },
-    /// A canary token survived scrubbing (`PRE-C12-04` hard boot failure).
+    /// A canary token survived scrubbing (hard boot failure).
     #[error("canary '{canary_id}' leaked raw secret through scrubber (exit_code={EX_SOFTWARE})")]
     CanaryLeaked {
         /// Canary test identifier.
@@ -120,7 +120,7 @@ static SCRUB_RULES: LazyLock<[ScrubRule; 8]> = LazyLock::new(|| {
         ScrubRule {
             id: "SCRUB-04",
             regex: Regex::new(
-                r#"(?i)(api_key|api_secret|access_token|refresh_token|enctoken|client_secret|webhook_secret|hmac_secret|x-vault-token|token|secret)["']?\s*[:=]\s*["']?[^\s"',}]{8,}["']?"#,
+                r#"(?i)(api_key|api_secret|access_token|refresh_token|enctoken|client_secret|webhook_secret|hmac_secret|x-vault-token|x-api-key|x-totp-code|x-csrf-token|session_token|app_session|tf_access|tf_refresh|tf_csrf|set-cookie|cookie|unseal_key|shamir_share|recovery_code|token|secret)["']?\s*[:=]\s*["']?[^\s"',;}]{6,}["']?"#,
             )
             .ok(),
             replacement: "$1=[REDACTED:SECRET]",
@@ -141,7 +141,7 @@ static SCRUB_RULES: LazyLock<[ScrubRule; 8]> = LazyLock::new(|| {
     ]
 });
 
-/// Eight-class C12 secret scrubber.
+/// Eight-class alerting secret scrubber.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct SecretScrubber;
 
@@ -196,7 +196,7 @@ impl SecretScrubber {
         }
     }
 
-    /// `PRE-C12-04`: run all 12 built-in secret canaries at service startup; return
+    /// run all 12 built-in secret canaries at service startup; return
     /// [`ScrubberError`] (`EX_SOFTWARE = 70`) if any regex failed or any canary leaks.
     pub fn self_test_canaries() -> Result<(), ScrubberError> {
         for rule in SCRUB_RULES.iter() {
@@ -359,11 +359,26 @@ fn is_secret_key(k: &str) -> bool {
             | "client_secret"
             | "webhook_secret"
             | "hmac_secret"
+            | "session_token"
+            | "app_session"
+            | "tf_access"
+            | "tf_refresh"
+            | "tf_csrf"
+            | "cookie"
+            | "set-cookie"
+            | "x-vault-token"
+            | "x-api-key"
+            | "x-csrf-token"
+            | "unseal_key"
+            | "shamir_share"
     )
 }
 
 fn is_cred_key(k: &str) -> bool {
-    matches!(k, "mpin" | "pin" | "password" | "passwd" | "smtp_pass")
+    matches!(
+        k,
+        "mpin" | "pin" | "password" | "passwd" | "smtp_pass" | "recovery_code" | "x-totp-code"
+    )
 }
 
 #[cfg(test)]
@@ -401,5 +416,44 @@ mod tests {
         assert!(!serialized.contains("ABCDE1234F"));
         assert!(!serialized.contains("sigValueToken12345"));
         assert_eq!(scrubbed_json["broker"], "dhan");
+    }
+
+    #[test]
+    fn cookies_and_unseal_shares_redacted() {
+        let raw = "Cookie: tf_access=eyFakeAccessCookie12345; tf_refresh=ref_tok_987654321; session_token=sess_secret_val; unseal_key=unseal_share_alpha_99; shamir_share=shamir_part_beta_88; recovery_code=ABCD-EFGH-1234";
+        let scrubbed = SecretScrubber::scrub(raw);
+        let out = scrubbed.as_str();
+        for leaked in [
+            "eyFakeAccessCookie12345",
+            "ref_tok_987654321",
+            "sess_secret_val",
+            "unseal_share_alpha_99",
+            "shamir_part_beta_88",
+            "ABCD-EFGH-1234",
+        ] {
+            assert!(!out.contains(leaked), "leaked `{leaked}` in `{out}`");
+        }
+
+        let json_val = serde_json::json!({
+            "tf_access": "acc_val_12345",
+            "tf_refresh": "ref_val_12345",
+            "unseal_key": "share_1",
+            "shamir_share": "share_2",
+            "recovery_code": "REC-9999",
+            "cookie": "tf_access=abc",
+            "ok": "kept"
+        });
+        let clean = SecretScrubber::scrub_json(&json_val);
+        let text = clean.to_string();
+        for leaked in [
+            "acc_val_12345",
+            "ref_val_12345",
+            "share_1",
+            "share_2",
+            "REC-9999",
+        ] {
+            assert!(!text.contains(leaked), "leaked `{leaked}` in `{text}`");
+        }
+        assert_eq!(clean["ok"], "kept");
     }
 }

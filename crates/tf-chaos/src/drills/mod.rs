@@ -1,4 +1,4 @@
-//! Complete 20-Drill C20 Loopback Chaos Suite (`D01..D20`).
+//! Complete 20-Drill Loopback Chaos Suite (`D01..D20`).
 
 /// Chaos Drills `D01` through `D07`.
 pub mod d01_d07;
@@ -17,7 +17,7 @@ pub mod d19_d20;
 
 use crate::scorecard::DrillOutcome;
 
-/// Total number of drills in the C20 exam (`D01..D20`).
+/// Total number of drills in the chaos harness exam (`D01..D20`).
 pub const TOTAL_CHAOS_DRILLS: u8 = 20;
 
 /// Execute a single deterministic chaos drill (`1..=20`) with explicit `seed`.
@@ -49,7 +49,7 @@ pub async fn run_drill(drill_num: u8, seed: u64) -> Result<DrillOutcome, String>
     }
 }
 
-/// Execute all 20 C20 chaos drills (`D01..D20`) in deterministic ascending order.
+/// Execute all 20 chaos drills (`D01..D20`) in deterministic ascending order.
 pub async fn run_all_drills(master_seed: u64) -> Vec<DrillOutcome> {
     let mut outcomes = Vec::with_capacity(usize::from(TOTAL_CHAOS_DRILLS));
     for num in 1..=TOTAL_CHAOS_DRILLS {

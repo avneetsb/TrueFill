@@ -1,6 +1,6 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-//! `tf-p4-f4-t2`: Verify C17 7-stage resumable FSM kill-and-resume with `0` lost C14 lineage
-//! and `tf:c17:autonomy_enabled = "0"` immediate pause across Stages 1–5.
+//! `tf-p4-f4-t2`: Verify alpha loop 7-stage resumable FSM kill-and-resume with `0` lost search registry lineage
+//! and `tf:autonomy_enabled = "0"` immediate pause across Stages 1–5.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -36,10 +36,10 @@ fn ac_host() -> HostHardwareSnapshot {
 
 fn sample_preconditions(hm: (u8, u8)) -> StartupPreconditions {
     StartupPreconditions {
-        c13_data_sla_pct: 99.6,
-        c14_trigger_active: true,
+        lakehouse_data_sla_pct: 99.6,
+        registry_trigger_active: true,
         db_role_is_autofactory: true,
-        c22_universe_count: 18,
+        screener_universe_count: 18,
         host_hw: ac_host(),
         current_ist_hm: hm,
     }
@@ -52,7 +52,7 @@ fn winning_candidate(seed: u8) -> SyntheticStageCandidate {
         strategy_id: strat_id.to_string(),
         strategy_ir_hash: [seed; 32],
         position_mgmt_hash: [seed.wrapping_add(1); 32],
-        passed_c04_gauntlet: true,
+        passed_discovery_gauntlet: true,
         ablation: AblationInput {
             raw_oos_sharpe: 1.40,
             enhanced_oos_sharpe: 1.65,

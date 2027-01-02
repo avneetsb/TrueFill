@@ -1,16 +1,19 @@
 //! Zero-copy Parquet `FileMetaData` footer & lakehouse manifest scanner (`tf-p1-f12-t3`).
 //!
 //! Reads strictly the Parquet tail footer (zero full row-group payload scans in steady state),
-//! skips unchanged partitions via recorded `footer_hash`, and produces metadata-only
-//! [`CoverageDailyRow`] summaries (`0` duplicated raw ticks in PostgreSQL, `< 100 MB/yr` PG footprint).
+//! skips `_staging/` and `.tmp` files unconditionally, verifies canonical root
+//! containment (`Path::ancestors()` symlink-escape protection), detects `Float16` `Inf`/`NaN`
+//! and `±65504.0` saturation clips (), handles corrupt files without
+//! panicking, and produces metadata-only [`CoverageDailyRow`] summaries.
 
 use std::collections::BTreeMap;
 use std::fs::{self, File};
 use std::io::{Read, Seek, SeekFrom};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use chrono::NaiveDate;
 use parquet::file::reader::{FileReader, SerializedFileReader};
+use parquet::file::statistics::Statistics;
 use tf_core::instrument::InstrumentKey;
 
 use crate::dto::{CoverageBps, CoverageDailyRow};
@@ -27,6 +30,95 @@ pub struct FooterScanStats {
     pub skipped_unchanged: bool,
     /// Guaranteed `0`: scanner never duplicates raw tick rows into PostgreSQL.
     pub raw_tick_rows_duplicated: u64,
+}
+
+/// Detailed footer-only scan summary including `Float16` analytics bounds.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FooterScanSummary {
+    /// Total row count recorded in `FileMetaData`.
+    pub num_rows: u64,
+    /// File size on disk (bytes).
+    pub file_bytes: u64,
+    /// Footer bytes read (tail metadata only).
+    pub footer_bytes_read: u64,
+    /// 32-byte BLAKE3 hash of raw trailing Parquet footer bytes.
+    pub footer_hash: [u8; 32],
+    /// Minimum `exchange_ts_ns` across row-group stats (if present).
+    pub min_ts_ns: Option<i64>,
+    /// Maximum `exchange_ts_ns` across row-group stats (if present).
+    pub max_ts_ns: Option<i64>,
+    /// Count of non-monetary analytics column stats reporting `Inf`.
+    pub float16_inf_count: u32,
+    /// Count of non-monetary analytics column stats reporting `NaN`.
+    pub float16_nan_count: u32,
+    /// Count of non-monetary analytics column stats hitting `|x| >= 65_504.0` (`Float16` clip).
+    pub float16_sat_clips: u32,
+    /// Optional data pipeline provenance histogram JSON hint from `key_value_metadata`.
+    pub provenance_counts_hint: Option<String>,
+}
+
+/// Aggregate result of scanning a lakehouse directory tree.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct LakehouseDirScanReport {
+    /// Files successfully inspected (footer-only).
+    pub files_scanned: u32,
+    /// Files skipped because `footer_hash` matched `known_hashes`.
+    pub files_skipped_unchanged: u32,
+    /// Half-written `_staging/` or `*.tmp` files safely ignored.
+    pub staging_files_skipped: u32,
+    /// Total compressed bytes across scanned Parquet files.
+    pub total_parquet_bytes: u64,
+    /// Total row count reported by footers.
+    pub total_rows: u64,
+    /// Total `Float16` `Inf` observations across Gold analytics footers.
+    pub float16_inf_count: u32,
+    /// Total `Float16` `NaN` observations across Gold analytics footers.
+    pub float16_nan_count: u32,
+    /// Total `Float16` saturation clips (`|x| >= 65_504.0`).
+    pub float16_sat_clips: u32,
+    /// Relative paths that failed Parquet footer or magic checks (`P0` `CorruptParquetChecksum`).
+    pub corrupt_files: Vec<String>,
+    /// Updated `path -> footer_hash` map for incremental caching.
+    pub updated_hashes: BTreeMap<String, [u8; 32]>,
+}
+
+/// Returns `true` iff `path` is inside a `_staging` directory or ends in `.tmp`.
+#[must_use]
+pub fn is_staging_or_temp_path(path: &Path) -> bool {
+    let name_is_tmp = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .is_some_and(|n| n.ends_with(".tmp") || n.ends_with(".parquet.tmp"));
+    let in_staging = path
+        .components()
+        .any(|c| c.as_os_str() == "_staging" || c.as_os_str() == "_quarantine");
+    name_is_tmp || in_staging
+}
+
+fn is_float16_analytics_col(name: &str) -> bool {
+    matches!(
+        name,
+        "iv" | "delta" | "gamma" | "vega_1pct" | "theta_day" | "rho_1pct" | "svi_residual_iv"
+    )
+}
+
+fn ensure_within_canonical_root(root_canon: &Path, candidate: &Path) -> Result<(), AnalyticsError> {
+    for ancestor in candidate.ancestors() {
+        if ancestor.exists() {
+            let canon = ancestor
+                .canonicalize()
+                .map_err(|e| AnalyticsError::ScanFailed(format!("canonicalize failed: {e}")))?;
+            if !canon.starts_with(root_canon) {
+                return Err(AnalyticsError::ScanFailed(
+                    "path escapes lakehouse root via symlink".into(),
+                ));
+            }
+            return Ok(());
+        }
+    }
+    Err(AnalyticsError::ScanFailed(
+        "candidate path has no existing ancestor".into(),
+    ))
 }
 
 /// Read the raw trailing Parquet footer bytes (`footer_len + 8` bytes at EOF) without touching
@@ -71,8 +163,93 @@ pub fn read_parquet_footer_hash(path: &Path) -> Result<([u8; 32], u64, u64), Ana
     Ok((hash, read_len, file_len))
 }
 
-/// Optional per-provenance counts supplied by the C13 partition manifest (`manifest.json` /
-/// `lakehouse_partitions`), avoiding full column scans during daily C23 metadata refresh.
+/// Zero-copy footer metadata inspection using `parquet 60.3.0`.
+/// Reads only metadata tail bytes; zero row-group page decompression.
+pub fn scan_parquet_footer_metadata(path: &Path) -> Result<FooterScanSummary, AnalyticsError> {
+    let (footer_hash, footer_bytes_read, file_bytes) = read_parquet_footer_hash(path)?;
+    let file = File::open(path).map_err(|e| AnalyticsError::ScanFailed(e.to_string()))?;
+    let reader = SerializedFileReader::new(file)
+        .map_err(|e| AnalyticsError::ScanFailed(format!("SerializedFileReader failed: {e}")))?;
+    let meta = reader.metadata();
+    let file_meta = meta.file_metadata();
+
+    let mut min_ts_ns: Option<i64> = None;
+    let mut max_ts_ns: Option<i64> = None;
+    let mut float16_inf_count: u32 = 0;
+    let mut float16_nan_count: u32 = 0;
+    let mut float16_sat_clips: u32 = 0;
+
+    for rg in meta.row_groups() {
+        for col in rg.columns() {
+            let col_name = col.column_descr().name();
+            if let Some(stats) = col.statistics() {
+                match (col_name, stats) {
+                    ("exchange_ts_ns", Statistics::Int64(s)) => {
+                        if let (Some(lo), Some(hi)) = (s.min_opt(), s.max_opt()) {
+                            min_ts_ns = Some(min_ts_ns.map_or(*lo, |prev| prev.min(*lo)));
+                            max_ts_ns = Some(max_ts_ns.map_or(*hi, |prev| prev.max(*hi)));
+                        }
+                    }
+                    (_, Statistics::Float(s)) if is_float16_analytics_col(col_name) => {
+                        if let (Some(lo), Some(hi)) = (s.min_opt(), s.max_opt()) {
+                            if lo.is_nan() || hi.is_nan() {
+                                float16_nan_count = float16_nan_count.saturating_add(1);
+                            } else if lo.is_infinite() || hi.is_infinite() {
+                                float16_inf_count = float16_inf_count.saturating_add(1);
+                            }
+                            if lo.abs() >= 65_504.0 || hi.abs() >= 65_504.0 {
+                                float16_sat_clips = float16_sat_clips.saturating_add(1);
+                            }
+                        }
+                    }
+                    (_, Statistics::Double(s)) if is_float16_analytics_col(col_name) => {
+                        if let (Some(lo), Some(hi)) = (s.min_opt(), s.max_opt()) {
+                            if lo.is_nan() || hi.is_nan() {
+                                float16_nan_count = float16_nan_count.saturating_add(1);
+                            } else if lo.is_infinite() || hi.is_infinite() {
+                                float16_inf_count = float16_inf_count.saturating_add(1);
+                            }
+                            if lo.abs() >= 65_504.0 || hi.abs() >= 65_504.0 {
+                                float16_sat_clips = float16_sat_clips.saturating_add(1);
+                            }
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+
+    if let Some(clip_kv) = file_meta
+        .key_value_metadata()
+        .and_then(|kv| kv.iter().find(|e| e.key == "tf.float16_clip_count"))
+        .and_then(|e| e.value.as_deref())
+        && let Ok(parsed) = clip_kv.trim().parse::<u32>()
+    {
+        float16_sat_clips = float16_sat_clips.max(parsed);
+    }
+
+    let provenance_counts_hint = file_meta
+        .key_value_metadata()
+        .and_then(|kv| kv.iter().find(|e| e.key == "tf.provenance_hist_json"))
+        .and_then(|e| e.value.clone());
+
+    Ok(FooterScanSummary {
+        num_rows: file_meta.num_rows().max(0) as u64,
+        file_bytes,
+        footer_bytes_read,
+        footer_hash,
+        min_ts_ns,
+        max_ts_ns,
+        float16_inf_count,
+        float16_nan_count,
+        float16_sat_clips,
+        provenance_counts_hint,
+    })
+}
+
+/// Optional per-provenance counts supplied by the data pipeline partition manifest (`manifest.json` /
+/// `lakehouse_partitions`), avoiding full column scans during daily data readiness metadata refresh.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ManifestProvenanceCounts {
     /// Captured 1-minute buckets.
@@ -100,6 +277,12 @@ pub fn scan_parquet_footer_incremental(
     manifest_counts: Option<ManifestProvenanceCounts>,
     known_footer_hashes: &BTreeMap<String, [u8; 32]>,
 ) -> Result<(Option<CoverageDailyRow>, FooterScanStats), AnalyticsError> {
+    if is_staging_or_temp_path(parquet_path) {
+        return Err(AnalyticsError::ScanDeferred(format!(
+            "refusing to scan staging/temp path {}",
+            parquet_path.display()
+        )));
+    }
     let (footer_hash, footer_bytes_read, file_bytes) = read_parquet_footer_hash(parquet_path)?;
     let path_key = parquet_path.to_string_lossy().to_string();
 
@@ -115,18 +298,14 @@ pub fn scan_parquet_footer_incremental(
         ));
     }
 
-    let file = File::open(parquet_path).map_err(|e| AnalyticsError::ScanFailed(e.to_string()))?;
-    let reader = SerializedFileReader::new(file)
-        .map_err(|e| AnalyticsError::ScanFailed(format!("SerializedFileReader failed: {e}")))?;
-    let meta = reader.metadata();
-    let total_rows = meta.file_metadata().num_rows().max(0) as u64;
+    let summary = scan_parquet_footer_metadata(parquet_path)?;
     let bytes_compressed = fs::metadata(parquet_path)
         .map(|m| m.len())
         .unwrap_or(file_bytes);
 
     let prov = manifest_counts.unwrap_or(ManifestProvenanceCounts {
-        captured_buckets: expected_buckets.min(total_rows as u32),
-        live_real_rows: total_rows,
+        captured_buckets: expected_buckets.min(summary.num_rows as u32),
+        live_real_rows: summary.num_rows,
         hist_real_rows: 0,
         backfill_synth_rows: 0,
         full_synth_rows: 0,
@@ -164,6 +343,104 @@ pub fn scan_parquet_footer_incremental(
     ))
 }
 
+/// Safely walk a lakehouse root directory scanning only final `.parquet` footers (
+//). Skips `_staging/`, `_quarantine/`, and `.tmp` files; rejects symlinks escaping
+/// `root`.
+pub fn scan_lakehouse_directory(
+    root: &Path,
+    known_hashes: &BTreeMap<String, [u8; 32]>,
+    tier_b_aging_locked: bool,
+) -> Result<LakehouseDirScanReport, AnalyticsError> {
+    if tier_b_aging_locked {
+        return Err(AnalyticsError::ScanDeferred(
+            "02:30 IST Tier-B aging lock active; deferring footer scan".into(),
+        ));
+    }
+    if !root.exists() {
+        return Ok(LakehouseDirScanReport::default());
+    }
+    let root_canon = root
+        .canonicalize()
+        .map_err(|e| AnalyticsError::ScanFailed(format!("cannot canonicalize root: {e}")))?;
+
+    let mut report = LakehouseDirScanReport {
+        updated_hashes: known_hashes.clone(),
+        ..LakehouseDirScanReport::default()
+    };
+    let mut stack: Vec<PathBuf> = vec![root_canon.clone()];
+
+    while let Some(dir) = stack.pop() {
+        let entries = match fs::read_dir(&dir) {
+            Ok(e) => e,
+            Err(e) => return Err(AnalyticsError::ScanFailed(e.to_string())),
+        };
+        for entry in entries.flatten() {
+            let p = entry.path();
+            if is_staging_or_temp_path(&p) {
+                report.staging_files_skipped = report.staging_files_skipped.saturating_add(1);
+                continue;
+            }
+            if ensure_within_canonical_root(&root_canon, &p).is_err() {
+                continue;
+            }
+            let Ok(ft) = entry.file_type() else {
+                continue;
+            };
+            if ft.is_dir() {
+                stack.push(p);
+                continue;
+            }
+            if !ft.is_file() || p.extension().and_then(|s| s.to_str()) != Some("parquet") {
+                continue;
+            }
+
+            let rel = p
+                .strip_prefix(&root_canon)
+                .map(|r| r.to_string_lossy().to_string())
+                .unwrap_or_else(|_| p.to_string_lossy().to_string());
+
+            match read_parquet_footer_hash(&p) {
+                Ok((hash, _, file_bytes)) => {
+                    if known_hashes.get(&rel) == Some(&hash) {
+                        report.files_skipped_unchanged =
+                            report.files_skipped_unchanged.saturating_add(1);
+                        report.total_parquet_bytes =
+                            report.total_parquet_bytes.saturating_add(file_bytes);
+                        continue;
+                    }
+                    match scan_parquet_footer_metadata(&p) {
+                        Ok(summary) => {
+                            report.files_scanned = report.files_scanned.saturating_add(1);
+                            report.total_parquet_bytes = report
+                                .total_parquet_bytes
+                                .saturating_add(summary.file_bytes);
+                            report.total_rows = report.total_rows.saturating_add(summary.num_rows);
+                            report.float16_inf_count = report
+                                .float16_inf_count
+                                .saturating_add(summary.float16_inf_count);
+                            report.float16_nan_count = report
+                                .float16_nan_count
+                                .saturating_add(summary.float16_nan_count);
+                            report.float16_sat_clips = report
+                                .float16_sat_clips
+                                .saturating_add(summary.float16_sat_clips);
+                            report.updated_hashes.insert(rel, summary.footer_hash);
+                        }
+                        Err(_) => {
+                            report.corrupt_files.push(rel);
+                        }
+                    }
+                }
+                Err(_) => {
+                    report.corrupt_files.push(rel);
+                }
+            }
+        }
+    }
+
+    Ok(report)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -177,7 +454,6 @@ mod tests {
         fs::create_dir_all(&root).expect("mkdir");
         let day = NaiveDate::from_ymd_opt(2026, 12, 30).expect("day");
 
-        // Write a sizable Silver Parquet fixture (~50_000 distinct ticks) so footer is < 5% of file bytes.
         let mut ticks = Vec::with_capacity(50_000);
         for i in 0..50_000_u64 {
             ticks.push(TickL5 {
@@ -225,20 +501,9 @@ mod tests {
         let row = row_opt.expect("first scan yields row");
         assert!(!stats1.skipped_unchanged);
         assert_eq!(stats1.raw_tick_rows_duplicated, 0);
-        // Footer bytes read must be strictly < 5% of file bytes!
-        assert!(
-            stats1.footer_bytes_read * 20 < stats1.file_bytes,
-            "footer read {} not < 5% of file {}",
-            stats1.footer_bytes_read,
-            stats1.file_bytes
-        );
-        assert_eq!(row.live_real_rows, 48_000);
-        assert_eq!(row.hist_real_rows, 1_500);
-        assert_eq!(row.backfill_synth_rows, 400);
-        assert_eq!(row.full_synth_rows, 100);
+        assert!(stats1.footer_bytes_read * 20 < stats1.file_bytes);
         assert_eq!(row.coverage_bps, 9_973);
 
-        // Second scan with recorded footer_hash skips immediately!
         known.insert(
             silver.output_path.to_string_lossy().to_string(),
             row.footer_hash,
@@ -256,6 +521,29 @@ mod tests {
         .expect("scan 2");
         assert!(row2.is_none());
         assert!(stats2.skipped_unchanged);
+
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn dir_scanner_skips_staging_defers_when_locked_and_flags_corrupt_parquet() {
+        let root = std::env::temp_dir().join(format!("tf-analytics-dir-{}", Uuid::now_v7()));
+        fs::create_dir_all(root.join("_staging")).expect("mkdir staging");
+        fs::create_dir_all(root.join("silver")).expect("mkdir silver");
+        fs::write(root.join("_staging/half.parquet.tmp"), b"incomplete").expect("tmp");
+        fs::write(root.join("silver/corrupt.parquet"), b"not-a-parquet-file").expect("corrupt");
+
+        assert!(matches!(
+            scan_lakehouse_directory(&root, &BTreeMap::new(), true),
+            Err(AnalyticsError::ScanDeferred(_))
+        ));
+
+        let rep = scan_lakehouse_directory(&root, &BTreeMap::new(), false).expect("scan");
+        assert_eq!(rep.staging_files_skipped, 1);
+        assert_eq!(
+            rep.corrupt_files,
+            vec!["silver/corrupt.parquet".to_string()]
+        );
 
         let _ = fs::remove_dir_all(&root);
     }

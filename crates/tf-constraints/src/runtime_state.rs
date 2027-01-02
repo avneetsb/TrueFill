@@ -11,7 +11,7 @@ pub const HOURLY_RING_CAPACITY: usize = 128;
 /// One hour in nanoseconds (`3,600 s`).
 pub const ONE_HOUR_NS: i64 = 3_600_000_000_000;
 
-/// Derived lock state of a policy scope (`C16 §7.4`).
+/// Derived lock state of a policy scope.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum PolicyLockState {
     /// Normal trading permitted within caps.
@@ -21,7 +21,7 @@ pub enum PolicyLockState {
         /// Deterministic UTC nanosecond timestamp when cool-off expires.
         until_ns: i64,
     },
-    /// Locked until next C10 trading day.
+    /// Locked until next market rules trading day.
     DailyLocked,
     /// Locked until next Monday trading day.
     WeeklyLocked,
@@ -62,7 +62,7 @@ pub struct PolicyRuntimeState {
     pub cooloff_until_ns: i64,
     /// Explicit daily lock latch (`true` once daily loss / EOD cool-off cap tripped).
     pub locked_until_eod: bool,
-    /// Last applied C09 WAL sequence id for crash reconciliation (`PRE-C16-04`).
+    /// Last applied Kernel WAL sequence id for crash reconciliation.
     pub last_wal_seq_id: i64,
     /// Fixed-size ring buffer storing recent `Opening` entry timestamps (`now_ns`).
     #[serde(skip, default = "empty_hourly_ring")]
@@ -178,7 +178,7 @@ impl PolicyRuntimeState {
         }
     }
 
-    /// Record a fully closed parent trade's net PnL (`EC-C16-16`: called per closed parent trade,
+    /// Record a fully closed parent trade's net PnL (called per closed parent trade,
     /// NOT per partial fill). Updates consecutive losses, cool-off timer, EOD lock, and equity.
     pub fn record_closed_trade_pnl(
         &mut self,
@@ -227,7 +227,7 @@ impl PolicyRuntimeState {
     }
 
     /// Reconcile WAL-replayed state with PostgreSQL `policy_runtime_state` using the stricter
-    /// (`max`) bound per counter (`PRE-C16-04`).
+    /// (`max`) bound per counter.
     #[must_use]
     pub fn reconcile_stricter(&self, other: &Self) -> Self {
         let mut merged = self.clone();
@@ -276,7 +276,7 @@ impl PolicyRuntimeState {
         PolicyLockState::Active
     }
 
-    /// Reset intraday counters at C10 `NewTradingDay` boundary while preserving multi-day horizons.
+    /// Reset intraday counters at Market Rules `NewTradingDay` boundary while preserving multi-day horizons.
     pub fn on_new_trading_day(&mut self, reset_weekly: bool, reset_monthly: bool) {
         self.realized_loss_paise = Paise(0);
         self.mtm_loss_paise = Paise(0);

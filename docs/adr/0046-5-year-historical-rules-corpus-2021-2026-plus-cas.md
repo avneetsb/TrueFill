@@ -1,0 +1,15 @@
+# ADR-0046: 5-Year Historical Rules Corpus (`2021–2026+`), CAS/Contiguous Windows & 18-Source Autonomous Rules Collector
+
+- **Original ID:** `ADR-C10-04`
+- **Status:** Accepted
+- **Component:** [C10 Rules](../spec/components/C10_bitemporal_market_rules_ledger.md) · [SUB-C10-HIST](../spec/subspecs/C10_historical_rules_2021_2026_and_auto_updater_spec.md)
+- **Owning Spec Section:** [`ADR-C10-04` — 5-Year Historical Rules Corpus (`2021–2026+`), CAS/Contiguous Safe Windows & 18-Source Autonomous Rules Collector](../spec/components/C10_bitemporal_market_rules_ledger.md#adr-c10-04--5-year-historical-rules-corpus-20212026-cascontiguous-safe-windows--18-source-autonomous-rules-collector)
+- **Registry:** [Master ADR & RFC Registry](ADR_RFC_INDEX.md)
+
+## Decision Record
+
+- **Context:** Multi-year Indian F&O/EQ/MCX backtests across `2021–2026+` silently corrupt when evaluated under current rules: index lot sizes changed repeatedly (pre-Nov 2024, Nov 20, 2024 ₹15L–₹20L mandate with multi-lot coexistence, Apr–Jul 2025, Dec 28–30, 2025 `NSE/FAOP/70616`, Oct 30, 2026 BSE notice for Jan 2027+ `SENSEX 20->25`), expiry weekdays shifted (multi-day weekly -> Nov 20, 2024 single benchmark -> **Sep 1, 2025 NSE Tuesday / BSE Thursday**), STT jumped across **Budget 2023 (`0.0125%/0.0625%`)**, **Oct 1, 2024 Budget 2024 + True-to-Label (`0.02%/0.10%` + flat fees)**, and **Apr 1, 2026 Union Budget 2026 (`0.05%` FUT / `0.15%` OPT)**, SEBI overhauled F&O eligibility on Aug 30, 2024 (`MQSOS ₹75L`, `MWPL ₹1,500Cr`, `ADDV ₹35Cr`, PSF 16th review), and CAS auction windows (`09:00–09:15`, `15:30–15:45`) disrupt fills.
+- **Decision:** Ship a permanent `< 25 MB` bi-temporal **`2021–2026+` historical rules corpus**, enforce strict per-broker **`contiguous_trading_windows`** (`Zerodha EQ MIS 09:20–14:45 / 15:05 / 15:10 vs 15:20`; `Dhan F&O MIS 09:20–14:45 / 15:05(15:00 exp) / 15:10(15:05 exp) vs 15:25`; `Fyers MCX non-agri MIS 09:10–22:30 / 22:55 / 23:00 vs 23:30/23:55 DST`; zero orders & zero tradable ticks during CAS/post-close/MCX pre-open; `PCA`/`T2T`/`ASM`/`GSM` permanently excluded), and expand the updater fleet from `14` to **`18` sources** (`07:30 IST` + hourly circular poll, SHA-256 receipts, auto-apply deterministic vs stage structural shifts with `C12` P1 alert before `08:45 IST`) backed by migration `m0024_tf_historical_rules_premarket_risk_and_top20_allocator.rs` (`8` tables in `m0024`, `18` migrations, `120` unique tables). See [SUB-C10-HIST-2021-2026](../spec/subspecs/C10_historical_rules_2021_2026_and_auto_updater_spec.md).
+- **Alternatives Considered:** (1) Current-day-only rule snapshot — rejected (catastrophic look-ahead/survivorship bias); (2) Unattended auto-commit of SEBI/tax PDFs — rejected (risk of bad parse corrupting live STT/expiry rules).
+- **Quantified Consequences:** `< 25 MB` permanent 5-yr corpus, zero survivorship bias via `active_fno_membership`, exact Budget 2026 cost realism, zero CAS-window fill errors, and zero blindside circular surprises before `08:45 IST`.
+- **Reversibility:** Medium — additive `m0024` tables extending `m0007` bi-temporal semantics.

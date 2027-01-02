@@ -1,10 +1,22 @@
-# TrueFill C17 AutoFactory isolation policy (enforced by ARCH-04).
-# Explicitly denies ALL live broker credentials and Ed25519 certificate signing keys.
-path "secret/truefill/c01/*" {
+# TrueFill AutoFactory isolation policy (enforced by ARCH-04).
+# Explicitly denies ALL live secrets, broker credentials, and Ed25519 certificate signing keys.
+path "secret/data/truefill/*" {
   capabilities = ["deny"]
 }
 
-path "secret/data/truefill/c01/*" {
+path "secret/truefill/broker/*" {
+  capabilities = ["deny"]
+}
+
+path "secret/data/truefill/broker/*" {
+  capabilities = ["deny"]
+}
+
+path "secret/data/truefill/brokers/*" {
+  capabilities = ["deny"]
+}
+
+path "transit/*" {
   capabilities = ["deny"]
 }
 

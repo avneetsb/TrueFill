@@ -15,6 +15,8 @@
 **Repository**
 - [GitHub Repo](https://github.com/avneetsb/TrueFill)
 - [TrueFill Specs](https://github.com/avneetsb/TrueFill/blob/main/docs/README.md)
+- [Component Specs](https://github.com/avneetsb/TrueFill/blob/main/docs/spec/README.md)
+- [ADR & RFC Registry](https://github.com/avneetsb/TrueFill/blob/main/docs/adr/ADR_RFC_INDEX.md)
 - [Beads Plan](https://github.com/avneetsb/TrueFill/blob/main/docs/implementation_plan/README.md)
 - [Releases](https://github.com/avneetsb/TrueFill/releases)
 - [Issues](https://github.com/avneetsb/TrueFill/issues)

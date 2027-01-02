@@ -1,6 +1,6 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 //! `tf-p4-f4-t4`: Verify `PAPER_SHADOW <= 10` slot tournament (`5`-day grace, `0.05` hysteresis,
-//! `> 1.50x` DD `SHADOW_FAILED`) and Stage 7 `OPEN` C18 dossier compiler (`auto_approve_eligible = false`).
+//! `> 1.50x` DD `SHADOW_FAILED`) and Stage 7 `OPEN` approval gates dossier compiler (`auto_approve_eligible = false`).
 
 use tf_research_worker::autofactory::config::AutoFactoryConfig;
 use tf_research_worker::autofactory::shadow_slots::{

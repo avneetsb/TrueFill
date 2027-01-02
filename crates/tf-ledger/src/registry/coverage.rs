@@ -11,7 +11,7 @@ use crate::registry::claim::{CoverageDimensions, RegistryTrialRow, TrialVerdict}
 /// Exhaustion threshold: `>= 5` failed trials with `0` passes classifies a cell `EXHAUSTED_DEAD`.
 pub const EXHAUSTED_DEAD_MIN_FAILS: usize = 5;
 
-/// Five canonical coverage cell classifications (`C14 §10.2`, UI v3 `tf-p3-f8-t2`).
+/// Five canonical coverage cell classifications (UI v3 `tf-p3-f8-t2`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum CellStatus {
@@ -23,7 +23,7 @@ pub enum CellStatus {
     ExhaustedDead,
     /// At least one active passing winner discovered.
     WinnerFound,
-    /// Only retired strategies remain (all under C18 retirement / zombie cooldown).
+    /// Only retired strategies remain (all under approval gates retirement / zombie cooldown).
     RetiredOnly,
 }
 
@@ -187,7 +187,7 @@ mod tests {
             },
             counted_in_global_n: verdict != TrialVerdict::InFlight,
             is_stale: false,
-            c18_reason_code: None,
+            governance_reason_code: None,
             zombie_cooldown_until: None,
             lease_owner: None,
             lease_expires_at: None,

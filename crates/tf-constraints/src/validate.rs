@@ -6,7 +6,7 @@ use thiserror::Error;
 use crate::schema::{POLICY_SCHEMA_VERSION_V1, PolicyRule, PolicySet};
 
 /// Diagnostic emitted when a broker or strategy override declares a looser value than `global`
-/// and is therefore shadowed under `Strictest-Wins` composition (`EC-C16-08`).
+/// and is therefore shadowed under `Strictest-Wins` composition.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ShadowedRuleWarning {
     /// Override scope label (e.g. `"broker:1"`, `"strategy:7"`).
@@ -33,7 +33,7 @@ pub enum PolicyValidationError {
     /// `policy_hash` does not match canonical BLAKE3 digest.
     #[error("policy_hash mismatch against canonical serialized policy")]
     PolicyHashMismatch,
-    /// Field value outside C16 §2.3 `[min..=max]` bounds.
+    /// Field value outside `[min..=max]` bounds.
     #[error("policy bound violated at {scope}.{field}: {detail}")]
     OutOfBounds {
         /// Scope label.
@@ -461,7 +461,7 @@ fn collect_shadowed_warnings(
 }
 
 impl PolicySet {
-    /// Validate schema version, BLAKE3 hash integrity, all C16 §2.3 bounds, loss hierarchy,
+    /// Validate schema version, BLAKE3 hash integrity, all bounds, loss hierarchy,
     /// time-window ordering, and return any shadowed override warnings.
     pub fn validate(&self) -> Result<Vec<ShadowedRuleWarning>, PolicyValidationError> {
         if self.schema_version != POLICY_SCHEMA_VERSION_V1 {

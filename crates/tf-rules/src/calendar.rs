@@ -19,7 +19,7 @@ pub const DEFAULT_PREOPEN_GUARD_SEC: u32 = 5;
 /// Default broker AMO cutoff safety buffer (`120 s`).
 pub const DEFAULT_AMO_SAFETY_BUFFER_SEC: u32 = 120;
 
-/// Exact Indian exchange session phase (`FR-C10-01`).
+/// Exact Indian exchange session phase.
 #[repr(u8)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
@@ -137,7 +137,7 @@ pub struct BrokerSessionWindow {
 pub enum AmoRejectReason {
     /// Inside exchange pre-open / opening blackout (`08:55–09:15 IST`) or live continuous hours.
     BlackoutWindow,
-    /// Within configured `TF_C10_AMO_SAFETY_BUFFER_SEC` of broker AMO cutoff.
+    /// Within configured `TF_RULES_AMO_SAFETY_BUFFER_SEC` of broker AMO cutoff.
     SafetyBufferGuard,
     /// Broker disables AMOs on clearing settlement holidays.
     SettlementHoliday,
@@ -145,7 +145,7 @@ pub enum AmoRejectReason {
     UnconfiguredWindow,
 }
 
-/// Result of evaluating per-broker AMO eligibility (`FR-C10-02`).
+/// Result of evaluating per-broker AMO eligibility.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AmoEligibility {
     /// Whether AMO submission is safely allowed right now.
@@ -158,7 +158,7 @@ pub struct AmoEligibility {
     pub rejection_reason: Option<AmoRejectReason>,
 }
 
-/// Trigger specification used by C11 Market-Calendar Cron DSL (`C10Calendar::next_fire_utc`).
+/// Trigger specification used by Job Engine Market-Calendar Cron DSL (`RulesCalendar::next_fire_utc`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MarketTriggerSpec {
     /// Target exchange.
@@ -190,15 +190,15 @@ pub struct ActiveSessionState {
     pub mcx_close_ist_sec: u32,
     /// `true` whenever any exchange segment is in `PreOpen*`, `Continuous`, `MisWarning`, or `MisCutoff`.
     pub any_live_exchange_active: bool,
-    /// Drives C12 P2/P3 quiet-hours suppression (`22:00–07:00 IST` when no live exchange active).
+    /// Drives Alerting P2/P3 quiet-hours suppression (`22:00–07:00 IST` when no live exchange active).
     pub is_quiet_hours: bool,
     /// Next session phase transition timestamp in UTC nanoseconds.
     pub next_transition_ns: i64,
 }
 
-/// Calendar facade consumed by C11 (Cron DSL, Lane 3 preemption) and C12 (quiet hours).
-pub trait C10Calendar: Send + Sync {
-    /// Verifies holiday calendar coverage covers `[from, to]` (`PRE-C10-04`).
+/// Calendar facade consumed by (Cron DSL, Lane 3 preemption) and alerting (quiet hours).
+pub trait RulesCalendar: Send + Sync {
+    /// Verifies holiday calendar coverage covers `[from, to]`.
     fn verify_coverage(&self, from: NaiveDate, to: NaiveDate) -> Result<(), RulesError>;
 
     /// Computes next UTC nanosecond trigger matching `spec` strictly after `after_ns`.
@@ -221,9 +221,9 @@ pub struct MarketCalendar {
     pub broker_windows: Vec<BrokerSessionWindow>,
     /// Maximum civil date (`YYYYMMDD`) verified covered by loaded holiday circulars.
     pub max_covered_yyyymmdd: u32,
-    /// Configurable AMO cutoff safety buffer in seconds (`TF_C10_AMO_SAFETY_BUFFER_SEC`).
+    /// Configurable AMO cutoff safety buffer in seconds (`TF_RULES_AMO_SAFETY_BUFFER_SEC`).
     pub amo_safety_buffer_sec: u32,
-    /// Configurable EQ pre-open cutoff guard in seconds (`TF_C10_PREOPEN_ORDER_CUTOFF_GUARD_SEC`).
+    /// Configurable EQ pre-open cutoff guard in seconds (`TF_RULES_PREOPEN_ORDER_CUTOFF_GUARD_SEC`).
     pub preopen_guard_sec: u32,
 }
 
@@ -252,7 +252,7 @@ impl MarketCalendar {
                     allow_settlement_holiday: true,
                     valid_range: all_time,
                     known_range: all_time,
-                    source_ref: "C10_BASELINE_DHAN".to_string(),
+                    source_ref: "RULES_BASELINE_DHAN".to_string(),
                 });
             }
             // Zerodha (2): EQ 15:45-08:57 (closed settlement holiday), FNO 15:45-09:10, MIS 15:20
@@ -266,7 +266,7 @@ impl MarketCalendar {
                 allow_settlement_holiday: false,
                 valid_range: all_time,
                 known_range: all_time,
-                source_ref: "C10_BASELINE_ZERODHA_EQ".to_string(),
+                source_ref: "RULES_BASELINE_ZERODHA_EQ".to_string(),
             });
             broker_windows.push(BrokerSessionWindow {
                 broker_id: BrokerId::Zerodha,
@@ -278,7 +278,7 @@ impl MarketCalendar {
                 allow_settlement_holiday: true,
                 valid_range: all_time,
                 known_range: all_time,
-                source_ref: "C10_BASELINE_ZERODHA_FNO".to_string(),
+                source_ref: "RULES_BASELINE_ZERODHA_FNO".to_string(),
             });
             // Fyers (3): 16:00 - 08:55, MIS 15:15
             for seg in [MarketSegment::Eq, MarketSegment::Fno] {
@@ -292,7 +292,7 @@ impl MarketCalendar {
                     allow_settlement_holiday: false,
                     valid_range: all_time,
                     known_range: all_time,
-                    source_ref: "C10_BASELINE_FYERS".to_string(),
+                    source_ref: "RULES_BASELINE_FYERS".to_string(),
                 });
             }
         }
@@ -307,7 +307,7 @@ impl MarketCalendar {
             allow_settlement_holiday: true,
             valid_range: all_time,
             known_range: all_time,
-            source_ref: "C10_BASELINE_FYERS_MCX".to_string(),
+            source_ref: "RULES_BASELINE_FYERS_MCX".to_string(),
         });
         broker_windows.push(BrokerSessionWindow {
             broker_id: BrokerId::Dhan,
@@ -319,7 +319,7 @@ impl MarketCalendar {
             allow_settlement_holiday: true,
             valid_range: all_time,
             known_range: all_time,
-            source_ref: "C10_BASELINE_DHAN_MCX".to_string(),
+            source_ref: "RULES_BASELINE_DHAN_MCX".to_string(),
         });
         broker_windows.push(BrokerSessionWindow {
             broker_id: BrokerId::Zerodha,
@@ -331,7 +331,7 @@ impl MarketCalendar {
             allow_settlement_holiday: true,
             valid_range: all_time,
             known_range: all_time,
-            source_ref: "C10_BASELINE_ZERODHA_MCX".to_string(),
+            source_ref: "RULES_BASELINE_ZERODHA_MCX".to_string(),
         });
 
         Self {
@@ -468,7 +468,7 @@ impl MarketCalendar {
         sec < cutoff
     }
 
-    /// Evaluates per-broker AMO eligibility with safety buffer (`FR-C10-02`).
+    /// Evaluates per-broker AMO eligibility with safety buffer.
     #[must_use]
     pub fn amo_eligibility(
         &self,
@@ -661,7 +661,7 @@ impl MarketCalendar {
     }
 }
 
-impl C10Calendar for MarketCalendar {
+impl RulesCalendar for MarketCalendar {
     fn verify_coverage(&self, from: NaiveDate, to: NaiveDate) -> Result<(), RulesError> {
         if to < from {
             return Err(RulesError::CalendarCoverageGap(format!(
@@ -745,7 +745,7 @@ impl C10Calendar for MarketCalendar {
     }
 }
 
-/// Boot self-test `PRE-C10-02`: asserts exact US spring-forward (`23:30 IST` EDT) and fall-back
+/// Boot self-test: asserts exact US spring-forward (`23:30 IST` EDT) and fall-back
 /// (`23:55 IST` EST) transitions across every year from `2020` through `2030`.
 ///
 /// # Errors

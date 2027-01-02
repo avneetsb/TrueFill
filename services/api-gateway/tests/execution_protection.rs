@@ -1,10 +1,10 @@
-//! Integration tests for read-only C02/C12 execution-protection endpoints and P0–P2 alert
+//! Integration tests for read-only OMS/alerting execution-protection endpoints and P0–P2 alert
 //! severity mapping (`tf-p2-f12-t8`).
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
 use api_gateway::build_phase2_test_gateway;
 use api_gateway::execution_protection::{ProtectionAlertEvent, map_protection_event_severity};
-use app_notify::dispatcher::C12Severity;
+use app_notify::dispatcher::AlertSeverity;
 use axum::{
     body::{Body, to_bytes},
     http::{Request, StatusCode},
@@ -24,49 +24,49 @@ async fn read_json(resp: axum::response::Response) -> serde_json::Value {
 }
 
 #[tokio::test]
-async fn execution_protection_snapshot_incidents_pagination_redaction_and_c12_mapping() {
-    // 1. Verify exact C12 P0–P2 mapping contract.
+async fn execution_protection_snapshot_incidents_pagination_redaction_and_alert_mapping() {
+    // 1. Verify exact Alerting P0–P2 mapping contract.
     assert_eq!(
         map_protection_event_severity(ProtectionAlertEvent::DisasterSlFailure),
-        C12Severity::P0
+        AlertSeverity::P0
     );
     assert_eq!(
         map_protection_event_severity(ProtectionAlertEvent::OrphanHedgeTimeout),
-        C12Severity::P0
+        AlertSeverity::P0
     );
     assert_eq!(
         map_protection_event_severity(ProtectionAlertEvent::ExternalDeadmanBlackout),
-        C12Severity::P0
+        AlertSeverity::P0
     );
     assert_eq!(
         map_protection_event_severity(ProtectionAlertEvent::Otr35HardTrip),
-        C12Severity::P1
+        AlertSeverity::P1
     );
     assert_eq!(
         map_protection_event_severity(ProtectionAlertEvent::SlippageBreakerTrip),
-        C12Severity::P1
+        AlertSeverity::P1
     );
     assert_eq!(
         map_protection_event_severity(ProtectionAlertEvent::NtpSkewBlock1000Ms),
-        C12Severity::P1
+        AlertSeverity::P1
     );
     assert_eq!(
         map_protection_event_severity(ProtectionAlertEvent::Otr25Warning),
-        C12Severity::P2
+        AlertSeverity::P2
     );
     assert_eq!(
         map_protection_event_severity(ProtectionAlertEvent::NtpSkewWarn250Ms),
-        C12Severity::P2
+        AlertSeverity::P2
     );
     assert_eq!(
         map_protection_event_severity(ProtectionAlertEvent::ChaseStep2Escalation),
-        C12Severity::P2
+        AlertSeverity::P2
     );
 
     let gw = build_phase2_test_gateway().expect("gateway");
     let api_key = gw.config.owner_api_key.expose().to_string();
 
-    // Seed active Disaster SL-L, OTR counter, and 3 mapped C12 alerts (P0, P1, P2) with canary secrets.
+    // Seed active Disaster SL-L, OTR counter, and 3 mapped alerts (P0, P1, P2) with canary secrets.
     let sl_cid: ClientOrderId = "TF-L-20456-01-00000777".parse().expect("cid");
     let sl_spec = build_disaster_sl_order(
         sl_cid,
@@ -110,7 +110,7 @@ async fn execution_protection_snapshot_incidents_pagination_redaction_and_c12_ma
             raw_secret,
         )
         .await;
-    assert_eq!(sev0, C12Severity::P0);
+    assert_eq!(sev0, AlertSeverity::P0);
 
     let sev1 = gw
         .execution_protection
@@ -121,7 +121,7 @@ async fn execution_protection_snapshot_incidents_pagination_redaction_and_c12_ma
             "OTR reached 35:1 on NIFTY",
         )
         .await;
-    assert_eq!(sev1, C12Severity::P1);
+    assert_eq!(sev1, AlertSeverity::P1);
 
     let sev2 = gw
         .execution_protection
@@ -132,7 +132,7 @@ async fn execution_protection_snapshot_incidents_pagination_redaction_and_c12_ma
             "NTP skew 310ms > 250ms warning",
         )
         .await;
-    assert_eq!(sev2, C12Severity::P2);
+    assert_eq!(sev2, AlertSeverity::P2);
 
     // 2. Unauthenticated call is rejected (401).
     let unauth = gw

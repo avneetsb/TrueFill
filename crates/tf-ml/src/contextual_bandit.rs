@@ -1,5 +1,5 @@
 //! Pure-Rust Contextual Bandit (`LinUCB` + Bayesian Linear `Thompson` Sampling via `faer 0.21.6`)
-//! over C06 regime context vectors (`<= 16` features) with strict non-risk-widening clamps
+//! over regime context vectors (`<= 16` features) with strict non-risk-widening clamps
 //! (`size_mult_bps IN [0, 10_000]`) and logged action propensity for DR-OPE (`tf-p4-f10-t3`).
 
 use faer::Mat;
@@ -9,10 +9,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::MlError;
 
-/// Maximum supported C06 regime context feature dimension (`<= 16`).
+/// Maximum supported regime context feature dimension (`<= 16`).
 pub const MAX_BANDIT_CONTEXT_DIM: usize = 16;
 
-/// Hard non-risk-widening ceiling (`1.00×` certified C18 size = `10_000 bps`).
+/// Hard non-risk-widening ceiling (`1.00×` certified approval gates size = `10_000 bps`).
 pub const MAX_BANDIT_SIZE_MULT_BPS: u16 = 10_000;
 
 /// Canonical discrete conservative sizing arms (skip, 25%, 50%, 75%, 100% — never > 1.00×!).

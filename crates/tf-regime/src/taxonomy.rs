@@ -1,5 +1,5 @@
-//! Canonical C06 dual-horizon regime taxonomy (`6` Macro + `4` Intraday) and `RegimeVector`
-//! mapping to C05 state slots `[32..40]` (`tf-p4-f3-t2`).
+//! Canonical dual-horizon regime taxonomy (`6` Macro + `4` Intraday) and `RegimeVector`
+//! mapping to ML runtime state slots `[32..40]` (`tf-p4-f3-t2`).
 
 use serde::{Deserialize, Serialize};
 
@@ -8,10 +8,10 @@ pub const MACRO_REGIME_COUNT: usize = 6;
 /// Number of Intraday execution market regimes (`4`, matching `m0015` `array_length = 4`).
 pub const INTRADAY_REGIME_COUNT: usize = 4;
 
-/// C10 calendar bitmask flag indicating expiry/event day prior boost (`w_event = 3.0`).
+/// calendar bitmask flag indicating expiry/event day prior boost (`w_event = 3.0`).
 pub const CALENDAR_FLAG_EVENT_EXPIRY: u16 = 0x0001;
 
-/// Six canonical Macro Indian market regimes (`C06 §2.1`).
+/// Six canonical Macro Indian market regimes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 #[repr(u8)]
@@ -79,7 +79,7 @@ impl MacroRegime {
     }
 }
 
-/// Four canonical Intraday Indian market regimes (`C06 §2.1`).
+/// Four canonical Intraday Indian market regimes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 #[repr(u8)]
@@ -136,7 +136,7 @@ impl IntradayRegime {
     }
 }
 
-/// Complete causal regime vector emitted per bar for C05 `[32..40]`, C09 routing, and `m0015`.
+/// Complete causal regime vector emitted per bar for ML runtime `[32..40]`, kernel routing, and `m0015`.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct RegimeVector {
     /// Posterior Macro state probabilities (sum to `1.0 ± 1e-6`).
@@ -158,7 +158,7 @@ pub struct RegimeVector {
 }
 
 impl RegimeVector {
-    /// Project into the exact 8-float C05 `[32..40]` feature slice:
+    /// Project into the exact 8-float ML runtime `[32..40]` feature slice:
     /// `[macro_probs[0..6], changepoint_prob, unknown_tail_flag ? 1.0 : 0.0]`.
     #[must_use]
     pub fn to_state_slots(&self) -> [f32; 8] {

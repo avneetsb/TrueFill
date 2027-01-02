@@ -1,4 +1,4 @@
-//! C08 6-term telescoping integer Attribution Waterfall (`tf-p3-f6-t2`, `ADR-C08-03`, `ARCH-09`).
+//! Decision ledger 6-term telescoping integer Attribution Waterfall (`tf-p3-f6-t2`, `ARCH-09`).
 //!
 //! Strictly 100% FLOAT-FREE (`ARCH-09`): zero `f32`, zero `f64`, zero float literals anywhere
 //! outside `#[cfg(test)]`. Uses `tf_core::fixed_point::round_half_even_i128` for exact banker's
@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use tf_core::fixed_point::{MoneyError, Paise, Price, round_half_even_i128};
 use thiserror::Error;
 
-/// Valkey TTL for C08 live parity telemetry snapshots (`24 h`).
+/// Valkey TTL for decision ledger live parity telemetry snapshots (`24 h`).
 pub const PARITY_SNAPSHOT_TTL_SECS: u64 = 86_400;
 
 /// Errors raised during zero-paise waterfall computation or reconciliation.
@@ -43,19 +43,19 @@ pub enum WaterfallError {
 pub enum LegActionKind {
     /// Initial entry fill.
     EntryFill,
-    /// C07 House-Money pyramid tranche addition.
+    /// Position Manager House-Money pyramid tranche addition.
     AddTranche,
-    /// C07 partial profit scale-out.
+    /// Position manager partial profit scale-out.
     ScaleOut,
-    /// C07 options expiry or tested/untested wing roll.
+    /// Position manager options expiry or tested/untested wing roll.
     Roll,
-    /// C07 delta-gamma hedge fill.
+    /// Position manager delta-gamma hedge fill.
     DeltaHedge,
     /// Final closing exit fill.
     FinalExitFill,
 }
 
-/// One executed fill leg belonging to a closed C08 decision.
+/// One executed fill leg belonging to a closed decision ledger decision.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TradeLegFill {
     /// Lifecycle action kind.
@@ -68,20 +68,20 @@ pub struct TradeLegFill {
     pub signal_mid_price: Price,
     /// Actual realized execution fill price (`1e-4` INR).
     pub fill_price: Price,
-    /// Exact C03 statutory charges booked on this leg (`>= 0` paise).
+    /// Exact statutory charges booked on this leg (`>= 0` paise).
     pub statutory_fee: Paise,
-    /// True if leg was created by C07 position management (pyramid/scale-out/roll/hedge).
+    /// True if leg was created by position management (pyramid/scale-out/roll/hedge).
     pub is_position_mgmt_leg: bool,
 }
 
 /// Exact integer attribution breakdown weights/deltas for a closed trade.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AttributionInputs {
-    /// Pure C04 base signal benchmark PnL at mid before regime/ML/C07 overlays (`paise`).
+    /// Pure strategy discovery base signal benchmark PnL at mid before regime/ML/position manager overlays (`paise`).
     pub base_signal_mid_paise: i64,
-    /// C06 regime sizing/routing overlay delta at mid (`paise`).
+    /// regime sizing/routing overlay delta at mid (`paise`).
     pub regime_routing_paise: i64,
-    /// C05 ML entry/exit timing overlay delta at mid (`paise`).
+    /// ML entry/exit timing overlay delta at mid (`paise`).
     pub ml_entry_exit_paise: i64,
 }
 
@@ -94,17 +94,17 @@ pub struct AttributionWaterfall {
     pub gross_realized_paise: Paise,
     /// Theoretical mid-price PnL across all legs before slippage & charges (`paise`).
     pub theoretical_mid_pnl_paise: Paise,
-    /// Term 1: C04 pure base signal PnL (`paise`).
+    /// Term 1: Strategy discovery pure base signal PnL (`paise`).
     pub base_signal_paise: Paise,
-    /// Term 2: C06 regime routing/sizing delta (`paise`).
+    /// Term 2: regime routing/sizing delta (`paise`).
     pub regime_routing_paise: Paise,
-    /// Term 3: C05 ML entry/exit gating delta (`paise`).
+    /// Term 3: ML entry/exit gating delta (`paise`).
     pub ml_entry_exit_paise: Paise,
-    /// Term 4: C07 pyramiding/scale-out/roll/hedging residual delta at mid (`paise`).
+    /// Term 4: Position manager pyramiding/scale-out/roll/hedging residual delta at mid (`paise`).
     pub position_mgmt_paise: Paise,
     /// Term 5: Exact integer fill-vs-mid L5 execution slippage (`theoretical_mid - gross_realized`).
     pub l5_slippage_paise: Paise,
-    /// Term 6: Non-negative C03 Indian statutory charges (`paise >= 0`).
+    /// Term 6: Non-negative Indian statutory charges (`paise >= 0`).
     pub statutory_charges_paise: Paise,
     /// Exact realized net PnL (`gross_realized - statutory_charges`) in `paise`.
     pub net_pnl_paise: Paise,
@@ -234,7 +234,7 @@ impl AttributionWaterfall {
     }
 }
 
-/// Pure-integer C08 parity telemetry snapshot cached in Valkey under `tf:c08:parity:{strategy_id}`.
+/// Pure-integer decision ledger parity telemetry snapshot cached in Valkey under `tf:ledger:parity:{strategy_id}`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ParityTelemetrySnapshot {
     /// Strategy identifier.
@@ -255,10 +255,10 @@ pub struct ParityTelemetrySnapshot {
     pub updated_ts_ns: i64,
 }
 
-/// Canonical Valkey key `tf:c08:parity:{strategy_id}`.
+/// Canonical Valkey key `tf:ledger:parity:{strategy_id}`.
 #[must_use]
 pub fn parity_cache_key(strategy_id: &str) -> String {
-    format!("tf:c08:parity:{strategy_id}")
+    format!("tf:ledger:parity:{strategy_id}")
 }
 
 /// Persist [`ParityTelemetrySnapshot`] into Valkey via scaffold [`CacheStore`].
@@ -397,7 +397,7 @@ mod tests {
         let key = write_parity_telemetry_snapshot(&cache, &snap)
             .await
             .expect("cache write");
-        assert_eq!(key, "tf:c08:parity:strat-alpha-01");
+        assert_eq!(key, "tf:ledger:parity:strat-alpha-01");
         let raw = cache
             .get_raw(&key)
             .await

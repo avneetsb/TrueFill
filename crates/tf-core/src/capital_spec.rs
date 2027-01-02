@@ -17,7 +17,7 @@ pub struct StrategyCapitalSpec {
     pub base_lots: u32,
     /// Required margin per single lot in exact paise (`> 0`).
     pub margin_per_lot_paise: Paise,
-    /// Hard upper lot cap authorized by C18 certificate / C16 policy.
+    /// Hard upper lot cap authorized by certificate / policy.
     pub max_lots_cap: u32,
     /// Maximum peak-margin utilization cap in bps (clamped `<= 8_500`).
     pub max_peak_util_bps: u16,

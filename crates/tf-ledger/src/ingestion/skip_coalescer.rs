@@ -1,5 +1,5 @@
-//! C08 `60 s` burst skip coalescer (`tf:c08:skip:*`, `50_000/day` cap) keeping `taken = true`
-//! trades `100%` lossless (`tf-p3-f6-t3`, `ADR-C08-01`).
+//! Decision ledger `60 s` burst skip coalescer (`tf:ledger:skip:*`, `50_000/day` cap) keeping `taken = true`
+//! trades `100%` lossless (`tf-p3-f6-t3`).
 
 use std::collections::BTreeMap;
 
@@ -47,7 +47,7 @@ pub fn compute_skip_coalesce_key(
 ) -> String {
     let epoch_sec = signal_ts_ns.div_euclid(1_000_000_000);
     let bucket_60s = epoch_sec.div_euclid(SKIP_COALESCE_WINDOW_SEC);
-    format!("tf:c08:skip:{strategy_id}:{instrument_key}:{bucket_60s}:{block_reason}")
+    format!("tf:ledger:skip:{strategy_id}:{instrument_key}:{bucket_60s}:{block_reason}")
 }
 
 /// In-memory + Valkey-backed skip burst coalescer guaranteeing lossless `taken = true` capture.
@@ -123,7 +123,7 @@ impl SkipBurstCoalescer {
         CoalesceAction::InsertCoalescedSkip(ev)
     }
 
-    /// Ingest and mirror active bucket state into Valkey (`tf:c08:skip:*`, `60 s` TTL).
+    /// Ingest and mirror active bucket state into Valkey (`tf:ledger:skip:*`, `60 s` TTL).
     pub async fn ingest_with_cache(
         &mut self,
         cache: &dyn CacheStore,

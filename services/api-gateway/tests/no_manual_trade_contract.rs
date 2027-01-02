@@ -1,5 +1,5 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-//! `tf-p4-f11-t1`: Zero-manual-trade OpenAPI & HTTP contract test (`ADR-UI-06`, `ARCH-14`),
+//! `tf-p4-f11-t1`: Zero-manual-trade OpenAPI & HTTP contract test (`ARCH-14`),
 //! plus verification of all 9 new read-only UI permutation endpoints.
 
 use std::path::PathBuf;
@@ -33,7 +33,7 @@ async fn no_manual_trade_contract_and_all_permutation_read_routes_pass() {
         for bad in forbidden_fragments {
             assert!(
                 !lower.contains(bad),
-                "ARCH-14 / ADR-UI-06 violation: forbidden manual trade path `{path}` found in OpenAPI spec"
+                "ARCH-14 / violation: forbidden manual trade path `{path}` found in OpenAPI spec"
             );
         }
     }

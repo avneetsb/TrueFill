@@ -13,6 +13,8 @@ Before starting work, read:
 
 Use risk-tiered tracks from [docs/factory/SOFTWARE_FACTORY.md](docs/factory/SOFTWARE_FACTORY.md) and hexagonal boundaries from [docs/factory/HEXAGONAL_ARCHITECTURE.md](docs/factory/HEXAGONAL_ARCHITECTURE.md) (Domain -> Ports -> Adapters -> Driving Surfaces).
 
+Docs layout: component specs, sub-specs, and pillars live in [docs/spec/](docs/spec/README.md) (`components/`, `subspecs/`, `pillars/`); every domain ADR/RFC is a standalone record in [docs/adr/](docs/adr/README.md) / [docs/rfc/](docs/rfc/README.md), catalogued (with original IDs such as `ADR-C19-01`) in [docs/adr/ADR_RFC_INDEX.md](docs/adr/ADR_RFC_INDEX.md).
+
 ## 1. Non-Negotiable TrueFill Architecture & Safety Invariants
 - **One Engine Rule (`C09`, `ARCH-01`):** Backtest, ML training, optimization, paper, and live trading execute the exact same pure-Rust `tf-kernel::step()` state machine (`BTreeMap`-only state; zero ambient clocks, `HashMap`, `thread_rng`, `std::fs`, `std::net`, `std::env`, or `tokio::time::sleep`).
 - **Fixed-Point Money & Precision:** Use `Price(i64)` (`1e-4` INR) and `Paise(i64)` (`1e-2` INR) with `i128` intermediates; never use floating-point for cash, prices, strikes, GEX, margins, charges, or taxes. Reject `NaN` and saturate finite non-monetary `Float16` to `±65504.0`.
@@ -28,12 +30,12 @@ Use risk-tiered tracks from [docs/factory/SOFTWARE_FACTORY.md](docs/factory/SOFT
 - **No Redundancy:** ALWAYS query CodeGraph (`codegraph query/explore/impact`) or `cargo factory graph` BEFORE creating any new type, helper, crate, or endpoint.
 - **Strict PR-Only Governance & Toolchain Pin Sync:** `main` is strictly protected with zero admin bypass (`infra/github/main-ruleset.json` + classic branch protection, squash-only linear history, CodeQL `code_scanning`) and immutable `refs/tags/v*` release tags. Never commit or push directly to `main`; use `cargo factory tx begin <slug> --from-origin` -> `cargo factory tx pr <slug> --title "..."` -> `cargo factory tx gc`. Protected guardrail edits require `allow-guardrail-change` label or repo owner `Guardrail-Change: <reason>` in the PR body. Keep `rust-toolchain.toml` (`1.100.1`), Dockerfiles, and CI pins synchronized.
 - **Structured Markdown, Mermaid Diagrams & Mandatory Docs Freshness:** Every documentation file MUST use structured headings (`#` + `##`), valid relative links, and balanced code fences; core docs MUST carry valid Mermaid diagrams (double-quoted node labels for `()`/`[]`). Code/config/schema/infra changes MUST update docs in the same commit (`./scripts/check-docs-freshness.sh`).
-- **Engineering Guidelines:** Follow [docs/ENGINEERING_GUIDELINES.md](docs/ENGINEERING_GUIDELINES.md) and [docs/pillars/CODING_PRACTICES_AND_REPO_STRUCTURE.md](docs/pillars/CODING_PRACTICES_AND_REPO_STRUCTURE.md).
+- **Engineering Guidelines:** Follow [docs/ENGINEERING_GUIDELINES.md](docs/ENGINEERING_GUIDELINES.md) and [docs/spec/pillars/CODING_PRACTICES_AND_REPO_STRUCTURE.md](docs/spec/pillars/CODING_PRACTICES_AND_REPO_STRUCTURE.md).
 
 ## 2. Enforced 18-Stage Agentic Development Lifecycle
 Every non-trivial change MUST progress through:
 `intake -> prd/rfc -> analyse -> spec -> research -> formulate -> architect -> structure -> prototype -> design -> refine -> build -> test -> verify -> benchmark -> integrate -> validate -> close (commit & push)`
-See [docs/DEVELOPMENT_LIFECYCLE.md](docs/DEVELOPMENT_LIFECYCLE.md) and [docs/lifecycle/AGENTIC_LIFECYCLE.md](docs/lifecycle/AGENTIC_LIFECYCLE.md).
+See [docs/lifecycle/DEVELOPMENT_LIFECYCLE.md](docs/lifecycle/DEVELOPMENT_LIFECYCLE.md) and [docs/lifecycle/AGENTIC_LIFECYCLE.md](docs/lifecycle/AGENTIC_LIFECYCLE.md).
 
 ## 3. Beads Project Management & Recursive Task Breakdown
 - Use `bd` (Beads, prefix `tf`) for ALL task tracking, logging, blockers, and decisions. Do not maintain markdown TODO lists.

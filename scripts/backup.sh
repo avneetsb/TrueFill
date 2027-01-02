@@ -86,7 +86,7 @@ tar -czf "${ARCHIVE}" -C "${WORK_DIR}" .
 
 FINAL_ARCHIVE="${ARCHIVE}"
 if [[ -n "${BACKUP_PASSPHRASE:-}" ]]; then
-  openssl enc -aes-256-cbc -pbkdf2 -salt -in "${ARCHIVE}" -out "${ARCHIVE}.enc" -pass env:BACKUP_PASSPHRASE
+  openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -md sha256 -salt -in "${ARCHIVE}" -out "${ARCHIVE}.enc" -pass env:BACKUP_PASSPHRASE
   rm -f "${ARCHIVE}"
   FINAL_ARCHIVE="${ARCHIVE}.enc"
   echo "[BACKUP OK] Encrypted backup written to ${FINAL_ARCHIVE} (db + blobs:${BLOBS_STATUS})"

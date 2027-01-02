@@ -3,7 +3,7 @@
 //!
 //! Enforces strict causal ordering per `(broker_id, instrument_key)` via monotonic
 //! `position_seq`:
-//! 1. C07/C09 commits the fill into net position FIRST, yielding `position_seq`.
+//! 1. Position manager/kernel commits the fill into net position FIRST, yielding `position_seq`.
 //! 2. `desired_sl_qty = abs(net_open_qty)`.
 //! 3. Rapid consecutive partial fills within `<= 100 ms` coalesce into a single `MODIFY`
 //!    (`state = ModifyPending`), EXCEPT when `net_open_qty == 0` which triggers an
@@ -19,14 +19,14 @@ use tf_core::{BrokerId, InstrumentKey};
 /// Safe debounce coalesce window for consecutive partial fills (`100 ms = 100_000_000 ns`).
 pub const SL_RESIZE_COALESCE_WINDOW_NS: i64 = 100_000_000;
 
-/// Causal position update emitted strictly AFTER C07/C09 commits a fill.
+/// Causal position update emitted strictly AFTER position manager/kernel commits a fill.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PositionResizeEvent {
     /// Owning broker.
     pub broker_id: BrokerId,
     /// Canonical instrument key.
     pub instrument_key: InstrumentKey,
-    /// Strictly monotonic per-instrument sequence number assigned by C07/C09 ledger.
+    /// Strictly monotonic per-instrument sequence number assigned by position manager/kernel ledger.
     pub position_seq: u64,
     /// Signed open net position quantity after fill commit.
     pub net_open_qty: i32,
@@ -62,7 +62,7 @@ pub enum SlSyncCommand {
 /// Per-instrument causal sync tracker (`RACE-22`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct InstrumentSlResizeState {
-    /// Highest `position_seq` committed by C07/C09.
+    /// Highest `position_seq` committed by position manager/kernel.
     pub latest_position_seq: u64,
     /// Latest exact `abs(net_open_qty)` target.
     pub desired_sl_qty: u32,
@@ -105,7 +105,7 @@ impl SlResizeCoordinator {
         );
     }
 
-    /// Consume a C07/C09 post-fill [`PositionResizeEvent`].
+    /// Consume a position manager/kernel post-fill [`PositionResizeEvent`].
     ///
     /// - Drops stale events where `position_seq <= latest_position_seq`.
     /// - Immediately emits [`SlSyncCommand::CancelSlImmediate`] when `net_open_qty == 0`

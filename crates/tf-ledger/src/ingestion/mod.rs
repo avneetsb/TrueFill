@@ -1,5 +1,5 @@
-//! C08 non-blocking SPSC persistence sink, skip burst coalescer, and NVMe spill WAL
-//! (`tf-p3-f6-t3`, `tf-p3-f6-t4`, `ADR-C08-01`, Conservation Law 7).
+//! Decision ledger non-blocking SPSC persistence sink, skip burst coalescer, and NVMe spill WAL
+//! (`tf-p3-f6-t3`, `tf-p3-f6-t4`, Conservation Law 7).
 
 /// Zero-alloc `< 1.0 µs` SPSC `outbound_persist` sink (`32_768` slots) & tax-purity filter.
 pub mod ring_emitter;

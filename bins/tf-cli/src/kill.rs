@@ -1,4 +1,4 @@
-//! C19 triple-path `tf-cli kill` subcommand (`trip`, `status`, `rearm`, `tf-p2-f5-t7`).
+//! triple-path `tf-cli kill` subcommand (`trip`, `status`, `rearm`, `tf-p2-f5-t7`).
 //!
 //! Ordering guarantee: flips `/tf_kill_watchdog_v1` POSIX shared memory FIRST (`< 5 ms`),
 //! then posts best-effort to `127.0.0.1:9199/oob-kill/trip` and Valkey/Postgres mirror —

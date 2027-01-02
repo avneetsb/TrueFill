@@ -56,8 +56,8 @@ fn icai_turnover_sec44ab_alerts_setoff_and_advance_tax_234bc() {
     assert_eq!(rev.itm_physical_delivery_count, 1);
     assert_eq!(rev.sec_44ab_alert, Sec44abAlertLevel::Warn80Pct);
     assert_eq!(
-        rev.c12_p1_alert_code.as_deref(),
-        Some("C21_SEC_44AB_THRESHOLD_80PCT")
+        rev.emitted_p1_alert_code.as_deref(),
+        Some("TAX_SEC_44AB_THRESHOLD_80PCT")
     );
 
     // Legacy ICAI adds ₹1 Cr option sale premium => ₹9.6 Cr (96% => Warn95Pct)!
@@ -65,8 +65,8 @@ fn icai_turnover_sec44ab_alerts_setoff_and_advance_tax_234bc() {
     assert_eq!(legacy.total_icai_turnover_paise, 9_600_000_000);
     assert_eq!(legacy.sec_44ab_alert, Sec44abAlertLevel::Warn95Pct);
     assert_eq!(
-        legacy.c12_p1_alert_code.as_deref(),
-        Some("C21_SEC_44AB_THRESHOLD_95PCT")
+        legacy.emitted_p1_alert_code.as_deref(),
+        Some("TAX_SEC_44AB_THRESHOLD_95PCT")
     );
 
     // Loss set-off:

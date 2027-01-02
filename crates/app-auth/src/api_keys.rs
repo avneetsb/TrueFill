@@ -1,4 +1,4 @@
-//! Scoped read-only API key authenticator (`tf-p5-f1-t07`, `ADR-C27-04`).
+//! Scoped read-only API key authenticator (`tf-p5-f1-t07`).
 //! Issues `tf_ak_<base64url>` tokens once (wrapped in `SecretString`), stores strictly keyed
 //! `HMAC-SHA256` hashes + short prefix, and makes write/order/vault/broker-mutation scopes
 //! unrepresentable in the Rust type system.
@@ -6,7 +6,9 @@
 use std::collections::HashMap;
 use std::sync::{Arc, RwLock};
 
+use crate::pg_store::{AuthPgRepository, DbApiKeyRow};
 use app_core::{AppError, AppResult, SecretString};
+use app_pools::DbPool;
 use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use chrono::{DateTime, Duration, Utc};
 use hmac::{Hmac, KeyInit, Mac};
@@ -21,22 +23,22 @@ type HmacSha256 = Hmac<Sha256>;
 /// Mandatory token prefix for all TrueFill scoped read-only API keys.
 pub const API_KEY_PREFIX: &str = "tf_ak_";
 
-/// Strict allowlist of read-only scopes (`ADR-C27-04`). Zero write/order/vault scopes exist.
+/// Strict allowlist of read-only scopes. Zero write/order/vault scopes exist.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ApiKeyScope {
     /// Read high-level health, status, and overview routes.
     #[serde(rename = "read:overview")]
     ReadOverview,
-    /// Read historical and live scrubbed logs (`C26`).
+    /// Read historical and live scrubbed logs (observability).
     #[serde(rename = "read:logs")]
     ReadLogs,
-    /// Read Prometheus/Tempo monitoring metrics (`C26`).
+    /// Read Prometheus/Tempo monitoring metrics.
     #[serde(rename = "read:metrics")]
     ReadMetrics,
     /// Read portfolio, positions, and journal summaries.
     #[serde(rename = "read:portfolio")]
     ReadPortfolio,
-    /// Read Indian ITR tax summaries (`C21`).
+    /// Read Indian ITR tax summaries.
     #[serde(rename = "read:tax")]
     ReadTax,
 }
@@ -128,6 +130,7 @@ pub struct VerifiedApiKey {
 #[derive(Clone)]
 pub struct ScopedApiKeyStore {
     pepper: [u8; 32],
+    db: Option<AuthPgRepository>,
     keys: Arc<RwLock<HashMap<Uuid, StoredApiKey>>>,
 }
 
@@ -136,13 +139,95 @@ impl ScopedApiKeyStore {
     #[must_use]
     pub fn new(master_key: &SecretString) -> Self {
         let pepper = blake3::derive_key(
-            "truefill-c27-api-key-pepper-v1",
+            "truefill-auth-api-key-pepper-v1",
             master_key.expose().as_bytes(),
         );
         Self {
             pepper,
+            db: None,
             keys: Arc::new(RwLock::new(HashMap::new())),
         }
+    }
+
+    /// Attach durable PostgreSQL persistence (`operator_api_keys`).
+    #[must_use]
+    pub fn with_db(mut self, db: DbPool) -> Self {
+        self.db = Some(AuthPgRepository::new(db));
+        self
+    }
+
+    /// Hydrate API keys from PostgreSQL on startup.
+    pub async fn hydrate_from_db(&self) -> AppResult<usize> {
+        let Some(db) = &self.db else {
+            return Ok(0);
+        };
+        let rows = db.load_all_api_keys().await?;
+        let count = rows.len();
+        let mut guard = self
+            .keys
+            .write()
+            .map_err(|_| AppError::Internal("api key lock poisoned".to_string()))?;
+        guard.clear();
+        for r in rows {
+            guard.insert(
+                r.key_id,
+                StoredApiKey {
+                    key_id: r.key_id,
+                    operator_id: r.operator_id,
+                    label: r.label,
+                    key_prefix: r.key_prefix,
+                    key_hash: r.key_hash,
+                    scopes: r.scopes,
+                    expires_at: r.expires_at,
+                    last_used_at: r.last_used_at,
+                    revoked_at: r.revoked_at,
+                    created_at: r.created_at,
+                },
+            );
+        }
+        Ok(count)
+    }
+
+    /// Create and durably persist a new read-only `tf_ak_*` API key. Returns plaintext token ONCE.
+    pub async fn create_api_key_persisted(
+        &self,
+        operator_id: Uuid,
+        label: &str,
+        scopes: Vec<ApiKeyScope>,
+        expires_at: Option<DateTime<Utc>>,
+        now: DateTime<Utc>,
+    ) -> AppResult<CreatedApiKey> {
+        let created = self.create_api_key(operator_id, label, scopes.clone(), expires_at, now)?;
+        if let Some(db) = &self.db {
+            let key_hash = self.hash_key(created.plaintext_token.expose())?;
+            db.insert_api_key(&DbApiKeyRow {
+                key_id: created.metadata.key_id,
+                operator_id,
+                label: created.metadata.label.clone(),
+                key_prefix: created.metadata.key_prefix.clone(),
+                key_hash,
+                scopes,
+                expires_at,
+                last_used_at: None,
+                revoked_at: None,
+                created_at: now,
+            })
+            .await?;
+        }
+        Ok(created)
+    }
+
+    /// Revoke an API key in memory and PostgreSQL.
+    pub async fn revoke_api_key_persisted(
+        &self,
+        key_id: Uuid,
+        now: DateTime<Utc>,
+    ) -> AppResult<()> {
+        self.revoke_api_key(key_id, now)?;
+        if let Some(db) = &self.db {
+            db.revoke_api_key(key_id, now).await?;
+        }
+        Ok(())
     }
 
     /// Create a new read-only `tf_ak_*` API key. Returns plaintext token ONCE.
@@ -243,6 +328,14 @@ impl ScopedApiKeyStore {
             .is_none_or(|prev| now - prev >= Duration::seconds(60));
         if should_touch {
             rec.last_used_at = Some(now);
+            if let Some(db) = self.db.clone() {
+                let key_id = rec.key_id;
+                if let Ok(handle) = tokio::runtime::Handle::try_current() {
+                    handle.spawn(async move {
+                        let _ = db.touch_api_key_last_used(key_id, now).await;
+                    });
+                }
+            }
         }
         Ok(VerifiedApiKey {
             key_id: rec.key_id,

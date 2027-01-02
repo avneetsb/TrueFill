@@ -1,17 +1,21 @@
-# TrueFill live trading engine OpenBao policy (least privilege).
-path "secret/truefill/c01/*" {
+# TrueFill live trading engine OpenBao policy (least privilege, read-only).
+path "secret/truefill/broker/*" {
   capabilities = ["read"]
 }
 
-path "secret/data/truefill/c01/*" {
+path "secret/data/truefill/broker/*" {
   capabilities = ["read"]
 }
 
-path "secret/truefill/c12/*" {
+path "secret/data/truefill/brokers/*" {
   capabilities = ["read"]
 }
 
-path "secret/data/truefill/c12/*" {
+path "secret/truefill/alert/*" {
+  capabilities = ["read"]
+}
+
+path "secret/data/truefill/alert/*" {
   capabilities = ["read"]
 }
 

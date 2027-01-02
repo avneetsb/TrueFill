@@ -34,25 +34,30 @@ import { ItemsView } from "@/components/ItemsView";
 import { JobsView } from "@/components/JobsView";
 import { StorageView } from "@/components/StorageView";
 import { MobileBottomNav } from "@/responsive/MobileBottomNav";
-import { SafetyHeaderErrorBoundary } from "@/shell/ErrorBoundaries";
+import { RouteErrorBoundary, SafetyHeaderErrorBoundary } from "@/shell/ErrorBoundaries";
+import { HomePage } from "@/pages/home/HomePage";
+import { SidebarNav } from "@/shell/SidebarNav";
+import { ConflatedStreamClient } from "@/ws/ConflatedStreamClient";
+import { HEADER_SNAPSHOT_EVENT } from "@/shell/SafetyHeader";
 import { SafetyHeader } from "@/shell/SafetyHeader";
+import type { HeaderSnapshotDto } from "@/lib/api";
+import { SessionExpiredReAuthModal } from "@/shell/StepUpReAuthModal";
+import { AuthProvider, useAuth } from "@/pages/auth/AuthContext";
+import { IdleLockPage } from "@/pages/auth/IdleLockPage";
+import { LoginPage } from "@/pages/auth/LoginPage";
+import { OwnerSetupPage } from "@/pages/auth/OwnerSetupPage";
 import { ActionCenterView } from "@/views/ActionCenterView";
-import {
-  Coverage5YrAndWsLanesPanel,
-  ScreenerExclusionsPanel,
-} from "@/views/AnalyticsExclusionsTaxPanels";
 import { BrokerFeedHealth } from "@/views/BrokerFeedHealth";
 import { DataAnalytics } from "@/views/DataAnalytics";
 import { DecisionReplay } from "@/views/DecisionReplay";
 import { ItrTaxDesk } from "@/views/ItrTaxDesk";
 import { JobsPipeline } from "@/views/JobsPipeline";
-import { JournalPermutationsPanel } from "@/views/JournalPermutationsPanel";
 import { L5OptionChain } from "@/views/L5OptionChain";
 import { LifecycleMatrixView } from "@/views/LifecycleMatrixView";
 import { LocalAiEnginePanel } from "@/views/LocalAiEnginePanel";
 import { MlRegimeAutoFactory } from "@/views/MlRegimeAutoFactory";
 import { RiskTop20RulesView } from "@/views/RiskTop20RulesView";
-import { RmsPolicyView } from "@/views/RmsPolicyView";
+import { RiskRulesPage } from "@/pages/risk/RiskRulesPage";
 import { ScreenerUniverse } from "@/views/ScreenerUniverse";
 import { StrategyLab } from "@/views/StrategyLab";
 import { BrokerHubPage } from "@/pages/brokers/BrokerHubPage";
@@ -61,31 +66,71 @@ import { GlobalCommandPalette17 } from "@/pages/responsive/GlobalCommandPalette1
 import { OperationalStateOverlays } from "@/pages/responsive/OperationalStateOverlays";
 import { SecuritySessionsPage } from "@/pages/security/SecuritySessionsPage";
 import { SecretVaultPage } from "@/pages/vault/SecretVaultPage";
+import { ThisMachineBackupPage } from "@/pages/machine/ThisMachineBackupPage";
 // FACTORY_ANCHOR:ui_imports
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input, Textarea } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { api, type EmbedResponse, type HealthStatus, type PlatformMeta } from "@/lib/api";
+import { api, type EmbedResponse, type HealthStatus, type InboundWebhookReceiptDto, type PlatformMeta } from "@/lib/api";
 
-function hasSessionHintCookie(): boolean {
-  if (typeof document === "undefined") return false;
-  return /(?:^|;\s*)(?:app_csrf|tf_csrf)=[^;]+/.test(document.cookie);
-}
+const NAV_VIEW_TO_TAB: Record<string, string> = {
+  security: "security",
+  overview: "overview",
+  "option-chain": "chain",
+  approvals: "action-center",
+  risk: "rms",
+  tasks: "pipeline",
+  "strategy-lab": "strategy-lab",
+  journal: "journal",
+  ml: "ml",
+  promotions: "lifecycle",
+  tax: "tax",
+  screener: "screener",
+  "12": "screener",
+  symbols: "screener",
+  analytics: "analytics",
+  machine: "machine",
+  brokers: "brokers",
+  vault: "vault",
+  monitor: "monitor",
+  "17": "monitor",
+};
+const TAB_TO_NAV_VIEW: Record<string, string> = Object.fromEntries(
+  Object.entries(NAV_VIEW_TO_TAB).map(([view, tab]) => [tab, view]),
+);
 
 export function App() {
+  return (
+    <AuthProvider>
+      <AppShell />
+    </AuthProvider>
+  );
+}
+
+function AppShell() {
+  const {
+    screenState,
+    username: authUsername,
+    me: authMe,
+    vaultSealed,
+    setVaultSealed,
+    colorblindPalette: colorblind,
+    lockoutSeconds,
+    sessionExpiredModalOpen,
+    setSessionExpiredModalOpen,
+    setLockoutSeconds,
+    toggleColorblindPalette,
+    refreshAuth,
+    lockNow,
+    signOut,
+    emergencyStopTriggered,
+    triggerEmergencyStop,
+  } = useAuth();
   const [dark, setDark] = useState<boolean>(() => {
     try {
       return localStorage.getItem("theme") !== "light";
@@ -93,14 +138,28 @@ export function App() {
       return true;
     }
   });
-  const [authedUser, setAuthedUser] = useState<string | null>(null);
-  const [authChecked, setAuthChecked] = useState(false);
-  const [signingIn, setSigningIn] = useState(false);
-  const [loginUser, setLoginUser] = useState("");
-  const [loginPass, setLoginPass] = useState("");
   const [meta, setMeta] = useState<PlatformMeta | null>(null);
   const [health, setHealth] = useState<HealthStatus | null>(null);
-  const [activeTab, setActiveTab] = useState<string>("overview");
+  const [activeTab, setActiveTab] = useState<string>(() => {
+    if (typeof window === "undefined") return "overview";
+    const path = window.location.pathname;
+    if (path === "/brokers" || path.startsWith("/brokers/")) return "brokers";
+    const params = new URLSearchParams(window.location.search);
+    if (params.has("connected") || params.has("oauth_error")) return "brokers";
+    return "overview";
+  });
+  const [brokerOAuthNotice] = useState<{
+    connectedSlug?: string;
+    error?: string;
+  } | null>(() => {
+    if (typeof window === "undefined") return null;
+    const params = new URLSearchParams(window.location.search);
+    const connected = params.get("connected");
+    if (connected) return { connectedSlug: connected };
+    const oauthError = params.get("oauth_error");
+    if (oauthError) return { error: oauthError };
+    return null;
+  });
   const [totalItems, setTotalItems] = useState(0);
   const [reloadToken, setReloadToken] = useState(0);
   const [models, setModels] = useState<string[]>([]);
@@ -110,15 +169,13 @@ export function App() {
   const [isOnline, setIsOnline] = useState<boolean>(() =>
     typeof navigator === "undefined" ? true : navigator.onLine,
   );
-  const [colorblind, setColorblind] = useState<boolean>(() => {
-    try {
-      return localStorage.getItem("colorblind") === "okabe-ito";
-    } catch {
-      return false;
-    }
-  });
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [showWebhookDrawer, setShowWebhookDrawer] = useState(false);
+  const [webhookReceipts, setWebhookReceipts] = useState<InboundWebhookReceiptDto[] | undefined>(
+    undefined,
+  );
+  const [railCompact, setRailCompact] = useState(false);
+  const [alertCount, setAlertCount] = useState(0);
 
   // ML state
   const [mlTextA, setMlTextA] = useState("rust docker vector database");
@@ -135,6 +192,24 @@ export function App() {
   }, []);
 
   useEffect(() => {
+    if (!showWebhookDrawer || screenState !== "authenticated") return;
+    let cancelled = false;
+    api
+      .inboundWebhookLog(25)
+      .then((receipts) => {
+        if (!cancelled) {
+          setWebhookReceipts(receipts);
+        }
+      })
+      .catch(() => {
+        // Keep previous or default receipts if the log request fails transiently.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [showWebhookDrawer, screenState]);
+
+  useEffect(() => {
     if (!toast) return;
     const timer = window.setTimeout(() => setToast(null), 4000);
     return () => window.clearTimeout(timer);
@@ -144,7 +219,7 @@ export function App() {
     document.documentElement.classList.toggle("dark", dark);
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
-      metaTheme.setAttribute("content", dark ? "#09090b" : "#ffffff");
+      metaTheme.setAttribute("content", dark ? "#0a0b0d" : "#ffffff");
     }
     try {
       localStorage.setItem("theme", dark ? "dark" : "light");
@@ -154,44 +229,38 @@ export function App() {
   }, [dark]);
 
   useEffect(() => {
-    const onUnauthorized = () => {
-      setAuthedUser(null);
-      setError("Your session expired. Please sign in again.");
-    };
-    window.addEventListener("app:unauthorized", onUnauthorized);
-    return () => window.removeEventListener("app:unauthorized", onUnauthorized);
-  }, []);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem("colorblind", colorblind ? "okabe-ito" : "standard");
-    } catch {
-      // Ignore storage errors (private browsing / strict policies).
+    if (typeof window === "undefined" || !brokerOAuthNotice) return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.has("connected") || url.searchParams.has("oauth_error")) {
+      url.searchParams.delete("connected");
+      url.searchParams.delete("oauth_error");
+      window.history.replaceState({}, "", url.pathname + url.search + url.hash);
     }
-  }, [colorblind]);
+  }, [brokerOAuthNotice]);
 
   const mapNavViewToTab = useCallback((viewId: string) => {
-    const map: Record<string, string> = {
-      security: "security",
-      overview: "overview",
-      "option-chain": "chain",
-      approvals: "action-center",
-      risk: "rms",
-      tasks: "pipeline",
-      "strategy-lab": "strategy-lab",
-      journal: "journal",
-      ml: "ml",
-      promotions: "lifecycle",
-      tax: "tax",
-      screener: "screener",
-      analytics: "analytics",
-      machine: "storage",
-      brokers: "brokers",
-      vault: "vault",
-      monitor: "monitor",
-    };
-    setActiveTab(map[viewId] ?? "overview");
+    setActiveTab(NAV_VIEW_TO_TAB[viewId] ?? "overview");
   }, []);
+
+  // Live stream: pushes header snapshots to Home/SafetyHeader and trips the 0 ms kill latch.
+  useEffect(() => {
+    if (screenState !== "authenticated") return;
+    const client = new ConflatedStreamClient({
+      topics: ["tf.kill.latch", "tf.alerts.ack", "tf.broker.health.*"],
+      onSnapshot: (payload) => {
+        const snap = payload as HeaderSnapshotDto;
+        setAlertCount(snap.unacked_p0_count + snap.unacked_p1_count + snap.pending_approvals_count);
+        window.dispatchEvent(new CustomEvent(HEADER_SNAPSHOT_EVENT, { detail: snap }));
+      },
+      onKill: () => {
+        void api.headerSnapshot().then((snap) => {
+          window.dispatchEvent(new CustomEvent(HEADER_SNAPSHOT_EVENT, { detail: snap }));
+        });
+      },
+    });
+    client.start();
+    return () => client.stop();
+  }, [screenState]);
 
   // Global keyboard chords (`Cmd/Ctrl+K` 17-View Command Palette, plus `g *` shortcuts).
   useEffect(() => {
@@ -217,6 +286,14 @@ export function App() {
       ) {
         return;
       }
+      if (ev.shiftKey && ev.key.toLowerCase() === "c" && !ev.metaKey && !ev.ctrlKey && !ev.altKey) {
+        setActiveTab("chain");
+        return;
+      }
+      if (ev.key === "[" && !ev.metaKey && !ev.ctrlKey && !ev.altKey) {
+        setRailCompact((c) => !c);
+        return;
+      }
       if (!awaitingG && ev.key.toLowerCase() === "g" && !ev.metaKey && !ev.ctrlKey && !ev.altKey) {
         awaitingG = true;
         window.clearTimeout(timer);
@@ -229,10 +306,17 @@ export function App() {
         awaitingG = false;
         window.clearTimeout(timer);
         const k = ev.key.toLowerCase();
-        if (k === "6") setActiveTab("strategy-lab");
+        if (k === "1") setActiveTab("overview");
+        else if (k === "2") setActiveTab("chain");
+        else if (k === "3") setActiveTab("action-center");
+        else if (k === "4") setActiveTab("rms");
+        else if (k === "5") setActiveTab("positions");
+        else if (k === "6") setActiveTab("strategy-lab");
         else if (k === "7") setActiveTab("journal");
         else if (k === "8") setActiveTab("ml");
+        else if (k === "9") setActiveTab("lifecycle");
         else if (k === "0") setActiveTab("tax");
+        else if (k === "m") setActiveTab("machine");
         else if (k === "k") setActiveTab("security");
         else if (k === "v") setActiveTab("vault");
         else if (k === "b") setActiveTab("brokers");
@@ -254,30 +338,10 @@ export function App() {
     };
   }, [paletteOpen]);
 
-  const refresh = useCallback(async (forceAuthProbe = false) => {
-    if (!forceAuthProbe && !hasSessionHintCookie()) {
-      setAuthedUser(null);
-      setAuthChecked(true);
-      setLoading(false);
-      return;
-    }
+  const refresh = useCallback(async () => {
+    if (screenState !== "authenticated") return;
     setLoading(true);
     setError(null);
-    try {
-      const me = await api.me();
-      setAuthedUser(me.subject);
-      setAuthChecked(true);
-    } catch (err) {
-      setAuthedUser(null);
-      setAuthChecked(true);
-      const msg = err instanceof Error ? err.message : "Authentication required";
-      if (!msg.toLowerCase().includes("authentication") && !msg.includes("401")) {
-        setError(msg);
-      }
-      setLoading(false);
-      return;
-    }
-
     try {
       const [mRes, hRes, modRes] = await Promise.allSettled([
         api.meta(),
@@ -308,32 +372,17 @@ export function App() {
     } finally {
       setLoading(false);
     }
-  }, []);
-
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    setSigningIn(true);
-    try {
-      const res = await api.login(loginUser, loginPass);
-      setAuthedUser(res.subject);
-      setLoginPass("");
-      await refresh(true);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Invalid credentials");
-    } finally {
-      setSigningIn(false);
-    }
-  };
+  }, [screenState]);
 
   const handleLogout = async () => {
-    await api.logout();
-    setAuthedUser(null);
+    await signOut();
   };
 
   useEffect(() => {
-    void refresh();
-  }, [refresh]);
+    if (screenState === "authenticated") {
+      void refresh();
+    }
+  }, [refresh, screenState]);
 
   useEffect(() => {
     const onOnline = () => setIsOnline(true);
@@ -383,7 +432,7 @@ export function App() {
 
   const projectName = meta?.project_name ?? "truefill";
 
-  if (!authChecked) {
+  if (screenState === "checking") {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background p-4 text-foreground">
         <Card className="w-full max-w-sm">
@@ -404,56 +453,40 @@ export function App() {
     );
   }
 
-  if (!authedUser) {
+  if (screenState === "setup_required") {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-background p-4 text-foreground">
-        <Card className="w-full max-w-sm">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Lock className="h-5 w-5" />
-              Owner Sign In
-            </CardTitle>
-            <CardDescription>
-              Protected by single-owner <code>app-auth</code> session cookies.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {error && (
-              <Alert variant="destructive" className="mb-4">
-                <AlertDescription>{error}</AlertDescription>
-              </Alert>
-            )}
-            <form onSubmit={(e) => void handleLogin(e)} className="space-y-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="login-user">Username</Label>
-                <Input
-                  id="login-user"
-                  value={loginUser}
-                  onChange={(e) => setLoginUser(e.target.value)}
-                  placeholder="OWNER_USERNAME from .env"
-                  autoComplete="username"
-                  required
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="login-pass">Password</Label>
-                <Input
-                  id="login-pass"
-                  type="password"
-                  value={loginPass}
-                  onChange={(e) => setLoginPass(e.target.value)}
-                  placeholder="OWNER_PASSWORD from .env"
-                  autoComplete="current-password"
-                  required
-                />
-              </div>
-              <Button type="submit" disabled={signingIn} className="w-full">
-                {signingIn ? "Signing in..." : "Sign In"}
-              </Button>
-            </form>
-          </CardContent>
-        </Card>
-      </div>
+      <OwnerSetupPage
+        onComplete={() => {
+          void refreshAuth();
+        }}
+      />
+    );
+  }
+
+  if (screenState === "signed_out") {
+    return (
+      <LoginPage
+        vaultSealed={vaultSealed}
+        lockoutSeconds={lockoutSeconds}
+        onLockout={(secs) => setLockoutSeconds(secs)}
+        onSignedIn={() => {
+          void refreshAuth();
+        }}
+      />
+    );
+  }
+
+  if (screenState === "idle_locked") {
+    return (
+      <IdleLockPage
+        username={authUsername}
+        emergencyStopped={emergencyStopTriggered}
+        onEmergencyStop={() => void triggerEmergencyStop()}
+        onUnlock={() => {
+          void refreshAuth();
+        }}
+        onSignOut={() => void signOut()}
+      />
     );
   }
 
@@ -463,13 +496,22 @@ export function App() {
       className="min-h-screen bg-background text-foreground"
     >
       <SafetyHeaderErrorBoundary>
-        <SafetyHeader />
+        <SafetyHeader live screenLockedLabel={null} onOpenAlerts={() => setActiveTab("action-center")} />
       </SafetyHeaderErrorBoundary>
+      <SessionExpiredReAuthModal
+        open={sessionExpiredModalOpen}
+        username={authUsername}
+        onRestored={() => {
+          setSessionExpiredModalOpen(false);
+          void refreshAuth();
+        }}
+        onSignOut={() => void signOut()}
+      />
       <GlobalCommandPalette17
         open={paletteOpen}
         colorblindPalette={colorblind}
         onSelectView={mapNavViewToTab}
-        onToggleColorblind={() => setColorblind((c) => !c)}
+        onToggleColorblind={toggleColorblindPalette}
         onClose={() => setPaletteOpen(false)}
       />
       <header className="sticky top-12 z-40 border-b bg-background/95 backdrop-blur">
@@ -496,7 +538,7 @@ export function App() {
               variant="outline"
               size="sm"
               aria-label="Toggle colorblind palette"
-              onClick={() => setColorblind((c) => !c)}
+              onClick={toggleColorblindPalette}
             >
               <Palette className="h-3.5 w-3.5" />
               <span className="hidden md:inline">{colorblind ? "Okabe-Ito" : "Standard"}</span>
@@ -505,11 +547,20 @@ export function App() {
               variant="outline"
               size="sm"
               aria-label="Refresh console data"
-              onClick={() => void refresh(true)}
+              onClick={() => void refresh()}
               disabled={loading}
             >
               <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
               Refresh
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              aria-label="Lock Screen"
+              onClick={() => void lockNow()}
+            >
+              <Lock className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Lock Screen</span>
             </Button>
             <Button
               variant="ghost"
@@ -526,16 +577,26 @@ export function App() {
               onClick={() => void handleLogout()}
             >
               <LogOut className="h-3.5 w-3.5" />
-              {authedUser}
+              {authUsername}
             </Button>
           </div>
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6">
+      <div className="mx-auto flex max-w-[88rem] gap-4 px-4 sm:px-6">
+      <aside className="sticky top-28 hidden self-start py-6 lg:block" aria-label="Views">
+        <SidebarNav
+          activeView={TAB_TO_NAV_VIEW[activeTab] ?? "overview"}
+          onSelect={mapNavViewToTab}
+          compact={railCompact}
+          onToggleCompact={() => setRailCompact((c) => !c)}
+        />
+      </aside>
+      <main className="min-w-0 flex-1 space-y-6 py-6 pb-24 md:pb-6">
         <OperationalStateOverlays
           offline={!isOnline}
           showWebhookAuditDrawer={showWebhookDrawer}
+          webhookReceipts={webhookReceipts}
           onCloseWebhookDrawer={() => setShowWebhookDrawer(false)}
         />
         {toast && (
@@ -563,7 +624,7 @@ export function App() {
         )}
 
         <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <TabsList className="flex flex-wrap">
+          <TabsList className="flex h-auto min-h-9 w-full flex-wrap justify-start gap-1">
             <TabsTrigger value="overview">
               <Activity className="h-4 w-4" /> Overview
             </TabsTrigger>
@@ -580,13 +641,13 @@ export function App() {
               <Award className="h-4 w-4" /> Live Promotions
             </TabsTrigger>
             <TabsTrigger value="strategy-lab">
-              <FlaskConical className="h-4 w-4" /> Strategy Lab
+              <FlaskConical className="h-4 w-4" /> Strategy Discovery
             </TabsTrigger>
             <TabsTrigger value="journal">
               <BookOpen className="h-4 w-4" /> Trade Journal
             </TabsTrigger>
             <TabsTrigger value="brokers">
-              <Wifi className="h-4 w-4" /> Broker Health
+              <Wifi className="h-4 w-4" /> Broker Hub
             </TabsTrigger>
             <TabsTrigger value="chain">
               <Layers className="h-4 w-4" /> Option Chain
@@ -640,84 +701,9 @@ export function App() {
           </TabsList>
 
           <TabsContent value="overview" className="space-y-6">
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {(health?.checks ?? []).map((chk) => (
-                <Card key={chk.name}>
-                  <CardHeader className="pb-2">
-                    <CardDescription className="uppercase">{chk.name}</CardDescription>
-                    <CardTitle className="flex items-center justify-between text-xl">
-                      <span>{chk.ok ? "Ready" : "Down"}</span>
-                      <Badge variant={chk.ok ? "success" : "destructive"}>
-                        {chk.ok ? "OK" : "ERR"}
-                      </Badge>
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <p className="text-xs text-muted-foreground">
-                      {chk.detail ?? "Pooled & healthy"}
-                    </p>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-
-            <div className="grid gap-6 md:grid-cols-2">
-              <Card>
-                <CardHeader>
-                  <CardTitle>Dynamic Microservice Topology</CardTitle>
-                  <CardDescription>
-                    Container names derive automatically from <code>PROJECT_NAME</code> &amp;
-                    service names.
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Role</TableHead>
-                        <TableHead>Configured Name</TableHead>
-                        <TableHead>Container</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {meta &&
-                        Object.entries(meta.services).map(([role, name]) => (
-                          <TableRow key={role}>
-                            <TableCell className="font-medium">{role}</TableCell>
-                            <TableCell className="font-mono text-xs">{name}</TableCell>
-                            <TableCell className="font-mono text-xs text-muted-foreground">
-                              {meta.project_name}-{name}
-                            </TableCell>
-                          </TableRow>
-                        ))}
-                    </TableBody>
-                  </Table>
-                </CardContent>
-              </Card>
-
-              <Card>
-                <CardHeader>
-                  <CardTitle>Registered ML Models</CardTitle>
-                  <CardDescription>
-                    Served by the isolated pure-Rust ML microservice.
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-2">
-                  {models.map((m) => (
-                    <div
-                      key={m}
-                      className="flex items-center justify-between rounded-md border px-3 py-2 text-sm"
-                    >
-                      <span className="font-mono">{m}</span>
-                      <Badge variant="success">Active</Badge>
-                    </div>
-                  ))}
-                  {models.length === 0 && (
-                    <p className="text-sm text-muted-foreground">No models loaded.</p>
-                  )}
-                </CardContent>
-              </Card>
-            </div>
+            <RouteErrorBoundary label="Home" resetKey={activeTab}>
+              <HomePage onNavigate={mapNavViewToTab} onToast={setToast} />
+            </RouteErrorBoundary>
           </TabsContent>
 
           <TabsContent value="action-center" className="space-y-4">
@@ -730,11 +716,15 @@ export function App() {
                 {showWebhookDrawer ? "Hide Inbound Webhook Audit" : "Inbound Webhook Audit Log"}
               </Button>
             </div>
-            <ActionCenterView onNotify={notify} />
+            <ActionCenterView
+              liveMode={screenState === "authenticated"}
+              onNotify={notify}
+              onOpenResumeChecklist={() => setActiveTab("overview")}
+            />
           </TabsContent>
 
           <TabsContent value="rms">
-            <RmsPolicyView onNotify={notify} />
+            <RiskRulesPage onNotify={notify} />
           </TabsContent>
 
           <TabsContent value="risk-top20">
@@ -746,21 +736,30 @@ export function App() {
           </TabsContent>
 
           <TabsContent value="strategy-lab">
-            <StrategyLab onNotify={notify} />
+            <StrategyLab liveMode={true} colorblindPalette={colorblind} onNotify={notify} />
           </TabsContent>
 
           <TabsContent value="journal" className="space-y-6">
-            <JournalPermutationsPanel />
-            <DecisionReplay onNotify={notify} />
+            <DecisionReplay liveMode={true} onNotify={notify} />
           </TabsContent>
 
           <TabsContent value="brokers" className="space-y-6">
-            <BrokerHubPage onNotify={notify} />
+            <BrokerHubPage
+              liveMode={true}
+              oauthCallbackNotice={brokerOAuthNotice}
+              onNavigateView={mapNavViewToTab}
+              onNotify={notify}
+            />
             <BrokerFeedHealth onError={setError} onNotify={notify} />
           </TabsContent>
 
           <TabsContent value="chain">
-            <L5OptionChain onError={setError} />
+            <RouteErrorBoundary label="Option Chain" resetKey={activeTab}>
+              <L5OptionChain
+                onError={setError}
+                onOpenApprovals={() => setActiveTab("action-center")}
+              />
+            </RouteErrorBoundary>
           </TabsContent>
 
           <TabsContent value="pipeline">
@@ -769,11 +768,9 @@ export function App() {
 
           <TabsContent value="screener" className="space-y-6">
             <ScreenerUniverse onError={setError} onNotify={notify} />
-            <ScreenerExclusionsPanel />
           </TabsContent>
 
           <TabsContent value="analytics" className="space-y-6">
-            <Coverage5YrAndWsLanesPanel />
             <DataAnalytics onError={setError} onNotify={notify} />
           </TabsContent>
 
@@ -795,72 +792,83 @@ export function App() {
           </TabsContent>
 
           <TabsContent value="ml" className="space-y-6">
-            <MlRegimeAutoFactory onNotify={notify} />
-            <Card>
-              <CardHeader>
-                <CardTitle>Embeddings &amp; Cosine Similarity</CardTitle>
-                <CardDescription>
-                  Executes pure-Rust inference flows through <code>/ml/api/v1/embed</code> and{" "}
-                  <code>/ml/api/v1/similarity</code>.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="grid gap-4 md:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="ml-a">Text A</Label>
-                    <Textarea
-                      id="ml-a"
-                      value={mlTextA}
-                      onChange={(e) => setMlTextA(e.target.value)}
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="ml-b">Text B</Label>
-                    <Textarea
-                      id="ml-b"
-                      value={mlTextB}
-                      onChange={(e) => setMlTextB(e.target.value)}
-                    />
-                  </div>
-                </div>
-                <Button onClick={() => void handleRunMl()}>
-                  <Brain className="h-4 w-4" /> Compute Embeddings &amp; Similarity
-                </Button>
-
-                {similarity !== null && (
-                  <div className="space-y-4 rounded-lg border p-4">
-                    <div className="flex items-center justify-between">
-                      <span className="text-sm font-medium">Cosine Similarity Score</span>
-                      <Badge variant="default" className="font-mono text-sm">
-                        {similarity.toFixed(4)}
-                      </Badge>
+            <MlRegimeAutoFactory
+              onNotify={notify}
+              onNavigateToMachine={() => setActiveTab("local-ai")}
+              onNavigateToDiscovery={() => setActiveTab("strategy-lab")}
+            />
+            <details className="rounded-lg border p-3">
+              <summary className="cursor-pointer text-xs font-medium text-muted-foreground">
+                Developer Diagnostics: Text Similarity Utility
+              </summary>
+              <div className="mt-3">
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Embeddings &amp; Cosine Similarity</CardTitle>
+                    <CardDescription>
+                      Executes pure-Rust inference flows through <code>/ml/api/v1/embed</code> and{" "}
+                      <code>/ml/api/v1/similarity</code>.
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <div className="grid gap-4 md:grid-cols-2">
+                      <div className="space-y-1.5">
+                        <Label htmlFor="ml-a">Text A</Label>
+                        <Textarea
+                          id="ml-a"
+                          value={mlTextA}
+                          onChange={(e) => setMlTextA(e.target.value)}
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="ml-b">Text B</Label>
+                        <Textarea
+                          id="ml-b"
+                          value={mlTextB}
+                          onChange={(e) => setMlTextB(e.target.value)}
+                        />
+                      </div>
                     </div>
-                    {embedA && (
-                      <div className="space-y-2">
-                        <p className="text-xs text-muted-foreground">
-                          Vector A ({embedA.dimension}d, model: {embedA.model})
-                        </p>
-                        <div className="grid grid-cols-8 gap-1.5 sm:grid-cols-16">
-                          {embedA.embedding.map((val, idx) => (
-                            <div key={idx} className="flex flex-col items-center gap-1">
-                              <div className="flex h-16 w-full items-end rounded bg-muted p-0.5">
-                                <div
-                                  className={`w-full rounded-xs ${val >= 0 ? "bg-primary" : "bg-destructive"}`}
-                                  style={{ height: `${Math.min(100, Math.abs(val) * 140)}%` }}
-                                />
-                              </div>
-                              <span className="font-mono text-[10px] text-muted-foreground">
-                                {idx}
-                              </span>
-                            </div>
-                          ))}
+                    <Button onClick={() => void handleRunMl()}>
+                      <Brain className="h-4 w-4" /> Compute Embeddings &amp; Similarity
+                    </Button>
+
+                    {similarity !== null && (
+                      <div className="space-y-4 rounded-lg border p-4">
+                        <div className="flex items-center justify-between">
+                          <span className="text-sm font-medium">Cosine Similarity Score</span>
+                          <Badge variant="default" className="font-mono text-sm">
+                            {similarity.toFixed(4)}
+                          </Badge>
                         </div>
+                        {embedA && (
+                          <div className="space-y-2">
+                            <p className="text-xs text-muted-foreground">
+                              Vector A ({embedA.dimension}d, model: {embedA.model})
+                            </p>
+                            <div className="grid grid-cols-8 gap-1.5 sm:grid-cols-16">
+                              {embedA.embedding.map((val, idx) => (
+                                <div key={idx} className="flex flex-col items-center gap-1">
+                                  <div className="flex h-16 w-full items-end rounded bg-muted p-0.5">
+                                    <div
+                                      className={`w-full rounded-xs ${val >= 0 ? "bg-primary" : "bg-destructive"}`}
+                                      style={{ height: `${Math.min(100, Math.abs(val) * 140)}%` }}
+                                    />
+                                  </div>
+                                  <span className="font-mono text-[10px] text-muted-foreground">
+                                    {idx}
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
                       </div>
                     )}
-                  </div>
-                )}
-              </CardContent>
-            </Card>
+                  </CardContent>
+                </Card>
+              </div>
+            </details>
           </TabsContent>
 
           <TabsContent value="tax">
@@ -871,19 +879,37 @@ export function App() {
             <LocalAiEnginePanel onNotify={notify} />
           </TabsContent>
 
+          <TabsContent value="machine">
+            <RouteErrorBoundary label="This Machine & Backup" resetKey={activeTab}>
+              <ThisMachineBackupPage onNotify={notify} />
+            </RouteErrorBoundary>
+          </TabsContent>
+
           <TabsContent value="security">
             <SecuritySessionsPage
+              username={authUsername}
+              liveMode={true}
+              needsTotpRepair={Boolean(authMe?.needs_totp_repair)}
+              failedLogins7d={authMe?.failed_logins_7d ?? 0}
+              idleLockMinutes={authMe?.idle_lock_minutes ?? 15}
+              maxSessionHours={authMe?.max_session_hours ?? 12}
               colorblindPalette={colorblind}
-              onToggleColorblind={() => setColorblind((c) => !c)}
+              onToggleColorblind={toggleColorblindPalette}
+              onNotify={notify}
             />
           </TabsContent>
 
           <TabsContent value="vault">
-            <SecretVaultPage />
+            <SecretVaultPage
+              liveMode={true}
+              onNotify={notify}
+              onOpenBrokerHub={() => setActiveTab("brokers")}
+              onVaultSealChange={setVaultSealed}
+            />
           </TabsContent>
 
           <TabsContent value="monitor">
-            <LogsMonitorPage onNotify={notify} />
+            <LogsMonitorPage liveMode={true} onNotify={notify} />
           </TabsContent>
 
           <TabsContent value="api" className="space-y-6">
@@ -934,7 +960,16 @@ export function App() {
           {/* FACTORY_ANCHOR:ui_tab_contents */}
         </Tabs>
       </main>
-      <MobileBottomNav activeTab={activeTab} onSelectTab={setActiveTab} />
+      </div>
+      <MobileBottomNav
+        activeTab={activeTab}
+        alertCount={alertCount}
+        onSelectTab={(id) => {
+          if (id === "alerts") setActiveTab("action-center");
+          else if (id === "overview" || id === "action-center") setActiveTab(id);
+          else mapNavViewToTab(id);
+        }}
+      />
     </div>
   );
 }

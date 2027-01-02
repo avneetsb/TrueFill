@@ -1,5 +1,5 @@
 #![forbid(unsafe_code)]
-//! TrueFill C06 strictly causal dual-horizon market regime engine (`6` Macro + `4` Intraday),
+//! TrueFill regime engine strictly causal dual-horizon market regime engine (`6` Macro + `4` Intraday),
 //! zero-allocation Adams-MacKay BOCPD shock detector, NIG Bayesian affinity matrix, and
 //! correlation-capped volatility-targeted portfolio allocator (`ARCH-01` pure deterministic).
 
@@ -15,19 +15,19 @@ pub mod allocator;
 pub mod bocpd;
 /// Forward-only Multivariate Student-t (`df = 5`) log-space HMM filter (`tf-p4-f3-t2`).
 pub mod hmm_forward;
-/// `0.70/0.45` hysteresis deadband (`PRE-C06-05`), dwell timers, and asymmetric shock bypass (`tf-p4-f3-t2`).
+/// `0.70/0.45` hysteresis deadband, dwell timers, and asymmetric shock bypass (`tf-p4-f3-t2`).
 pub mod hysteresis;
-/// Canonical `6` Macro + `4` Intraday regime taxonomy & C05 `[32..40]` slot mapping (`tf-p4-f3-t2`).
+/// Canonical `6` Macro + `4` Intraday regime taxonomy & ML runtime `[32..40]` slot mapping (`tf-p4-f3-t2`).
 pub mod taxonomy;
 
-/// Typed errors emitted by C06 regime filtering, BOCPD, affinity, or portfolio allocation.
+/// Typed errors emitted by regime filtering, BOCPD, affinity, or portfolio allocation.
 #[derive(Clone, Debug, PartialEq, Error)]
 pub enum RegimeError {
-    /// Transition matrix or covariance matrix failed `PRE-C06-03` stochasticity / PD checks.
-    #[error("PRE-C06-03 invalid HMM parameter: {0}")]
+    /// Transition matrix or covariance matrix failed stochasticity / PD checks.
+    #[error("invalid HMM parameter: {0}")]
     InvalidModel(&'static str),
-    /// Hysteresis deadband violated `PRE-C06-05` (`enter_prob - exit_prob >= 0.15`).
-    #[error("PRE-C06-05 invalid hysteresis deadband: {0}")]
+    /// Hysteresis deadband violated (`enter_prob - exit_prob >= 0.15`).
+    #[error("invalid hysteresis deadband: {0}")]
     InvalidHysteresis(&'static str),
     /// Dimension mismatch in feature/covariance matrix inputs.
     #[error("dimension mismatch: {0}")]

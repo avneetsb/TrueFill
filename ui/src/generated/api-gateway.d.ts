@@ -5,6 +5,74 @@
  */
 
 export interface paths {
+    "/api/v1/action-center/audit-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** `GET /api/v1/action-center/audit-history` */
+        get: operations["get_action_center_audit_history"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/action-center/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** `GET /api/v1/action-center/overview` */
+        get: operations["get_action_center_overview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/action-center/{req_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** `POST /api/v1/action-center/{req_id}/approve` */
+        post: operations["approve_action_center_item"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/action-center/{req_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** `POST /api/v1/action-center/{req_id}/reject` (zero TOTP required) */
+        post: operations["reject_action_center_item"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/alerts/webhook": {
         parameters: {
             query?: never;
@@ -133,6 +201,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/analytics/gaps/backfill-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["trigger_backfill_all_gaps"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/analytics/gaps/{gap_id}/backfill": {
         parameters: {
             query?: never;
@@ -143,6 +227,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["trigger_gap_backfill"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analytics/integrity/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["restore_archive_integrity"];
         delete?: never;
         options?: never;
         head?: never;
@@ -191,6 +291,38 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["recompute_readiness_gates"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analytics/rules-readiness-matrix": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_rules_readiness_matrix"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analytics/scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["trigger_lakehouse_scan"];
         delete?: never;
         options?: never;
         head?: never;
@@ -253,10 +385,10 @@ export interface paths {
             cookie?: never;
         };
         /** `GET /api/v1/auth/api-keys` */
-        get: operations["c27_list_api_keys"];
+        get: operations["auth_list_api_keys"];
         put?: never;
         /** `POST /api/v1/auth/api-keys` (`X-TOTP-Code`) */
-        post: operations["c27_create_api_key"];
+        post: operations["auth_create_api_key"];
         delete?: never;
         options?: never;
         head?: never;
@@ -274,7 +406,7 @@ export interface paths {
         put?: never;
         post?: never;
         /** `DELETE /api/v1/auth/api-keys/{id}` (`X-TOTP-Code`) */
-        delete: operations["c27_revoke_api_key"];
+        delete: operations["auth_revoke_api_key"];
         options?: never;
         head?: never;
         patch?: never;
@@ -288,7 +420,7 @@ export interface paths {
             cookie?: never;
         };
         /** `GET /api/v1/auth/bootstrap-state` (public) */
-        get: operations["c27_bootstrap_state"];
+        get: operations["auth_bootstrap_state"];
         put?: never;
         post?: never;
         delete?: never;
@@ -307,7 +439,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** `POST /api/v1/auth/lock` */
-        post: operations["c27_lock"];
+        post: operations["auth_lock"];
         delete?: never;
         options?: never;
         head?: never;
@@ -323,7 +455,8 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["login"];
+        /** `POST /api/v1/auth/login` (public; Vault-independent, mandatory TOTP, progressive lockout `429`) */
+        post: operations["auth_login"];
         delete?: never;
         options?: never;
         head?: never;
@@ -339,7 +472,8 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["logout"];
+        /** `POST /api/v1/auth/logout` */
+        post: operations["auth_logout"];
         delete?: never;
         options?: never;
         head?: never;
@@ -353,7 +487,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["me"];
+        /** `GET /api/v1/auth/me` */
+        get: operations["auth_me"];
         put?: never;
         post?: never;
         delete?: never;
@@ -372,7 +507,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** `POST /api/v1/auth/passkey/login/finish` */
-        post: operations["c27_passkey_login_finish"];
+        post: operations["auth_passkey_login_finish"];
         delete?: never;
         options?: never;
         head?: never;
@@ -389,7 +524,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** `POST /api/v1/auth/passkey/login/start` */
-        post: operations["c27_passkey_login_start"];
+        post: operations["auth_passkey_login_start"];
         delete?: never;
         options?: never;
         head?: never;
@@ -406,7 +541,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** `POST /api/v1/auth/passkey/register/finish` (`X-TOTP-Code`) */
-        post: operations["c27_passkey_register_finish"];
+        post: operations["auth_passkey_register_finish"];
         delete?: never;
         options?: never;
         head?: never;
@@ -423,7 +558,75 @@ export interface paths {
         get?: never;
         put?: never;
         /** `POST /api/v1/auth/passkey/register/start` (`X-TOTP-Code`) */
-        post: operations["c27_passkey_register_start"];
+        post: operations["auth_passkey_register_start"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/passkey/unlock/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** `POST /api/v1/auth/passkey/unlock/finish` (allowed while idle-locked) */
+        post: operations["auth_passkey_unlock_finish"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/passkey/unlock/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** `POST /api/v1/auth/passkey/unlock/start` (allowed while idle-locked) */
+        post: operations["auth_passkey_unlock_start"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/passkey/{credential_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** `DELETE /api/v1/auth/passkey/{credential_id}` (`X-TOTP-Code`) */
+        delete: operations["auth_delete_passkey"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/passkeys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** `GET /api/v1/auth/passkeys` */
+        get: operations["auth_list_passkeys"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -439,8 +642,8 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** `POST /api/v1/auth/password` (`X-TOTP-Code`) */
-        post: operations["c27_change_password"];
+        /** `POST /api/v1/auth/password` (`X-TOTP-Code`; revokes all other browsers!) */
+        post: operations["auth_change_password"];
         delete?: never;
         options?: never;
         head?: never;
@@ -457,7 +660,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** `POST /api/v1/auth/recovery-codes/regenerate` (`X-TOTP-Code`, one-time reveal for `01.6`) */
-        post: operations["c27_regenerate_recovery_codes"];
+        post: operations["auth_regenerate_recovery_codes"];
         delete?: never;
         options?: never;
         head?: never;
@@ -473,8 +676,8 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** `POST /api/v1/auth/recovery-login` (single-use recovery code login) */
-        post: operations["c27_recovery_login"];
+        /** `POST /api/v1/auth/recovery-login` (single-use recovery code login + sets `needs_totp_repair`) */
+        post: operations["auth_recovery_login"];
         delete?: never;
         options?: never;
         head?: never;
@@ -491,7 +694,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** `POST /api/v1/auth/refresh` (`RACE-30` 5s grace vs family revocation) */
-        post: operations["c27_refresh"];
+        post: operations["auth_refresh"];
         delete?: never;
         options?: never;
         head?: never;
@@ -505,8 +708,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** `GET /api/v1/auth/security-events` (supports `?format=csv|json` for `01.7`) */
-        get: operations["c27_security_events"];
+        /** `GET /api/v1/auth/security-events` (supports `?format=csv|json&category=...&limit=...` for `01.7`) */
+        get: operations["auth_list_security_events"];
         put?: never;
         post?: never;
         delete?: never;
@@ -523,7 +726,7 @@ export interface paths {
             cookie?: never;
         };
         /** `GET /api/v1/auth/sessions` */
-        get: operations["c27_list_sessions"];
+        get: operations["auth_list_sessions"];
         put?: never;
         post?: never;
         delete?: never;
@@ -542,7 +745,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** `POST /api/v1/auth/sessions/revoke-others` */
-        post: operations["c27_revoke_other_sessions"];
+        post: operations["auth_revoke_other_sessions"];
         delete?: never;
         options?: never;
         head?: never;
@@ -560,7 +763,7 @@ export interface paths {
         put?: never;
         post?: never;
         /** `DELETE /api/v1/auth/sessions/{id}` */
-        delete: operations["c27_revoke_session"];
+        delete: operations["auth_revoke_session"];
         options?: never;
         head?: never;
         patch?: never;
@@ -575,8 +778,25 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** `POST /api/v1/auth/sessions/{id}/lock` (remote-lock another device for `01.7`) */
-        post: operations["c27_remote_lock_session"];
+        /** `POST /api/v1/auth/sessions/{id}/lock` (remote-lock another device for `01.6`/`01.7`) */
+        post: operations["auth_remote_lock_session"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** `PUT /api/v1/auth/settings` (update idle lock timeout and max session lifetime) */
+        put: operations["auth_update_settings"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -593,7 +813,58 @@ export interface paths {
         get?: never;
         put?: never;
         /** `POST /api/v1/auth/setup` (public once; `403` once singleton owner exists, `RACE-31`) */
-        post: operations["c27_setup"];
+        post: operations["auth_setup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/setup/init": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** `POST /api/v1/auth/setup/init` (public once; generates ephemeral QR + manual key for `01.2`) */
+        post: operations["auth_setup_init"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/totp/rotate/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** `POST /api/v1/auth/totp/rotate/finish` (commits new encrypted TOTP secret and clears `needs_totp_repair`) */
+        post: operations["auth_totp_rotate_finish"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/totp/rotate/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** `POST /api/v1/auth/totp/rotate/start` (re-pair authenticator app after recovery or rotation) */
+        post: operations["auth_totp_rotate_start"];
         delete?: never;
         options?: never;
         head?: never;
@@ -609,8 +880,8 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** `POST /api/v1/auth/unlock` */
-        post: operations["c27_unlock"];
+        /** `POST /api/v1/auth/unlock` (accepts 6-digit phone code OR master password; lockout enforced) */
+        post: operations["auth_unlock"];
         delete?: never;
         options?: never;
         head?: never;
@@ -624,8 +895,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** `GET /api/v1/auth/verify-forward` (Caddy `forward_auth` internal verification returning `200`/`401` + `X-TrueFill-Operator`) */
-        get: operations["c27_verify_forward"];
+        /** `GET /api/v1/auth/verify-forward` (Caddy internal `forward_auth`: returns `200`/`401`/`403`/`423` + `X-TrueFill-Operator`) */
+        get: operations["auth_verify_forward"];
         put?: never;
         post?: never;
         delete?: never;
@@ -675,7 +946,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Handle `GET /api/v1/autofactory/shadow-slots` returning active `<= 10` practice slots. */
+        /** Handle `GET /api/v1/autofactory/shadow-slots` with optional `?status=...` filtering. */
         get: operations["get_autofactory_shadow_slots"];
         put?: never;
         post?: never;
@@ -759,7 +1030,7 @@ export interface paths {
             cookie?: never;
         };
         /** `GET /api/v1/brokers` */
-        get: operations["c24_list_brokers"];
+        get: operations["list_brokers"];
         put?: never;
         post?: never;
         delete?: never;
@@ -776,7 +1047,24 @@ export interface paths {
             cookie?: never;
         };
         /** `GET /api/v1/brokers/audit-events` */
-        get: operations["c24_audit_events"];
+        get: operations["broker_hub_audit_events"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/brokers/balance-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Home route handler (see the `utoipa` path above for the contract). */
+        get: operations["get_broker_balance_history"];
         put?: never;
         post?: never;
         delete?: never;
@@ -793,7 +1081,7 @@ export interface paths {
             cookie?: never;
         };
         /** `GET /api/v1/brokers/catalog` */
-        get: operations["c24_broker_catalog"];
+        get: operations["broker_hub_catalog"];
         put?: never;
         post?: never;
         delete?: never;
@@ -810,7 +1098,7 @@ export interface paths {
             cookie?: never;
         };
         /** `GET /api/v1/brokers/egress-ip/verify` */
-        get: operations["c24_verify_egress_ip"];
+        get: operations["broker_hub_verify_egress_ip"];
         put?: never;
         post?: never;
         delete?: never;
@@ -843,7 +1131,23 @@ export interface paths {
             cookie?: never;
         };
         /** `GET /api/v1/brokers/oauth/callback/{slug}` (public single-use state verified -> `302 /brokers?connected={slug}`) */
-        get: operations["c24_oauth_callback"];
+        get: operations["broker_hub_oauth_callback"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/brokers/option-chain": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_brokers_option_chain_alias"];
         put?: never;
         post?: never;
         delete?: never;
@@ -868,6 +1172,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/brokers/reconciliation/diffs/{diff_id}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["resolve_reconciliation_diff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/brokers/totp-preview": {
         parameters: {
             query?: never;
@@ -878,7 +1198,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** `POST /api/v1/brokers/totp-preview` */
-        post: operations["c24_totp_preview"];
+        post: operations["broker_hub_totp_preview"];
         delete?: never;
         options?: never;
         head?: never;
@@ -917,6 +1237,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/brokers/{id}/backfill-pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** `POST /api/v1/brokers/{id}/backfill-pause` (Paper `15.4` API rate-limit safety brake toggle) */
+        post: operations["broker_hub_backfill_pause"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/brokers/{id}/credentials": {
         parameters: {
             query?: never;
@@ -926,10 +1263,27 @@ export interface paths {
         };
         get?: never;
         /** `PUT /api/v1/brokers/{id}/credentials` (`X-TOTP-Code`) */
-        put: operations["c24_put_credentials"];
+        put: operations["broker_hub_put_credentials"];
         post?: never;
         /** `DELETE /api/v1/brokers/{id}/credentials` (`X-TOTP-Code` + `409 OPEN_POSITIONS_EXIST` guard) */
-        delete: operations["c24_delete_credentials"];
+        delete: operations["broker_hub_delete_credentials"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/brokers/{id}/dry-run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** `POST /api/v1/brokers/{id}/dry-run` (Paper `15.2` read-only pre-save check) */
+        post: operations["broker_hub_dry_run"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -945,7 +1299,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** `POST /api/v1/brokers/{id}/execution-mode` (`X-TOTP-Code` + `412 VAULT_DEV_MEMORY_ONLY` guard) */
-        post: operations["c24_set_execution_mode"];
+        post: operations["broker_hub_set_execution_mode"];
         delete?: never;
         options?: never;
         head?: never;
@@ -968,6 +1322,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/brokers/{id}/manual-login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Alias of `POST /api/v1/brokers/{id}/manual-auth` used by the Home broker card "Log in again" button
+         *     (`02.3`, plain-English manual login). Identical 6-digit phone code step-up and validation.
+         */
+        post: operations["complete_broker_manual_login_alias"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/brokers/{id}/oauth/complete-manual": {
         parameters: {
             query?: never;
@@ -978,7 +1352,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** `POST /api/v1/brokers/{id}/oauth/complete-manual` */
-        post: operations["c24_oauth_complete_manual"];
+        post: operations["broker_hub_oauth_complete_manual"];
         delete?: never;
         options?: never;
         head?: never;
@@ -995,7 +1369,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** `POST /api/v1/brokers/{id}/oauth/initiate` */
-        post: operations["c24_oauth_initiate"];
+        post: operations["broker_hub_oauth_initiate"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1012,7 +1386,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** `POST /api/v1/brokers/{id}/probe` */
-        post: operations["c24_run_probe"];
+        post: operations["broker_hub_run_probe"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1027,7 +1401,7 @@ export interface paths {
             cookie?: never;
         };
         /** `GET /api/v1/brokers/{id}/probe-history` */
-        get: operations["c24_probe_history"];
+        get: operations["broker_hub_probe_history"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1046,7 +1420,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** `POST /api/v1/brokers/{id}/refresh-funds` */
-        post: operations["c24_refresh_funds"];
+        post: operations["broker_hub_refresh_funds"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1063,7 +1437,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** `POST /api/v1/brokers/{id}/sync-symbols` */
-        post: operations["c24_sync_symbols"];
+        post: operations["broker_hub_sync_symbols"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1086,7 +1460,39 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/conviction/top20": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_conviction_top20_alias"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/discovery/campaigns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_discovery_campaigns"];
+        put?: never;
+        post: operations["create_discovery_campaign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/discovery/campaigns/{campaign_id}/retry": {
         parameters: {
             query?: never;
             header?: never;
@@ -1095,7 +1501,40 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["create_discovery_campaign"];
+        post: operations["retry_discovery_campaign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/discovery/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_discovery_overview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/governance/cash-recheck": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Handle `POST /api/v1/governance/cash-recheck` refreshing live broker margin freshness timestamp. */
+        post: operations["recheck_broker_cash"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1113,8 +1552,9 @@ export interface paths {
         put?: never;
         /**
          * Handle zero-TOTP downward brake `POST /api/v1/governance/deployments/transition`
-         *     (e.g. `DRAIN_ONLY`, `DEMOTED_TO_SHADOW`, `RETIRED`), revoking any active cert and incrementing
-         *     `tf:c18:rev_epoch`.
+         *     (e.g. `PROBATION`, `DRAIN_ONLY`, `DEMOTED_TO_SHADOW`, `RETIRED`), refusing direct `RETIRED`
+         *     when open positions exist, revoking active cert, bumping `tf:governance:rev_epoch`, and stamping
+         *     Search registry anti-zombie cooldown key.
          */
         post: operations["transition_deployment_stage"];
         delete?: never;
@@ -1130,10 +1570,28 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Handle `GET /api/v1/governance/dossiers` returning all compiled dossiers. */
+        get: operations["list_promotion_dossiers"];
         put?: never;
-        /** Handle `POST /api/v1/governance/dossiers` compiling machine prerequisites into a reviewable dossier. */
+        /** Handle `POST /api/v1/governance/dossiers` compiling 11 machine prerequisites into a reviewable dossier. */
         post: operations["create_promotion_dossier"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/governance/dossiers/{dossier_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Handle `GET /api/v1/governance/dossiers/{dossier_id}` returning one dossier with 11-item checks. */
+        get: operations["get_promotion_dossier"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1150,9 +1608,9 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Handle TOTP-gated `POST /api/v1/governance/dossiers/{dossier_id}/approve` verifying fresh C03
-         *     margin headroom (`<= 5 s`, `>= 20%`), signing 283B canonical payload via OpenBao Ed25519,
-         *     caching in Valkey + `CertCache`, and publishing `tf.certs.updated`.
+         * Handle TOTP-gated `POST /api/v1/governance/dossiers/{dossier_id}/approve` verifying fresh RMS
+         *     margin headroom (`<= 5 s`, `>= 20%`), unexpired dossier (`<= 7d`), signing 283B canonical payload
+         *     via OpenBao Ed25519 (`503` fail-closed), atomic PG commit, Valkey + `CertCache`, NATS + WS push.
          */
         post: operations["approve_promotion_dossier"];
         delete?: never;
@@ -1178,6 +1636,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/governance/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Handle `GET /api/v1/governance/history`. */
+        get: operations["list_governance_history"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/governance/matrix": {
         parameters: {
             query?: never;
@@ -1185,7 +1660,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Handle `GET /api/v1/governance/matrix` returning the `(Strategy × 3 Brokers)` deployment matrix. */
+        /**
+         * Handle `GET /api/v1/governance/matrix` returning the `(Strategy × 3 Brokers)` deployment matrix
+         *     plus 9-stage counts, 3-broker cash slots, open dossiers, rules, and active migrations.
+         */
         get: operations["get_governance_matrix"];
         put?: never;
         post?: never;
@@ -1202,13 +1680,178 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Handle `GET /api/v1/governance/migrations`. */
+        get: operations["list_broker_migrations"];
         put?: never;
         /**
          * Handle TOTP-gated `POST /api/v1/governance/migrations` initiating Zero-Overlap Broker Migration
          *     (`used(Old) + cap(New) <= C_global`, initializing `Broker New` strictly at `0` paise — `tf-p4-f5-t3`).
          */
         post: operations["start_broker_migration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/governance/retired": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Handle `GET /api/v1/governance/retired`. */
+        get: operations["list_retired_archive"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/governance/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Handle `GET /api/v1/governance/rules`. */
+        get: operations["get_promotion_rules"];
+        /** Handle `PUT /api/v1/governance/rules`: tightening is instant (zero TOTP), loosening requires TOTP. */
+        put: operations["update_promotion_rules"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/home/risk-limits/tighten": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Home route handler (see the `utoipa` path above for the contract). */
+        post: operations["tighten_home_risk_limits"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/host/archive/migrate-off-gdrive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["post_migrate_off_gdrive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/host/detect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["post_host_detect"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/host/portable/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["post_host_portable_export"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/host/portable/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["post_host_portable_import"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/host/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_host_profile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/host/session-lock/takeover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["post_host_session_lock_takeover"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/host/storage-profiles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_host_storage_profiles"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1225,6 +1868,38 @@ export interface paths {
         get: operations["get_instruments_chain"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/instruments/chain/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_chain_catalog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/instruments/chain/payoff-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["post_payoff_preview"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1295,6 +1970,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/checklist": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_jobs_checklist"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/dags/latest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_latest_dag"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/dags/{dag_run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_dag_by_id"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/dags/{dag_run_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["cancel_dag"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/dlq": {
         parameters: {
             query?: never;
@@ -1327,6 +2066,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_jobs_history"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/runner/reconnect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["reconnect_runner"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/{id}/cancel": {
         parameters: {
             query?: never;
@@ -1351,6 +2122,87 @@ export interface paths {
             cookie?: never;
         };
         get: operations["list_job_runs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/{job_id}/logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_job_logs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/{job_id}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["pause_job_task"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/{job_id}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["resume_job_task"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/{job_id}/trigger": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["trigger_job_task"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/journal/analytics/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** `GET /api/v1/journal/analytics/summary` */
+        get: operations["get_journal_analytics_summary"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1410,6 +2262,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/journal/group-by/{axis}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** `GET /api/v1/journal/group-by/{axis}` (alias for `GET /api/v1/journal/rollups?group_by={axis}`). */
+        get: operations["get_journal_group_by_alias"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/journal/leaks-and-reconciliation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** `GET /api/v1/journal/leaks-and-reconciliation` */
+        get: operations["get_leaks_and_reconciliation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/journal/model-vs-strategy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** `GET /api/v1/journal/model-vs-strategy` (alias combining model & strategy comparison matrices). */
+        get: operations["get_model_vs_strategy_alias"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/journal/periods/{period}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** `GET /api/v1/journal/periods/{period}` (alias for `GET /api/v1/journal/rollups?period={period}`). */
+        get: operations["get_journal_period_alias"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/journal/reconciliation/resync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** `POST /api/v1/journal/reconciliation/resync` */
+        post: operations["post_reconciliation_resync"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/journal/rl-evolution": {
         parameters: {
             query?: never;
@@ -1427,6 +2364,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/journal/rl-learnings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** `GET /api/v1/journal/rl-learnings` (alias for `GET /api/v1/journal/rl-evolution`). */
+        get: operations["get_rl_learnings_alias"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/journal/rollups": {
         parameters: {
             query?: never;
@@ -1436,6 +2390,23 @@ export interface paths {
         };
         /** `GET /api/v1/journal/rollups` */
         get: operations["get_journal_rollups"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/journal/trades/{decision_id}/counterfactuals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** `GET /api/v1/journal/trades/{decision_id}/counterfactuals` (alias for `timing-counterfactual`). */
+        get: operations["get_trade_counterfactuals_alias"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1478,6 +2449,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/kernel/{mode}/shards/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Home route handler (see the `utoipa` path above for the contract). */
+        get: operations["get_kernel_shard_status"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/kill/rearm/confirm": {
         parameters: {
             query?: never;
@@ -1508,7 +2496,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Handle Step 1 `POST /api/v1/kill/rearm/preflight` verifying clean live C01/C02 reconciliation
+         * Handle Step 1 `POST /api/v1/kill/rearm/preflight` verifying clean live broker gateway/OMS reconciliation
          *     and issuing a single-use `120 s` challenge bound to a 32-byte `recon_snapshot_hash`.
          */
         post: operations["rearm_preflight"];
@@ -1527,6 +2515,38 @@ export interface paths {
         };
         /** Handle `GET /api/v1/kill/status` reporting active kill latch status and epoch. */
         get: operations["get_kill_status"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lakehouse/quality": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_lakehouse_quality"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lakehouse/snapshots/{hash}/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["verify_lakehouse_snapshot"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1576,7 +2596,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** `GET /api/v1/ledger/decisions/{decision_id}/similar` (read-only mirror for scoped API keys) */
+        get: operations["get_similar_decisions"];
         put?: never;
         /** `POST /api/v1/ledger/decisions/{decision_id}/similar` */
         post: operations["post_similar_decisions"];
@@ -1614,6 +2635,23 @@ export interface paths {
         put?: never;
         /** `POST /api/v1/ledger/exports` */
         post: operations["post_ledger_export"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ledger/exports/{export_id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** `GET /api/v1/ledger/exports/{export_id}/download` */
+        get: operations["download_ledger_export"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1670,6 +2708,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ml/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Handle `GET /api/v1/ml/models` returning all active helper & trained model scorecards. */
+        get: operations["get_all_ml_models"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ml/models/{ml_model_hash}/clear-fallback": {
         parameters: {
             query?: never;
@@ -1681,6 +2736,40 @@ export interface paths {
         put?: never;
         /** Handle TOTP-gated `POST /api/v1/ml/models/{ml_model_hash}/clear-fallback`. */
         post: operations["clear_ml_fallback"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ml/models/{ml_model_hash}/health-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Handle `POST /api/v1/ml/models/{ml_model_hash}/health-check` recomputing 10-bin PSI + Brier. */
+        post: operations["run_ml_health_check"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ml/models/{ml_model_hash}/rollback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Handle zero-TOTP safety-brake `POST /api/v1/ml/models/{ml_model_hash}/rollback`. */
+        post: operations["rollback_ml_model"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1712,7 +2801,7 @@ export interface paths {
             cookie?: never;
         };
         /** `GET /api/v1/monitor/alerts` */
-        get: operations["c26_alerts_list"];
+        get: operations["monitor_alerts_list"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1730,8 +2819,8 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** `POST /api/v1/monitor/alerts/{id}/silence` (blocks `P0` with `403 P0_ALERT_CANNOT_BE_SILENCED`) */
-        post: operations["c26_alert_silence"];
+        /** `POST /api/v1/monitor/alerts/{id}/silence` (authoritatively blocks `P0` with `403 P0_ALERT_CANNOT_BE_SILENCED`) */
+        post: operations["monitor_alert_silence"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1746,10 +2835,10 @@ export interface paths {
             cookie?: never;
         };
         /** `GET /api/v1/monitor/bookmarks` */
-        get: operations["c26_bookmarks_list"];
+        get: operations["monitor_bookmarks_list"];
         put?: never;
         /** `POST /api/v1/monitor/bookmarks` */
-        post: operations["c26_bookmarks_create"];
+        post: operations["monitor_bookmarks_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1767,7 +2856,7 @@ export interface paths {
         put?: never;
         post?: never;
         /** `DELETE /api/v1/monitor/bookmarks/{id}` */
-        delete: operations["c26_bookmarks_delete"];
+        delete: operations["monitor_bookmarks_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1783,7 +2872,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** `POST /api/v1/monitor/export-bundle` (`application/json` attachment + `X-Bundle-Blake3`) */
-        post: operations["c26_export_bundle"];
+        post: operations["monitor_export_bundle"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1798,7 +2887,7 @@ export interface paths {
             cookie?: never;
         };
         /** `GET /api/v1/monitor/grafana-status` */
-        get: operations["c26_grafana_status"];
+        get: operations["monitor_grafana_status"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1815,7 +2904,7 @@ export interface paths {
             cookie?: never;
         };
         /** `GET /api/v1/monitor/health` */
-        get: operations["c26_monitor_health"];
+        get: operations["monitor_health"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1832,7 +2921,7 @@ export interface paths {
             cookie?: never;
         };
         /** `GET /api/v1/monitor/logs` */
-        get: operations["c26_monitor_logs"];
+        get: operations["monitor_logs"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1849,7 +2938,7 @@ export interface paths {
             cookie?: never;
         };
         /** `GET /api/v1/monitor/metrics/query_range` */
-        get: operations["c26_metrics_query_range"];
+        get: operations["monitor_metrics_query_range"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1866,10 +2955,10 @@ export interface paths {
             cookie?: never;
         };
         /** `GET /api/v1/monitor/saved-views` */
-        get: operations["c26_saved_views_list"];
+        get: operations["monitor_saved_views_list"];
         put?: never;
         /** `POST /api/v1/monitor/saved-views` */
-        post: operations["c26_saved_views_create"];
+        post: operations["monitor_saved_views_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1887,7 +2976,7 @@ export interface paths {
         put?: never;
         post?: never;
         /** `DELETE /api/v1/monitor/saved-views/{id}` */
-        delete: operations["c26_saved_views_delete"];
+        delete: operations["monitor_saved_views_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1901,7 +2990,7 @@ export interface paths {
             cookie?: never;
         };
         /** `GET /api/v1/monitor/storage` */
-        get: operations["c26_storage_audit"];
+        get: operations["monitor_storage_audit"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1920,7 +3009,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** `POST /api/v1/monitor/storage/trim` (idempotent Zstd-19 auto-trim for `17.7`) */
-        post: operations["c26_storage_trim"];
+        post: operations["monitor_storage_trim"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1935,7 +3024,7 @@ export interface paths {
             cookie?: never;
         };
         /** `GET /api/v1/monitor/traces` */
-        get: operations["c26_traces_search"];
+        get: operations["monitor_traces_search"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1952,9 +3041,213 @@ export interface paths {
             cookie?: never;
         };
         /** `GET /api/v1/monitor/traces/{trace_id}` */
-        get: operations["c26_trace_waterfall"];
+        get: operations["monitor_trace_waterfall"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** `GET /api/v1/notifications` */
+        get: operations["list_notifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/ack-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** `POST /api/v1/notifications/ack-all` */
+        post: operations["ack_all_notifications"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/channels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** `GET /api/v1/notifications/channels` */
+        get: operations["get_notification_channels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/push-subscriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** `POST /api/v1/notifications/push-subscriptions` (SSRF-safe HTTPS endpoint check; auth secret hashed) */
+        post: operations["register_push_subscription"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/routes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** `PUT /api/v1/notifications/routes` */
+        put: operations["update_notification_routes"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/test-failover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** `POST /api/v1/notifications/test-failover` */
+        post: operations["test_notification_failover"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/{notif_id}/ack": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** `POST /api/v1/notifications/{notif_id}/ack` (`0 ms` `tf.alerts.ack` priority bypass) */
+        post: operations["ack_notification"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/{notif_id}/mute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** `PATCH /api/v1/notifications/{notif_id}/mute` (refuses muting unacked `P0` alerts) */
+        patch: operations["mute_notification"];
+        trace?: never;
+    };
+    "/api/v1/oms/approvals/refresh-broker-balance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Handle `POST /api/v1/oms/approvals/refresh-broker-balance` (`04.2` Stale Broker Balance refresh). */
+        post: operations["refresh_broker_balance"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/oms/calibration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Handle `GET /api/v1/oms/calibration` returning weekly Loop 1 fill-realism drift & proposal. */
+        get: operations["get_oms_calibration"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/oms/calibration/{version}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Handle TOTP-gated `POST /api/v1/oms/calibration/{version}/approve`. */
+        post: operations["approve_oms_calibration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/oms/calibration/{version}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Handle CSRF-authenticated `POST /api/v1/oms/calibration/{version}/reject` (keeps current settings). */
+        post: operations["reject_oms_calibration"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2020,10 +3313,79 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Handle `POST /api/v1/oms/{mode}/approvals/{order_id}/decide` re-verifying C03/C16/C18/C19
-         *     freshness on approval and enforcing strict Paper/Live OpenBao path isolation.
+         * Handle `POST /api/v1/oms/{mode}/approvals/{order_id}/decide` re-verifying RMS/policy engine/approval gates/kill switch
+         *     freshness, enforcing downward-only quantity override, LIVE phone-code verification + cooldowns,
+         *     and strict Paper/Live OpenBao path isolation.
          */
         post: operations["decide_oms_approval"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/oms/{mode}/approvals/{order_id}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Handle `POST /api/v1/oms/{mode}/approvals/{order_id}/dismiss` (`04.2` zero-TOTP dismiss). */
+        post: operations["dismiss_oms_approval"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/oms/{mode}/approvals/{order_id}/recheck": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Handle `POST /api/v1/oms/{mode}/approvals/{order_id}/recheck` (`04.2` Expired card Re-Check Fresh Price). */
+        post: operations["recheck_oms_approval"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/oms/{mode}/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Home route handler (see the `utoipa` path above for the contract). */
+        get: operations["list_oms_orders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/oms/{mode}/orders/{order_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Home route handler (see the `utoipa` path above for the contract). */
+        post: operations["cancel_oms_order"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2039,7 +3401,7 @@ export interface paths {
         };
         get?: never;
         /**
-         * Handle `PUT /api/v1/policies/activate` enforcing TOTP, `250 ms` fail-closed C10 session check,
+         * Handle `PUT /api/v1/policies/activate` enforcing TOTP, `250 ms` fail-closed market rules session check,
          *     Anti-Tilt `409`/`202`, Postgres `503` fail-closed, and immediate NATS `tf.policy.updated` emit.
          */
         put: operations["activate_policy"];
@@ -2084,6 +3446,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/policies/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Handle `GET /api/v1/policies/history` returning recent append-only policy change log entries. */
+        get: operations["get_policy_history"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/policies/runtime-state": {
         parameters: {
             query?: never;
@@ -2108,10 +3487,78 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** `GET /api/v1/portfolio` (read-only portfolio probe gated by C27 zero-trust + idle-lock `423`) */
-        get: operations["c27_portfolio_summary_probe"];
+        /** `GET /api/v1/portfolio` (read-only portfolio probe gated by auth zero-trust + idle-lock `423`) */
+        get: operations["auth_portfolio_summary_probe"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portfolio/pnl": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Home route handler (see the `utoipa` path above for the contract). */
+        get: operations["get_portfolio_pnl"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portfolio/positions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Home route handler (see the `utoipa` path above for the contract). */
+        get: operations["get_portfolio_positions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portfolio/positions/{position_id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Home route handler (see the `utoipa` path above for the contract). */
+        post: operations["close_position"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portfolio/positions/{position_id}/tighten-stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Home route handler (see the `utoipa` path above for the contract). */
+        post: operations["tighten_position_stop"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2158,6 +3605,57 @@ export interface paths {
             cookie?: never;
         };
         get: operations["get_governor_audit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/regime/affinity-matrix": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Handle `GET /api/v1/regime/affinity-matrix` returning Bayesian posteriors & compatibility table. */
+        get: operations["get_regime_affinity_matrix"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/regime/allocations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Handle `GET /api/v1/regime/allocations` returning correlation-capped strategy weights. */
+        get: operations["get_regime_allocations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/regime/current": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Handle `GET /api/v1/regime/current` returning full mood radar, timelines, structure & shifts. */
+        get: operations["get_regime_current"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2279,6 +3777,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/risk/premarket-plan/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["refresh_premarket_risk_plan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/risk/rate-limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_risk_rate_limits_alias"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/risk/short-margins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_short_margins"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/rl/closed-loop/status": {
         parameters: {
             query?: never;
@@ -2343,6 +3889,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/rms/accounts/{broker_account_id}/margin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_broker_margin"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rms/accounts/{broker_account_id}/stress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_broker_stress"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rms/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_rms_overview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rms/profiles/{level}/{target_key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["put_rms_limit_profile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rms/what-if/margin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["post_what_if_margin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/rules/as-of": {
         parameters: {
             query?: never;
@@ -2375,6 +4001,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/rules/autonomous-ledger/{entry_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["approve_autonomous_ledger_entry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rules/autonomous-ledger/{entry_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["reject_autonomous_ledger_entry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/rules/contiguous-windows": {
         parameters: {
             query?: never;
@@ -2383,6 +4041,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["get_contiguous_windows"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rules/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_rules_history"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2423,6 +4097,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/rules/staged/{event_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["approve_staged_rule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rules/staged/{event_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["reject_staged_rule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rules/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["sync_rules_now"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/rules/upcoming": {
         parameters: {
             query?: never;
@@ -2439,6 +4161,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/rules/updater-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_rules_updater_runs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/screener/exclude": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["exclude_screener_symbol"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/screener/exclude/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["clear_screener_exclude"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/screener/excluded": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_screener_excluded"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/screener/exclusions-history": {
         parameters: {
             query?: never;
@@ -2447,6 +4233,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["get_exclusions_history"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/screener/fno-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_screener_fno_history"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2494,7 +4296,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["list_screener_runs"];
         put?: never;
         post: operations["trigger_screener_run"];
         delete?: never;
@@ -2519,6 +4321,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/screener/swaps/{swap_id}/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["decide_screener_swap"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/screener/tier-budgets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_screener_tier_budgets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/screener/universe": {
         parameters: {
             query?: never;
@@ -2528,6 +4362,22 @@ export interface paths {
         };
         get: operations["get_screener_universe"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/screener/weights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["update_screener_weights"];
         post?: never;
         delete?: never;
         options?: never;
@@ -2552,6 +4402,150 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/storage/cleanup/execute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["execute_storage_cleanup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/storage/cleanup/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["preview_storage_cleanup"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/storage/pins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_storage_pins"];
+        put?: never;
+        post: operations["create_storage_pin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/storage/pins/{pin_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["delete_storage_pin"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/storage/portable/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["post_storage_portable_export_alias"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/storage/remotes/{remote_id}/migrate-off": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["post_storage_remote_migrate_off"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/storage/restore-drills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_restore_drills"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/storage/restore-drills/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["post_run_restore_drill"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/storage/retention": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["update_storage_retention"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/storage/tiering-breakdown": {
         parameters: {
             query?: never;
@@ -2560,6 +4554,38 @@ export interface paths {
             cookie?: never;
         };
         get: operations["get_storage_tiering_breakdown"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/storage/vault/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["post_verify_vault"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/strategies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_strategies"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2594,6 +4620,22 @@ export interface paths {
         get: operations["get_strategy_ir"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/strategies/{strategy_id}/send-to-paper": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["send_strategy_to_paper"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2667,6 +4709,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/system/header-snapshot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Home route handler (see the `utoipa` path above for the contract). */
+        get: operations["get_header_snapshot"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/system/host-storage": {
         parameters: {
             query?: never;
@@ -2675,6 +4734,40 @@ export interface paths {
             cookie?: never;
         };
         get: operations["get_host_storage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/system/mode": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Home route handler (see the `utoipa` path above for the contract). */
+        post: operations["switch_trading_mode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/system/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Home route handler (see the `utoipa` path above for the contract). */
+        get: operations["get_home_system_status"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2699,7 +4792,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/tax/fy/{fy_label}/expenses": {
+    "/api/v1/tax/entities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_entities"];
+        put?: never;
+        post: operations["create_entity"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tax/entities/{entity_code}": {
         parameters: {
             query?: never;
             header?: never;
@@ -2707,6 +4816,118 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["update_entity"];
+        trace?: never;
+    };
+    "/api/v1/tax/fy/{fy_label}/ais-tis-reconcile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["reconcile_ais_tis_upload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tax/fy/{fy_label}/amend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["amend_fy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tax/fy/{fy_label}/carry-forward-losses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["add_carry_forward_loss"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tax/fy/{fy_label}/challans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["add_challan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tax/fy/{fy_label}/diffs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_diffs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tax/fy/{fy_label}/diffs/{diff_id}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["resolve_diff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tax/fy/{fy_label}/expenses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_expenses"];
         put?: never;
         post: operations["add_tax_expense"];
         delete?: never;
@@ -2763,6 +4984,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tax/fy/{fy_label}/reconcile-diff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["reconcile_diff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tax/fy/{fy_label}/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["update_fy_settings"];
+        trace?: never;
+    };
     "/api/v1/tax/fy/{fy_label}/summary": {
         parameters: {
             query?: never;
@@ -2771,6 +5024,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["get_tax_summary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tax/fy/{fy_label}/tlh-radar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_tlh_radar"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2821,6 +5090,42 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["restore_trash_entry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ui/preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** `GET /api/v1/ui/preferences` (`00.5` colorblind palette) */
+        get: operations["auth_get_ui_preferences"];
+        /** `PUT /api/v1/ui/preferences` (persists Okabe-Ito colorblind toggle) */
+        put: operations["auth_put_ui_preferences"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ui/saved-views": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Home route handler (see the `utoipa` path above for the contract). */
+        get: operations["list_saved_views"];
+        put?: never;
+        /** Home route handler (see the `utoipa` path above for the contract). */
+        post: operations["create_saved_view"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2906,6 +5211,23 @@ export interface paths {
         put?: never;
         /** `POST /api/v1/vault/policies/repair` (`X-TOTP-Code` ACL drift repair for `16.6`) */
         post: operations["vault_repair_policies"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vault/recovery-kit/usb": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** `POST /api/v1/vault/recovery-kit/usb` (`X-TOTP-Code`, `Cache-Control: no-store`) */
+        post: operations["vault_export_recovery_kit_usb"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3058,7 +5380,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** `POST /api/v1/vault/snapshots/{id}/verify` */
+        /** `POST /api/v1/vault/snapshots/{id}/verify` (rate-limited, path-traversal safe) */
         post: operations["vault_verify_snapshot"];
         delete?: never;
         options?: never;
@@ -3075,7 +5397,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** `POST /api/v1/vault/unseal` */
+        /** `POST /api/v1/vault/unseal` (rate-limited, `ConstantTimeEq`, `RACE-28`) */
         post: operations["vault_unseal"];
         delete?: never;
         options?: never;
@@ -3092,8 +5414,42 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** `POST /api/v1/vault/unseal-usb` */
+        /** `POST /api/v1/vault/unseal-usb` (rate-limited, `<= 256 KiB` cap, RAM-only decrypt) */
         post: operations["vault_unseal_usb"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vault/unseal/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** `POST /api/v1/vault/unseal/reset` (`RACE-28` locked) */
+        post: operations["vault_unseal_reset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vault/usb-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** `GET /api/v1/vault/usb-status` */
+        get: operations["vault_usb_status"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3128,7 +5484,7 @@ export interface paths {
         put?: never;
         /**
          * Handle `POST /api/v1/webhooks/oms/{source_id}` with constant-time HMAC-SHA256 verification,
-         *     `±30 s` replay window, and `600 s` Valkey deduplication.
+         *     `±30 s` replay window, `600 s` Valkey deduplication, MIS-only check, and broker segment lock.
          */
         post: operations["receive_oms_webhook"];
         delete?: never;
@@ -3238,6 +5594,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ws/v1/analytics/readiness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * `GET /ws/v1/analytics/readiness` — authenticated live readiness & backfill progress stream
+         *     with CSWSH `Origin` validation, idle-lock (`423`), and session revocation eviction.
+         */
+        get: operations["analytics_readiness_ws"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ws/v1/auth/session-events": {
         parameters: {
             query?: never;
@@ -3245,8 +5621,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** `GET /ws/v1/auth/session-events` */
-        get: operations["c27_session_events_ws"];
+        /** `GET /ws/v1/auth/session-events` (real WebSocket stream with CSWSH Origin check + JSON fallback) */
+        get: operations["auth_session_events_ws"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3262,8 +5638,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** `GET /ws/v1/brokers/auth-events` (live broker auth status stream descriptor) */
-        get: operations["c24_auth_events_ws"];
+        /** `GET /ws/v1/brokers/auth-events` (real WebSocket with CSWSH Origin guard + HTTP snapshot fallback) */
+        get: operations["broker_hub_auth_events_ws"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3279,8 +5655,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** `GET /ws/v1/monitor/logs` (`150 ms` batched log frame stream) */
-        get: operations["c26_monitor_logs_ws"];
+        /**
+         * `GET /ws/v1/monitor/logs` (real `150 ms` batched WebSocket upgrade with CSWSH guard &
+         *     session revocation close; falls back to JSON snapshot frame on plain HTTP GET)
+         */
+        get: operations["monitor_logs_ws"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3296,7 +5675,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** `GET /ws/v1/vault/status` (live status frame / handshake metadata for `16 · Secret Vault`) */
+        /** `GET /ws/v1/vault/status` (live WebSocket stream with CSWSH origin check + HTTP JSON fallback) */
         get: operations["vault_status_ws"];
         put?: never;
         post?: never;
@@ -3310,6 +5689,105 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description Response for `POST /api/v1/notifications/ack-all`. */
+        AckAllNotificationsRespDto: {
+            /**
+             * Format: int64
+             * @description Number of alerts acknowledged.
+             */
+            acked_count: number;
+        };
+        /** @description Response for `POST /api/v1/notifications/{notif_id}/ack`. */
+        AckNotificationRespDto: {
+            /** @description True if transitioned to acknowledged. */
+            acked: boolean;
+            /**
+             * Format: uuid
+             * @description Notification UUID.
+             */
+            notif_id: string;
+        };
+        /** @description Request body for `POST /api/v1/action-center/{req_id}/approve` or `reject`. */
+        ActionCenterDecideReqDto: {
+            /** @description Optional mode hint (`LIVE` or `PAPER`). */
+            mode?: string | null;
+            /**
+             * Format: int32
+             * @description Optional downward-only quantity override (`<= original_qty`).
+             */
+            override_qty?: number | null;
+            /** @description Optional operator reason logged to immutable audit trail. */
+            reason?: string | null;
+            /** @description Optional 6-digit phone code fallback if `X-TOTP-Code` header is omitted. */
+            totp_code?: string | null;
+        };
+        /** @description Combined live dashboard overview (`GET /api/v1/action-center/overview`, Paper `04.1`–`04.9`). */
+        ActionCenterOverviewDto: {
+            /** @description Alert breakdown for donut chart. */
+            alerts_by_priority: components["schemas"]["AlertPriorityCountsDto"];
+            /** @description True when broker balance age exceeds `30 s` (`04.2` stale guard). */
+            broker_balance_stale: boolean;
+            /**
+             * Format: int64
+             * @description Age of broker capital snapshot in seconds.
+             */
+            broker_capital_age_secs: number;
+            /**
+             * Format: int32
+             * @description Active days streak with zero rule violations (`04.3`).
+             */
+            clean_discipline_streak_days: number;
+            /** @description Horizontal completed-today timeline. */
+            completed_today: components["schemas"]["CompletedTodayItemDto"][];
+            /**
+             * Format: int64
+             * @description Daily risk cap in exact paise (`3_500_000` = ₹35,000).
+             */
+            daily_risk_cap_paise: number;
+            /** @description Execution protection summary line (`04.2`). */
+            execution_protection_summary: string;
+            /** @description Count expiring within `30 s`. */
+            expiring_soon: number;
+            /**
+             * Format: int64
+             * @description Combined free broker margin across Zerodha, Dhan, and Fyers in exact paise.
+             */
+            free_broker_margin_paise: number;
+            /** @description Stacked hourly activity histogram (`09:00`–`23:00 IST`). */
+            hourly_activity: components["schemas"]["HourlyAlertBucketDto"][];
+            latest_webhook_mismatch?: components["schemas"]["InboundWebhookReceiptDto"] | null;
+            /** @description Pending promotion dossiers waiting for operator review. */
+            pending_promotions: components["schemas"]["PendingPromotionSummaryDto"][];
+            /**
+             * Format: int64
+             * @description Sum of proposed risk (max loss) across pending approvals in exact paise.
+             */
+            proposed_risk_total_paise: number;
+            /** @description 5-step safety lock & cooldown recovery timeline (`04.2`). */
+            recovery_steps: components["schemas"]["RecoveryStepDto"][];
+            /**
+             * Format: int64
+             * @description Active phone-code cooldown remaining seconds (`30 s` after 3 failed attempts).
+             */
+            totp_cooldown_secs: number;
+            /**
+             * Format: int64
+             * @description Active phone-code lockout remaining seconds (`300 s` after 5 failed attempts).
+             */
+            totp_lockout_secs: number;
+            /** @description True when emergency stop / kill latch is active (`04.2` halted locked state). */
+            trading_halted: boolean;
+            /** @description Unread action-needed (`P1`) alerts. */
+            unread_action: number;
+            /** @description Unread alerts in last 24h. */
+            unread_total: number;
+            /** @description Unread urgent (`P0`) alerts. */
+            unread_urgent: number;
+            /** @description Server timestamp formatted in IST (`HH:MM:SS IST`). */
+            updated_at_ist: string;
+            /** @description Total pending approvals awaiting sign-off. */
+            waiting_approvals: number;
+        };
         /** @description Response body returned on `200 OK` (applied) or `202 Accepted` (scheduled next session). */
         ActivatePolicyAckDto: {
             /** @description Loosening comparison report. */
@@ -3360,6 +5838,89 @@ export interface components {
              */
             version: number;
         };
+        /** @description Request payload for `POST /api/v1/tax/fy/{fy_label}/carry-forward-losses`. */
+        AddCarryForwardLossReqDto: {
+            /** @description Optional entity code partition. */
+            entity?: string | null;
+            /** @description True iff source FY return was filed within Sec 139(1) due date. */
+            filed_within_sec_139_1: boolean;
+            /** @description Loss head (`SPECULATIVE`, `NON_SPECULATIVE`, `STCL`, `LTCL`). */
+            head: string;
+            /**
+             * Format: int32
+             * @description Source financial year start year (e.g. `2023`).
+             */
+            origin_fy_start_year: number;
+            /**
+             * Format: int64
+             * @description Remaining unabsorbed loss amount in paise (`> 0`).
+             */
+            remaining_paise: number;
+        };
+        /** @description Response payload for `POST /api/v1/tax/fy/{fy_label}/carry-forward-losses`. */
+        AddCarryForwardLossRespDto: {
+            /** @description Whether eligible for set-off under Sec 139(3). */
+            eligible_for_setoff: boolean;
+            /** @description Target FY label. */
+            fy_label: string;
+            /** @description Loss head. */
+            head: string;
+            /**
+             * Format: int32
+             * @description Origin FY start year.
+             */
+            origin_fy_start_year: number;
+            /**
+             * Format: int64
+             * @description Recorded remaining paise.
+             */
+            remaining_paise: number;
+        };
+        /** @description Request payload for `POST /api/v1/tax/fy/{fy_label}/challans`. */
+        AddChallanReqDto: {
+            /**
+             * Format: int64
+             * @description Paid amount in exact integer paise (`> 0`).
+             */
+            amount_paise: number;
+            /** @description Bank BSR code. */
+            bsr_code: string;
+            /** @description Challan 280 serial number. */
+            challan_serial_no: string;
+            /** @description Optional entity code partition. */
+            entity?: string | null;
+            /** @description Optional notes. */
+            notes?: string | null;
+            /** @description Payment date (`YYYY-MM-DD`). */
+            paid_date_ist: string;
+            /**
+             * Format: int32
+             * @description Quarter (`1..=4`, or `5` for post-Mar-15 CG proviso payment by Mar 31).
+             */
+            quarter: number;
+            /** @description Optional receipt SHA-256 hex digest. */
+            receipt_sha256?: string | null;
+        };
+        /** @description Response payload for `POST /api/v1/tax/fy/{fy_label}/challans`. */
+        AddChallanRespDto: {
+            /**
+             * Format: int64
+             * @description Paid amount in paise.
+             */
+            amount_paise: number;
+            /**
+             * Format: uuid
+             * @description Assigned challan UUID.
+             */
+            challan_id: string;
+            /** @description Target FY label. */
+            fy_label: string;
+            /**
+             * Format: int32
+             * @description Quarter recorded.
+             */
+            quarter: number;
+        };
         /** @description Request payload for `POST /api/v1/tax/fy/{fy_label}/expenses`. */
         AddTaxExpenseReqDto: {
             /**
@@ -3369,12 +5930,20 @@ export interface components {
             amount_paise: number;
             /** @description Category (`DATA_FEED`, `VPS_INTERNET`, `HARDWARE_DEPR`, `ADVISORY_CA`, `SOFTWARE`, `OTHER`). */
             category: string;
+            /** @description Optional entity code partition. */
+            entity?: string | null;
             /** @description Date incurred (`YYYY-MM-DD`). */
             incurred_date_ist: string;
+            /** @description Optional invoice reference string. */
+            invoice_ref?: string | null;
             /** @description Audit notes. */
             notes: string;
             /** @description Receipt SHA-256 hex digest. */
             receipt_sha256: string;
+            /** @description Optional status (`POSTED` or `DRAFT`). */
+            status?: string | null;
+            /** @description Optional vendor name. */
+            vendor_name?: string | null;
         };
         /** @description Response payload for `POST /api/v1/tax/fy/{fy_label}/expenses`. */
         AddTaxExpenseRespDto: {
@@ -3391,9 +5960,9 @@ export interface components {
             /** @description Target FY label. */
             fy_label: string;
         };
-        /** @description Per-action attribution bucket for C08/C07 performance diagnostics. */
+        /** @description Per-action attribution bucket for decision ledger/position manager performance diagnostics. */
         AdjustmentAttributionBucketDto: {
-            /** @description C07 action tag (`ADD_TRANCHE`, `SCALE_OUT`, `MOVE_STOP`, `ROLL_EXPIRY`, `CONVERT_FREE_SPREAD`, `DELTA_HEDGE`). */
+            /** @description Position manager action tag (`ADD_TRANCHE`, `SCALE_OUT`, `MOVE_STOP`, `ROLL_EXPIRY`, `CONVERT_FREE_SPREAD`, `DELTA_HEDGE`). */
             action_type: string;
             /**
              * Format: int64
@@ -3402,7 +5971,7 @@ export interface components {
             delta_pnl_paise: number;
             /**
              * Format: int64
-             * @description Cumulative C03 estimated/realized execution costs in exact integer paise.
+             * @description Cumulative RMS estimated/realized execution costs in exact integer paise.
              */
             est_cost_paise: number;
             /**
@@ -3410,6 +5979,52 @@ export interface components {
              * @description Count of executed events of this type.
              */
             event_count: number;
+        };
+        /** @description Quarter advance tax status row. */
+        AdvanceTaxQuarterDto: {
+            /**
+             * Format: int64
+             * @description Cumulative paid amount in paise.
+             */
+            cumulative_paid_paise: number;
+            /**
+             * Format: int64
+             * @description Cumulative required amount in paise.
+             */
+            cumulative_required_paise: number;
+            /**
+             * Format: int32
+             * @description Quarter (`1..=4`).
+             */
+            quarter: number;
+            /**
+             * Format: int64
+             * @description Cumulative required percentage in bps (`1500`, `4500`, `7500`, `10000`).
+             */
+            required_pct_bps: number;
+            /**
+             * Format: int64
+             * @description Sec 234C interest in paise.
+             */
+            sec_234c_interest_paise: number;
+            /**
+             * Format: int64
+             * @description Shortfall in paise (`0` when met).
+             */
+            shortfall_paise: number;
+        };
+        /** @description AIS/TIS reconciliation response payload. */
+        AisTisReconcileRespDto: {
+            /** @description Active entity code. */
+            entity_code: string;
+            /** @description Target FY label. */
+            fy_label: string;
+            /** @description True iff zero variances exceed `±₹1.00`. */
+            reconciled_clean: boolean;
+            /** @description Full exception report JSON. */
+            report_json: unknown;
+            /** @description Source JSON SHA-256 digest. */
+            source_sha256_hex: string;
         };
         /** @description Response payload for `GET /api/v1/tax/ais-tis-reconciliation`. */
         AisTisReconciliationRespDto: {
@@ -3444,6 +6059,21 @@ export interface components {
              */
             truefill_booked_paise: number;
         };
+        /** @description Severity count breakdown for the Paper `04.1` donut chart. */
+        AlertPriorityCountsDto: {
+            /** @description Action Needed (`P1`) count. */
+            action_needed: number;
+            /** @description Daily Summary (`P3`) count. */
+            daily_summary: number;
+            /** @description Heads-Up (`P2`) count. */
+            heads_up: number;
+            /** @description Total alerts in last 24h window. */
+            total: number;
+            /** @description Unread/unacknowledged alerts count. */
+            unread: number;
+            /** @description Urgent (`P0`) count. */
+            urgent: number;
+        };
         AlertWebhookAckDto: {
             failed: number;
             forwarded: number;
@@ -3460,7 +6090,7 @@ export interface components {
         };
         /** @description Response returned with `202 Accepted` by `POST /internal/alerts/alertmanager`. */
         AlertmanagerInternalAckDto: {
-            /** @description Number of newly accepted alerts forwarded into C12. */
+            /** @description Number of newly accepted alerts forwarded into alerting. */
             accepted: number;
             /** @description Number of duplicate alerts ignored via `am:{fingerprint}:{status}`. */
             duplicates_ignored: number;
@@ -3498,6 +6128,41 @@ export interface components {
             receiver?: string | null;
             status: string;
         };
+        /** @description Response payload for `GET /api/v1/ml/models` (all active helper & trained models). */
+        AllMlModelsRespDto: {
+            /** @description True when order-churn penalty is active during training. */
+            churn_guard_enabled: boolean;
+            /** @description Target order-to-trade ratio ceiling (`<= 20:1`). */
+            churn_otr_target: string;
+            /** @description Count of healthy models. */
+            healthy_count: number;
+            /** @description All registered helper & trained models. */
+            models: components["schemas"]["MlModelScorecardDto"][];
+            /**
+             * Format: double
+             * @description Net edge (%) over simple rules across active helpers.
+             */
+            net_edge_pct: number;
+            /**
+             * Format: double
+             * @description Aggregate calibration error (`<= 0.04`).
+             */
+            overall_ece: number;
+            /**
+             * Format: int32
+             * @description Minimum warmup trading days required (`30`).
+             */
+            required_warmup_days: number;
+            /** @description Total registered models. */
+            total_count: number;
+            /**
+             * Format: int32
+             * @description Trading days of live history collected (`>= 30` unlocks full AI mode).
+             */
+            trading_days_collected: number;
+            /** @description Training span label (`2021–2026`). */
+            training_span: string;
+        };
         /** @description Alternative-action counterfactual card DTO. */
         AltActionScoreDto: {
             /** @description Action identifier (`WiderSL_Plus05ATR`, `TighterTrail`, `HoldToNextHorizon`, `TakeSkippedSignal`). */
@@ -3520,7 +6185,31 @@ export interface components {
              */
             statutory_fee_paise: number;
         };
-        /** @description Per-broker AMO eligibility status (`FR-C10-02`). */
+        /** @description Request payload for TOTP-gated `POST /api/v1/tax/fy/{fy_label}/amend`. */
+        AmendFyReqDto: {
+            /** @description Optional entity code partition. */
+            entity?: string | null;
+            /** @description Mandatory audit justification for superseding the locked snapshot. */
+            reason: string;
+        };
+        /** @description Response payload for `POST /api/v1/tax/fy/{fy_label}/amend`. */
+        AmendFyRespDto: {
+            /** @description Target FY label. */
+            fy_label: string;
+            /**
+             * Format: int32
+             * @description Previous locked version number.
+             */
+            previous_version: number;
+            /** @description New editable revision state (`AMENDMENT_DRAFT`). */
+            state: string;
+            /**
+             * Format: uuid
+             * @description Superseded snapshot UUID (if one was active).
+             */
+            superseded_snapshot_id?: string | null;
+        };
+        /** @description Per-broker AMO eligibility status. */
         AmoEligibilityDto: {
             allowed: boolean;
             rejection_reason?: string | null;
@@ -3529,49 +6218,105 @@ export interface components {
             /** Format: int64 */
             window_opens_ns: number;
         };
-        /** @description Readiness & coverage audit export payload. */
+        /** @description Readiness & coverage audit export payload with BLAKE3 digest. */
         AnalyticsExportReportDto: {
             content: string;
             filename: string;
             format: string;
             generated_at: string;
+            report_blake3_hex?: string;
+            row_count?: number;
+            window_label?: string;
         };
         /** @description Classified coverage gap item (`GET /api/v1/analytics/gaps`). */
         AnalyticsGapDto: {
             backfill_idempotency_key: string;
+            backfill_strategy?: string;
+            broker_name?: string;
             canonical_id: string;
+            /** Format: int32 */
+            duration_secs?: number;
+            /** Format: int64 */
+            est_bytes?: number;
+            /** Format: int32 */
+            est_duration_secs?: number;
+            /** Format: int64 */
+            est_quotes_to_fetch?: number;
+            exchange?: string;
             gap_class: string;
             /** Format: int64 */
             gap_end_ts_ns: number;
             /** Format: uuid */
             gap_id: string;
+            gap_kind?: string;
             /** Format: int64 */
             gap_start_ts_ns: number;
             holiday_exempt: boolean;
+            impact_summary?: string;
             /** Format: int64 */
             instrument_key: number;
+            plain_english_cause?: string;
+            /** Format: int32 */
+            progress_pct?: number;
+            severity?: string;
             status: string;
+            symbol?: string;
             trade_date: string;
+            window_ist?: string;
+        };
+        /** @description Real-time WebSocket event pushed over `GET /ws/v1/analytics/readiness`. */
+        AnalyticsWsEvent: {
+            emitted_at: string;
+            event_type: string;
+            payload: unknown;
+        };
+        /** @description Diagnostic edge-case alert card (`Paper 13.2`). */
+        AnomalyAlertDto: {
+            action_label?: string | null;
+            alert_id: string;
+            kind: string;
+            severity: string;
+            summary: string;
+            title: string;
         };
         /** @description Response returned after deciding an Action Center approval item. */
         ApprovalDecisionAckDto: {
-            /** @description True when all C03/C16/C18/C19 freshness checks passed. */
+            /**
+             * Format: int32
+             * @description Final effective approved quantity.
+             */
+            approved_qty: number;
+            /** @description True when all RMS/policy engine/approval gates/kill switch freshness checks passed. */
             freshness_verified: boolean;
             /** @description Normalized trading mode (`LIVE` or `PAPER`). */
             mode: string;
             /** @description Order identifier. */
             order_id: string;
+            /** @description True when approved with a reduced quantity below original proposal. */
+            reduced: boolean;
             /** @description Resulting status (`APPROVED` or `REJECTED`). */
             status: string;
         };
-        /** @description Request body for `POST /api/v1/oms/{mode}/approvals/{order_id}/decide`. */
+        /**
+         * @description Request body for `POST /api/v1/oms/{mode}/approvals/{order_id}/decide` (supports both
+         *     `approve: bool` and `decision: "APPROVE" | "REJECT"` for backward compatibility).
+         */
         ApprovalDecisionRequestDto: {
-            /** @description `true` to approve dispatch (re-verifying C03/C16/C18/C19 freshness); `false` to reject. */
-            approve: boolean;
-            /** @description Optional operator reason logged to `app-audit`. */
+            /** @description `true` to approve dispatch; `false` to reject. Optional when `decision` is supplied. */
+            approve?: boolean | null;
+            /** @description Optional string decision (`"APPROVE"` or `"REJECT"`). */
+            decision?: string | null;
+            /**
+             * Format: int32
+             * @description Optional downward-only quantity override (`1 <= override_qty <= original_qty`, multiple of `lot_size`).
+             */
+            override_qty?: number | null;
+            /** @description Optional operator reason logged to immutable decision audit. */
             reason?: string | null;
-            /** @description Optional OpenBao secret path requested by caller (Paper mode strictly forbids `secret/truefill/c01/*`). */
+            /** @description Optional OpenBao secret path requested by caller (Paper mode strictly forbids `secret/truefill/broker/*`). */
             secret_path_hint?: string | null;
+            /** @description Optional 6-digit phone code fallback if `X-TOTP-Code` header is omitted (LIVE risk-increasing only). */
+            totp_code?: string | null;
         };
         /** @description Response returned after OpenBao Ed25519 signing of an approved dossier. */
         ApproveDossierAckDto: {
@@ -3665,10 +6410,27 @@ export interface components {
             id: string;
             payload: unknown;
         };
-        AuthStatusDto: {
-            authenticated: boolean;
-            method: string;
-            subject: string;
+        /** @description Outcome summary counters for Paper `04.6` Decision Audit Log. */
+        AuditOutcomeCountsDto: {
+            /** @description Approved count. */
+            approved: number;
+            /** @description Expired / dismissed count. */
+            expired: number;
+            /** @description Reduced-size approved count. */
+            reduced: number;
+            /** @description Rejected count. */
+            rejected: number;
+        };
+        /** @description `POST /api/v1/auth/login` request. */
+        AuthLoginRequest: {
+            /** @description Friendly device label. */
+            device_label?: string;
+            /** @description Owner password. */
+            password: string;
+            /** @description Mandatory 6-digit offline authenticator code once owner is enrolled. */
+            totp_code?: string | null;
+            /** @description Owner username. */
+            username: string;
         };
         /** @description Bounded AutoFactory configuration DTO (`PATCH /api/v1/autofactory/config`). */
         AutoFactoryConfigDto: {
@@ -3709,7 +6471,7 @@ export interface components {
              * @description Minimum trades in paper shadow (`10..=500`).
              */
             min_shadow_trades: number;
-            /** @description Cooperative pre-open preemption time in IST (`"08:40"`). */
+            /** @description Cooperative pre-open preemption time in IST (`"07:00"`..=`"08:55"`). */
             preempt_before_open_ist: string;
         };
         /** @description Response payload for `GET /api/v1/autofactory/campaigns/{campaign_id}/funnel`. */
@@ -3719,6 +6481,14 @@ export interface components {
              * @description Campaign UUID.
              */
             campaign_id: string;
+            /** @description Dossier UUIDs opened for human sign-off. */
+            dossier_ids?: string[];
+            /** @description Plain-English rejection reason counts. */
+            rejection_breakdown?: {
+                [key: string]: number;
+            };
+            /** @description Top Stage 1 gap scores guiding overnight search. */
+            stage1_gap_scores?: components["schemas"]["StageGapScoreDto"][];
             /** @description 7-stage funnel breakdown. */
             stages: components["schemas"]["FunnelStageCountDto"][];
         };
@@ -3729,6 +6499,10 @@ export interface components {
              * @description Active campaign UUID.
              */
             active_campaign_id: string;
+            /** @description Active practice slot count (`<= max_shadow_slots`). */
+            active_shadow_slot_count?: number;
+            /** @description Allowed overnight execution window label. */
+            allowed_window_ist?: string;
             /** @description Active singleton config. */
             config: components["schemas"]["AutoFactoryConfigDto"];
             /**
@@ -3746,6 +6520,13 @@ export interface components {
              * @description Paid LLM USD consumed tonight (`0.00`).
              */
             llm_usd_used: number;
+            /**
+             * Format: int32
+             * @description Configured practice slot cap.
+             */
+            max_shadow_slots?: number;
+            /** @description True when discovery yielded compute to live market trading (`09.2`). */
+            paused_for_live_priority?: boolean;
             /** @description Current state (`IDLE`, `RUNNING_CAMPAIGN`, `PAUSED_OPERATOR`, `PAUSED_MARKET_HOURS`, etc.). */
             state: string;
             /**
@@ -3753,11 +6534,23 @@ export interface components {
              * @description Trials consumed tonight.
              */
             trials_used: number;
+            /**
+             * Format: double
+             * @description Weekly compute hours cap (`09.1` / `09.4`).
+             */
+            weekly_gpu_hours_cap?: number;
+            /**
+             * Format: double
+             * @description Weekly compute hours consumed (`09.1` / `09.4`).
+             */
+            weekly_gpu_hours_used?: number;
         };
         /** @description Request payload for `POST /api/v1/autofactory/toggle`. */
         AutoFactoryToggleReqDto: {
             /** @description Target autonomy enabled flag. */
             autonomy_enabled: boolean;
+            /** @description Optional operator reason (`<= 500` chars). */
+            reason?: string | null;
         };
         /** @description Response payload for `POST /api/v1/autofactory/toggle`. */
         AutoFactoryToggleRespDto: {
@@ -3767,6 +6560,24 @@ export interface components {
             kill_switch_affected: boolean;
             /** @description Updated campaign state (`RUNNING_CAMPAIGN` or `PAUSED_OPERATOR`). */
             state: string;
+        };
+        /** @description Auto-scaling tier comparison row (Paper `14.1`). */
+        AutoScaleTierDto: {
+            /**
+             * Format: int32
+             * @description Bar fill percentage (`1..=100`).
+             */
+            bar_pct: number;
+            /** @description Search cache cap label (e.g. `Cache 16 GB`). */
+            cache_label: string;
+            /** @description True when this tier matches the currently detected host. */
+            is_active: boolean;
+            /** @description Optional local AI note. */
+            local_ai_note: string;
+            /** @description Raw buffer retention label (e.g. `Buffer 30d`). */
+            raw_buffer_label: string;
+            /** @description Tier display name (plain English). */
+            tier_name: string;
         };
         /** @description One chronological autonomous rule watcher entry (`GET /api/v1/rules/autonomous-ledger`). */
         AutonomousRuleLedgerEntryDto: {
@@ -3795,6 +6606,58 @@ export interface components {
              */
             total_watchers: number;
         };
+        /** @description Batch backfill response (`POST /api/v1/analytics/gaps/backfill-all`). */
+        BackfillAllAckDto: {
+            /** Format: uuid */
+            batch_job_id: string;
+            gap_ids: string[];
+            queued_count: number;
+            skipped_count: number;
+        };
+        /** @description Request body for `POST /api/v1/brokers/{id}/backfill-pause` (Paper `15.4` safety brake). */
+        BackfillPauseRequest: {
+            /** @description True to pause historical backfill and reserve 20% headroom for exits. */
+            paused: boolean;
+        };
+        /** @description One bar inside Today's Broker Balance History (`GET /api/v1/brokers/balance-history`). */
+        BalanceHistoryPointDto: {
+            /**
+             * Format: int64
+             * @description Total cash balance in exact integer paise.
+             */
+            cash_balance_paise: number;
+            /**
+             * Format: int64
+             * @description Collateral after haircut in exact integer paise.
+             */
+            collateral_after_haircut_paise: number;
+            /**
+             * Format: int64
+             * @description Total free margin in exact integer paise.
+             */
+            free_margin_paise: number;
+            /** @description Label (`"09:00"`, `"10:30"`, ..., or ISO date `"2026-12-30"` for 30-day view). */
+            label: string;
+            /**
+             * Format: int64
+             * @description Used margin in exact integer paise.
+             */
+            used_margin_paise: number;
+        };
+        /** @description Stock MWPL Ban Watch entry (Paper `05.2`). */
+        BanWatchEntryDto: {
+            /** @description Surveillance flag (`FNO_BAN`, `MWPL_WATCH`, `ASM_1`, ...). */
+            flag: string;
+            /**
+             * Format: int32
+             * @description Market-wide open interest share in bps (`9500` = `95.00%`).
+             */
+            mwpl_bps: number;
+            /** @description Watch tier (`IN_BAN`, `NEAR_BAN`, `WATCH`). */
+            status: string;
+            /** @description Ticker symbol. */
+            symbol: string;
+        };
         BlobListDto: {
             keys: string[];
         };
@@ -3803,14 +6666,155 @@ export interface components {
             key: string;
             size_bytes: number;
         };
+        /** @description Blocked auction / surveillance window descriptor (`GET /api/v1/rules/contiguous-windows`). */
+        BlockedCasWindowDto: {
+            /** @description Plain-English auction window name. */
+            name: string;
+            /** @description Enforcement badge (`BLOCKED` or `EXCLUDED`). */
+            status: string;
+            /** @description IST window or rule description. */
+            window_ist: string;
+        };
         /** @description `GET /api/v1/auth/bootstrap-state` response. */
         BootstrapStateResponse: {
+            /**
+             * Format: int32
+             * @description Configured default idle auto-lock minutes.
+             */
+            idle_lock_minutes: number;
+            /** @description True when running in production (`APP_ENV=production`). */
+            is_production: boolean;
+            /**
+             * Format: int32
+             * @description Configured maximum session hours.
+             */
+            max_session_hours: number;
             /** @description Whether the singleton owner account has completed `/setup`. */
             setup_required: boolean;
-            /** @description True if OpenBao is currently sealed (`ADR-C27-02` login still succeeds!). */
+            /** @description True if OpenBao is currently sealed (login still succeeds!). */
             vault_sealed: boolean;
             /** @description Relying Party ID for optional Touch ID / WebAuthn passkeys. */
             webauthn_rp_id: string;
+        };
+        /** @description Response for `GET /api/v1/brokers/balance-history`. */
+        BrokerBalanceHistoryDto: {
+            /**
+             * Format: int32
+             * @description Optional broker filter applied.
+             */
+            broker_id?: number | null;
+            /** @description Daily closing margin snapshots. */
+            daily_points: components["schemas"]["BalanceHistoryPointDto"][];
+            /**
+             * Format: int32
+             * @description Requested lookback days (`1..=90`).
+             */
+            days: number;
+            /**
+             * Format: int64
+             * @description Observed ledger-vs-broker drift in exact integer paise (`0` when clean).
+             */
+            drift_paise: number;
+            /** @description Intraday verified margin snapshots (`09:00`..`14:42 IST`). */
+            intraday_points: components["schemas"]["BalanceHistoryPointDto"][];
+            /**
+             * Format: int32
+             * @description Seconds since last broker balance sync.
+             */
+            last_sync_age_secs: number;
+        };
+        /** @description Per-broker business turnover breakdown row. */
+        BrokerBreakdownDto: {
+            /**
+             * Format: int32
+             * @description Broker ID (`1`, `2`, `3`).
+             */
+            broker_id: number;
+            /** @description Broker display name. */
+            broker_name: string;
+            /**
+             * Format: int64
+             * @description Total brokerage & statutory charges in paise.
+             */
+            charges_paise: number;
+            /**
+             * Format: int64
+             * @description ICAI turnover in paise.
+             */
+            icai_turnover_paise: number;
+            /**
+             * Format: int64
+             * @description Net P&L in paise.
+             */
+            net_pnl_paise: number;
+            /** @description Trade count. */
+            trade_count: number;
+        };
+        /** @description Per-broker fill-realism slippage comparison row (Paper `07.4` / `07.7`). */
+        BrokerCalibrationRowDto: {
+            /**
+             * Format: int32
+             * @description Observed live fill slippage in tenths of a basis point (`72` = `7.2 bps`).
+             */
+            actual_bps_x10: number;
+            /** @description Segment-locked broker label (`Zerodha · Stocks`, `Dhan · F&O`, `Fyers · Commodities`). */
+            broker_label: string;
+            /** @description True when actual slippage exceeded modeled assumptions significantly. */
+            drift_flagged: boolean;
+            /** @description Metric caption (e.g. `avg fill slippage`, `expiry-day slippage`, `evening spread`). */
+            metric_label: string;
+            /**
+             * Format: int32
+             * @description Modeled slippage in tenths of a basis point (`45` = `4.5 bps`).
+             */
+            model_bps_x10: number;
+            /**
+             * Format: int32
+             * @description Proposed updated slippage in tenths of a basis point (`75` = `7.5 bps`).
+             */
+            proposed_bps_x10: number;
+        };
+        /** @description Per-broker contiguous intraday MIS session window (`GET /api/v1/rules/contiguous-windows`). */
+        BrokerContiguousWindowDto: {
+            /** @description Auto-flat trigger time in IST. */
+            auto_flat_ist: string;
+            /** @description Broker display label (`Zerodha EQ MIS`, `Dhan F&O MIS`, `Fyers MCX MIS`). */
+            broker_label: string;
+            /** @description True iff CAS lockout is currently active for this window. */
+            cas_lockout_active: boolean;
+            /** @description Allowed entry window in IST. */
+            entry_window_ist: string;
+            /** @description Hard flat cutoff before broker auto-square-off. */
+            hard_flat_ist: string;
+            /** @description True iff US DST shifts MCX close. */
+            us_dst_active: boolean;
+        };
+        /** @description Request body for `POST /api/v1/brokers/{id}/dry-run` (Paper `15.2` pre-save check). */
+        BrokerDryRunRequest: {
+            /** @description Candidate credential fields validated without persisting or logging secrets. */
+            fields: {
+                [key: string]: string;
+            };
+        };
+        /** @description Response body for `POST /api/v1/brokers/{id}/dry-run`. */
+        BrokerDryRunResponse: {
+            /** @description Plain-English validation summary. */
+            message: string;
+            /** @description True if all supplied fields pass format validation and Vault is reachable. */
+            ok: boolean;
+            /** @description Canonical broker slug. */
+            provider_slug: string;
+            /** @description Current 6-digit phone preview code (when a valid Base32 setup key was supplied). */
+            totp_preview_code?: string | null;
+            /** @description Whether an optional Base32 authenticator setup key validated cleanly. */
+            totp_preview_valid?: boolean | null;
+            /**
+             * Format: int32
+             * @description Seconds remaining until the next 30-second rotation.
+             */
+            totp_remaining_secs?: number | null;
+            /** @description Whether OpenBao is reachable for write-only sealing. */
+            vault_reachable: boolean;
         };
         /** @description Live broker connectivity and cash/collateral snapshot (`i64` exact paise, zero secrets). */
         BrokerHealthDto: {
@@ -3834,8 +6838,49 @@ export interface components {
             /** Format: int64 */
             utilized_margin_paise: number;
         };
+        /** @description Active or completed zero-overlap broker migration entry. */
+        BrokerMigrationDto: {
+            /** Format: int64 */
+            c_global_paise: number;
+            created_at: string;
+            /** Format: uuid */
+            migration_id: string;
+            new_broker_account_id: string;
+            /** Format: int32 */
+            new_broker_id: number;
+            /** Format: int64 */
+            new_cap_paise: number;
+            /** Format: int64 */
+            new_used_paise: number;
+            old_broker_account_id: string;
+            /** Format: int32 */
+            old_broker_id: number;
+            /** Format: int64 */
+            old_used_paise: number;
+            status: string;
+            /** Format: uuid */
+            strategy_id: string;
+            strategy_name: string;
+        };
+        /** @description Per-broker provenance breakdown (`sum == 10_000` bps, `Paper 13.1`). */
+        BrokerProvenanceMixDto: {
+            /** Format: int32 */
+            backfill_synth_bps: number;
+            broker_name: string;
+            /** Format: int32 */
+            full_synth_bps: number;
+            /** Format: int32 */
+            hist_real_bps: number;
+            /** Format: int32 */
+            live_real_bps: number;
+            /** Format: int32 */
+            missing_bps: number;
+            segment: string;
+        };
         /** @description Per-broker rate-limit & OTR governor telemetry (`GET /api/v1/rates/governor-audit`). */
         BrokerRateGovernorDto: {
+            /** @description Backpressure status (`GREEN`, `AMBER_THROTTLE`, `RED_COOLDOWN_LOCK`). */
+            backpressure_state: string;
             /** @description Broker name (`Dhan`, `Zerodha`, `Fyers`). */
             broker_name: string;
             /**
@@ -3848,6 +6893,8 @@ export interface components {
              * @description Current requests per second (`< 10.0`).
              */
             current_rps: number;
+            /** @description Plain-English API limit spec (`10 ord/s · 3 hist/s · 1 quote/s · MPP ON`). */
+            limit_spec: string;
             /**
              * Format: double
              * @description Hard ceiling requests per second (`10.0`).
@@ -3862,20 +6909,336 @@ export interface components {
             otr_limit: number;
             /**
              * Format: int32
+             * @description Peak utilization percentage (`0..=100`).
+             */
+            peak_util_pct: number;
+            /**
+             * Format: int32
              * @description 80% 3-strike warning counter (`0..=3`).
              */
             strike_count_80pct: number;
         };
-        /** @description `POST /api/v1/auth/login` request. */
-        C27LoginRequest: {
-            /** @description Friendly device label. */
-            device_label?: string;
-            /** @description Owner password. */
-            password: string;
-            /** @description Optional 6-digit TOTP code (validated when provided or enrolled). */
+        /** @description Active per-broker slot & capital scaling telemetry (`HeaderSnapshotDto.brokers`). */
+        BrokerSlotScalingDto: {
+            /** @description Primary active symbol currently trading in this slot (if any). */
+            active_symbol?: string | null;
+            /** @description Active symbols queued/held under Top-20 decreasing-conviction MIS allocation. */
+            active_symbols: string[];
+            /**
+             * Format: int32
+             * @description Segment-locked broker ID (`1=Dhan F&O`, `2=Zerodha EQ`, `3=Fyers MCX`).
+             */
+            broker_id: number;
+            /** @description True when broker balance poll is older than `30 s` (`> 30_000 ms`). */
+            capital_stale: boolean;
+            /** @description Plain-English compliance check pills (`"50:50 Cash Rule OK"`, `"Peak Margin Safe"`, etc.). */
+            compliance_badges: string[];
+            /**
+             * Format: int32
+             * @description Combined conviction score (`0..=100`).
+             */
+            conviction_pct: number;
+            /** @description Human-readable scaling step (`"1.0x"`, `"1.5x"`, `"1.75x"`). */
+            current_scale_step: string;
+            /** @description Optional degraded/stale warning message for Paper `02.2`. */
+            degraded_notice?: string | null;
+            /** @description Plain-English display label (`"Zerodha · Stocks"`, `"Dhan · F&O"`, `"Fyers · Commodities"`). */
+            display_label: string;
+            /**
+             * Format: int64
+             * @description Remaining free margin in exact integer paise.
+             */
+            free_margin_paise: number;
+            /**
+             * Format: int64
+             * @description Haircut deducted (negative or zero) in exact integer paise.
+             */
+            haircut_deducted_paise: number;
+            /** @description True when combined worst-case risk stays capped at `<= 1.0R`. */
+            house_money_locked: boolean;
+            /**
+             * Format: int32
+             * @description Age of most recent tick in milliseconds.
+             */
+            last_tick_age_ms: number;
+            /**
+             * Format: int64
+             * @description Live fetched cash balance in exact integer paise.
+             */
+            live_cash_paise: number;
+            /**
+             * Format: int32
+             * @description Margin used ratio in basis points (`6200` = `62.00%`).
+             */
+            margin_used_bps: number;
+            /**
+             * Format: int64
+             * @description Minimum capital required for active strategy lot + buffer in exact integer paise.
+             */
+            min_required_capital_paise: number;
+            /**
+             * Format: int64
+             * @description Open P&L attributable to this broker slot in exact integer paise.
+             */
+            open_pnl_paise: number;
+            /** @description Plain-English *"What this means"* summary. */
+            plain_explainer: string;
+            /**
+             * Format: int64
+             * @description Pledged collateral before haircut in exact integer paise.
+             */
+            pledged_collateral_paise: number;
+            /**
+             * Format: int64
+             * @description Required minimum capital (lot margin + cushion) in exact integer paise.
+             */
+            required_capital_paise: number;
+            /**
+             * Format: int32
+             * @description Current capital scaling progress percentage (`0..=100`).
+             */
+            scaling_pct: number;
+            /** @description Segment subtitle (`"NSE Equity Cash"`, `"Index Options (2-Leg Hedge)"`, `"MCX Mini Gold Futures"`). */
+            segment_label: string;
+            /** @description Short header dot code (`"Z · EQ"`, `"D · F&O"`, `"F · MCX"`). */
+            short_code: string;
+            /** @description Health status (`"OK"`, `"DEGRADED"`, `"STALE"`, `"MANUAL_AUTH_REQUIRED"`, `"OFFLINE"`). */
+            status: string;
+            /**
+             * Format: int64
+             * @description Currently used margin in exact integer paise.
+             */
+            used_margin_paise: number;
+            /**
+             * Format: int32
+             * @description Round-trip feed latency in milliseconds.
+             */
+            ws_rtt_ms: number;
+        };
+        /** @description Active broker slot summary card DTO (`Zerodha · Stocks`, `Dhan · F&O`, `Fyers · Commodities`). */
+        BrokerSlotSummaryDto: {
+            /** Format: int32 */
+            active_ideas_count: number;
+            active_symbol?: string | null;
+            /** Format: int32 */
+            broker_id: number;
+            broker_label: string;
+            /** Format: int32 */
+            buffer_multiple_bps: number;
+            can_fund: boolean;
+            /** Format: int64 */
+            live_cash_paise: number;
+            /** Format: int32 */
+            max_ideas_cap: number;
+            /** Format: int64 */
+            min_required_paise: number;
+        };
+        /** @description Response returned after approving or rejecting a weekly fill-realism calibration. */
+        CalibrationDecisionAckDto: {
+            /** @description RFC 3339 decision timestamp. */
+            decided_at: string;
+            /** @description Approving/rejecting actor. */
+            decided_by: string;
+            /** @description Live calibration drift warning state after decision. */
+            drift_warning_active: boolean;
+            /** @description New status (`ACTIVE` or `REJECTED`). */
+            status: string;
+            /**
+             * Format: int32
+             * @description Calibration version updated.
+             */
+            version: number;
+        };
+        /** @description Request payload for `POST /api/v1/oms/calibration/{version}/approve` or `/reject`. */
+        CalibrationDecisionReqDto: {
+            /** @description Optional operator audit note (`<= 500` chars). */
+            notes?: string | null;
+            /** @description Optional 6-digit phone code fallback if `X-TOTP-Code` header is omitted. */
             totp_code?: string | null;
-            /** @description Owner username. */
-            username: string;
+        };
+        /** @description Calibration curve point powering the *"Model Accuracy & Honesty Curve"* SVG (`09.1`). */
+        CalibrationPointDto: {
+            /**
+             * Format: int32
+             * @description Observed realized win rate (`0..=100`).
+             */
+            actual_pct: number;
+            /**
+             * Format: int32
+             * @description Predicted confidence bucket (`0..=100`).
+             */
+            predicted_pct: number;
+        };
+        /** @description Weekly Loop 1 fill-realism calibration review payload (`GET /api/v1/oms/calibration`). */
+        CalibrationReviewResponseDto: {
+            /**
+             * Format: int32
+             * @description Active simulator calibration version.
+             */
+            active_version: number;
+            /** @description BLAKE3 digest of proposed parameters. */
+            after_blake3_hex: string;
+            /** @description RFC 3339 approval timestamp when activated. */
+            approved_at?: string | null;
+            /** @description Approving actor when activated. */
+            approved_by?: string | null;
+            /** @description BLAKE3 digest of active parameters. */
+            before_blake3_hex: string;
+            /** @description Per-broker slippage breakdown rows (3 segment-locked brokers). */
+            brokers: components["schemas"]["BrokerCalibrationRowDto"][];
+            /**
+             * Format: int32
+             * @description `realized - simulated` drift (`×10` bps).
+             */
+            drift_bps_x10: number;
+            /**
+             * Format: int32
+             * @description Percentage drift for warning badge (e.g. `60` = `+60%`).
+             */
+            drift_pct: number;
+            /** @description True when drift exceeds warning threshold and recalibration is recommended. */
+            drift_warning_active: boolean;
+            /**
+             * Format: double
+             * @description Asymptotic KS p-value (`0.0..=1.0`).
+             */
+            ks_pvalue: number;
+            /**
+             * Format: double
+             * @description Two-sample Kolmogorov-Smirnov distance (`0.0..=1.0`).
+             */
+            ks_statistic: number;
+            /** @description Matched real-money live fill sample count. */
+            live_fill_count: number;
+            /**
+             * Format: int32
+             * @description Pending version awaiting operator review (`None` when clean).
+             */
+            pending_version?: number | null;
+            /** @description Plain-English summary shown to the operator. */
+            proposed_summary: string;
+            /**
+             * Format: int32
+             * @description Realized live blended slippage (`×10` bps, e.g. `23` = `2.3 bps`).
+             */
+            realized_live_slippage_bps_x10: number;
+            /** @description Weekly cadence label (`SUN 19:00 IST`). */
+            schedule_label: string;
+            /**
+             * Format: int32
+             * @description Number of recent trading sessions compared (`14`).
+             */
+            sessions_compared: number;
+            /**
+             * Format: int32
+             * @description Simulated blended slippage (`×10` bps, e.g. `18` = `1.8 bps`).
+             */
+            simulated_slippage_bps_x10: number;
+            /** @description Current status (`PENDING_REVIEW`, `ACTIVE`, `REJECTED`, `CONSERVATIVE_FLOOR_15X`). */
+            status: string;
+        };
+        /** @description Response for `POST /api/v1/oms/{mode}/orders/{order_id}/cancel`. */
+        CancelOrderAckDto: {
+            /** @description Cancelled timestamp (IST). */
+            cancelled_at_ist: string;
+            /** @description Human-readable order ref. */
+            display_order_ref: string;
+            /**
+             * Format: uuid
+             * @description Cancelled order UUID.
+             */
+            order_id: string;
+            /** @description Resulting status (`"CANCELLED"`). */
+            status: string;
+        };
+        /** @description Single slice inside the Capital Split Donut SVG (`GET /api/v1/portfolio/pnl`). */
+        CapitalSplitSliceDto: {
+            /**
+             * Format: int64
+             * @description Slice amount in exact integer paise.
+             */
+            amount_paise: number;
+            /** @description Semantic color token key (`"blue"`, `"emerald"`, `"amber"`, `"violet"`). */
+            color_token: string;
+            /** @description Plain-English slice label (`"Live Cash Used"`, `"Pledged Collateral"`, etc.). */
+            label: string;
+            /**
+             * Format: int32
+             * @description Share of total buying power in basis points (`3380` = `33.8%`).
+             */
+            share_bps: number;
+        };
+        /** @description Cold-archive Black-76 synthesis & CAS exclusion audit (`Paper 13.5`). */
+        CasAndSynthesisAuditDto: {
+            black76_synthesis_ready: boolean;
+            cas_audit_clean: boolean;
+            /** Format: int32 */
+            cas_entries_blocked_or_zero: number;
+            /** Format: int32 */
+            cas_holds_crossing: number;
+            /** Format: int32 */
+            cas_modifies_crossing: number;
+            /** Format: int32 */
+            cold_synth_share_bps: number;
+            /** Format: int32 */
+            estimated_ssd_saved_gb: number;
+        };
+        /** @description Cash recheck response DTO (`POST /api/v1/governance/cash-recheck`). */
+        CashRecheckAckDto: {
+            broker_slots: components["schemas"]["BrokerSlotSummaryDto"][];
+            /** Format: int64 */
+            capital_age_secs: number;
+            checked_at_ist: string;
+        };
+        /** @description Underlying catalog item (`GET /api/v1/instruments/chain/catalog`, `03.8`). */
+        ChainCatalogItemDto: {
+            asset_class: string;
+            /** Format: int32 */
+            atm_iv_bps: number;
+            available_expiries: string[];
+            /** Format: int32 */
+            broker_id: number;
+            broker_name: string;
+            /** Format: int32 */
+            coverage_bps: number;
+            display_name: string;
+            exchange: string;
+            expiry_weekday_label: string;
+            /** Format: int32 */
+            freeze_qty: number;
+            is_weekly_enabled: boolean;
+            /** Format: int32 */
+            lot_size: number;
+            /** Format: int64 */
+            spot_1e4: number;
+            status: string;
+            /** Format: int64 */
+            strike_step_1e4: number;
+            underlying: string;
+        };
+        /** @description Catalog response wrapper. */
+        ChainCatalogResponseDto: {
+            blocked_agri_contracts: string[];
+            items: components["schemas"]["ChainCatalogItemDto"][];
+            updated_at: string;
+        };
+        /** @description Data completeness & snapshot summary embedded in Option Chain response. */
+        ChainDataCompletenessDto: {
+            backfill_synth_rows: number;
+            /** Format: int32 */
+            captured_pct_bps: number;
+            crossed_book_rows: number;
+            hist_real_rows: number;
+            illiquid_legs: number;
+            live_real_rows: number;
+            open_gap_count: number;
+            snapshot_hash: string;
+            /** Format: int32 */
+            storage_bootstrap_5yr_gb_x10: number;
+            /** Format: int32 */
+            storage_cap_gb: number;
+            /** Format: int32 */
+            storage_live_annual_gb_x10: number;
         };
         /** @description Single L5 orderbook level (`Price(i64)` in `1e-4` INR). */
         ChainDepthLevelDto: {
@@ -3955,10 +7318,20 @@ export interface components {
             new_lot_size: number;
             /** Format: int32 */
             old_lot_size?: number | null;
-            requires_c18_regate: boolean;
+            requires_governance_regate: boolean;
             segment: string;
             source_ref: string;
             underlying: string;
+        };
+        /** @description One row inside the Storage Cleanup Preview popup (`06.4`). */
+        CleanupPreviewItemDto: {
+            /** Format: int64 */
+            bytes: number;
+            disposition: string;
+            item_key: string;
+            label: string;
+            note: string;
+            protected: boolean;
         };
         /** @description Response payload for `POST /api/v1/ml/models/{ml_model_hash}/clear-fallback`. */
         ClearFallbackAckDto: {
@@ -3971,8 +7344,33 @@ export interface components {
         };
         /** @description Request payload for `POST /api/v1/ml/models/{ml_model_hash}/clear-fallback`. */
         ClearFallbackReqDto: {
-            /** @description Operator audit justification (`>= 8` chars). */
+            /** @description Operator audit justification (`8..=500` chars). */
             reason: string;
+        };
+        /** @description Response for `POST /api/v1/portfolio/positions/{position_id}/close`. */
+        ClosePositionAckDto: {
+            /** @description Closed timestamp (IST). */
+            closed_at_ist: string;
+            /** @description Exit order reference logged in Today's Working Orders. */
+            exit_order_ref: string;
+            /** @description True if short legs were queued before protective hedge legs. */
+            hedge_exited_last: boolean;
+            /** @description Mode (`"LIVE"` or `"PAPER"`). */
+            mode: string;
+            /**
+             * Format: uuid
+             * @description Closed position UUID.
+             */
+            position_id: string;
+            /** @description Resulting status (`"CLOSED"`). */
+            status: string;
+        };
+        /** @description Request body for close-only `POST /api/v1/portfolio/positions/{position_id}/close`. */
+        ClosePositionReqDto: {
+            /** @description Optional operator reason. */
+            reason?: string | null;
+            /** @description Optional 6-digit phone code fallback (required in `LIVE` mode). */
+            totp_code?: string | null;
         };
         /** @description Response payload for `GET /api/v1/rl/closed-loop/status`. */
         ClosedLoopStatusRespDto: {
@@ -3985,23 +7383,46 @@ export interface components {
             active_policy_label: string;
             /** @description Active weighted offline RL replay manifest mix. */
             active_replay_manifest: components["schemas"]["ReplayManifestMixDto"];
-            /** @description True iff active/candidate policy satisfies 20-day zero-P0 probation for C18 Gate-1. */
-            c18_gate1_eligible: boolean;
+            /** @description Certified rollback targets available for instant one-click rollback. */
+            available_rollback_policies?: components["schemas"]["RlRollbackTargetDto"][];
+            /**
+             * Format: double
+             * @description Backtest-to-Paper gap in R-multiples (`09.1`).
+             */
+            backtest_to_paper_gap_r?: number;
+            /** @description True when tail-safe CVaR penalty is enabled during offline learning. */
+            cvar_tail_penalty_enabled?: boolean;
             /** @description Count of currently open campaigns draining on prior pinned policies (`RACE-24`). */
             draining_open_campaigns: number;
+            /** @description Deterministic feature schema digest (64-char hex). */
+            feature_schema_hash_hex?: string;
+            /** @description True iff active/candidate policy satisfies 20-day zero-P0 probation for Gate-1. */
+            governance_gate1_eligible: boolean;
             /**
              * Format: int32
              * @description Loop 1 calibration age in hours.
              */
             loop1_calibration_age_hours: number;
             /**
+             * Format: double
+             * @description Calibration tracking error percentage (`8.4`).
+             */
+            loop1_error_pct?: number;
+            /** @description Last Loop 1 calibration run label (`Sat 06:00 IST`). */
+            loop1_last_run_ist?: string;
+            /**
              * Format: int32
-             * @description Completed clean C10 trading days in Paper probation for active/candidate policy.
+             * @description Completed clean market rules trading days in Paper probation for active/candidate policy.
              */
             paper_probation_trading_days: number;
             /**
+             * Format: double
+             * @description Paper-to-Live gap in R-multiples (`09.1`).
+             */
+            paper_to_live_gap_r?: number;
+            /**
              * Format: int32
-             * @description Required clean C10 trading days (`20`).
+             * @description Required clean market rules trading days (`20`).
              */
             required_probation_days: number;
         };
@@ -4025,10 +7446,51 @@ export interface components {
             /** @description Liveness status (`HEALTHY`, `DEGRADED_WARNING`, `BLACKOUT_ALERT_P0`). */
             liveness: string;
         };
+        /** @description Optional Google Drive 20 TB remote status (Paper `14.1`, `14.2`, `14.4`, `14.6`). */
+        CloudRemoteStatusDto: {
+            /** @description Always true: zero lock-in disconnect anytime. */
+            can_disconnect_anytime: boolean;
+            /** @description Whether currently connected. */
+            connected: boolean;
+            /** @description Whether optional cloud mirror is enabled. */
+            enabled: boolean;
+            /** @description Always true: ciphertext-only local encryption before upload. */
+            encrypted_locally: boolean;
+            /** @description Free cloud space label. */
+            free_space_label: string;
+            /** @description Nightly encrypted sync schedule label. */
+            nightly_schedule_ist: string;
+            /** @description Stable remote profile ID (`gdrive_ultra_crypt`). */
+            remote_id: string;
+            /**
+             * Format: int32
+             * @description Stored encrypted volume in GiB (tenths).
+             */
+            stored_tenths_gb: number;
+        };
         /** @description Request body for `POST /api/v1/brokers/{id}/oauth/complete-manual`. */
         CompleteManualOAuthRequest: {
             /** @description Pasted full broker redirect URL or raw session authorization code (CAPTCHA recovery). */
             pasted_redirect_or_code: string;
+        };
+        /** @description Completed-today timeline node (`04.1`). */
+        CompletedTodayItemDto: {
+            /** @description Short target label. */
+            label: string;
+            /** @description Outcome (`APPROVED`, `REDUCED`, `REJECTED`, `EXPIRED`, `WAITING`). */
+            outcome: string;
+            /** @description Plain-English summary note. */
+            summary: string;
+            /** @description Timestamp formatted in IST (`HH:MM`). */
+            time_ist: string;
+        };
+        /** @description One day in the 7-day completion streak strip (`06.3`). */
+        CompletionStreakDayDto: {
+            day_label: string;
+            /** Format: int32 */
+            done_count: number;
+            /** Format: int32 */
+            total_count: number;
         };
         /** @description Serialized parity self-test summary matching `m0017` `compute_parity_runs`. */
         ComputeParityRunDto: {
@@ -4039,11 +7501,23 @@ export interface components {
             amx_cov_max_abs_err: number;
             /** @description Effective backend (`METAL` or `CPU_SIMD`). */
             backend_active: string;
+            /** @description Backup drive health label. */
+            backup_drive_status?: string;
+            /**
+             * Format: int32
+             * @description Days since last verified backup copy.
+             */
+            backup_last_verified_days_ago?: number;
             /**
              * Format: double
              * @description Kernel 1: Black-76 max relative error (`<= 1e-5`).
              */
             black76_max_rel_err: number;
+            /**
+             * Format: int64
+             * @description Measured Black-76 option pricing throughput (options/sec).
+             */
+            black76_opts_per_sec?: number;
             /**
              * Format: double
              * @description Kernel 3: `10_000`-path Philox4x32-10 KS p-value (`> 0.05`).
@@ -4051,6 +7525,11 @@ export interface components {
             bootstrap_ks_pvalue: number;
             /** @description Host chip / architecture identifier. */
             chip_id: string;
+            /**
+             * Format: int64
+             * @description Total self-test wall-clock duration in milliseconds.
+             */
+            duration_ms?: number;
             /**
              * Format: double
              * @description Kernel 2: Indicator max relative error (`<= 1e-5`).
@@ -4061,8 +7540,28 @@ export interface components {
              * @description Kernel 5: Batched inference max absolute error (`<= 1e-4`).
              */
             infer_max_abs_err: number;
-            /** @description Optional C12 `P1` alert code on parity mismatch. */
+            /**
+             * Format: int64
+             * @description Measured deterministic kernel tick p99 estimate in microseconds (`< 36.21 µs` budget).
+             */
+            kernel_tick_p99_us?: number;
+            /**
+             * Format: int32
+             * @description Available host RAM headroom in GiB.
+             */
+            memory_free_gb?: number;
+            /** @description Optional `P1` alert code on parity mismatch. */
             p1_alert_code?: string | null;
+            /**
+             * Format: int64
+             * @description Measured compact L5 tick packing throughput (ticks/sec).
+             */
+            pack_speed_ticks_per_sec?: number;
+            /**
+             * Format: int64
+             * @description Measured Parquet scan latency estimate in milliseconds (`< 500 ms` target).
+             */
+            parquet_scan_ms?: number;
             /** @description Overall parity pass flag. */
             passed: boolean;
             /** @description UTC ISO-8601 recorded timestamp. */
@@ -4076,9 +7575,24 @@ export interface components {
             service_name: string;
             /**
              * Format: int64
+             * @description Measured sequential temp-file write+sync throughput (MB/s).
+             */
+            ssd_write_mb_per_sec?: number;
+            /**
+             * Format: int32
+             * @description Total installed host RAM in GiB.
+             */
+            total_memory_gb?: number;
+            /**
+             * Format: int64
              * @description Zero-copy alignment violation counter (`0`).
              */
             unaligned_copy_total: number;
+        };
+        /** @description Optional request body for `POST /api/v1/system/compute/self-test`. */
+        ComputeSelfTestReqDto: {
+            /** @description When true, refresh the host hardware probe and active tile budget before running parity tests. */
+            re_autotune?: boolean;
         };
         /** @description Response payload for `GET /api/v1/system/compute/status`. */
         ComputeStatusDto: {
@@ -4088,7 +7602,29 @@ export interface components {
             backend_active: string;
             /** @description Host chip / architecture identifier. */
             chip_id: string;
+            crossover_thresholds?: components["schemas"]["CrossoverThresholdsDto"] | null;
+            /** @description Plain-English host hardware label (e.g. `"Apple Silicon · 128 GB"`). */
+            host_profile_label?: string;
             last_parity_run?: components["schemas"]["ComputeParityRunDto"] | null;
+            /** @description True when detected system memory meets or exceeds the `64 GB` local AI helper gate. */
+            local_ai_eligible?: boolean;
+            /**
+             * Format: int32
+             * @description Minimum RAM threshold in GiB for auto-enabling the local AI helper (`64`).
+             */
+            local_ai_ram_gate_gb?: number;
+            /** @description Current memory pressure level (`NORMAL`, `ELEVATED`, `CRITICAL`). */
+            memory_pressure_level?: string;
+            /**
+             * Format: int32
+             * @description Detected total system memory in GiB (`>= 4`).
+             */
+            total_ram_gb?: number;
+            /**
+             * Format: int64
+             * @description Total unified / system memory in bytes derived from the live host probe.
+             */
+            total_unified_mem_bytes?: number;
             /**
              * Format: int64
              * @description Zero-copy alignment violation counter (`0`).
@@ -4134,6 +7670,10 @@ export interface components {
         };
         /** @description Response payload for `GET /api/v1/rules/contiguous-windows`. */
         ContiguousWindowsRespDto: {
+            /** @description Hard-blocked CAS / auction / surveillance windows (`5/5`). */
+            blocked_cas_windows: components["schemas"]["BlockedCasWindowDto"][];
+            /** @description Live per-broker safe intraday MIS windows. */
+            broker_windows: components["schemas"]["BrokerContiguousWindowDto"][];
             /** @description Coverage horizon (`2021-01-01` .. present). */
             horizon_label: string;
             /**
@@ -4141,10 +7681,10 @@ export interface components {
              * @description Total gap days detected (`0` required).
              */
             total_gap_days: number;
-            /** @description Ordered contiguous rule windows. */
+            /** @description Ordered contiguous 5-year historical rule windows. */
             windows: components["schemas"]["ContiguousRuleWindowDto"][];
         };
-        /** @description C24–C27 control-plane Stage-4 readiness verdict DTO (`GET /api/v1/analytics/readiness`). */
+        /** @description broker hub, vault, observability and auth control-plane Stage-4 readiness verdict DTO (`GET /api/v1/analytics/readiness`). */
         ControlPlaneReadinessCheckDto: {
             check_key: string;
             detail: string;
@@ -4191,10 +7731,24 @@ export interface components {
         CoverageSummaryDto: {
             calendar_days: components["schemas"]["CoverageDayCellDto"][];
             /** Format: int32 */
+            checked_pct_bps?: number;
+            /** Format: int32 */
             footer_scan_bytes_pct_bps: number;
+            last_checked_ist?: string;
+            /** Format: int32 */
+            last_scan_corrupt_files?: number;
+            /** Format: int64 */
+            last_scan_files?: number;
             open_actionable_gaps: number;
+            open_p0_gaps?: number;
             /** Format: int32 */
             overall_coverage_bps: number;
+            provenance_by_broker?: components["schemas"]["BrokerProvenanceMixDto"][];
+            scan_state?: string;
+            symbol_calendar_matrix?: components["schemas"]["SymbolCalendarRowDto"][];
+            symbol_storage_audit?: components["schemas"]["SymbolStorageAuditDto"][];
+            /** Format: int64 */
+            total_gap_duration_secs?: number;
             total_symbols_tracked: number;
             /** Format: int32 */
             window_days: number;
@@ -4231,60 +7785,72 @@ export interface components {
         CreateBookmarkRequest: {
             /** @description Bookmark kind (`log_filter`, `trace_id`, `metric_window`). */
             kind: string;
-            /** @description Operator note. */
+            /** @description Operator note (`<= 2000` chars). */
             note?: string;
             /** @description Query JSON. */
             query_json?: unknown;
-            /** @description Short title. */
+            /** @description Short title (`1..=160` chars). */
             title: string;
         };
         /** @description Request payload for `POST /api/v1/discovery/campaigns`. */
         CreateDiscoveryCampaignReqDto: {
-            /** @description Whether optional local `$0` Ollama co-pilot is requested when host RAM `>= 64 GiB`. */
+            /** @description Whether optional local `$0` Ollama / Splash / oMLX co-pilot is requested. */
             enable_ollama_copilot?: boolean;
             /**
              * Format: int32
              * @description Maximum 32-candidate Lane 3 micro-batches to schedule (`1..=100`).
              */
             max_micro_batches?: number;
+            /**
+             * Format: int32
+             * @description Optional explicit trial budget cap (`1..=100_000`).
+             */
+            max_trials_budget?: number | null;
             /** @description Target payoff template (`FUT_DIRECTIONAL`, `IRON_CONDOR`, etc.). */
             payoff_template: string;
             /**
              * Format: int64
-             * @description Deterministic PRNG seed for reproducible C04 evolution.
+             * @description Deterministic PRNG seed for reproducible strategy discovery evolution.
              */
             seed?: number;
             /** @description Target Indian market segment (`FNO`, `EQ`, `COM`). */
             segment: string;
+            /** @description Optional stop-time cutoff in IST (`HH:MM`, e.g. `"08:45"`). */
+            stop_time_cutoff_ist?: string | null;
         };
         /** @description Request body for `POST /api/v1/governance/dossiers`. */
         CreateDossierRequestDto: {
             /** @description Broker account string identifier. */
             broker_account_id: string;
+            /** Format: int32 */
+            broker_cash_headroom_bps?: number | null;
             /**
              * Format: int32
              * @description Broker wire ID (`1=Dhan`, `2=Zerodha`, `3=Fyers`).
              */
             broker_id: number;
-            /** @description C23 LiveTrading readiness gate verdict. */
-            c23_readiness_green: boolean;
             /**
              * Format: int64
              * @description Requested capital ceiling in exact paise.
              */
             capital_cap_paise: number;
+            causal_prefix_verified?: boolean | null;
+            /** Format: int32 */
+            chaos_drills_passed?: number | null;
             /**
              * Format: int32
              * @description Completed shadow trade count (`>= 30`).
              */
             completed_trades: number;
+            /** Format: int32 */
+            dsr_bps?: number | null;
             /** @description Current stage (`PAPER_SHADOW`, `PENDING_GATE`, `MICRO_LIVE`, `SCALED_LIVE`, `PROBATION`). */
             from_stage: string;
-            /** @description 64-hex BLAKE3 deterministic kernel build hash. */
+            /** @description 64-hex deterministic kernel build hash. */
             kernel_version_hash_hex: string;
             /**
              * Format: int32
-             * @description Realized max drawdown in bps (`<= 1_500`).
+             * @description Realized max drawdown in bps (`<= 1_500` legacy / `<= 800` 11-item rules).
              */
             max_drawdown_bps: number;
             /**
@@ -4292,26 +7858,52 @@ export interface components {
              * @description Requested max lots.
              */
             max_lots: number;
-            /** @description 64-hex BLAKE3 ML model hash. */
+            mis_zero_cas_eligible?: boolean | null;
+            /** @description 64-hex ML model fingerprint hash. */
             ml_model_hash_hex: string;
+            /** Format: int64 */
+            net_profit_after_costs_paise?: number | null;
             /**
              * Format: int32
              * @description Out-of-sample Sharpe ratio in bps (`>= 15_000`).
              */
             oos_sharpe_bps: number;
-            /** @description C14 DSR/PBO overfit audit verdict. */
+            /** Format: int32 */
+            otr_ratio_bps?: number | null;
+            /** @description Overfit audit verdict. */
             overfit_audit_passed: boolean;
-            /** @description 64-hex BLAKE3 position management hash. */
+            /** Format: int32 */
+            pbo_bps?: number | null;
+            /** Format: int32 */
+            portfolio_corr_bps?: number | null;
+            /** @description 64-hex position management fingerprint hash. */
             position_mgmt_hash_hex: string;
+            /**
+             * Format: int32
+             * @description Optional extended 11-item check fields (defaults preserve backward compat).
+             */
+            practice_days?: number | null;
+            /** @description Live-trading data readiness verdict. */
+            readiness_green: boolean;
+            segment_lock_valid?: boolean | null;
+            /** Format: int32 */
+            slippage_drift_bps?: number | null;
+            static_ip_verified?: boolean | null;
             /**
              * Format: uuid
              * @description Target strategy UUID.
              */
             strategy_id: string;
-            /** @description 64-hex BLAKE3 strategy IR hash. */
+            /** @description 64-hex strategy IR fingerprint hash. */
             strategy_ir_hash_hex: string;
+            /** @description Optional friendly strategy display name. */
+            strategy_name?: string | null;
+            tail_stress_passed?: boolean | null;
             /** @description Target promotion stage. */
             target_stage: string;
+            vault_persistent_disk?: boolean | null;
+            /** Format: int32 */
+            win_rate_drift_bps?: number | null;
         };
         CreateItemRequest: {
             description?: string;
@@ -4336,6 +7928,15 @@ export interface components {
             /** @description Optional mode filter (`ALL`, `LIVE`, `PAPER`, `SHADOW`). */
             mode_filter?: string;
         };
+        /** @description Request body for `POST /api/v1/ui/saved-views`. */
+        CreateSavedViewReqDto: {
+            /** @description Saved JSON filter state. */
+            filter_json: unknown;
+            /** @description Route path (`"/"`, etc.). */
+            route_path: string;
+            /** @description Friendly preset name (`1..=64` chars). */
+            view_name: string;
+        };
         /** @description Request body for `POST /api/v1/monitor/saved-views`. */
         CreateSavedViewRequest: {
             /** @description Saved filter criteria. */
@@ -4343,12 +7944,318 @@ export interface components {
             /** @description Title (`1..=120` chars). */
             title: string;
         };
+        /** @description Request body for `POST /api/v1/storage/pins`. */
+        CreateSnapshotPinRequest: {
+            label: string;
+            /** Format: int64 */
+            protected_bytes?: number;
+            scope: string;
+        };
         /** @description Create encrypted USB Raft snapshot request. */
         CreateSnapshotRequest: {
-            /** @description Passphrase used strictly in RAM for Argon2id + XChaCha20-Poly1305. */
+            /** @description Passphrase used strictly in RAM for Argon2id + XChaCha20-Poly1305 (`>= 8` chars). */
             passphrase: string;
             /** @description Storage target (`usb_vault` or `local_staging`). */
             storage_target?: string;
+        };
+        /** @description Request for `POST /api/v1/tax/entities`. Raw PAN is hashed+masked immediately and never stored. */
+        CreateTaxEntityReqDto: {
+            /** @description Default tax regime (`NEW_115BAC` or `OLD`). */
+            default_tax_regime: string;
+            /** @description Friendly display label. */
+            display_label: string;
+            /** @description Partition code (`HUF_FAMILY`, `SPOUSE`, ...). */
+            entity_code: string;
+            /** @description Entity type (`INDIVIDUAL` or `HUF`). */
+            entity_type: string;
+            /** @description Pre-masked PAN (`ABCDE****F`) if caller does not send raw PAN. */
+            masked_pan?: string | null;
+            /** @description OpenBao secret reference path. */
+            openbao_secret_ref: string;
+            /** @description Optional prior-5y 44AD opt-out flag. */
+            opted_out_44ad_prior_5y?: boolean | null;
+            /** @description Optional 64-char SHA-256 hex digest when `raw_pan` is omitted. */
+            pan_sha256_hex?: string | null;
+            /** @description Either a valid 10-char PAN (immediately hashed/masked, never persisted) or omit if supplying `masked_pan` + `pan_sha256_hex`. */
+            raw_pan?: string | null;
+            /**
+             * Format: int32
+             * @description Optional surcharge slab in bps (`0..=3700`).
+             */
+            taxpayer_surcharge_slab_bps?: number | null;
+        };
+        /** @description Crossover threshold summary indicating when compute tiles promote to GPU / SIMD. */
+        CrossoverThresholdsDto: {
+            /**
+             * Format: int32
+             * @description Minimum option count for batched Black-76 GPU acceleration.
+             */
+            black76_batch_min: number;
+            /**
+             * Format: int32
+             * @description Minimum matrix dimension for AMX/BLAS covariance acceleration.
+             */
+            covariance_dim_min: number;
+            /**
+             * Format: int32
+             * @description Minimum bar count for vectorized indicator evaluation.
+             */
+            indicator_bars_min: number;
+        };
+        /** @description Preview row returned when `import-csv?preview=true`. */
+        CsvPreviewRowDto: {
+            /**
+             * Format: int64
+             * @description Estimated total brokerage (paise).
+             */
+            brokerage_paise: number;
+            /** @description Format detected/applied. */
+            detected_format: string;
+            /** @description Duplicate rows detected. */
+            duplicate_rows: number;
+            /** @description First row parse error if any. */
+            first_error?: string | null;
+            /** @description Invalid/malformed rows encountered. */
+            invalid_rows: number;
+            /**
+             * Format: int64
+             * @description Estimated total STT/CTT (paise).
+             */
+            stt_paise: number;
+            /** @description Number of parsed valid rows. */
+            total_rows: number;
+            /** @description Rows that would be inserted (unique). */
+            would_insert: number;
+        };
+        /** @description Canonical response payload for `GET /api/v1/regime/current` (`09.1`, `09.2`, `09.5`). */
+        CurrentRegimeRespDto: {
+            /** @description Active confirmed Intraday regime code. */
+            active_intraday: string;
+            /** @description Active confirmed Macro regime code. */
+            active_macro: string;
+            /** @description True during closing auction lockout window. */
+            cas_lockout_active: boolean;
+            /**
+             * Format: double
+             * @description Sudden-shift changepoint probability (`0.0..=1.0`).
+             */
+            changepoint_prob: number;
+            /**
+             * Format: int32
+             * @description Confidence percentage (`0..=100`).
+             */
+            confidence_pct: number;
+            /**
+             * Format: int32
+             * @description Seconds spent in the current confirmed mood.
+             */
+            dwell_elapsed_sec: number;
+            /**
+             * Format: int32
+             * @description Minimum calm dwell timer in seconds.
+             */
+            dwell_min_sec: number;
+            /**
+             * Format: double
+             * @description GEX divided by 20-day average daily notional.
+             */
+            gex_adv_ratio: number;
+            /**
+             * Format: int64
+             * @description Dealer gamma exposure in integer paise.
+             */
+            gex_paise: number;
+            /** @description 4 Intraday regime probabilities. */
+            intraday_probs: number[];
+            /** @description 6 Macro regime probabilities. */
+            macro_probs: number[];
+            /** @description 4 market-structure KPI cards (`09.5`). */
+            market_structure: components["schemas"]["MarketStructureCardDto"][];
+            /** @description Plain-English active market mood label (`Steady Uptrend`). */
+            plain_mood_label: string;
+            /** @description Plain-English summary subtitle. */
+            plain_mood_summary: string;
+            /** @description Recent mood shift events (`09.2` Shift Log drawer). */
+            recent_transitions: components["schemas"]["RegimeTransitionEventDto"][];
+            /**
+             * Format: int32
+             * @description Required warmup trading days (`30`).
+             */
+            required_warmup_days: number;
+            /** @description True when sudden-shift safe rules are active. */
+            shock_bypass_active: boolean;
+            /** @description 2-hour sudden-shift trigger curve (`09.2`). */
+            shock_curve_2h: components["schemas"]["ShockCurvePointDto"][];
+            /**
+             * Format: int32
+             * @description Safe-mode fallback threshold percentage (`65`).
+             */
+            shock_threshold_pct: number;
+            /** @description 60-day stacked mood timeline series (`09.1`). */
+            timeline_60d: components["schemas"]["MoodTimelinePointDto"][];
+            /**
+             * Format: int32
+             * @description Live history days collected (`>= 30` enables full AI helpers).
+             */
+            trading_days_collected: number;
+            /** @description True when extreme out-of-sample tail guard capped weights to `<= 0.25x`. */
+            unknown_tail_flag: boolean;
+            /** @description Formatted IST update timestamp. */
+            updated_at_ist: string;
+        };
+        /** @description Response for `POST /api/v1/jobs/dags/{dag_run_id}/cancel`. */
+        DagCancelAckDto: {
+            cancelled_nodes: number;
+            /** Format: uuid */
+            dag_run_id: string;
+            state: string;
+        };
+        /** @description Optional cancel body for `POST /api/v1/jobs/dags/{dag_run_id}/cancel`. */
+        DagCancelRequest: {
+            reason?: string;
+        };
+        /** @description One directed edge in the Pre-Market Readiness DAG graph. */
+        DagEdgeDto: {
+            child: string;
+            failure_policy: string;
+            parent: string;
+        };
+        /** @description One node in the Pre-Market Readiness DAG graph (`06.6`, `06.9`). */
+        DagNodeDto: {
+            checkpoint_label: string;
+            /** Format: int64 */
+            duration_ms: number;
+            job_kind: string;
+            label: string;
+            /** Format: int32 */
+            lane: number;
+            node_key: string;
+            /** Format: int32 */
+            progress_pct: number;
+            status: string;
+        };
+        /** @description Response for `GET /api/v1/jobs/dags/{dag_run_id}` and `/latest`. */
+        DagRunGraphDto: {
+            dag_name: string;
+            /** Format: uuid */
+            dag_run_id: string;
+            edges: components["schemas"]["DagEdgeDto"][];
+            nodes: components["schemas"]["DagNodeDto"][];
+            state: string;
+            trigger_ist: string;
+            warnings: string[];
+        };
+        /** @description Complete response for `GET /api/v1/jobs/checklist`. */
+        DailyChecklistResponseDto: {
+            /** Format: int32 */
+            compression_ratio_x: number;
+            done_count: number;
+            failed_count: number;
+            gantt_bands: components["schemas"]["GanttBandDto"][];
+            runner: components["schemas"]["RunnerHealthDto"];
+            scheduled_count: number;
+            streak_7d: components["schemas"]["CompletionStreakDayDto"][];
+            stuck_count: number;
+            tasks: components["schemas"]["DailyTaskItemDto"][];
+            total_count: number;
+            trading_date_ist: string;
+        };
+        /** @description One task in the 16-task daily operational checklist (`06.1`). */
+        DailyTaskItemDto: {
+            checkpoint_label: string;
+            /** Format: int64 */
+            duration_ms: number;
+            job_kind: string;
+            /** Format: int32 */
+            lane: number;
+            last_run_ist: string;
+            /** Format: int64 */
+            lease_token: number;
+            /** Format: int32 */
+            max_retries: number;
+            name: string;
+            pause_requested: boolean;
+            plain_explainer: string;
+            /** Format: int32 */
+            progress_pct: number;
+            /** Format: int32 */
+            retry_count: number;
+            risk_to_open_trades: string;
+            schedule_ist: string;
+            space_saved_label: string;
+            status: string;
+            /** Format: uuid */
+            task_id: string;
+            task_number: string;
+        };
+        /** @description Dealer Gamma Exposure (GEX) hedging summary (`03.1`). */
+        DealerGexSummaryDto: {
+            /** Format: int64 */
+            call_wall_strike_1e4?: number | null;
+            hedging_pressure_label: string;
+            /** Format: int32 */
+            long_gamma_pct: number;
+            /** Format: int64 */
+            put_wall_strike_1e4?: number | null;
+            /** Format: int64 */
+            total_net_gex_paise: number;
+            /** Format: int64 */
+            zero_gamma_flip_1e4?: number | null;
+        };
+        /** @description Request body for `POST /api/v1/screener/swaps/{swap_id}/decide`. */
+        DecideSwapRequest: {
+            /** @description `"APPROVE_FOR_SATURDAY"` or `"KEEP_INCUMBENT"`. */
+            decision: string;
+            note?: string;
+        };
+        /** @description Append-only SHA-256 hash-chained decision audit row (`approval_decision_audit`, `m0030`). */
+        DecisionAuditEntryDto: {
+            /** @description Plain-English governance action label (e.g. `"Approve Live Trade"`). */
+            action_label: string;
+            /** @description Actor identity (`"owner"`, `"system"`, `"webhook:..."`). */
+            actor: string;
+            /**
+             * Format: uuid
+             * @description Audit UUID.
+             */
+            audit_id: string;
+            /**
+             * Format: date-time
+             * @description Creation timestamp (UTC).
+             */
+            created_at: string;
+            /** @description Target entity identifier. */
+            entity_id: string;
+            /** @description Entry SHA-256 hex digest binding content to `prev_sha256`. */
+            entry_sha256: string;
+            /**
+             * Format: int64
+             * @description Optional rupee impact in exact integer paise.
+             */
+            impact_paise?: number | null;
+            /** @description Mode (`LIVE` or `PAPER`). */
+            mode: string;
+            /** @description Decision outcome (`APPROVED`, `REDUCED`, `REJECTED`, `EXPIRED`, `APPLIED`, `RETIRED`, `LOCKED`, `BLOCKED`). */
+            outcome: string;
+            /** @description Previous entry SHA-256 hex digest (64 zeros for genesis row). */
+            prev_sha256: string;
+            /** @description Redacted note/reason. */
+            reason_redacted: string;
+            /** @description Target instrument/strategy/policy label. */
+            target_label: string;
+            /** @description Verification method displayed in UI (`"6-Digit Code · SHA-256"`, `"No Code Needed"`, `"Disabled by Design"`). */
+            verification_method: string;
+        };
+        /** @description Response for `GET /api/v1/action-center/audit-history`. */
+        DecisionAuditHistoryRespDto: {
+            /** @description True iff SHA-256 hash chain verifies from genesis to latest entry. */
+            chain_verified: boolean;
+            /** @description Outcome counters. */
+            counts: components["schemas"]["AuditOutcomeCountsDto"];
+            /** @description Tamper-evident decision audit entries (newest first). */
+            entries: components["schemas"]["DecisionAuditEntryDto"][];
+            /** @description Total matching entries. */
+            total: number;
         };
         /** @description Response payload for `GET /api/v1/ledger/decisions/{decision_id}/replay`. */
         DecisionReplayDto: {
@@ -4384,7 +8291,7 @@ export interface components {
             from_stage: string;
             /**
              * Format: int64
-             * @description Incremented monotonic `tf:c18:rev_epoch`.
+             * @description Incremented monotonic `tf:governance:rev_epoch`.
              */
             rev_epoch: number;
             /**
@@ -4401,6 +8308,8 @@ export interface components {
             broker_account_id: string;
             /** @description Operator or automated decay justification. */
             reason: string;
+            /** @description Optional structured retirement reason code (`m0018` CHECK allowlist). */
+            reason_code?: string | null;
             /**
              * Format: uuid
              * @description Target strategy UUID.
@@ -4454,18 +8363,28 @@ export interface components {
              */
             trigger_price_1e4: number;
         };
-        /** @description Response payload for `POST /api/v1/discovery/campaigns`. */
+        /** @description Response payload for `POST /api/v1/discovery/campaigns` and `/retry`. */
         DiscoveryCampaignAckDto: {
             /**
              * Format: uuid
-             * @description Enqueued C11 Lane 3 campaign UUID.
+             * @description Enqueued Lane 3 campaign UUID.
              */
             campaign_id: string;
+            /**
+             * Format: int32
+             * @description Last completed checkpoint batch for safe resume (`07.3`).
+             */
+            checkpoint_batch?: number;
             /**
              * Format: int32
              * @description Max micro-batches scheduled.
              */
             max_micro_batches: number;
+            /**
+             * Format: int32
+             * @description Optional max trials budget.
+             */
+            max_trials_budget?: number | null;
             /**
              * Format: int32
              * @description Enforced micro-batch size (`32`).
@@ -4479,8 +8398,15 @@ export interface components {
             segment: string;
             /** @description Initial lifecycle state (`QUEUED_LANE_3`). */
             status: string;
+            /** @description Optional IST stop-time cutoff (`HH:MM`). */
+            stop_time_cutoff_ist?: string | null;
         };
-        /** @description Mandatory capital sizing metadata inside [`StrategyGauntletReportDto`]. */
+        /** @description Response payload for `GET /api/v1/discovery/campaigns`. */
+        DiscoveryCampaignListDto: {
+            /** @description Known discovery campaigns ordered newest first. */
+            campaigns: components["schemas"]["DiscoveryCampaignAckDto"][];
+        };
+        /** @description Mandatory capital sizing metadata inside [`StrategyGauntletReportDto`] and winner cards. */
         DiscoveryCapitalSpecDto: {
             /** @description Segment-locked broker (`DHAN`, `ZERODHA`, `FYERS`). */
             broker: string;
@@ -4510,14 +8436,271 @@ export interface components {
              */
             scaling_step_margin_paise: number;
         };
+        /** @description One cell in the 5×5 Discovery coverage map summary (`07.1`). */
+        DiscoveryCoverageCellDto: {
+            /** @description Column label (strategy family). */
+            family_label: string;
+            /** @description Row label (broker/market segment). */
+            segment_label: string;
+            /** @description Status (`WINNER_FOUND`, `EXPLORING`, `EXHAUSTED_DEAD`, `RETIRED_ONLY`, `UNEXPLORED`). */
+            status: string;
+            /** @description Plain-English status hint. */
+            summary: string;
+            /**
+             * Format: int32
+             * @description Trial count in this bucket.
+             */
+            trials: number;
+        };
+        /** @description Edge-case alerts payload (`07.2`). */
+        DiscoveryEdgeCasesDto: {
+            /** @description True iff fill calibration drift needs operator review. */
+            calibration_drift_pending: boolean;
+            /** @description Plain-English calibration drift note. */
+            calibration_summary?: string | null;
+            /** @description Calibration drift version awaiting approval. */
+            calibration_version?: string | null;
+            /** @description Overfit alert plain-English detail. */
+            overfit_alert_detail: string;
+            /** @description Overfit alert banner title. */
+            overfit_alert_title: string;
+            /** @description Breakdown of why non-winning candidates were rejected. */
+            rejection_buckets: components["schemas"]["RejectionBucketDto"][];
+            /** @description Broker with the largest shortfall (if any). */
+            shortfall_broker?: string | null;
+            /**
+             * Format: int32
+             * @description Strictness level percent (`0..=100`).
+             */
+            strictness_pct: number;
+            /**
+             * Format: int64
+             * @description Total cash shortfall across brokers in paise.
+             */
+            total_cash_shortfall_paise: number;
+        };
+        /** @description Complete Paper `07.1`–`07.9` payload returned by `GET /api/v1/discovery/overview`. */
+        DiscoveryOverviewDto: {
+            /** @description Active paper shadow slots in use. */
+            active_shadow_slots: number;
+            /**
+             * Format: int32
+             * @description Average after-cost Sharpe scaled by `10_000`.
+             */
+            avg_after_cost_sharpe_bps: number;
+            /**
+             * Format: int32
+             * @description Estimated compute hours saved.
+             */
+            compute_hours_saved: number;
+            /** @description 5×5 coverage map cells. */
+            coverage_cells: components["schemas"]["DiscoveryCoverageCellDto"][];
+            /**
+             * Format: int32
+             * @description Duplicate strategy checks skipped thanks to fingerprinting.
+             */
+            duplicate_checks_skipped: number;
+            /** @description Zero-winners & edge-case alerts (`07.2`). */
+            edge_cases: components["schemas"]["DiscoveryEdgeCasesDto"];
+            /**
+             * Format: int32
+             * @description Count rejected by validation gates.
+             */
+            failed_count: number;
+            /** @description 5-stage screening funnel. */
+            funnel: components["schemas"]["FunnelStageDto"][];
+            /**
+             * Format: int64
+             * @description Monotonic global unique trials counter.
+             */
+            global_unique_trials_n: number;
+            /** @description Last run timestamp (UTC RFC 3339). */
+            last_run_at: string;
+            /**
+             * Format: int32
+             * @description Maximum allowed paper shadow slots.
+             */
+            max_shadow_slots: number;
+            /**
+             * Format: int32
+             * @description Count passing all 6 validation stages.
+             */
+            passed_all_6: number;
+            /** @description Risk-vs-return scatter plot points. */
+            scatter_points: components["schemas"]["DiscoveryScatterPointDto"][];
+            /** @description Active paper shadow slots mirrored from ML / AutoFactory. */
+            shadow_slots: components["schemas"]["ShadowSlotDto"][];
+            /** @description 6-pillar robustness scorecard matrix (`07.6`). */
+            six_pillar_matrix: components["schemas"]["SixPillarMatrixDto"];
+            /** @description System onboarding, sync & checkpoint states (`07.3`). */
+            system_states: components["schemas"]["DiscoverySystemStatesDto"];
+            /**
+             * Format: int32
+             * @description Total strategies tested across active campaign history.
+             */
+            total_tested: number;
+            /** @description 3 broker-locked winner cards. */
+            winners: components["schemas"]["DiscoveryWinnerCardDto"][];
+            /** @description Plain-English discovery worker status. */
+            worker_status: string;
+        };
+        /** @description One plotted risk-vs-return dot in the Discovery scatter chart (`07.1`). */
+        DiscoveryScatterPointDto: {
+            /** @description Segment-locked broker (`DHAN`, `ZERODHA`, `FYERS`). */
+            broker: string;
+            /** @description Display label. */
+            label: string;
+            /**
+             * Format: int32
+             * @description Maximum drawdown in basis points.
+             */
+            max_dd_bps: number;
+            /**
+             * Format: int32
+             * @description After-cost annualized return in basis points.
+             */
+            return_bps: number;
+            /** @description Outcome (`PASS`, `SHADOW`, `FAIL`). */
+            status: string;
+            /**
+             * Format: uuid
+             * @description Optional linked strategy UUID for clickable inspection.
+             */
+            strategy_id?: string | null;
+        };
+        /** @description System state cards for first-run wizard, waiting sync, and checkpoint resume (`07.3`). */
+        DiscoverySystemStatesDto: {
+            /** @description Plain-English status note. */
+            checkpoint_message: string;
+            /**
+             * Format: int32
+             * @description Total micro-batches targeted in that run.
+             */
+            checkpoint_total_batches: number;
+            /** @description True if a resumable checkpoint exists from an interrupted run. */
+            has_resumable_checkpoint: boolean;
+            /**
+             * Format: int32
+             * @description Last completed micro-batch saved at checkpoint.
+             */
+            last_checkpoint_batch: number;
+            /** @description True when initial historical sync is complete. */
+            market_data_ready: boolean;
+            /**
+             * Format: uuid
+             * @description Resumable campaign UUID if present.
+             */
+            resumable_campaign_id?: string | null;
+            /**
+             * Format: int32
+             * @description Sync progress percent (`0..=100`).
+             */
+            sync_progress_pct: number;
+            /**
+             * Format: int32
+             * @description Active wizard step (`1..=3`).
+             */
+            wizard_step: number;
+        };
+        /** @description Full Paper `07.1` winner card payload. */
+        DiscoveryWinnerCardDto: {
+            /**
+             * Format: int32
+             * @description After-cost annualized Sharpe scaled by `10_000`.
+             */
+            after_cost_sharpe_bps: number;
+            attribution?: components["schemas"]["WinnerAttributionDto"] | null;
+            /** @description Segment-locked broker (`DHAN`, `ZERODHA`, `FYERS`). */
+            broker: string;
+            /** @description Human-friendly broker label (`Zerodha`, `Dhan`, `Fyers`). */
+            broker_label: string;
+            /** @description Mandatory capital specification. */
+            capital_spec: components["schemas"]["DiscoveryCapitalSpecDto"];
+            /**
+             * Format: int64
+             * @description Positive shortfall in paise when live cash is below required capital.
+             */
+            cash_shortfall_paise: number;
+            /** @description Exact integer-paise fee realism table. */
+            fee_realism: components["schemas"]["StrategyFeeRealismDto"];
+            /** @description 12-char canonical rule fingerprint. */
+            fingerprint_12: string;
+            /** @description Verdict (`PASS` or `FAIL`). */
+            gauntlet_verdict: string;
+            /** @description True iff already active in paper shadow trading. */
+            in_paper_shadow: boolean;
+            /**
+             * Format: int64
+             * @description Live broker available cash in paise (`None` if broker hub not wired).
+             */
+            live_broker_cash_paise?: number | null;
+            /**
+             * Format: int32
+             * @description Maximum drawdown in basis points.
+             */
+            max_dd_bps: number;
+            /**
+             * Format: int32
+             * @description Total out-of-sample trade count.
+             */
+            oos_trades: number;
+            /** @description Read-only parameter bounds for drawer `07.7`. */
+            parameter_bounds: components["schemas"]["ParameterBoundDto"][];
+            /** @description Canonical payoff template name. */
+            payoff_template: string;
+            /** @description Always `"Intraday MIS only"`. */
+            product_rule: string;
+            /** @description Plain-English Entry / Risk Guard / Exit flow steps. */
+            rule_flow_steps: components["schemas"]["StrategyRuleStepDto"][];
+            /** @description Segment label (`Cash Equities`, `Index & Stock F&O`, `MCX Commodities`). */
+            segment: string;
+            /** @description 6-stage validation scorecard. */
+            six_stage_scorecard: components["schemas"]["ValidationStageScoreDto"][];
+            /** @description 12-point cumulative return sparkline in basis points. */
+            sparkline_bps: number[];
+            /**
+             * Format: uuid
+             * @description Strategy UUID.
+             */
+            strategy_id: string;
+            /** @description Plain-English strategy name. */
+            title: string;
+            /** @description 6 unseen validation month bars. */
+            unseen_months: components["schemas"]["UnseenMonthBarDto"][];
+            /**
+             * Format: int32
+             * @description Win rate in basis points (`0..=10_000`).
+             */
+            win_rate_bps: number;
+        };
         /** @description Individual check result inside a compiled dossier response. */
         DossierCheckDto: {
             /** @description Check identifier. */
             check_id: string;
             /** @description Evidence detail string. */
             detail: string;
+            /** @description Observed value string. */
+            observed?: string;
             /** @description True if check passed. */
             passed: boolean;
+            /** @description Required threshold string. */
+            required?: string;
+            /** @description Plain-English numbered title. */
+            title?: string;
+        };
+        /** @description Compact summary payoff preview embedded in the Option Chain response. */
+        EmbeddedPayoffDto: {
+            breakevens_1e4: number[];
+            /** Format: int64 */
+            max_loss_paise?: number | null;
+            max_loss_unlimited: boolean;
+            /** Format: int64 */
+            max_profit_paise?: number | null;
+            max_profit_unlimited: boolean;
+            points: components["schemas"]["PayoffPointDto"][];
+            /** Format: int32 */
+            pop_bps: number;
+            strategy_label: string;
         };
         /** @description Unified RFC 7807 + legacy superset API error envelope returned across all HTTP microservices. */
         ErrorBody: {
@@ -4552,12 +8735,34 @@ export interface components {
             /** @description Stable problem-type URI (RFC 7807 `type`). */
             type: string;
         };
+        /** @description Request body for `POST /api/v1/screener/exclude` (fail-safe tightening, TOTP-free). */
+        ExcludeSymbolRequest: {
+            /** @description Canonical instrument ID. */
+            canonical_id: string;
+            /** @description When `true` on an open-position symbol, keeps exit feeds live via `pending_demotion`. */
+            queue_after_exit?: boolean;
+            /** @description Plain-English reason for exclusion (`1..=500` chars). */
+            reason: string;
+        };
         /** @description Response payload for `GET /api/v1/screener/exclusions-history`. */
         ExclusionsHistoryRespDto: {
             /** @description Exclusion audit rows. */
             items: components["schemas"]["SymbolExclusionRowDto"][];
             /** @description Total tracked exclusions. */
             total: number;
+        };
+        /** @description One tile in the Execution Protection & Bad-Fill Safety Guards strip (Paper `05.1`). */
+        ExecutionGuardTileDto: {
+            /** @description Sub-label / cap. */
+            detail: string;
+            /** @description Stable guard key. */
+            key: string;
+            /** @description Plain-English tile title. */
+            label: string;
+            /** @description Status (`ACTIVE`, `WARN`, `BLOCK`). */
+            status: string;
+            /** @description Live status readout. */
+            value: string;
         };
         /** @description Redacted execution incident row DTO (`oms_execution_incident_log`). */
         ExecutionIncidentDto: {
@@ -4629,10 +8834,64 @@ export interface components {
              */
             window_mins?: number;
         };
+        /** @description Encrypted USB recovery kit export request (`X-TOTP-Code`, `Cache-Control: no-store`). */
+        ExportRecoveryKitRequest: {
+            /** @description Passphrase used strictly in RAM for Argon2id + XChaCha20-Poly1305 (`>= 8` chars). */
+            passphrase: string;
+            /** @description Optional one-time root token stored as an encrypted comment inside the bundle. */
+            root_token?: string | null;
+            /** @description Recovery unlock shares to seal inside the `TFVS01` keyfile. */
+            shares: string[];
+            /** @description When true, atomically writes `truefill-recovery-kit.key.enc` to mounted USB Vault. */
+            write_to_usb?: boolean;
+        };
+        /** @description Encrypted USB recovery kit export response (zero plaintext shares or tokens). */
+        ExportRecoveryKitResponse: {
+            /** @description 64-char BLAKE3 integrity digest. */
+            blake3_hex: string;
+            /** @description Encrypted keyfile basename. */
+            file_name: string;
+            /** @description Base64-encoded encrypted `TFVS01` envelope for browser download. */
+            kit_b64: string;
+            /** @description True if written directly to the mounted USB Vault directory. */
+            saved_to_usb: boolean;
+            /**
+             * Format: int64
+             * @description Encrypted envelope byte length.
+             */
+            size_bytes: number;
+        };
         /** @description Request body for `POST /api/v1/analytics/export-report`. */
         ExportReportRequest: {
             /** @description Export format (`json` or `csv`). */
             format?: string;
+            /** @description Include coverage breakdown. */
+            include_coverage?: boolean;
+            /** @description Include gap & backfill log. */
+            include_gaps?: boolean;
+            /** @description Include 4-stage readiness evaluations. */
+            include_readiness?: boolean;
+            /** @description Human-readable date window label (`Last 90 Days`, `Full FY`, etc.). */
+            window_label?: string;
+        };
+        /** @description Response for `POST /api/v1/notifications/test-failover`. */
+        FailoverTestRespDto: {
+            /** @description Ordered channels configured. */
+            channels_tested: string[];
+            /**
+             * Format: uuid
+             * @description Synthetic alert notification UUID.
+             */
+            notif_id: string;
+            /** @description Plain-English result summary. */
+            summary: string;
+            /**
+             * Format: int64
+             * @description Total elapsed latency in milliseconds.
+             */
+            total_latency_ms: number;
+            /** @description Channel that succeeded in the failover chain. */
+            winning_channel?: string | null;
         };
         /** @description Statutory fee schedule row serialized with exact integer `rate_1e8`. */
         FeeEntryDto: {
@@ -4649,19 +8908,70 @@ export interface components {
         FeedQualityDto: {
             broker_name: string;
             /** Format: int32 */
+            cross_broker_diff_bps?: number;
+            /** Format: int32 */
             decode_p50_us: number;
             /** Format: int32 */
             decode_p99_us: number;
             /** Format: int32 */
             float16_sat_count: number;
             /** Format: int32 */
+            max_clock_skew_ms?: number;
+            /** Format: int32 */
+            nan_inf_count?: number;
+            /** Format: int32 */
             outlier_clamp_count: number;
             /** Format: int32 */
             reconnect_count: number;
+            /** Format: int32 */
+            rtt_ms?: number;
             segment: string;
             /** Format: int32 */
             seq_gap_count: number;
+            /** Format: int32 */
+            stale_episodes_gt3s?: number;
             trade_date: string;
+        };
+        /** @description Broker flatten verification ledger entry (`02.8`). */
+        FlattenReceiptDto: {
+            /**
+             * Format: int32
+             * @description Broker ID (`1=Dhan`, `2=Zerodha`, `3=Fyers`).
+             */
+            broker_id: number;
+            /** @description Plain-English broker display label. */
+            broker_label: string;
+            /**
+             * Format: int32
+             * @description Remaining open position count (`0` when flat).
+             */
+            open_count: number;
+            /**
+             * Format: int32
+             * @description Remaining pending order count (`0` when flat).
+             */
+            pending_orders: number;
+            /** @description Plain-English exit receipt summary. */
+            summary: string;
+        };
+        /** @description Point-in-time F&O stock membership interval row (`Paper 12.6`). */
+        FoMembershipEventDto: {
+            circular_ref: string;
+            exchange: string;
+            exit_reason?: string | null;
+            isin: string;
+            symbol: string;
+        };
+        /** @description Plain-English 4-pillar score breakdown (`Paper 12.1` & `12.4`, integer bps `0..=10_000`). */
+        FourPillarScoreDto: {
+            /** Format: int32 */
+            clean_trend_bps: number;
+            /** Format: int32 */
+            liquidity_bps: number;
+            /** Format: int32 */
+            tight_spreads_bps: number;
+            /** Format: int32 */
+            volatility_bps: number;
         };
         /** @description Stage funnel count returned by `GET /api/v1/autofactory/campaigns/{campaign_id}/funnel`. */
         FunnelStageCountDto: {
@@ -4678,14 +8988,53 @@ export interface components {
              */
             stage: number;
         };
+        /** @description One stage inside the 5-stage horizontal screening funnel (`07.1`). */
+        FunnelStageDto: {
+            /**
+             * Format: int32
+             * @description Surviving strategy count at this stage.
+             */
+            count: number;
+            /** @description Plain-English reason strategies dropped out here. */
+            drop_reason: string;
+            /**
+             * Format: int32
+             * @description Dropped count from previous stage.
+             */
+            dropped: number;
+            /** @description Plain-English stage title. */
+            label: string;
+        };
+        /** @description One horizontal schedule band inside the `08:30 → 23:45 IST` Gantt chart (`06.1`). */
+        GanttBandDto: {
+            band_id: string;
+            /** Format: int32 */
+            end_minute_ist: number;
+            label: string;
+            /** Format: int32 */
+            start_minute_ist: number;
+            status: string;
+            window_label: string;
+        };
         /** @description Backfill enqueue response (`POST /api/v1/analytics/gaps/{gap_id}/backfill`). */
         GapBackfillAckDto: {
             backfill_idempotency_key: string;
+            broker_name?: string;
             /** Format: uuid */
             gap_id: string;
             /** Format: uuid */
             job_id: string;
             status: string;
+            step_label?: string;
+        };
+        /** @description Structured check item backing the 4-stage gate inspector (`Paper 13.4`). */
+        GateCheckItemDto: {
+            actual_display: string;
+            blocking: boolean;
+            check_key: string;
+            label: string;
+            passed: boolean;
+            required_display: string;
         };
         /** @description Single L5 ghost curve sample point for replay canvas rendering. */
         GhostTickPointDto: {
@@ -4720,15 +9069,48 @@ export interface components {
             /** @description Target hierarchical view slug (`01`..`17`). */
             view_id: string;
         };
+        /** @description Stored audit timeline event for Live Promotions (`10.1`). */
+        GovernanceHistoryItemDto: {
+            auth_method: string;
+            detail: string;
+            /** Format: uuid */
+            event_id: string;
+            timestamp_ist: string;
+            title: string;
+            tone: string;
+        };
+        /** @description Wrapper DTO for `GET /api/v1/governance/history`. */
+        GovernanceHistoryListDto: {
+            items: components["schemas"]["GovernanceHistoryItemDto"][];
+        };
         /** @description Matrix response DTO returned by `GET /api/v1/governance/matrix`. */
         GovernanceMatrixDto: {
+            /** @description Active/recent broker migrations. */
+            active_migrations?: components["schemas"]["BrokerMigrationDto"][];
+            /** @description 3-broker live cash & Top-20 slot summaries. */
+            broker_slots?: components["schemas"]["BrokerSlotSummaryDto"][];
             /** @description Active `(Strategy × 3 Brokers)` deployment cells. */
             cells: components["schemas"]["MatrixCellDto"][];
+            /** @description Recent/open promotion dossiers. */
+            dossiers?: components["schemas"]["PromotionDossierDto"][];
             /**
              * Format: int64
-             * @description Current monotonic `tf:c18:rev_epoch`.
+             * @description Observed age of live broker margin feed in seconds.
+             */
+            live_margin_age_secs: number;
+            /** @description True if certificate signing backend is ready (false when OpenBao sealed). */
+            openbao_signer_ready: boolean;
+            /**
+             * Format: int64
+             * @description Current monotonic `tf:governance:rev_epoch`.
              */
             rev_epoch: number;
+            /** @description Current configurable rules & safety thresholds. */
+            rules: components["schemas"]["PromotionRulesDto"];
+            /** @description Per-stage counts for the 9-stage promotion ladder. */
+            stage_counts?: {
+                [key: string]: number;
+            };
         };
         /** @description Guardrailed off-market job status row shown on Paper `14.10`. */
         GuardrailedAiJobDto: {
@@ -4739,6 +9121,123 @@ export interface components {
             /** @description Pure-Rust fallback behavior when local AI is stopped or on battery. */
             pure_rust_fallback: string;
         };
+        /** @description Sticky global safety header snapshot (`GET /api/v1/system/header-snapshot`). */
+        HeaderSnapshotDto: {
+            /** @description Strictly 3 segment-locked broker cards (`Zerodha`, `Dhan`, `Fyers`). */
+            brokers: components["schemas"]["BrokerSlotScalingDto"][];
+            /** @description True during pre-open / closing auction window lockout. */
+            cas_lockout_active: boolean;
+            /** @description Plain-English CAS / auto-flat countdown message. */
+            cas_lockout_message: string;
+            /**
+             * Format: int32
+             * @description 50:50 cash-collateral ratio in basis points (`< 5200` highlights crimson warning).
+             */
+            cash_collateral_ratio_bps: number;
+            /**
+             * Format: int64
+             * @description Age of latest market tick in milliseconds (`> 3_000` triggers `DATA PAUSED`).
+             */
+            feed_age_ms: number;
+            /** @description Optional holiday description when exchanges are closed. */
+            holiday_label?: string | null;
+            /**
+             * Format: int64
+             * @description Optional measured emergency stop dispatch latency in milliseconds.
+             */
+            kill_latency_ms?: number | null;
+            /** @description Optional kill scope label when halted. */
+            kill_scope_label?: string | null;
+            /** @description Optional IST timestamp when emergency stop tripped. */
+            kill_tripped_at_ist?: string | null;
+            /** @description Optional kill reason when halted. */
+            killed_reason?: string | null;
+            /**
+             * Format: int32
+             * @description Portfolio margin used in basis points (`6240` = `62.40%`).
+             */
+            margin_used_bps: number;
+            /** @description Plain-English market mood label (`"Steady Uptrend"`, `"Virtual Simulation"`, etc.). */
+            market_mood_label: string;
+            /** @description Market operational phase (`"LIVE_TRADING"`, `"PRE_MARKET_CAS"`, `"CAS_LOCKOUT"`, `"MARKET_CLOSED_HOLIDAY"`). */
+            market_session_phase: string;
+            /**
+             * Format: int64
+             * @description Net portfolio delta scaled by `10_000`.
+             */
+            net_delta_1e4: number;
+            /**
+             * Format: int64
+             * @description Net portfolio gamma scaled by `10_000`.
+             */
+            net_gamma_1e4: number;
+            /**
+             * Format: int64
+             * @description Today's net mark-to-market P&L in exact integer paise.
+             */
+            net_mtm_paise: number;
+            /**
+             * Format: int64
+             * @description Net portfolio vega in exact integer paise.
+             */
+            net_vega_paise: number;
+            /**
+             * Format: int64
+             * @description Unrealized open P&L in exact integer paise.
+             */
+            open_pnl_paise: number;
+            /**
+             * Format: int32
+             * @description Count of brokers currently synced (`0..=3`).
+             */
+            partial_sync_count: number;
+            /**
+             * Format: int32
+             * @description Pending approval count for sidebar badge.
+             */
+            pending_approvals_count: number;
+            /**
+             * Format: int64
+             * @description Remaining daily loss headroom in exact integer paise.
+             */
+            premarket_remaining_loss_paise: number;
+            /** @description Pre-market 08:45 IST risk derivation state (`"DERIVED"`, `"PARTIAL_FAILURE"`, `"STALE_FAIL_CLOSED"`). */
+            premarket_risk_status: string;
+            /**
+             * Format: int64
+             * @description Realized P&L booked today in exact integer paise.
+             */
+            realized_pnl_paise: number;
+            /**
+             * Format: int32
+             * @description Market mood confidence in basis points (`8200` = `82%`).
+             */
+            regime_prob_bps: number;
+            /**
+             * Format: int32
+             * @description Day return percentage in basis points (`499` = `+4.99%`).
+             */
+            return_bps: number;
+            /** @description Active safety state (`"LIVE"`, `"PAPER"`, or `"KILLED"`). */
+            safety_state: string;
+            /** @description Formatted server IST date/time display label. */
+            server_ts_ist: string;
+            /**
+             * Format: int64
+             * @description Server epoch timestamp in milliseconds.
+             */
+            server_ts_ms: number;
+            /**
+             * Format: int32
+             * @description Unacknowledged critical alert count.
+             */
+            unacked_p0_count: number;
+            /**
+             * Format: int32
+             * @description Unacknowledged action-needed alert count.
+             */
+            unacked_p1_count: number;
+        };
         /** @description Health endpoint payload. */
         HealthStatus: {
             /** @description Individual dependency readiness details. */
@@ -4748,20 +9247,357 @@ export interface components {
             /** @description Liveness/readiness status (`ok` or `degraded`). */
             status: string;
         };
-        /** @description Single-host NVMe free-space gauge (`GET /api/v1/system/host-storage`). */
+        /** @description Storage envelope summary (`~15 GB/yr` live / `~29 GB` 5-yr bootstrap / `<= 45 GB` cap). */
+        HomeStorageSummaryDto: {
+            /**
+             * Format: int32
+             * @description Physical baseline SSD size in GB (`256`).
+             */
+            baseline_ssd_gb: number;
+            /**
+             * Format: int32
+             * @description Total 5-year bootstrap footprint in GB (`29`).
+             */
+            bootstrap_5yr_gb: number;
+            /**
+             * Format: int32
+             * @description Live capture footprint per year in GB (`15`).
+             */
+            live_gb_yr: number;
+            /**
+             * Format: int32
+             * @description Hard local SSD cap in GB (`45`).
+             */
+            ssd_cap_gb: number;
+            /** @description Plain-English summary string. */
+            summary_label: string;
+        };
+        /** @description Comprehensive system status backing `02.1`, `02.3`, `02.8`, and `02.9`. */
+        HomeSystemStatusDto: {
+            /**
+             * Format: int64
+             * @description Active daily hard stop-loss cap in exact integer paise.
+             */
+            daily_loss_cap_paise: number;
+            /**
+             * Format: int32
+             * @description Drawdown safety buffer multiplier scaled by `100` (`280` = `2.8x`).
+             */
+            drawdown_buffer_1e2: number;
+            /**
+             * Format: int32
+             * @description Healthy broker feed count (`0..=3`).
+             */
+            feeds_ok: number;
+            /** @description Per-broker flatten verification ledger (`02.8`). */
+            flatten_receipts: components["schemas"]["FlattenReceiptDto"][];
+            /** @description Auto-detected single host profile label. */
+            host_profile_label: string;
+            /** @description True if emergency stop latch is tripped. */
+            kill_active: boolean;
+            /**
+             * Format: int32
+             * @description Active max slippage guard in basis points (`12`).
+             */
+            max_slippage_bps: number;
+            /** @description Trading mode (`"LIVE"`, `"PAPER"`, or `"KILLED"`). */
+            mode: string;
+            /** @description Next session open label. */
+            next_open_label: string;
+            /** @description Next session pre-market schedule steps (`02.9`). */
+            next_session_steps: components["schemas"]["SessionScheduleStepDto"][];
+            /** @description First-time welcome checklist items (`02.3`). */
+            onboarding_checklist: components["schemas"]["OnboardingCheckItemDto"][];
+            /**
+             * Format: int32
+             * @description Total open position count.
+             */
+            open_positions_count: number;
+            /**
+             * Format: int32
+             * @description Overnight candidates evaluated.
+             */
+            overnight_candidates_tested: number;
+            /**
+             * Format: int32
+             * @description Overnight discovery progress percentage (`0..=100`).
+             */
+            overnight_research_pct: number;
+            /** @description Overnight discovery run state label. */
+            overnight_research_status: string;
+            /** @description Current plain-English market mood. */
+            regime_label: string;
+            /**
+             * Format: int32
+             * @description Current rule circular watcher status count (`18`).
+             */
+            rules_watchers_ok: number;
+            /**
+             * Format: int32
+             * @description Total rule circular watchers (`18`).
+             */
+            rules_watchers_total: number;
+            /** @description Storage envelope summary. */
+            storage_summary: components["schemas"]["HomeStorageSummaryDto"];
+            /** @description Formatted IST timestamp. */
+            ts_ist: string;
+            /** @description Plain-English encrypted USB backup verification label (zero internal hash names). */
+            usb_vault_status: string;
+            /**
+             * Format: int32
+             * @description Active working order count.
+             */
+            working_orders_count: number;
+        };
+        /** @description Optional request body for `POST /api/v1/host/detect`. */
+        HostDetectReqDto: {
+            /** @description Persist generated non-secret sizing env file to `TF_HOST_ENV_AUTO_PATH`. */
+            persist?: boolean;
+            /** @description Request crossover threshold refresh. */
+            re_autotune?: boolean;
+        };
+        /** @description One historical startup hardware probe row (Paper `14.1`). */
+        HostProbeHistoryRowDto: {
+            /** @description Computer and OS label. */
+            computer_os: string;
+            /** @description CPU and RAM summary label. */
+            cpu_ram_label: string;
+            /** @description Free SSD summary label. */
+            free_ssd_label: string;
+            /** @description Local AI helper label. */
+            local_ai_label: string;
+            /** @description Plain-English expandable explanation. */
+            plain_explainer: string;
+            /**
+             * Format: uuid
+             * @description Probe run UUID.
+             */
+            probe_id: string;
+            /** @description Raw buffer retention label. */
+            raw_buffer_label: string;
+            /** @description Recorded timestamp (RFC-3339). */
+            recorded_at: string;
+            /**
+             * Format: float
+             * @description Startup check duration in seconds.
+             */
+            startup_check_secs: number;
+        };
+        /** @description Full single-host runtime profile returned by `GET /api/v1/host/profile` and `POST /api/v1/host/detect`. */
+        HostRuntimeProfileDto: {
+            /** @description Whether currently running on AC power. */
+            ac_power: boolean;
+            /** @description CPU architecture (`aarch64` / `x86_64`). */
+            arch: string;
+            /** @description Auto-scaling comparison tiers (Paper `14.1`). */
+            auto_scale_tiers: components["schemas"]["AutoScaleTierDto"][];
+            /** @description Timestamp when this profile snapshot was sampled (RFC-3339). */
+            checked_at: string;
+            /** @description Compute backend (`metal` or `cpu_simd`). */
+            compute_backend: string;
+            /**
+             * Format: int32
+             * @description Computed active lakehouse disk cap in GiB (`<= 45` default envelope).
+             */
+            computed_disk_cap_gb: number;
+            /**
+             * Format: int32
+             * @description Logical CPU core count.
+             */
+            cpu_cores: number;
+            /**
+             * Format: int32
+             * @description Current CPU utilization percentage (`0..=100`).
+             */
+            cpu_usage_pct: number;
+            /**
+             * Format: int32
+             * @description Used disk percentage (`0..=100`).
+             */
+            disk_used_pct: number;
+            /** @description Friendly host display name. */
+            display_name: string;
+            /**
+             * Format: int32
+             * @description Container memory cap in GiB (`clamp(round(ram * 0.22), 3, 16)`).
+             */
+            docker_ram_cap_gb: number;
+            /** @description True when no verified backup has been completed yet (Paper `14.3`). */
+            first_time_setup_needed: boolean;
+            /**
+             * Format: int32
+             * @description Free disk capacity in GiB.
+             */
+            free_disk_gb: number;
+            /** @description Whether graphics acceleration is active. */
+            has_metal_gpu: boolean;
+            /** @description Deterministic host fingerprint (BLAKE3 hex, truncated for display). */
+            host_fingerprint_hash: string;
+            /** @description Recommended local AI engine mode. */
+            local_ai_mode: string;
+            /** @description Operating system (`macos` / `linux`). */
+            os: string;
+            /** @description Recent hardware probe & startup history (Paper `14.1`). */
+            probe_history: components["schemas"]["HostProbeHistoryRowDto"][];
+            /**
+             * Format: int32
+             * @description Current RAM utilization percentage (`0..=100`).
+             */
+            ram_usage_pct: number;
+            /**
+             * Format: int32
+             * @description Raw buffer retention days (`7`, `14`, or `30`).
+             */
+            raw_buffer_days: number;
+            /** @description Hardware-tiered recommended shared MLX model ID (if Apple Silicon `>= 16 GB`). */
+            recommended_mlx_model?: string | null;
+            /**
+             * Format: int32
+             * @description Search cache cap in GiB (`2..=16`).
+             */
+            search_cache_gib: number;
+            /** @description Singleton session lock status. */
+            session_lock: components["schemas"]["HostSessionLockDto"];
+            /**
+             * Format: int32
+             * @description Thermal duty-cycle percentage (`70` fanless, `100` active).
+             */
+            thermal_duty_pct: number;
+            /**
+             * Format: int32
+             * @description Total disk capacity in GiB.
+             */
+            total_disk_gb: number;
+            /**
+             * Format: int32
+             * @description Total RAM in GiB.
+             */
+            total_ram_gb: number;
+            /**
+             * Format: int32
+             * @description Currently used RAM in GiB (rounded to 1 decimal via tenths).
+             */
+            used_ram_tenths_gb: number;
+            /** @description All 5 host & backup status conditions (Paper `14.2`). */
+            warnings: components["schemas"]["HostWarningDto"][];
+        };
+        /** @description Singleton session-lock status guarding against dual-active live engines. */
+        HostSessionLockDto: {
+            /** @description True when another host session is still marked open. */
+            conflict_detected: boolean;
+            /** @description Optional name/ID of the conflicting previous host. */
+            conflict_holder?: string | null;
+            /** @description Host fingerprint currently holding the lock. */
+            holder_host_id: string;
+            /** @description Last seen timestamp (RFC-3339). */
+            last_seen_at: string;
+            /**
+             * Format: int64
+             * @description Strictly monotonic fencing epoch.
+             */
+            lock_epoch: number;
+            /** @description Current lock state (`ACTIVE`, `EXPORTING`, `RELEASED`). */
+            lock_state: string;
+        };
+        /** @description Combined storage & backup profiles response (`GET /api/v1/host/storage-profiles`). */
+        HostStorageProfilesRespDto: {
+            /** @description Active profile ID. */
+            active_profile: string;
+            /**
+             * Format: int32
+             * @description Projected annual live storage in GiB (tenths, e.g. `150` = `15.0 GB/yr`).
+             */
+            annual_live_tenths_gb: number;
+            /**
+             * Format: int32
+             * @description Projected 5-year bootstrap footprint in GiB (tenths, e.g. `290` = `29.0 GB`).
+             */
+            five_year_bootstrap_tenths_gb: number;
+            /** @description Optional Google Drive 20 TB cloud mirror status. */
+            gdrive_remote: components["schemas"]["CloudRemoteStatusDto"];
+            /** @description Available hardware-scaled storage profile cards. */
+            profiles: components["schemas"]["StorageProfileCardDto"][];
+            /** @description Automatic search cache range label. */
+            search_cache_range_label: string;
+            /**
+             * Format: int32
+             * @description Hard SSD cap on 256 GB baseline in GiB (`45`).
+             */
+            ssd_cap_gb: number;
+            /**
+             * Format: int32
+             * @description Live statutory tax record footprint per year in MB (tenths, e.g. `426` = `42.6 MB`).
+             */
+            tax_records_tenths_mb_per_yr: number;
+            /** @description Primary offline encrypted USB vault status. */
+            usb_vault: components["schemas"]["UsbVaultStatusDto"];
+        };
+        /** @description Single-host NVMe free-space gauge & hardware telemetry (`GET /api/v1/system/host-storage`). */
         HostStorageStatusDto: {
+            /** Format: int32 */
+            active_disk_cap_gb: number;
             /** Format: int32 */
             amber_threshold_pct_bps: number;
             /** Format: int32 */
+            bronze_retention_days: number;
+            compute_backend: string;
+            /** Format: int32 */
+            cpu_cores: number;
+            /** Format: int32 */
             crimson_threshold_pct_bps: number;
             host_profile: string;
+            is_fanless: boolean;
+            lane3_paused_on_battery: boolean;
+            /** Format: int64 */
+            monitoring_cap_bytes: number;
+            /** Format: int64 */
+            monitoring_used_bytes: number;
             /** Format: int64 */
             nvme_free_bytes: number;
             /** Format: int32 */
             nvme_free_pct_bps: number;
             /** Format: int64 */
             nvme_total_bytes: number;
+            on_battery: boolean;
+            pinned_snapshot_count: number;
+            /** Format: int32 */
+            ram_gb: number;
+            /** Format: int32 */
+            search_cache_cap_gib: number;
             status: string;
+            usb_backup_connected: boolean;
+            /** Format: int32 */
+            usb_backup_last_copy_days_ago: number;
+            /** Format: int64 */
+            used_lakehouse_bytes: number;
+        };
+        /** @description Active single-host warning / edge-case notice (Paper `14.2`). */
+        HostWarningDto: {
+            /** @description Whether this condition is currently active on this machine. */
+            active: boolean;
+            /** @description Short condition title. */
+            condition: string;
+            /** @description Stable warning key (`usb_unplugged`, `gdrive_disconnected`, `previous_session_open`, `low_ram_ai_paused`, `cloud_linux_cpu_mode`). */
+            id: string;
+            /** @description Timestamp observed (RFC-3339). */
+            observed_at: string;
+            /** @description Plain-English safety behavior explanation. */
+            safety_behavior: string;
+            /** @description Compact badge status label. */
+            status_label: string;
+            /** @description Severity tone (`warn`, `danger`, `info`, `neutral`). */
+            tone: string;
+        };
+        /** @description Single IST hourly alert volume bucket for Paper `04.1` stacked bar chart. */
+        HourlyAlertBucketDto: {
+            /** @description Action Needed (`P1`) count. */
+            action_needed: number;
+            /** @description IST hour label (`"09:00"`, `"10:00"`, ..., `"23:00"`). */
+            hour_ist: string;
+            /** @description Heads-Up / Daily Summary (`P2`/`P3`) count. */
+            info: number;
+            /** @description Urgent (`P0`) count. */
+            urgent: number;
         };
         /** @description Impacted historical decision summary DTO. */
         ImpactedDecisionDto: {
@@ -4787,18 +9623,27 @@ export interface components {
             inserted: number;
             /** @description Newly detected discrepancies (`abs(delta_paise) > 100`). */
             new_diffs: number;
+            preview?: components["schemas"]["CsvPreviewRowDto"] | null;
             /** @description Duplicate rows skipped by `dedup_sha256`. */
             skipped_duplicates: number;
         };
         /** @description Paginated inbound webhook delivery receipt (`GET /api/v1/webhooks/inbound-log`, `04.7`). */
         InboundWebhookReceiptDto: {
+            /** @description Optional plain-English block reason (`04.2` mismatch alert). */
+            blocked_reason?: string | null;
+            /** @description Optional broker segment rule explanation (`e.g. TCS belongs on Zerodha · Stocks`). */
+            broker_rule_note?: string | null;
+            /** @description Optional sender delivery identifier (`X-TrueFill-Delivery-Id`). */
+            delivery_id?: string | null;
             /** @description True iff constant-time HMAC-SHA256 verification via `app-webhooks` passed. */
             hmac_verified: boolean;
             /**
              * Format: int32
-             * @description HTTP status returned to sender (`200`, `401`, `409`).
+             * @description HTTP status returned to sender (`200`, `202`, `401`, `409`, `422`).
              */
             http_status: number;
+            /** @description Classified outcome (`HMAC_OK`, `AUTO_SKIPPED`, `BLOCKED_401`, `BLOCKED_SEGMENT`, `REPLAY_409`, `BLOCKED_POLICY`). */
+            outcome?: string;
             /** @description SHA-256 hex digest of raw inbound payload. */
             payload_sha256: string;
             /**
@@ -4811,7 +9656,7 @@ export interface components {
              * @description Delivery receipt timestamp (UTC).
              */
             received_at: string;
-            /** @description Webhook source (`dhan_oms`, `zerodha_oms`, `fyers_oms`, `telegram_bot`). */
+            /** @description Webhook source (`dhan_oms`, `zerodha_oms`, `fyers_oms`, `telegram_bot`, `tradingview`). */
             source: string;
             /** @description Redacted plain-English delivery summary (ZERO signing secrets or credentials). */
             summary_redacted: string;
@@ -4836,6 +9681,31 @@ export interface components {
             query_json: unknown;
             /** @description Short title. */
             title: string;
+        };
+        /** @description Integrity restore acknowledgment (`POST /api/v1/analytics/integrity/restore`). */
+        IntegrityRestoreAckDto: {
+            message: string;
+            readiness: components["schemas"]["ReadinessGatesResponseDto"];
+            restored: boolean;
+            /** Format: int64 */
+            verified_files: number;
+        };
+        /** @description Single intraday P&L curve point (`GET /api/v1/portfolio/pnl`). */
+        IntradayPnlPointDto: {
+            /**
+             * Format: int64
+             * @description Net cumulative P&L after fees in exact integer paise.
+             */
+            net_pnl_paise: number;
+            /** @description Plain-English tooltip explanation. */
+            note: string;
+            /**
+             * Format: int64
+             * @description Peak drawdown from session high in exact integer paise (`<= 0`).
+             */
+            peak_drawdown_paise: number;
+            /** @description IST timestamp label (`"09:15"`, `"10:30"`, ..., `"14:42"`). */
+            ts_ist: string;
         };
         ItemDto: {
             /** Format: date-time */
@@ -4890,6 +9760,16 @@ export interface components {
             /** Format: uuid */
             id: string;
         };
+        /** @description Acknowledgment returned by `pause`, `resume`, and `trigger`. */
+        JobControlAckDto: {
+            action: string;
+            event_subject: string;
+            /** Format: uuid */
+            job_id: string;
+            job_name: string;
+            pause_requested: boolean;
+            status: string;
+        };
         /** @description Dead-letter queue entry for operator inspection and replay (`GET /api/v1/jobs/dlq`). */
         JobDlqItemDto: {
             /** Format: uuid */
@@ -4900,9 +9780,17 @@ export interface components {
             job_name: string;
             /** Format: int32 */
             lane: number;
+            last_attempt_ist: string;
+            last_checkpoint_summary: string;
+            /** Format: int32 */
+            max_retries: number;
+            plain_explainer: string;
             /** Format: int32 */
             progress_pct: number;
             replayed: boolean;
+            /** Format: int32 */
+            retries_today: number;
+            risk_to_open_trades: string;
         };
         /** @description DLQ replay response (`POST /api/v1/jobs/dlq/{dlq_id}/replay`). */
         JobDlqReplayAckDto: {
@@ -4910,7 +9798,12 @@ export interface components {
             dlq_id: string;
             /** Format: uuid */
             new_run_id: string;
+            preserve_checkpoint: boolean;
             status: string;
+        };
+        /** @description Optional replay body for `POST /api/v1/jobs/dlq/{dlq_id}/replay`. */
+        JobDlqReplayRequest: {
+            preserve_checkpoint?: boolean;
         };
         JobDto: {
             /** Format: int32 */
@@ -4933,6 +9826,22 @@ export interface components {
             schedule: string;
             status: string;
         };
+        /** @description One redacted log entry returned by `GET /api/v1/jobs/{job_id}/logs` (`06.7`). */
+        JobLogLineDto: {
+            level: string;
+            message: string;
+            ts_ist: string;
+        };
+        /** @description Bounded scrubbed log tail response for a task or job run (`06.7`). */
+        JobLogsTailDto: {
+            checkpoint_summary: string;
+            egress_note: string;
+            /** Format: uuid */
+            job_id: string;
+            job_name: string;
+            lines: components["schemas"]["JobLogLineDto"][];
+            status: string;
+        };
         JobRunDto: {
             /** Format: int32 */
             attempt: number;
@@ -4947,6 +9856,115 @@ export interface components {
             /** Format: date-time */
             started_at: string;
             status: string;
+        };
+        /** @description One checkpointed run row in `GET /api/v1/jobs/history` (`06.6`). */
+        JobRunHistoryItemDto: {
+            checkpoint_json: unknown;
+            checkpoint_label: string;
+            duration_label: string;
+            job_kind: string;
+            job_name: string;
+            /** Format: uuid */
+            run_id: string;
+            run_time_ist: string;
+            status: string;
+            /** Format: uuid */
+            task_id?: string | null;
+        };
+        /** @description Response payload for `GET /api/v1/jobs/history`. */
+        JobRunHistoryResponseDto: {
+            failed_count: number;
+            overnight_cutoff_ist: string;
+            runs: components["schemas"]["JobRunHistoryItemDto"][];
+            stuck_count: number;
+        };
+        /** @description Complete server-computed summary payload backing Paper `08.1`, `08.5`–`08.10`, and `08.15`. */
+        JournalAnalyticsSummaryRespDto: {
+            /**
+             * Format: int32
+             * @description Mean conviction (`bps`).
+             */
+            avg_conviction_bps: number;
+            /**
+             * Format: int32
+             * @description Mean entry efficiency (`bps`).
+             */
+            avg_entry_efficiency_bps: number;
+            /**
+             * Format: int32
+             * @description Mean exit efficiency (`bps`).
+             */
+            avg_exit_efficiency_bps: number;
+            /** @description 3 segment-locked broker scorecard rows (`08.8`). */
+            broker_scorecards: unknown[];
+            /** @description Calendar basis (`fy` or `cal`). */
+            calendar: string;
+            /** @description True iff 100% of trades stayed inside contiguous non-CAS windows. */
+            cas_compliant_100pct: boolean;
+            /**
+             * Format: int64
+             * @description Gross P&L (`paise`).
+             */
+            gross_pnl_paise: number;
+            /** @description 10-column aggregate itemized fee & slippage waterfall items. */
+            itemized_waterfall: unknown[];
+            /**
+             * Format: int32
+             * @description Losing trades.
+             */
+            loss_count: number;
+            /**
+             * Format: int64
+             * @description Max drawdown (`paise >= 0`).
+             */
+            max_drawdown_paise: number;
+            /** @description Mode filter (`ALL`, `LIVE`, `PAPER`). */
+            mode: string;
+            /** @description 12-month matrix cells (`08.7`). */
+            monthly_matrix: unknown[];
+            /** @description Market Mood & Hour-of-Day summary rows (`08.15`). */
+            mood_breakdown: unknown[];
+            /**
+             * Format: int64
+             * @description Exact net P&L (`paise`).
+             */
+            net_pnl_paise: number;
+            /** @description Period label. */
+            period: string;
+            /**
+             * Format: int32
+             * @description Profit factor (`bps`).
+             */
+            profit_factor_bps: number;
+            /** @description Storage footprint footer label (`ADR-C13-07`). */
+            storage_footer: string;
+            /** @description Long vs Short MIS symbol breakdown rows (`08.10`). */
+            symbol_breakdown: unknown[];
+            /**
+             * Format: int64
+             * @description Total statutory fees (`paise >= 0`).
+             */
+            total_fees_paise: number;
+            /**
+             * Format: int64
+             * @description Total L5 slippage (`paise`).
+             */
+            total_slippage_paise: number;
+            /**
+             * Format: int32
+             * @description Total closed trades.
+             */
+            trade_count: number;
+            /**
+             * Format: int32
+             * @description Winning trades.
+             */
+            win_count: number;
+            /**
+             * Format: int32
+             * @description Win rate (`bps`).
+             */
+            win_rate_bps: number;
         };
         /** @description Single day cell for `GET /api/v1/journal/calendar`. */
         JournalCalendarDayDto: {
@@ -4977,6 +9995,47 @@ export interface components {
         JournalCalendarRespDto: {
             /** @description Daily heatmap cells ordered ascending by date. */
             days: components["schemas"]["JournalCalendarDayDto"][];
+        };
+        /** @description Complete leaks, exceptions & broker contract-note reconciliation payload (`08.2`). */
+        JournalLeaksAndReconciliationRespDto: {
+            /** @description Flagged exception cards (chased entry, premature exit, slippage spike). */
+            exceptions: unknown[];
+            /**
+             * Format: int64
+             * @description Hypothetical net P&L had every flagged mistake followed the plan (`paise`).
+             */
+            if_followed_plan_paise: number;
+            /**
+             * Format: int64
+             * @description Largest broker statement discrepancy (`paise`).
+             */
+            max_statement_diff_paise: number;
+            /**
+             * Format: int32
+             * @description Count of open evening MCX positions awaiting close.
+             */
+            open_mcx_count: number;
+            /** @description What-If-Followed-Plan exact rupee bridge rows. */
+            plan_bridge: unknown[];
+            /** @description Skipped-signal counterfactual summary (`dodged`, `missed`, `net_filter_value_paise`). */
+            skipped_counterfactual: unknown;
+            /**
+             * Format: int32
+             * @description Slippage spike alerts count.
+             */
+            slippage_spikes_count: number;
+            /** @description Broker statement reconciliation diffs (`> ₹1.00` highlighted). */
+            statement_diffs: unknown[];
+            /**
+             * Format: int32
+             * @description Count of flagged timing leak trades.
+             */
+            timing_leaks_count: number;
+            /**
+             * Format: int64
+             * @description Total rupee cost of flagged timing leaks (`paise`).
+             */
+            timing_leaks_paise: number;
         };
         /** @description Exact integer rollup row DTO matching `m0022` `journal_period_rollups`. */
         JournalRollupRowDto: {
@@ -5067,12 +10126,46 @@ export interface components {
             /** @description Exact integer rollup rows. */
             rows: components["schemas"]["JournalRollupRowDto"][];
         };
+        /** @description Kernel shard heartbeat pulse (`GET /api/v1/kernel/{mode}/shards/{id}/status`). */
+        KernelShardStatusDto: {
+            /**
+             * Format: int32
+             * @description Active working orders count on shard.
+             */
+            active_orders: number;
+            /**
+             * Format: int32
+             * @description Active positions count on shard.
+             */
+            active_positions: number;
+            /** @description Health state (`"HEALTHY"`, `"HALTED"`, `"DEGRADED"`). */
+            health: string;
+            /** @description Auto-detected single host profile. */
+            host_profile: string;
+            /** @description Trading mode (`"LIVE"` or `"PAPER"`). */
+            mode: string;
+            /**
+             * Format: int32
+             * @description Last step processing latency in microseconds (`< 36.21 µs` budget).
+             */
+            p95_step_latency_us: number;
+            /** @description Safety log tamper check status (`"VERIFIED"`). */
+            safety_log_status: string;
+            /** @description Shard identifier (`"0"`, `"primary"`, etc.). */
+            shard_id: string;
+            /** @description Storage envelope summary (`~15 GB/yr` live / `~29 GB` 5-yr / `<= 45 GB` cap). */
+            storage_summary: components["schemas"]["HomeStorageSummaryDto"];
+        };
         /** @description Response returned by `POST /oob-kill/trip` and `GET /api/v1/kill/status`. */
         KillLatchStatusDto: {
             /** @description Active global kill mode (`ARMED_CLEAR`, `HALT_NEW_ENTRIES`, `CANCEL_ALL`, `FLATTEN_ALL`). */
             global_mode: string;
             /** @description True if any kill latch is currently tripped. */
             killed: boolean;
+            /** @description Originating trigger channel (`UI_HEADER`, `HTML_FALLBACK`, `TELEGRAM`, `CLI`). */
+            last_channel?: string | null;
+            /** @description Human-readable reason for the most recent trip. */
+            last_reason?: string | null;
             /**
              * Format: int64
              * @description Monotonic latch epoch.
@@ -5080,8 +10173,61 @@ export interface components {
             latch_epoch: number;
             /** @description True if POSIX SHM region was updated directly. */
             shm_updated: boolean;
+            /**
+             * Format: int64
+             * @description Measured dispatch latency in milliseconds for the most recent trip.
+             */
+            trip_latency_ms?: number | null;
+            /**
+             * Format: int64
+             * @description UTC millisecond timestamp when the kill latch most recently tripped.
+             */
+            tripped_at_ms?: number | null;
             /** @description True if `tf-watchdog` tripped `BIT_WATCHDOG_TRIPPED`. */
             watchdog_tripped: boolean;
+        };
+        /** @description Lakehouse quality & storage baseline summary (`GET /api/v1/lakehouse/quality`). */
+        LakehouseQualityDto: {
+            active_backfill_label?: string | null;
+            /** Format: int32 */
+            active_backfill_pct: number;
+            /** Format: int32 */
+            backfill_synth_pct_bps: number;
+            /** Format: int32 */
+            hist_real_pct_bps: number;
+            /** Format: int32 */
+            host_ssd_gb: number;
+            /** Format: int32 */
+            live_real_pct_bps: number;
+            /** Format: int32 */
+            open_gaps_count: number;
+            /** Format: int32 */
+            overall_coverage_bps: number;
+            snapshot_hash: string;
+            /** Format: int32 */
+            storage_bootstrap_5yr_gb_x10: number;
+            /** Format: int32 */
+            storage_cap_gb: number;
+            /** Format: int32 */
+            storage_live_annual_gb_x10: number;
+            underlyings: components["schemas"]["LakehouseUnderlyingHealthDto"][];
+            updated_at: string;
+        };
+        /** @description Per-underlying lakehouse health row (`GET /api/v1/lakehouse/quality`). */
+        LakehouseUnderlyingHealthDto: {
+            /** Format: int32 */
+            backfill_synth_pct_bps: number;
+            /** Format: int32 */
+            coverage_bps: number;
+            exchange: string;
+            /** Format: int32 */
+            hist_real_pct_bps: number;
+            last_verified_at: string;
+            /** Format: int32 */
+            live_real_pct_bps: number;
+            /** Format: int32 */
+            open_gaps: number;
+            underlying: string;
         };
         /** @description Response payload for `GET /api/v1/ledger/postmortems/latest`. */
         LatestPostMortemDto: {
@@ -5176,6 +10322,8 @@ export interface components {
         LedgerExportHandleDto: {
             /** @description Created timestamp (UTC RFC 3339). */
             created_at: string;
+            /** @description Optional export download URL (`/api/v1/ledger/exports/{export_id}/download`). */
+            download_url?: string;
             /**
              * Format: uuid
              * @description Export job/handle UUID.
@@ -5190,12 +10338,57 @@ export interface components {
             /** @description Export completion status (`READY`). */
             status: string;
         };
+        /** @description Response payload for `GET /api/v1/tax/fy/{fy_label}/diffs`. */
+        ListTaxDiffsRespDto: {
+            /** @description Blocking unresolved diff count. */
+            blocking_unresolved_diffs: number;
+            /** @description Returned diff records. */
+            diffs: components["schemas"]["TaxReconDiffDto"][];
+            /** @description Target FY label. */
+            fy_label: string;
+        };
+        /** @description Response for `GET /api/v1/tax/entities`. */
+        ListTaxEntitiesRespDto: {
+            /** @description Masked entity records. */
+            entities: components["schemas"]["TaxEntityDto"][];
+            /** @description Total registered entities. */
+            total: number;
+        };
+        /** @description Response payload for `GET /api/v1/tax/fy/{fy_label}/expenses`. */
+        ListTaxExpensesRespDto: {
+            /** @description Expense rows. */
+            expenses: components["schemas"]["TaxExpenseItemDto"][];
+            /** @description Target FY label. */
+            fy_label: string;
+            /**
+             * Format: int64
+             * @description Total posted deductible expenses in paise.
+             */
+            total_posted_paise: number;
+        };
         /** @description Response payload for `GET /api/v1/system/ai-engine` and `PUT /api/v1/system/ai-engine`. */
         LocalAiEngineConfigDto: {
+            /** @description True when local AI jobs automatically pause while running on battery. */
+            ac_only_guardrail?: boolean;
             /** @description Normalized local/host-gateway endpoint URL. */
             base_url: string;
+            /** @description Models discovered during the most recent successful probe. */
+            discovered_models?: string[];
+            /** @description Rewritten container-reachable URL (`host.docker.internal`) when called from Docker. */
+            effective_container_url?: string;
             /** @description Off-market guardrailed jobs consuming optional local AI. */
             guardrailed_jobs: components["schemas"]["GuardrailedAiJobDto"][];
+            /** @description True when an optional local bearer key is configured (key value is never returned). */
+            has_local_api_key?: boolean;
+            /** @description Timestamp of last reachability probe (RFC-3339), if any. */
+            last_probe_at?: string | null;
+            /**
+             * Format: int32
+             * @description Latency of the most recent probe in milliseconds.
+             */
+            last_probe_latency_ms?: number | null;
+            /** @description Result of the most recent reachability probe. */
+            last_probe_reachable?: boolean | null;
             /** @description Always `false` — LLM endpoints NEVER place orders or read live broker credentials. */
             live_order_access: boolean;
             /** @description Selected model identifier. */
@@ -5204,15 +10397,31 @@ export interface components {
             preset: string;
             /** @description True when pure-Rust deterministic fallback stays permanently armed. */
             pure_rust_fallback_active: boolean;
+            /**
+             * Format: int32
+             * @description Configured client request ceiling per minute.
+             */
+            rate_limit_rpm?: number;
+            /** @description Recommended shared MLX checkpoint for this host's detected memory tier. */
+            recommended_model?: string;
             /** @description Hardware-tiered shared MLX checkpoint recommendations. */
             recommended_tiers: components["schemas"]["RecommendedMlxTierDto"][];
             /** @description Enforce strict JSON Schema structured outputs. */
             strict_json_schema: boolean;
             /** @description Strip `<think>...</think>` blocks deterministically prior to JSON Schema parsing. */
             strip_thinking: boolean;
+            /**
+             * Format: int32
+             * @description Configured request timeout in seconds.
+             */
+            timeout_secs?: number;
         };
         /** @description Request payload for TOTP-gated `POST /api/v1/tax/fy/{fy_label}/lock`. */
         LockFyReqDto: {
+            /** @description Optional entity code partition. */
+            entity?: string | null;
+            /** @description Optional ITR-3 acknowledgement number recorded with the lock. */
+            itr_ack_number?: string | null;
             /** @description Operator audit justification. */
             reason: string;
         };
@@ -5237,10 +10446,6 @@ export interface components {
              */
             version_num: number;
         };
-        LoginRequest: {
-            password: string;
-            username: string;
-        };
         /** @description Anti-Tilt loosening report DTO. */
         LooseningReportDto: {
             /** @description True if candidate relaxes any field relative to active policy. */
@@ -5258,6 +10463,16 @@ export interface components {
             old_value: string;
             /** @description Scope label. */
             scope: string;
+        };
+        /** @description Historical index / MCX lot-size transition row (`Paper 12.6`). */
+        LotTransitionRowDto: {
+            era_1: string;
+            era_2: string;
+            era_3: string;
+            exchange: string;
+            expiry_cadence: string;
+            label: string;
+            rule_count: number;
         };
         /** @description Response payload for `GET /api/v1/positions/{position_id}/tranches`. */
         ManagedPositionTranchesDto: {
@@ -5291,11 +10506,11 @@ export interface components {
              * @description Options roll count (`0..=3`).
              */
             roll_count: number;
-            /** @description Canonical C07 `PositionMgmtSpec` BLAKE3 hex digest. */
+            /** @description Canonical Position Manager `PositionMgmtSpec` BLAKE3 hex digest. */
             spec_hash_hex: string;
             /** @description Lifecycle state (`OPEN`, `SCALING_OUT`, `CONVERTED_FREE`, `CLOSED`). */
             state: string;
-            /** @description Exchange stop-lock confirmation status (`PRE-C07-06`). */
+            /** @description Exchange stop-lock confirmation status. */
             stop_lock_confirmed: boolean;
             /**
              * Format: uuid
@@ -5318,6 +10533,145 @@ export interface components {
             /** @description One-time OAuth request token copied from the broker redirect URL (never logged). */
             request_token: string;
         };
+        /** @description Complete per-broker margin & SEBI 50:50 snapshot (`GET /api/v1/rms/accounts/{id}/margin`). */
+        MarginSnapshotDto: {
+            /** @description Active intraday MIS symbols on this broker (`<= 20`). */
+            active_symbols: string[];
+            /** @description True if broker reading differed by `> 50%` and was discarded as an API glitch. */
+            anomaly_discarded: boolean;
+            /** @description Broker account UUID string (or `"combined"` for aggregate). */
+            broker_account_id: string;
+            /** @description Canonical slug (`"zerodha"`, `"dhan"`, `"fyers"`, or `"combined"`). */
+            broker_slug: string;
+            /**
+             * Format: int64
+             * @description Broker-reported utilized margin in paise.
+             */
+            broker_used_paise: number;
+            /** @description True if funds fetch is older than `30 s` (`StaleBrokerCapital`). */
+            capital_stale: boolean;
+            /**
+             * Format: int64
+             * @description Liquid cash balance in paise.
+             */
+            cash_available_paise: number;
+            /**
+             * Format: int32
+             * @description Cash share of usable margin in bps (`>= 5000` passes SEBI 50:50; `< 5200` warns crimson).
+             */
+            cash_ratio_bps: number;
+            /**
+             * Format: int64
+             * @description Cash shortfall below SEBI 50:50 requirement in paise.
+             */
+            cash_shortfall_paise: number;
+            /**
+             * Format: int64
+             * @description Estimated daily interest penalty on cash shortfall in paise.
+             */
+            daily_interest_paise: number;
+            /**
+             * Format: int64
+             * @description Physical delivery / tender ramp margin in exact integer paise.
+             */
+            delivery_paise: number;
+            /** @description Plain-English display name (`"Zerodha · Stocks"`, `"Dhan · F&O"`, `"Fyers · Commodities"`). */
+            display_name: string;
+            /**
+             * Format: int32
+             * @description Relative drift between local and broker margin in bps.
+             */
+            drift_bps: number;
+            /**
+             * Format: int64
+             * @description Usable pledged collateral capped by SEBI 50:50 rule in paise.
+             */
+            effective_collateral_paise: number;
+            /**
+             * Format: int64
+             * @description Effective conservative used margin (`max(local, broker)`) in paise.
+             */
+            effective_used_paise: number;
+            /** @description Escalation FSM state (`NORMAL`, `WARN`, `BLOCK_NEW_ENTRIES`, `AUTO_FLATTEN`). */
+            escalation_state: string;
+            /**
+             * Format: int64
+             * @description Local exposure margin in exact integer paise.
+             */
+            exposure_paise: number;
+            /**
+             * Format: int64
+             * @description Age of live broker funds fetch in seconds.
+             */
+            fetched_age_secs: number;
+            /**
+             * Format: int64
+             * @description Unencumbered free margin remaining in paise.
+             */
+            free_margin_paise: number;
+            /**
+             * Format: int32
+             * @description Applied collateral haircut in basis points (`1000` = `10.00%`).
+             */
+            haircut_bps: number;
+            /**
+             * Format: int64
+             * @description Haircut deducted from pledged collateral in paise.
+             */
+            haircut_paise: number;
+            /**
+             * Format: int32
+             * @description Top-20 candidate ideas ceiling enforced per broker.
+             */
+            max_candidate_ideas_per_broker: number;
+            /**
+             * Format: int32
+             * @description Hard peak margin cap in bps (`8500` = `85.00%`).
+             */
+            peak_margin_cap_bps: number;
+            /**
+             * Format: int64
+             * @description Peak margin observed today in paise.
+             */
+            peak_margin_paise: number;
+            /**
+             * Format: int64
+             * @description Gross pledged collateral value before haircut in paise.
+             */
+            pledged_collateral_paise: number;
+            /** @description Segment label (`"EQ MIS"`, `"F&O MIS"`, `"MCX MIS"`). */
+            segment_label: string;
+            /**
+             * Format: int64
+             * @description Local SPAN margin in exact integer paise.
+             */
+            span_paise: number;
+            /** @description True if SEBI static egress IPv4 verified. */
+            static_ip_verified: boolean;
+            /**
+             * Format: int64
+             * @description Total required margin (`span + exposure + delivery`) in paise.
+             */
+            total_margin_paise: number;
+            /**
+             * Format: int32
+             * @description Intraday peak margin utilization in bps (`<= 8500` cap).
+             */
+            utilization_bps: number;
+        };
+        /** @description Live market-structure KPI card (`09.5`). */
+        MarketStructureCardDto: {
+            /** @description Right-aligned confidence badge (`84% CONF`, `72% A/D`, `NORMAL`). */
+            badge: string;
+            /** @description Card header label (`NIFTY / F&O MOOD`, ...). */
+            label: string;
+            /** @description Supporting plain-English subtitle. */
+            subtext: string;
+            /** @description Semantic tone (`profit`, `paper`, `warn`, `loss`). */
+            tone: string;
+            /** @description Primary value (`UPTREND`, `BULLISH`, `RANGE`, `CLEAR`). */
+            value: string;
+        };
         /** @description Matrix cell DTO returned by `GET /api/v1/governance/matrix`. */
         MatrixCellDto: {
             /**
@@ -5332,6 +10686,15 @@ export interface components {
              * @description Broker ID (`1=Dhan`, `2=Zerodha`, `3=Fyers`).
              */
             broker_id: number;
+            /** @description Plain-English broker label (`Dhan · F&O`, `Zerodha · Stocks`, `Fyers · Commodities`). */
+            broker_label?: string;
+            /**
+             * Format: int64
+             * @description Live broker cash balance in paise.
+             */
+            broker_live_cash_paise: number;
+            /** @description True if live broker cash covers required safety buffer. */
+            can_fund: boolean;
             /**
              * Format: int64
              * @description Capital ceiling in exact paise.
@@ -5339,9 +10702,67 @@ export interface components {
             capital_cap_paise: number;
             /**
              * Format: int32
+             * @description Cash buffer multiple scaled by `10_000` (e.g. `29000` = `2.9×`).
+             */
+            cash_buffer_multiple_bps: number;
+            /**
+             * Format: int64
+             * @description Days remaining before certificate expires.
+             */
+            cert_expires_in_days?: number | null;
+            /** @description Short 12-char certificate hash badge. */
+            cert_hash_short?: string | null;
+            /**
+             * Format: int64
+             * @description Running CUSUM decay stat scaled by `1000`.
+             */
+            cusum_s_t_milli: number;
+            /**
+             * Format: int32
+             * @description Current dip from peak equity in bps.
+             */
+            dip_from_peak_bps: number;
+            /** @description Last 30 closed-trade cumulative equity curve points in paise. */
+            equity_curve_30_paise: number[];
+            /**
+             * Format: int32
+             * @description Days completed in current stage.
+             */
+            live_trading_days: number;
+            /**
+             * Format: int32
+             * @description Consecutive losing streak count.
+             */
+            losing_streak: number;
+            /**
+             * Format: int32
              * @description Maximum contract lots.
              */
             max_lots: number;
+            /**
+             * Format: int64
+             * @description Minimum required broker capital (`2.5×` buffer target) in paise.
+             */
+            min_required_capital_paise: number;
+            /**
+             * Format: int32
+             * @description Active open positions count (`> 0` blocks direct `RETIRED`).
+             */
+            open_positions_count: number;
+            /** @description True when resize is waiting safely for open trade to close flat. */
+            pending_resize_blocked: boolean;
+            /** @description Plain-English summary of pending resize when blocked. */
+            pending_resize_summary?: string | null;
+            /**
+             * Format: int64
+             * @description 30-day realized P&L in paise.
+             */
+            pnl_30d_paise: number;
+            /**
+             * Format: int32
+             * @description EWMA slippage drift in bps.
+             */
+            slippage_drift_bps: number;
             /** @description Active lifecycle stage (`PAPER_SHADOW..RETIRED`). */
             stage: string;
             /**
@@ -5349,6 +10770,67 @@ export interface components {
              * @description Strategy UUID.
              */
             strategy_id: string;
+            /** @description Plain-English strategy display name. */
+            strategy_name?: string;
+            /** @description Primary symbol label. */
+            symbol?: string;
+            /**
+             * Format: int32
+             * @description Wind-down deadline seconds (`3600` default).
+             */
+            wind_down_deadline_secs: number;
+            /**
+             * Format: int64
+             * @description Wind-down start UTC ns if in `DRAIN_ONLY`.
+             */
+            wind_down_started_at_ns?: number | null;
+        };
+        /** @description MCX commodity allow/block contract card (`03.6`). */
+        McxContractStatusDto: {
+            category: string;
+            /** Format: int32 */
+            ctt_opt_sell_bps: number;
+            display_name: string;
+            /** Format: int64 */
+            exchange_fee_per_lakh_paise: number;
+            /** Format: int32 */
+            lot_size: number;
+            reason: string;
+            session_hours_ist: string;
+            status: string;
+            symbol: string;
+            tender_ramp_label?: string | null;
+        };
+        /** @description Request payload for zero-loss cloud offboarding (`POST /api/v1/host/archive/migrate-off-gdrive`). */
+        MigrateOffRemoteReqDto: {
+            /** @description Optionally delete remote cloud copies strictly after 100% verification. */
+            delete_source_after_verify?: boolean;
+            /** @description Optional operator reason. */
+            reason?: string | null;
+            /** @description Target offline vault (`usb_vault_crypt`). */
+            target_remote?: string;
+            /** @description Mandatory checksum verification flag. */
+            verify_blake3?: boolean;
+        };
+        /** @description Response payload for zero-loss cloud offboarding (`202 Accepted`). */
+        MigrateOffRemoteRespDto: {
+            /** @description Plain-English 3-step verification checklist (Paper `14.4`). */
+            checklist_steps: string[];
+            /**
+             * Format: uuid
+             * @description Migration job ID.
+             */
+            job_id: string;
+            /** @description Total verified objects checked. */
+            objects_verified: number;
+            /** @description True when active pointer flipped to local USB vault. */
+            pointer_flipped: boolean;
+            /** @description True only when `delete_source_after_verify` was explicitly requested and succeeded. */
+            source_purged: boolean;
+            /** @description Source cloud remote ID. */
+            source_remote: string;
+            /** @description Target local vault remote ID. */
+            target_remote: string;
         };
         /** @description Response payload for `GET /api/v1/ml/drift/{ml_model_hash}`. */
         MlDriftRespDto: {
@@ -5386,12 +10868,56 @@ export interface components {
              */
             window_signals: number;
         };
-        /** @description Champion/Challenger model scorecard returned by `GET /api/v1/ml/models/{strategy_id}`. */
+        /** @description Response payload for `POST /api/v1/ml/models/{ml_model_hash}/health-check`. */
+        MlHealthCheckRespDto: {
+            /**
+             * Format: double
+             * @description Freshly computed rolling accuracy delta.
+             */
+            brier_delta: number;
+            /** @description Resulting health state. */
+            health_state: string;
+            /** @description Checked model hash. */
+            ml_model_hash: string;
+            /**
+             * Format: double
+             * @description Freshly computed drift score.
+             */
+            psi: number;
+            /** @description Plain-English summary message. */
+            summary: string;
+        };
+        /** @description Champion/Challenger model scorecard returned by `GET /api/v1/ml/models*`. */
         MlModelScorecardDto: {
+            /** @description Plain-English accuracy metric label. */
+            accuracy_label?: string;
+            /** @description Broker segment label (`All 3 Brokers`, `Dhan F&O MIS`, ...). */
+            broker_segment?: string;
             /** @description Calibration method (`ISOTONIC` or `PLATT`). */
             calibration_kind: string;
+            /** @description Calibration points powering the accuracy/honesty curve. */
+            calibration_points?: components["schemas"]["CalibrationPointDto"][];
+            /** @description Plain-English deployment badge (`LIVE` or `PROBATION`). */
+            deployment_badge?: string;
+            /** @description Plain-English display name (`09.1` / `09.6`). */
+            display_name?: string;
+            /** @description Plain-English drift status pill (`DRIFT LOW`, `WATCH DRIFT`, `PAUSED · SAFE RULES`). */
+            drift_status_label?: string;
+            /**
+             * Format: double
+             * @description Expected Calibration Error (`<= 0.04`).
+             */
+            ece_score?: number;
+            /** @description Plain-English net edge label vs simple rules. */
+            edge_vs_simple_label?: string;
+            /** @description Driver weights powering the horizontal bar chart. */
+            feature_importance?: components["schemas"]["ModelFeatureImportanceDto"][];
             /** @description Current health state (`HEALTHY`, `WARN_PSI`, `FALLBACK_DEGRADED`). */
             health_state: string;
+            /** @description Last training timestamp formatted in IST. */
+            last_trained_ist?: string;
+            /** @description Conservative 95% lower-bound gain label (`09.6`). */
+            lcb_gain_label?: string;
             /** @description 64-char hex BLAKE3 `ml_model_hash`. */
             ml_model_hash: string;
             /** @description Model family (`META_GBDT`, `QUANTILE_MAE_MFE`, `EXEC_TIMING`, `SURVIVAL_CQL`). */
@@ -5401,8 +10927,30 @@ export interface components {
              * @description Net OOS Sharpe lift over raw base rules.
              */
             oos_sharpe_lift: number;
+            /** @description One-line plain-English description. */
+            plain_description?: string;
+            /**
+             * Format: int32
+             * @description Completed clean trading days in Paper probation.
+             */
+            probation_days_done?: number;
+            /**
+             * Format: int32
+             * @description Required clean trading days (`20`).
+             */
+            probation_days_required?: number;
+            /**
+             * Format: double
+             * @description Current 10-bin feature drift score (safe `< 0.15`, fallback `>= 0.25`).
+             */
+            psi?: number;
             /** @description Lifecycle role (`CHAMPION`, `CHALLENGER`, `FALLBACK_DEGRADED`, `RETIRED`). */
             role: string;
+            /**
+             * Format: double
+             * @description Simple-rule baseline return (%).
+             */
+            simple_rule_return_pct?: number;
             /**
              * Format: uuid
              * @description Owning strategy UUID.
@@ -5418,6 +10966,15 @@ export interface components {
              * @description Validation PR-AUC.
              */
             val_pr_auc: number;
+            /** @description Serving version tag (`v3`, `v4`, `v2`, ...). */
+            version?: string;
+            /** @description Version history powering the rollback drawer. */
+            version_history?: components["schemas"]["ModelVersionRowDto"][];
+            /**
+             * Format: double
+             * @description Return (%) with AI helper enabled.
+             */
+            with_ai_return_pct?: number;
         };
         /** @description Response for `GET /api/v1/journal/comparisons/models`. */
         ModelComparisonRespDto: {
@@ -5456,6 +11013,121 @@ export interface components {
              */
             win_rate_bps: number;
         };
+        /** @description Feature importance entry powering the *"What Drives Its Decisions"* chart (`09.1`). */
+        ModelFeatureImportanceDto: {
+            /** @description Semantic CSS token (`paper`, `profit`, `warn`, `muted`). */
+            color_token: string;
+            /** @description Plain-English driver label. */
+            label: string;
+            /**
+             * Format: int32
+             * @description Relative importance percentage (`0..=100`).
+             */
+            pct: number;
+        };
+        /** @description Request payload for `POST /api/v1/ml/models/{ml_model_hash}/rollback`. */
+        ModelRollbackReqDto: {
+            /** @description Operator audit justification. */
+            reason: string;
+            /** @description Target archived version tag (e.g. `"v2"`). */
+            target_version: string;
+        };
+        /** @description Response payload for `POST /api/v1/ml/models/{ml_model_hash}/rollback`. */
+        ModelRollbackRespDto: {
+            /** @description Previously active version. */
+            from_version: string;
+            /** @description Rolled-back model hash. */
+            ml_model_hash: string;
+            /** @description Plain-English confirmation message. */
+            summary: string;
+            /** @description Newly active version. */
+            to_version: string;
+        };
+        /** @description Model training version row powering the *"Training History & Version Compare"* drawer (`09.4`). */
+        ModelVersionRowDto: {
+            /**
+             * Format: int32
+             * @description Realized accuracy percentage.
+             */
+            accuracy_pct: number;
+            /**
+             * Format: double
+             * @description Net edge vs simple rule baseline (percentage points).
+             */
+            edge_pct: number;
+            /** @description True iff currently serving. */
+            is_active: boolean;
+            /** @description Plain-English training date label. */
+            trained_label: string;
+            /** @description Version tag (`v3`, `v2`, `v1`). */
+            version: string;
+        };
+        /** @description Grafana SSO status & reachability response (`GET /api/v1/monitor/grafana-status`). */
+        MonitorGrafanaStatusDto: {
+            /** @description True when anonymous access is blocked. */
+            anonymous_disabled: boolean;
+            /**
+             * Format: date-time
+             * @description Probe timestamp (UTC).
+             */
+            as_of: string;
+            /** @description Auth proxy identity header forwarded by Caddy `forward_auth`. */
+            auth_proxy_header: string;
+            /** @description True when Caddy `forward_auth` protects `/grafana*`. */
+            caddy_forward_auth: boolean;
+            /** @description Relative deep-link path behind Caddy ingress. */
+            deep_link_url: string;
+            /** @description True when Grafana container responds healthy on `/api/health`. */
+            reachable: boolean;
+            /** @description True when self-service sign-up is disabled. */
+            sign_up_disabled: boolean;
+            /** @description True when Grafana auth-proxy SSO is enabled. */
+            sso_enabled: boolean;
+            /** @description Plain-English operator status explanation. */
+            status_note: string;
+            /** @description Grafana version reported by `/api/health` (if reachable). */
+            version?: string | null;
+        };
+        /** @description Service health matrix response (`GET /api/v1/monitor/health`). */
+        MonitorHealthResponseDto: {
+            /**
+             * Format: date-time
+             * @description Snapshot timestamp (UTC).
+             */
+            as_of: string;
+            /**
+             * Format: int64
+             * @description Non-blocking dropped log events (`RACE-29`).
+             */
+            dropped_logs_total: number;
+            /**
+             * Format: int64
+             * @description `ERROR` log lines captured in the last 60 minutes.
+             */
+            errors_1h: number;
+            /** @description Number of healthy core/infra/trading services. */
+            healthy_count: number;
+            /** @description True when the optional observability profile (Prometheus/Tempo/Grafana) is reachable. */
+            obs_profile_active: boolean;
+            /**
+             * Format: int64
+             * @description Observed p99 latency in microseconds (when available).
+             */
+            order_p99_us: number;
+            /** @description Per-service probed status entries. */
+            services: unknown[];
+            /** @description Overall health (`healthy` | `degraded`). */
+            status: string;
+            /** @description True when combined monitoring storage is `<= 1.28 GB`. */
+            storage_within_cap: boolean;
+            /** @description Total core/infra services expected. */
+            total_core_count: number;
+            /**
+             * Format: int64
+             * @description `WARN` log lines captured in the last 60 minutes.
+             */
+            warnings_1h: number;
+        };
         /** @description Batched WebSocket frame payload emitted every `150 ms` (`max 200` lines/frame). */
         MonitorLogBatchFrame: {
             /**
@@ -5473,6 +11145,33 @@ export interface components {
             /** @description Max lines per frame (`200`). */
             max_lines_per_frame: number;
         };
+        /** @description One daily point in the 60-day stacked mood timeline SVG (`09.1`). */
+        MoodTimelinePointDto: {
+            /**
+             * Format: int32
+             * @description Choppy Range share (`0..=100`).
+             */
+            choppy_pct: number;
+            /** @description Short date label (`06 Oct`, `18 Nov`, ...). */
+            date_label: string;
+            /**
+             * Format: int32
+             * @description Sharp Drop share (`0..=100`).
+             */
+            drop_pct: number;
+            /** @description Optional event annotation (`Fear blip`, `Today`). */
+            event_note?: string | null;
+            /**
+             * Format: int32
+             * @description High Fear share (`0..=100`).
+             */
+            fear_pct: number;
+            /**
+             * Format: int32
+             * @description Steady Uptrend share (`0..=100`).
+             */
+            uptrend_pct: number;
+        };
         /** @description MPP collar configuration DTO. */
         MppCollarConfigDto: {
             /**
@@ -5485,6 +11184,182 @@ export interface components {
              * @description Max emergency flatten escalation collar in bps.
              */
             max_flatten_collar_bps: number;
+        };
+        /** @description Request body for `PATCH /api/v1/notifications/{notif_id}/mute`. */
+        MuteNotificationReqDto: {
+            /** @description Desired mute state. */
+            muted: boolean;
+        };
+        /** @description Delivery channel card shown on Paper `04.5` Alert Feed & Channels. */
+        NotificationChannelCardDto: {
+            /** @description Channel key (`ntfy`, `telegram`, `webhook_backup`, `pwa_push`, `authenticator`). */
+            channel_key: string;
+            /** @description Plain-English description. */
+            description: string;
+            /** @description Plain-English display name. */
+            display_name: string;
+            /** @description Status (`CONNECTED`, `ARMED`, `VERIFIED`, `OPTIONAL`). */
+            status: string;
+            /** @description Tier badge (`P0/P1`, `P1/P2`, `FAILOVER`, `30s CODE`). */
+            tier_label: string;
+        };
+        /** @description Response for `GET /api/v1/notifications/channels`. */
+        NotificationChannelsRespDto: {
+            /** @description Configured channel status cards. */
+            channels: components["schemas"]["NotificationChannelCardDto"][];
+            /** @description Registered Web Push device count. */
+            push_devices_count: number;
+            /** @description Quiet hours window (`"23:30–08:15 IST"`). */
+            quiet_hours_ist: string;
+            /** @description Configurable notification rules (`04.4`). */
+            rules: components["schemas"]["NotificationRuleDto"][];
+        };
+        /** @description Persisted notification item DTO (`GET /api/v1/notifications`). */
+        NotificationItemDto: {
+            /** @description True once acknowledged by operator. */
+            acked: boolean;
+            /** @description Plain-English broker / channel source (`Dhan · F&O`, `All Brokers`, etc.). */
+            broker_channel: string;
+            /** @description Redacted body summary. */
+            detail: string;
+            /**
+             * Format: date-time
+             * @description Emission timestamp (UTC).
+             */
+            emitted_at: string;
+            /** @description Canonical event code. */
+            event_code: string;
+            /** @description True when muted (unacked `P0` cannot be muted). */
+            muted: boolean;
+            /**
+             * Format: uuid
+             * @description Notification UUID.
+             */
+            notif_id: string;
+            /** @description Plain-English category (`URGENT`, `ACTION_NEEDED`, `HEADS_UP`, `DAILY_SUMMARY`). */
+            plain_category: string;
+            /** @description Severity tier (`P0`, `P1`, `P2`, `P3`). */
+            severity: string;
+            /** @description Lifecycle state (`DISPATCHED`, `ESCALATING`, `ACKED`, etc.). */
+            state: string;
+            /** @description Formatted IST timestamp (`HH:MM:SS IST`). */
+            timestamp_ist: string;
+            /** @description Redacted title. */
+            title: string;
+        };
+        /** @description Configurable routing rule DTO (`04.4`). */
+        NotificationRuleDto: {
+            /** @description Backup failover channels. */
+            backup_channels: string[];
+            /** @description Bypass quiet hours flag (`locked true` on `P0`). */
+            bypass_quiet_hours: boolean;
+            /** @description Plain-English description. */
+            description: string;
+            /** @description Plain-English rule name. */
+            display_name: string;
+            /** @description Enabled flag. */
+            enabled: boolean;
+            /** @description Primary delivery channels. */
+            primary_channels: string[];
+            /** @description Quiet-hours end (`HH:MM IST`). */
+            quiet_hours_end_ist: string;
+            /** @description Quiet-hours start (`HH:MM IST`). */
+            quiet_hours_start_ist: string;
+            /** @description Stable rule key. */
+            rule_key: string;
+            /** @description Severity label (`P0`..`P3`). */
+            severity: string;
+        };
+        /** @description Paginated notifications response (`GET /api/v1/notifications`). */
+        NotificationsListRespDto: {
+            /** @description Notification rows (newest first). */
+            items: components["schemas"]["NotificationItemDto"][];
+            /** @description Total matched rows. */
+            total: number;
+            /** @description Total unread action-needed (`P1`). */
+            unread_action: number;
+            /** @description Total unread notifications. */
+            unread_total: number;
+            /** @description Total unread urgent (`P0`). */
+            unread_urgent: number;
+        };
+        /** @description Working / completed order row (`GET /api/v1/oms/{mode}/orders`). */
+        OmsOrderDto: {
+            /**
+             * Format: int64
+             * @description Average fill price scaled by `10_000`.
+             */
+            avg_fill_price_1e4: number;
+            /**
+             * Format: int32
+             * @description Broker ID (`1=Dhan`, `2=Zerodha`, `3=Fyers`).
+             */
+            broker_id: number;
+            /** @description Broker display label (`"Dhan"`, `"Zerodha"`, `"Fyers"`). */
+            broker_name: string;
+            /** @description True when the order can still be cancelled by the operator. */
+            cancellable: boolean;
+            /** @description IST creation timestamp range string. */
+            created_at_ist: string;
+            /** @description Human-readable order tag (`"ORD-8841"`). */
+            display_order_ref: string;
+            /**
+             * Format: int32
+             * @description Filled quantity.
+             */
+            filled_qty: number;
+            /**
+             * Format: int64
+             * @description Limit price scaled by `10_000`.
+             */
+            limit_price_1e4: number;
+            /** @description Trading mode (`"LIVE"` or `"PAPER"`). */
+            mode: string;
+            /**
+             * Format: uuid
+             * @description Order UUID.
+             */
+            order_id: string;
+            /** @description Order intent (`"OPENING"`, `"SCALE_IN"`, `"RISK_REDUCING"`, `"EMERGENCY_FLATTEN"`). */
+            order_intent: string;
+            /** @description Ordered lifecycle events. */
+            order_lifecycle_events: components["schemas"]["OrderLifecycleEventDto"][];
+            /** @description Plain-English *"What this means"* summary. */
+            plain_explainer: string;
+            /**
+             * Format: int32
+             * @description Requested quantity.
+             */
+            qty: number;
+            /** @description Side (`"BUY"` or `"SELL"`). */
+            side: string;
+            /**
+             * Format: int32
+             * @description Slippage in basis points.
+             */
+            slippage_bps: number;
+            /**
+             * Format: int64
+             * @description Slippage in exact integer paise.
+             */
+            slippage_paise: number;
+            /** @description Current lifecycle stage (`"CREATED"`, `"SENT"`, `"ACK"`, `"PARTIAL"`, `"FILLED"`, `"CANCELLED"`, `"REJECTED"`). */
+            state: string;
+            /** @description Plain-English execution note. */
+            status_note: string;
+            /** @description Symbol title (`"NIFTY 24500 CE SELL"`). */
+            symbol: string;
+        };
+        /** @description Cursor-paginated response for `GET /api/v1/oms/{mode}/orders`. */
+        OmsOrdersPageDto: {
+            /** @description True if more orders exist. */
+            has_more: boolean;
+            /** @description Page items. */
+            items: components["schemas"]["OmsOrderDto"][];
+            /** @description Effective trading mode. */
+            mode: string;
+            /** @description Next pagination cursor. */
+            next_cursor?: string | null;
         };
         /** @description Acknowledgement returned on verified inbound OMS webhook delivery. */
         OmsWebhookAckDto: {
@@ -5534,6 +11409,17 @@ export interface components {
             /** @description Canonical symbol display label. */
             symbol: string;
         };
+        /** @description First-time welcome checklist item (`02.3`). */
+        OnboardingCheckItemDto: {
+            /** @description Whether this check is completed. */
+            done: boolean;
+            /** @description Plain-English step label. */
+            label: string;
+            /** @description Stable step identifier. */
+            step_id: string;
+            /** @description Action target view slug when not done (`"brokers"`, `"security"`, `"rms"`, etc.). */
+            target_view?: string | null;
+        };
         /** @description Request body for zero-TOTP unthrottled `POST /oob-kill/trip`. */
         OobKillTripRequestDto: {
             /** @description Trigger channel (`UI_HEADER`, `HTML_FALLBACK`, `TELEGRAM`, `CLI`). */
@@ -5555,33 +11441,157 @@ export interface components {
             crossed_book_count: number;
             expiry_date: string;
             /** Format: int32 */
+            greeks_valid_bps?: number;
+            health_status?: string;
+            /** Format: int32 */
             iv_solver_fail_count: number;
+            /** Format: int32 */
+            iv_valid_bps?: number;
+            /** Format: uuid */
+            linked_gap_id?: string | null;
             /** Format: int32 */
             missing_oi_count: number;
             /** Format: int32 */
+            quoted_both_sides_bps?: number;
+            /** Format: int32 */
             strike_coverage_bps: number;
+            strikes?: components["schemas"]["StrikeCellDto"][];
+            /** Format: int32 */
+            svi_max_residual_bps?: number;
+            /** Format: int32 */
+            svi_p95_residual_bps?: number;
             trade_date: string;
             underlying: string;
+            wing_gap_detail?: string | null;
         };
-        /** @description Full option chain snapshot (`GET /api/v1/instruments/chain`). */
-        OptionChainResponseDto: {
+        /** @description Five core KPIs displayed above the option chain matrix (`03.1`). */
+        OptionChainKpisDto: {
+            /** Format: int32 */
+            atm_iv_bps: number;
+            /** Format: int32 */
+            atm_iv_delta_bps: number;
             /** Format: int64 */
-            atm_strike_1e4: number;
-            exchange: string;
-            expiry: string;
-            rows: components["schemas"]["OptionChainRowDto"][];
+            expected_high_1e4: number;
+            /** Format: int64 */
+            expected_low_1e4: number;
+            /** Format: int64 */
+            expected_move_1e4: number;
+            /** Format: int32 */
+            iv_rank_pct: number;
+            /** Format: int64 */
+            max_pain_1e4: number;
+            pcr_label: string;
+            /** Format: int32 */
+            pcr_oi_bps: number;
+            pin_risk_label: string;
+            /** Format: int32 */
+            pin_risk_score_bps: number;
+            /** Format: int64 */
+            prev_close_1e4: number;
             /** Format: int64 */
             spot_1e4: number;
+            /** Format: int64 */
+            spot_change_1e4: number;
+            /** Format: int32 */
+            spot_change_bps: number;
+            /** Format: int64 */
+            total_call_oi: number;
+            /** Format: int64 */
+            total_put_oi: number;
+        };
+        /** @description Full option chain snapshot (`GET /api/v1/instruments/chain` & `/api/v1/brokers/option-chain`). */
+        OptionChainResponseDto: {
+            active_strategy_payoff?: components["schemas"]["EmbeddedPayoffDto"] | null;
+            /** Format: int64 */
+            atm_strike_1e4: number;
+            available_expiries?: string[];
+            completeness?: components["schemas"]["ChainDataCompletenessDto"] | null;
+            dealer_gex?: components["schemas"]["DealerGexSummaryDto"] | null;
+            /** Format: int32 */
+            dte_days?: number;
+            exchange: string;
+            expiry: string;
+            kpis?: components["schemas"]["OptionChainKpisDto"] | null;
+            mcx_contracts?: components["schemas"]["McxContractStatusDto"][];
+            rows: components["schemas"]["OptionChainRowDto"][];
+            rule_history?: components["schemas"]["RuleHistoryEntryDto"][];
+            rule_meta?: components["schemas"]["OptionChainRuleMetaDto"] | null;
+            snapshot_hash?: string;
+            /** Format: int64 */
+            spot_1e4: number;
+            svi?: components["schemas"]["SviSummaryDto"] | null;
+            theta_decay_curve?: components["schemas"]["ThetaDecayPointDto"][];
             underlying: string;
+            upcoming_holidays?: components["schemas"]["UpcomingHolidayDto"][];
             updated_at: string;
         };
         /** @description One strike row containing both CE and PE option legs. */
         OptionChainRowDto: {
             call: components["schemas"]["OptionLegDto"];
             is_atm: boolean;
+            is_call_wall?: boolean;
+            is_max_pain?: boolean;
+            is_pin_risk?: boolean;
+            is_put_wall?: boolean;
+            /** Format: int32 */
+            market_iv_bps?: number;
+            /** Format: int64 */
+            net_gex_paise?: number;
             put: components["schemas"]["OptionLegDto"];
             /** Format: int64 */
             strike_1e4: number;
+            /** Format: int32 */
+            svi_iv_bps?: number;
+        };
+        /** @description Active SEBI/exchange rules & session metadata (`03.1`, `03.5`, `03.6`, `02.6`). */
+        OptionChainRuleMetaDto: {
+            as_of_date: string;
+            auto_flatten_ist: string;
+            /** Format: int64 */
+            base_span_margin_paise: number;
+            /** Format: int32 */
+            broker_id: number;
+            broker_name: string;
+            /** Format: int64 */
+            calendar_spread_benefit_paise: number;
+            cas_lockout_window: string;
+            /** Format: int64 */
+            enforced_margin_paise: number;
+            expiry_elm_active: boolean;
+            /** Format: int64 */
+            expiry_elm_addon_paise: number;
+            /** Format: int32 */
+            expiry_elm_bps: number;
+            /** Format: int32 */
+            expiry_weekday: number;
+            expiry_weekday_label: string;
+            fee_regime_label: string;
+            /** Format: int32 */
+            freeze_qty: number;
+            holiday_label?: string | null;
+            is_expiry_day: boolean;
+            is_holiday: boolean;
+            is_weekly_enabled: boolean;
+            /** Format: int64 */
+            live_broker_margin_paise: number;
+            /** Format: int32 */
+            lot_size: number;
+            margin_source_label: string;
+            mcx_close_ist?: string | null;
+            mcx_us_dst_active: boolean;
+            product_type: string;
+            /** Format: int64 */
+            required_short_margin_paise: number;
+            session_phase: string;
+            source_ref: string;
+            /** Format: int64 */
+            strike_step_1e4: number;
+            /** Format: int32 */
+            stt_fut_sell_bps: number;
+            /** Format: int32 */
+            stt_opt_sell_bps: number;
+            /** Format: int64 */
+            tick_size_1e4: number;
         };
         /** @description Single option side (Call or Put) with backend-computed Black-76 Greeks and L5 depth. */
         OptionLegDto: {
@@ -5591,26 +11601,59 @@ export interface components {
             /** Format: int64 */
             bid_1e4: number;
             bids: components["schemas"]["ChainDepthLevelDto"][];
+            /** Format: int32 */
+            charm_1e6?: number;
             crossed_book: boolean;
             /** Format: int32 */
             delta_1e4: number;
             /** Format: int32 */
+            estimated_fill_confidence_bps?: number;
+            /** Format: int32 */
             gamma_1e6: number;
             /** Format: int64 */
             gex_paise: number;
+            instrument_key?: string;
+            is_atm_strike?: boolean;
+            is_illiquid?: boolean;
+            is_oi_spike?: boolean;
             /** Format: int32 */
             iv_bps: number;
             /** Format: int64 */
             ltp_1e4: number;
             /** Format: int64 */
             oi: number;
+            /** Format: int64 */
+            oi_change?: number;
+            /** Format: int32 */
+            oi_change_bps?: number;
             provenance: string;
+            /** Format: int64 */
+            spread_1e4?: number;
+            /** Format: int32 */
+            spread_bps?: number;
+            symbol_code?: string;
             /** Format: int32 */
             theta_1e4: number;
+            /** Format: int32 */
+            vanna_1e6?: number;
             /** Format: int32 */
             vega_1e4: number;
             /** Format: int64 */
             volume: number;
+        };
+        /** @description Single order lifecycle event (`Created -> Sent -> Ack -> Partial -> Filled`). */
+        OrderLifecycleEventDto: {
+            /** @description Plain-English note. */
+            note: string;
+            /**
+             * Format: int32
+             * @description Cumulative filled quantity at this stage.
+             */
+            qty_cum: number;
+            /** @description Stage label (`"CREATED"`, `"SENT"`, `"ACK"`, `"PARTIAL"`, `"FILLED"`, `"CANCELLED"`, `"REJECTED"`). */
+            stage: string;
+            /** @description Exact IST timestamp. */
+            ts_ist: string;
         };
         /** @description Per-instrument OTR 35:1 status DTO. */
         OtrGuardSnapshotDto: {
@@ -5649,13 +11692,24 @@ export interface components {
              * @description Optional idle lock duration in minutes (`1..=240`, default `15`).
              */
             idle_lock_minutes?: number;
+            /**
+             * Format: int32
+             * @description Optional max session lifetime in hours (`1..=24`, default `12`).
+             */
+            max_session_hours?: number;
             /** @description Owner master password (`>= 12` chars, upper, lower, digit). */
             password: string;
+            /** @description Optional token from `POST /api/v1/auth/setup/init` (2-step QR-verified setup). */
+            setup_token?: string | null;
+            /** @description Optional first 6-digit phone code confirming authenticator app pairing. */
+            totp_code?: string | null;
             /** @description Owner username (`3..=64` chars). */
             username: string;
         };
         /** @description `POST /api/v1/auth/setup` response (one-time TOTP URI + 10 recovery codes, `Cache-Control: no-store`). */
         OwnerSetupResponse: {
+            /** @description Active CSRF double-submit token for the newly issued session. */
+            csrf_token: string;
             /**
              * Format: uuid
              * @description Singleton operator UUID.
@@ -5669,6 +11723,93 @@ export interface components {
             totp_otpauth_uri: string;
             /** @description Owner username. */
             username: string;
+        };
+        /** @description Summary block backing Paper Practice mode (`02.5`). */
+        PaperPracticeSummaryDto: {
+            /**
+             * Format: int64
+             * @description Mock fees/taxes included in exact integer paise.
+             */
+            mock_fees_paise: number;
+            /**
+             * Format: int32
+             * @description Broker pools mirrored (`3`).
+             */
+            pools_count: number;
+            /**
+             * Format: int32
+             * @description Broker rate-limit rejects (`0`).
+             */
+            rate_limit_rejects: number;
+            /**
+             * Format: int32
+             * @description Number of strategies ready for human promotion review.
+             */
+            ready_for_promotion_count: number;
+            /**
+             * Format: int64
+             * @description Total simulated capital pool in exact integer paise.
+             */
+            simulated_capital_paise: number;
+            /**
+             * Format: int64
+             * @description Simulated net day P&L in exact integer paise.
+             */
+            simulated_day_pnl_paise: number;
+            /**
+             * Format: int32
+             * @description Simulated day return in basis points.
+             */
+            simulated_return_bps: number;
+            /** @description Strategy progress list. */
+            strategies: components["schemas"]["PaperPromotionProgressDto"][];
+        };
+        /** @description Paper strategy progress row (`02.5`). */
+        PaperPromotionProgressDto: {
+            /** @description Target segment-locked broker label. */
+            broker_label: string;
+            /**
+             * Format: int32
+             * @description Elapsed paper days.
+             */
+            days_done: number;
+            /**
+             * Format: int32
+             * @description Required paper probation days.
+             */
+            days_target: number;
+            /**
+             * Format: int32
+             * @description Profit factor scaled by `100` (`242` = `2.42`).
+             */
+            profit_factor_1e2: number;
+            /** @description Status label (`"READY FOR PHONE CODE"` or `"GATHERING EVIDENCE"`). */
+            status: string;
+            /** @description Strategy name in plain English. */
+            strategy_name: string;
+            /**
+             * Format: int32
+             * @description Completed paper trades.
+             */
+            trades_done: number;
+            /**
+             * Format: int32
+             * @description Required paper trade count.
+             */
+            trades_target: number;
+        };
+        /** @description Read-only parameter bound row displayed inside drawer `07.7`. */
+        ParameterBoundDto: {
+            /** @description Selected value. */
+            current_value: string;
+            /** @description Upper allowed bound. */
+            max_bound: string;
+            /** @description Lower allowed bound. */
+            min_bound: string;
+            /** @description Parameter name. */
+            name: string;
+            /** @description Plain-English stability note. */
+            note: string;
         };
         /** @description Request payload for `PATCH /api/v1/journal/trades/{decision_id}/tags`. */
         PatchJournalTradeTagsReqDto: {
@@ -5700,13 +11841,187 @@ export interface components {
             /** @description True once `tf.journal.rollups.updated` event was published. */
             rollup_refresh_emitted: boolean;
         };
+        /** @description Itemized exact-paise statutory charges for a simulated payoff preview. */
+        PayoffChargesDto: {
+            /** Format: int64 */
+            brokerage_paise: number;
+            /** Format: int64 */
+            estimated_slippage_paise: number;
+            /** Format: int64 */
+            exchange_txn_paise: number;
+            fee_regime_label: string;
+            /** Format: int64 */
+            gst_paise: number;
+            /** Format: int64 */
+            ipft_paise: number;
+            /** Format: int64 */
+            sebi_fee_paise: number;
+            /** Format: int64 */
+            stamp_duty_paise: number;
+            stt_or_ctt_label: string;
+            /** Format: int64 */
+            stt_or_ctt_paise: number;
+            /** Format: int64 */
+            total_charges_paise: number;
+            /** Format: int64 */
+            total_friction_paise: number;
+        };
+        /** @description Single leg in a read-only payoff preview simulation. */
+        PayoffLegInputDto: {
+            /**
+             * Format: int32
+             * @description Number of lots (`1..=200`).
+             */
+            lots: number;
+            /** @description Option type (`CE` or `PE`). */
+            option_type: string;
+            /**
+             * Format: int64
+             * @description Optional explicit premium override in `1e-4` INR (server prices via Black-76 if omitted).
+             */
+            premium_1e4?: number | null;
+            /** @description Simulated direction (`BUY` or `SELL`) — read-only preview, never places an order. */
+            side: string;
+            /**
+             * Format: int64
+             * @description Strike price in `1e-4` INR.
+             */
+            strike_1e4: number;
+        };
+        /** @description Priced leg returned by payoff preview. */
+        PayoffLegSummaryDto: {
+            /** Format: int32 */
+            delta_1e4: number;
+            /** Format: int32 */
+            gamma_1e6: number;
+            /** Format: int32 */
+            lots: number;
+            option_type: string;
+            /** Format: int64 */
+            premium_1e4: number;
+            /** Format: int32 */
+            qty: number;
+            side: string;
+            /** Format: int64 */
+            strike_1e4: number;
+            /** Format: int32 */
+            theta_1e4: number;
+            /** Format: int32 */
+            vega_1e4: number;
+        };
+        /** @description Single point on an Expiry & T+0 payoff curve (`03.1`, `03.7`). */
+        PayoffPointDto: {
+            /** Format: int64 */
+            expiry_pnl_paise: number;
+            /** Format: int64 */
+            spot_1e4: number;
+            /** Format: int64 */
+            t0_pnl_paise: number;
+        };
+        /** @description Request body for `POST /api/v1/instruments/chain/payoff-preview`. */
+        PayoffPreviewRequestDto: {
+            as_of_date?: string | null;
+            exchange: string;
+            expiry: string;
+            legs: components["schemas"]["PayoffLegInputDto"][];
+            underlying: string;
+        };
+        /** @description Read-only multi-leg payoff preview response (`POST /api/v1/instruments/chain/payoff-preview`). */
+        PayoffPreviewResponseDto: {
+            /** Format: int64 */
+            base_span_margin_paise: number;
+            breakevens_1e4: number[];
+            /** Format: int64 */
+            calendar_spread_benefit_paise: number;
+            /** Format: int64 */
+            cash_half_required_paise: number;
+            cash_ratio_check_passed: boolean;
+            charges: components["schemas"]["PayoffChargesDto"];
+            /** Format: int32 */
+            dte_days: number;
+            exchange: string;
+            expiry: string;
+            /** Format: int64 */
+            expiry_elm_addon_paise: number;
+            /** Format: int32 */
+            freeze_order_slices: number;
+            freeze_qty_split_required: boolean;
+            hedge_first_required: boolean;
+            is_expiry_day: boolean;
+            legs: components["schemas"]["PayoffLegSummaryDto"][];
+            /** Format: int32 */
+            lot_size: number;
+            /** Format: int64 */
+            max_loss_paise?: number | null;
+            max_loss_unlimited: boolean;
+            /** Format: int64 */
+            max_profit_paise?: number | null;
+            max_profit_unlimited: boolean;
+            /** Format: int32 */
+            net_delta_1e4: number;
+            /** Format: int32 */
+            net_gamma_1e6: number;
+            /** Format: int64 */
+            net_theta_paise_per_day: number;
+            /** Format: int64 */
+            net_vega_paise_per_vol_pt: number;
+            plain_english_summary: string;
+            points: components["schemas"]["PayoffPointDto"][];
+            read_only_simulation: boolean;
+            /** Format: int64 */
+            required_margin_paise: number;
+            /** Format: int64 */
+            spot_1e4: number;
+            underlying: string;
+        };
         /** @description Action Center pending approval item DTO (`GET /api/v1/oms/{mode}/approvals`). */
         PendingApprovalOrderDto: {
+            /**
+             * Format: int64
+             * @description Auto stop-loss value in exact paise.
+             */
+            auto_stop_loss_paise: number;
+            /** @description Plain-English break-even range. */
+            breakeven_range: string;
+            /**
+             * Format: int32
+             * @description Segment-locked broker ID (`1=Dhan`, `2=Zerodha`, `3=Fyers`, `255=Sim`).
+             */
+            broker_id: number;
+            /** @description Plain-English broker label (`Dhan · F&O`, `Zerodha · Stocks`, `Fyers · Commodities`). */
+            broker_label: string;
+            /**
+             * Format: int32
+             * @description Combined conviction percentage (`0..=100`).
+             */
+            conviction_pct: number;
             /**
              * Format: int64
              * @description Creation UTC timestamp in nanoseconds.
              */
             created_ts_ns: number;
+            /** @description Optional rejection/reduction note. */
+            decision_reason?: string | null;
+            /**
+             * Format: int64
+             * @description Estimated fees + STT/CTT in exact paise.
+             */
+            est_fees_stt_paise: number;
+            /**
+             * Format: int32
+             * @description Estimated slippage in basis points.
+             */
+            est_slippage_bps: number;
+            /**
+             * Format: int64
+             * @description Remaining seconds before expiration (`0` when expired or decided).
+             */
+            expires_in_secs: number;
+            /**
+             * Format: int64
+             * @description Latest observed fresh price in `1e-4` INR integer units.
+             */
+            fresh_price_1e4: number;
             /** @description Order intent string. */
             intent: string;
             /**
@@ -5714,30 +12029,101 @@ export interface components {
              * @description Limit price in `1e-4` INR integer units.
              */
             limit_price_1e4: number;
+            /**
+             * Format: int32
+             * @description Exchange lot size increment.
+             */
+            lot_size: number;
+            /**
+             * Format: int64
+             * @description Estimated max gain in exact paise.
+             */
+            max_gain_paise: number;
+            /**
+             * Format: int64
+             * @description Estimated worst-case loss in exact paise.
+             */
+            max_loss_paise: number;
             /** @description Trading mode (`LIVE` or `PAPER`). */
             mode: string;
             /** @description Order identifier. */
             order_id: string;
             /**
              * Format: int32
-             * @description Requested quantity.
+             * @description Original proposed quantity (hard ceiling for reduce-only override).
+             */
+            original_qty: number;
+            /** @description Plain-English explanation text. */
+            plain_explainer: string;
+            /**
+             * Format: int32
+             * @description Current effective quantity.
              */
             qty: number;
+            /**
+             * Format: int64
+             * @description Required margin/capital in exact paise.
+             */
+            required_capital_paise: number;
+            /**
+             * Format: int32
+             * @description Passed safety checks count.
+             */
+            safety_checks_passed: number;
+            /**
+             * Format: int32
+             * @description Total safety checks count.
+             */
+            safety_checks_total: number;
             /** @description Order side (`BUY` or `SELL`). */
             side: string;
-            /** @description Current approval status (`PENDING_APPROVAL`, `APPROVED`, `REJECTED`, `EXPIRED`). */
+            /** @description Current approval status (`PENDING_APPROVAL`, `APPROVED`, `REDUCED`, `REJECTED`, `EXPIRED`, `DISMISSED`). */
             status: string;
             /**
              * Format: int32
              * @description Strategy identifier.
              */
             strategy_id: number;
+            /** @description Plain-English strategy name. */
+            strategy_name: string;
             /** @description Canonical symbol label. */
             symbol: string;
+            /**
+             * Format: int64
+             * @description Total TTL seconds.
+             */
+            ttl_secs: number;
+        };
+        /** @description One pending promotion dossier summary shown alongside trade approvals (`04.8`, `04.9`). */
+        PendingPromotionSummaryDto: {
+            /** @description Target broker label. */
+            broker_label: string;
+            /** @description Passed machine checks indicator. */
+            checks_passed: boolean;
+            /** @description Dossier UUID. */
+            dossier_id: string;
+            /** @description Current status. */
+            status: string;
+            /** @description Target strategy UUID. */
+            strategy_id: string;
+            /** @description Target lifecycle stage. */
+            target_stage: string;
+        };
+        /** @description Per-symbol annual storage row (`06.1`). */
+        PerSymbolStorageGroupDto: {
+            aging_policy: string;
+            /** Format: int64 */
+            annual_total_bytes: number;
+            broker_label: string;
+            /** Format: int64 */
+            price_history_bytes: number;
+            /** Format: int64 */
+            summaries_bytes: number;
+            symbol_group: string;
         };
         /** @description Request body to add an explicit operator pin (`POST /api/v1/screener/pins`). */
         PinSymbolRequest: {
-            /** @description Canonical instrument ID (e.g. `NSE:RELIANCE:EQ:PERP:0:EQ`). */
+            /** @description Canonical instrument ID (e.g. `NSE:SBIN:EQ:PERP:0:EQ`). */
             canonical_id: string;
             /** @description Plain-English note explaining why the symbol is pinned. */
             note?: string;
@@ -5747,6 +12133,37 @@ export interface components {
             project_name: string;
             service_name: string;
             services: components["schemas"]["ServiceNamesDto"];
+        };
+        /** @description One immutable audit record from `policy_change_log` (`GET /api/v1/policies/history`). */
+        PolicyChangeLogDto: {
+            /** @description Actor who submitted the change. */
+            approved_by: string;
+            /** @description Change record UUID. */
+            change_id: string;
+            /** @description Creation timestamp (RFC 3339 UTC). */
+            created_at: string;
+            /**
+             * Format: int64
+             * @description Previous policy version.
+             */
+            from_version?: number | null;
+            /** @description True when this change relaxed one or more safety caps. */
+            is_loosening: boolean;
+            /** @description True when market session was open (or probe timed out fail-closed). */
+            market_open_at_req: boolean;
+            /** @description Outcome (`APPLIED_IMMEDIATE`, `SCHEDULED`, `REJECTED_ANTI_TILT`). */
+            outcome: string;
+            /** @description Operator audit reason. */
+            reason: string;
+            /**
+             * Format: int64
+             * @description Target policy version.
+             */
+            to_version: number;
+            /** @description True iff a 6-digit phone code was verified. */
+            totp_verified: boolean;
+            /** @description Number of fields loosened. */
+            violations_count: number;
         };
         /** @description OpenAPI schema for `POST /api/v1/policies/dry-run` response. */
         PolicyDryRunReportDto: {
@@ -5818,6 +12235,13 @@ export interface components {
              * @description Historical lookback horizon in trading days (`[1..=365]`, defaults to `30`).
              */
             lookback_days?: number;
+        };
+        /** @description Response payload for `GET /api/v1/policies/history`. */
+        PolicyHistoryRespDto: {
+            /** @description Recent change log entries (newest first). */
+            items: components["schemas"]["PolicyChangeLogDto"][];
+            /** @description Total returned entries. */
+            total: number;
         };
         /** @description OpenAPI schema for `GET /api/v1/policies/runtime-state`. */
         PolicyRuntimeStateDto: {
@@ -5891,6 +12315,237 @@ export interface components {
              */
             weekly_loss_paise: number;
         };
+        /** @description Request payload for `POST /api/v1/host/portable/export` & `/api/v1/storage/portable/export`. */
+        PortableExportReqDto: {
+            /** @description Target remote (`usb_vault_crypt` or `gdrive_ultra_crypt`). */
+            destination?: string;
+            /** @description Drain live session and release lock cleanly when true. */
+            drain_live?: boolean;
+            /** @description Include encrypted Vault Raft snapshot metadata in the bundle. */
+            include_openbao_snapshot?: boolean;
+            /** @description Encryption passphrase held strictly in RAM (`ARCH-10`, min 12 chars, never logged/stored). */
+            passphrase: string;
+            /** @description Operator audit reason (min 5 chars). */
+            reason: string;
+        };
+        /** @description Response payload for portable encrypted backup export (`202 Accepted`). */
+        PortableExportRespDto: {
+            /** @description BLAKE3 digest of the generated manifest (hex). */
+            blake3_manifest_sha256: string;
+            /** @description Relative bundle directory inside the vault. */
+            bundle_rel_path: string;
+            /** @description Destination remote profile. */
+            destination: string;
+            /**
+             * Format: int32
+             * @description Estimated bundle size in tenths of GiB.
+             */
+            estimated_tenths_gb: number;
+            /**
+             * Format: uuid
+             * @description Unique export job ID.
+             */
+            export_id: string;
+            /** @description Completion timestamp (RFC-3339). */
+            exported_at: string;
+            /** @description Number of verified files included in the encrypted manifest. */
+            files_verified: number;
+            /** @description Updated session lock state after export. */
+            session_lock_state: string;
+            /** @description 4-stage transfer breakdown (Paper `14.4`). */
+            stages: components["schemas"]["TransferStageDto"][];
+            /**
+             * Format: int32
+             * @description Measured throughput in MB/s.
+             */
+            throughput_mb_s: number;
+        };
+        /** @description Request payload for `POST /api/v1/host/portable/import`. */
+        PortableImportReqDto: {
+            /** @description Re-run hardware detection after import. */
+            auto_detect_host?: boolean;
+            /** @description Strictly relative bundle directory name inside the vault (no `..`, no leading `/`). */
+            bundle_path: string;
+            /** @description Optional decryption passphrase (`ARCH-10`, never logged/stored). */
+            passphrase?: string | null;
+            /** @description Operator audit reason (min 5 chars). */
+            reason: string;
+            /** @description Source remote (`usb_vault_crypt` or `gdrive_ultra_crypt`). */
+            source?: string;
+            /** @description Verify full BLAKE3 manifest before touching session lock (must be true). */
+            verify_blake3?: boolean;
+        };
+        /** @description Response payload for portable import (`202 Accepted`). */
+        PortableImportRespDto: {
+            /** @description Detected host profile summary. */
+            detected_profile: string;
+            /** @description Count of verified bundle files. */
+            files_verified: number;
+            /**
+             * Format: uuid
+             * @description Import job ID.
+             */
+            import_id: string;
+            /** @description Completion timestamp (RFC-3339). */
+            imported_at: string;
+            /**
+             * Format: int64
+             * @description Newly claimed monotonic lock epoch.
+             */
+            new_lock_epoch: number;
+            /** @description Whether the singleton host session lock was acquired cleanly. */
+            session_lock_acquired: boolean;
+            /** @description Source remote. */
+            source: string;
+        };
+        /** @description Full P&L KPIs, intraday curve, capital split donut, and paper progress (`GET /api/v1/portfolio/pnl`). */
+        PortfolioPnlDto: {
+            /** @description Capital split donut segments. */
+            capital_split: components["schemas"]["CapitalSplitSliceDto"][];
+            /** @description Plain-English explainer beneath the capital split donut. */
+            capital_split_explainer: string;
+            /**
+             * Format: int64
+             * @description Live cash balance in exact integer paise.
+             */
+            cash_paise: number;
+            /**
+             * Format: int32
+             * @description 50:50 cash ratio in basis points.
+             */
+            cash_ratio_bps: number;
+            /**
+             * Format: int64
+             * @description Pledged collateral after haircut in exact integer paise.
+             */
+            collateral_paise: number;
+            /**
+             * Format: int64
+             * @description Daily hard stop-loss cap in exact integer paise (positive magnitude).
+             */
+            daily_loss_cap_paise: number;
+            /**
+             * Format: int32
+             * @description Current drawdown buffer multiplier scaled by `100` (`280` = `2.8x`).
+             */
+            drawdown_buffer_1e2: number;
+            /**
+             * Format: int32
+             * @description Minimum target drawdown buffer multiplier scaled by `100` (`250` = `2.5x`).
+             */
+            drawdown_buffer_target_1e2: number;
+            /**
+             * Format: int64
+             * @description Fees and statutory taxes accounted for in exact integer paise.
+             */
+            fees_paise: number;
+            /**
+             * Format: int32
+             * @description Free margin share of total buying power in basis points.
+             */
+            free_margin_bps: number;
+            /**
+             * Format: int64
+             * @description Total free margin across brokers in exact integer paise.
+             */
+            free_margin_paise: number;
+            /** @description Ordered intraday P&L curve points. */
+            intraday_curve: components["schemas"]["IntradayPnlPointDto"][];
+            /**
+             * Format: int32
+             * @description Remaining daily loss percentage in basis points (`2000` = `20%`).
+             */
+            loss_left_bps: number;
+            /**
+             * Format: int64
+             * @description Remaining daily loss budget in exact integer paise.
+             */
+            loss_left_paise: number;
+            /**
+             * Format: int64
+             * @description Safety buffer reserved in exact integer paise.
+             */
+            margin_buffer_paise: number;
+            /**
+             * Format: int64
+             * @description Worst intraday drawdown dip in exact integer paise (`<= 0`).
+             */
+            max_dip_paise: number;
+            /**
+             * Format: int32
+             * @description Active max slippage guard in basis points (`12`).
+             */
+            max_slippage_bps_cap: number;
+            /** @description Effective trading mode (`"LIVE"` or `"PAPER"`). */
+            mode: string;
+            /**
+             * Format: int64
+             * @description Net P&L after fees (`realized + unrealized`) in exact integer paise.
+             */
+            net_paise: number;
+            /** @description Virtual money practice summary (`02.5`). */
+            paper_summary: components["schemas"]["PaperPracticeSummaryDto"];
+            /**
+             * Format: int64
+             * @description Peak net intraday profit in exact integer paise.
+             */
+            peak_paise: number;
+            /** @description IST timestamp of peak net intraday profit. */
+            peak_ts_ist: string;
+            /**
+             * Format: int64
+             * @description Realized profit/loss booked today in exact integer paise.
+             */
+            realized_paise: number;
+            /**
+             * Format: int64
+             * @description Required capital before buffer in exact integer paise.
+             */
+            required_cap_paise: number;
+            /**
+             * Format: int32
+             * @description Day return percentage in basis points (`499` = `+4.99%`).
+             */
+            return_bps: number;
+            /**
+             * Format: int64
+             * @description Total buying power after haircut in exact integer paise.
+             */
+            total_buying_power_paise: number;
+            /**
+             * Format: int64
+             * @description Unrealized open profit/loss in exact integer paise.
+             */
+            unrealized_paise: number;
+            /**
+             * Format: int32
+             * @description Used margin share of total buying power in basis points.
+             */
+            used_margin_bps: number;
+            /**
+             * Format: int64
+             * @description Total used margin across brokers in exact integer paise.
+             */
+            used_margin_paise: number;
+        };
+        /** @description Cursor-paginated response for `GET /api/v1/portfolio/positions`. */
+        PortfolioPositionsPageDto: {
+            /** @description True if more rows exist. */
+            has_more: boolean;
+            /** @description Page items. */
+            items: components["schemas"]["PositionSummaryDto"][];
+            /** @description Effective trading mode. */
+            mode: string;
+            /** @description Opaque next cursor (`None` when exhausted). */
+            next_cursor?: string | null;
+            /** @description Total open positions matching filter. */
+            total_open_count: number;
+            /**
+             * Format: int64
+             * @description Sum of open P&L across open positions in exact integer paise.
+             */
+            total_open_pnl_paise: number;
+        };
         /** @description Response payload for `GET /api/v1/positions/{position_id}/attribution`. */
         PositionAdjustmentAttributionDto: {
             /** @description Per-action attribution breakdown. */
@@ -5902,7 +12557,7 @@ export interface components {
             position_id: string;
             /**
              * Format: int64
-             * @description Cumulative net P&L impact across all C07 adjustments in exact paise.
+             * @description Cumulative net P&L impact across all position manager adjustments in exact paise.
              */
             total_adjustment_delta_pnl_paise: number;
             /**
@@ -5910,6 +12565,139 @@ export interface components {
              * @description Cumulative hedge-drag (`DELTA_HEDGE`) cost in exact paise.
              */
             total_hedge_drag_paise: number;
+        };
+        /** @description Single leg inside a multi-leg open position drawer (`02.1`). */
+        PositionLegDto: {
+            /**
+             * Format: int64
+             * @description Entry fill price scaled by `10_000`.
+             */
+            entry_1e4: number;
+            /** @description Contract label (`"24500 CE"`). */
+            instrument_label: string;
+            /** @description Whether this leg acts as a protective hedge wing. */
+            is_hedge: boolean;
+            /**
+             * Format: int64
+             * @description Current live price scaled by `10_000`.
+             */
+            live_1e4: number;
+            /**
+             * Format: int64
+             * @description Open leg P&L in exact integer paise.
+             */
+            pnl_paise: number;
+            /**
+             * Format: int32
+             * @description Quantity in shares/units.
+             */
+            qty: number;
+            /** @description Action label (`"SELL"` or `"BUY"`). */
+            side: string;
+        };
+        /** @description Open position summary row (`GET /api/v1/portfolio/positions`). */
+        PositionSummaryDto: {
+            /**
+             * Format: int64
+             * @description Average entry price scaled by `10_000`.
+             */
+            avg_entry_1e4: number;
+            /**
+             * Format: int32
+             * @description Segment-locked broker ID (`1=Dhan`, `2=Zerodha`, `3=Fyers`).
+             */
+            broker_id: number;
+            /** @description Plain-English broker label. */
+            broker_label: string;
+            /**
+             * Format: int64
+             * @description Net delta scaled by `10_000`.
+             */
+            delta_1e4: number;
+            /** @description Direction (`"BUY"`, `"SELL"`, `"CREDIT"`, `"DEBIT"`). */
+            direction: string;
+            /** @description Optional expiry label (`"Weekly Expiry 02 Jan"`). */
+            expiry_label?: string | null;
+            /** @description Plain-English hedge exit ordering explanation. */
+            hedge_protection_note: string;
+            /** @description True if position contains 2+ legs (renders expanded breakdown drawer). */
+            is_multi_leg: boolean;
+            /** @description Individual legs breakdown. */
+            legs: components["schemas"]["PositionLegDto"][];
+            /**
+             * Format: int64
+             * @description Live market price scaled by `10_000`.
+             */
+            live_1e4: number;
+            /**
+             * Format: int32
+             * @description Integer lots count (`0` for cash equities).
+             */
+            lots: number;
+            /**
+             * Format: int64
+             * @description Worst-case max risk in exact integer paise.
+             */
+            max_risk_paise: number;
+            /** @description Trading mode (`"LIVE"` or `"PAPER"`). */
+            mode: string;
+            /**
+             * Format: int64
+             * @description Unrealized open P&L in exact integer paise.
+             */
+            open_pnl_paise: number;
+            /** @description IST open timestamp. */
+            opened_at_ist: string;
+            /** @description Plain-English *"What this means"* summary. */
+            plain_explainer: string;
+            /**
+             * Format: uuid
+             * @description Position UUID.
+             */
+            position_id: string;
+            /**
+             * Format: int32
+             * @description Numeric total quantity.
+             */
+            qty: number;
+            /** @description Friendly quantity label (`"140 sh"`, `"2 lots"`). */
+            qty_label: string;
+            /** @description Subtitle (e.g., `"Zerodha · Stocks · Top-20 MIS queue"`). */
+            segment_note: string;
+            /**
+             * Format: int32
+             * @description Entry slippage in basis points.
+             */
+            slippage_bps: number;
+            /**
+             * Format: int64
+             * @description Realized entry slippage in exact integer paise.
+             */
+            slippage_paise: number;
+            /** @description Position status (`"OPEN"`, `"CLOSING"`, `"CLOSED"`). */
+            status: string;
+            /**
+             * Format: int64
+             * @description Active stop-loss price scaled by `10_000`.
+             */
+            stop_1e4: number;
+            /** @description Symbol or spread title. */
+            symbol: string;
+            /**
+             * Format: int64
+             * @description Active target price scaled by `10_000`.
+             */
+            target_1e4: number;
+            /**
+             * Format: int64
+             * @description Net theta per day in exact integer paise.
+             */
+            theta_paise: number;
+            /**
+             * Format: int64
+             * @description Net vega in exact integer paise.
+             */
+            vega_paise: number;
         };
         /** @description Single filled tranche DTO inside [`ManagedPositionTranchesDto`]. */
         PositionTrancheDto: {
@@ -5967,6 +12755,8 @@ export interface components {
         };
         /** @description Per-broker 08:45 IST pre-market derived risk headroom (`GET /api/v1/risk/premarket-plan`). */
         PremarketBrokerRiskDto: {
+            /** @description Optional fail-closed block reason. */
+            block_reason?: string | null;
             /** @description Broker display name (`Dhan`, `Zerodha`, `Fyers`). */
             broker_name: string;
             /**
@@ -5991,16 +12781,32 @@ export interface components {
             daily_loss_cap_paise: number;
             /**
              * Format: int64
-             * @description Deployable intraday margin cap in paise.
+             * @description Deployable intraday margin cap (after 15% shock cushion) in paise.
              */
             deployable_margin_paise: number;
             /** @description Derivation state (`DERIVED` or `STALE_FAIL_CLOSED`). */
             derivation_state: string;
+            /** @description Whether opening entries are currently allowed for this broker. */
+            opening_entries_allowed: boolean;
+            /**
+             * Format: int64
+             * @description Per-trade risk budget in paise.
+             */
+            per_trade_risk_paise: number;
             /**
              * Format: int64
              * @description Remaining daily loss headroom in paise.
              */
             remaining_loss_headroom_paise: number;
+            /** @description Segment label (`EQ MIS`, `F&O MIS`, `MCX MIS`). */
+            segment_label: string;
+            /** @description Short haircut rule label (`max(VaR+ELM,20%)`, `+2% expiry ELM`, `Live API max()`). */
+            short_haircut_label: string;
+            /**
+             * Format: int64
+             * @description SEBI 50:50 usable margin before 15% shock buffer in paise.
+             */
+            usable_5050_paise: number;
         };
         /** @description Response payload for `GET /api/v1/risk/premarket-plan`. */
         PremarketPlanRespDto: {
@@ -6008,12 +12814,31 @@ export interface components {
             auto_flat_cutoffs_ist: string[];
             /** @description Per-broker derived risk sheets. */
             brokers: components["schemas"]["PremarketBrokerRiskDto"][];
+            /** @description Count of brokers derived live (`0..=3`). */
+            brokers_derived_count: number;
             /** @description Plain-English CAS lockout / auto-flat banner message. */
             cas_banner_message: string;
             /** @description True iff exchange Call/Closing Auction lockout is currently active. */
             cas_lockout_active: boolean;
             /** @description Derivation timestamp (IST `08:45:00`). */
             derived_at_ist: string;
+            /** @description True when fail-closed isolation is armed (`1` failed broker gets ₹0). */
+            fail_closed_armed: boolean;
+            /**
+             * Format: int64
+             * @description Combined allocatable margin after 15% MTM cushion in paise.
+             */
+            total_allocatable_paise: number;
+            /**
+             * Format: int64
+             * @description Combined daily max loss budget in paise.
+             */
+            total_daily_max_loss_paise: number;
+            /**
+             * Format: int64
+             * @description Combined live equity in paise across all brokers.
+             */
+            total_live_equity_paise: number;
             /** @description Trading date (IST `YYYY-MM-DD`). */
             trading_date_ist: string;
         };
@@ -6042,36 +12867,107 @@ export interface components {
             /** @description True iff `/v1/models` (or `/api/tags`) responded HTTP 200 cleanly. */
             reachable: boolean;
         };
-        /** @description Compiled promotion dossier DTO (`POST /api/v1/governance/dossiers`). */
+        /** @description Compiled promotion dossier DTO (`POST /api/v1/governance/dossiers` & `GET /dossiers`). */
         PromotionDossierDto: {
             /** @description Broker account ID. */
             broker_account_id: string;
-            /** @description Per-check pass/fail breakdown. */
+            /**
+             * Format: int32
+             * @description Broker ID (`1=Dhan`, `2=Zerodha`, `3=Fyers`).
+             */
+            broker_id?: number;
+            /** @description Broker label. */
+            broker_label?: string;
+            /**
+             * Format: int64
+             * @description Requested capital cap in paise.
+             */
+            capital_cap_paise?: number;
+            /** @description Per-check pass/fail breakdown (`11` items). */
             checks: components["schemas"]["DossierCheckDto"][];
             /**
              * Format: uuid
              * @description Unique dossier UUIDv7.
              */
             dossier_id: string;
+            /** @description ISO-8601 expiry timestamp (`+7d`). */
+            expires_at?: string;
             /** @description Current stage. */
             from_stage: string;
             /** @description True iff all machine prerequisites passed. */
             machine_checks_passed: boolean;
-            /** @description Current dossier status (`OPEN`, `APPROVED`, `REJECTED`). */
+            /**
+             * Format: int32
+             * @description Requested max lots.
+             */
+            max_lots?: number;
+            /** @description Operator notes. */
+            operator_notes?: string | null;
+            /** @description Rejection reason if rejected. */
+            rejection_reason_code?: string | null;
+            /** @description Current dossier status (`OPEN`, `APPROVED`, `REJECTED`, `EXPIRED`). */
             status: string;
             /**
              * Format: uuid
              * @description Strategy UUID.
              */
             strategy_id: string;
+            /** @description Friendly strategy name. */
+            strategy_name?: string;
             /** @description Target stage. */
             target_stage: string;
         };
+        /** @description Configurable promotion rules DTO (integer fixed-point only, zero floats). */
+        PromotionRulesDto: {
+            /** Format: int32 */
+            max_drawdown_bps: number;
+            /** Format: int32 */
+            max_portfolio_corr_bps: number;
+            /** Format: int32 */
+            max_slippage_drift_bps: number;
+            /** Format: int32 */
+            max_win_rate_drift_bps: number;
+            /** Format: int32 */
+            min_cash_buffer_multiple_bps: number;
+            /** Format: int32 */
+            min_cash_headroom_bps: number;
+            /** Format: int32 */
+            min_completed_trades: number;
+            /** Format: int32 */
+            min_practice_days: number;
+            /** Format: int32 */
+            retirement_cooldown_days: number;
+            /** Format: int32 */
+            watchlist_auto_halve_dip_bps: number;
+        };
         /**
-         * @description Canonical execution-protection trigger mapped onto C12 `P0..=P2` alerts (`tf-p2-f12-t8`).
+         * @description Canonical execution-protection trigger mapped onto `P0..=P2` alerts (`tf-p2-f12-t8`).
          * @enum {string}
          */
         ProtectionAlertEvent: "DISASTER_SL_FAILURE" | "ORPHAN_HEDGE_TIMEOUT" | "EXTERNAL_DEADMAN_BLACKOUT" | "OTR35_HARD_TRIP" | "SLIPPAGE_BREAKER_TRIP" | "NTP_SKEW_BLOCK1000_MS" | "OTR25_WARNING" | "NTP_SKEW_WARN250_MS" | "CHASE_STEP2_ESCALATION";
+        /** @description Redacted response for `POST /api/v1/notifications/push-subscriptions`. */
+        PushSubscriptionAckDto: {
+            /** @description Active flag. */
+            active: boolean;
+            /** @description Stored device label. */
+            device_label: string;
+            /**
+             * Format: uuid
+             * @description Created subscription UUID.
+             */
+            subscription_id: string;
+        };
+        /** @description Request body for `POST /api/v1/notifications/push-subscriptions`. */
+        PushSubscriptionReqDto: {
+            /** @description Browser push auth secret (hashed immediately, never returned). */
+            auth_secret: string;
+            /** @description Friendly device label (e.g. `"iPhone Safari PWA"`). */
+            device_label: string;
+            /** @description HTTPS Web Push service endpoint (strictly validated against SSRF/loopback). */
+            endpoint_url: string;
+            /** @description Browser VAPID P-256 public key. */
+            p256dh_key: string;
+        };
         PutBlobRequest: {
             content_base64: string;
             key: string;
@@ -6090,10 +12986,14 @@ export interface components {
             /** @description True when partially rotating changed fields (blank fields preserve existing KV v2 keys). */
             is_rotation?: boolean;
         };
-        /** @description Write-only secret update payload. */
+        /** @description Write-only secret update payload (`SecretString` values, never re-serialized). */
         PutSecretRequest: {
             /** @description Key-value map of secret fields (blank fields are skipped cleanly during partial rotation). */
             fields: {
+                [key: string]: string;
+            };
+            /** @description Optional non-secret ancillary metadata (e.g., Telegram `chat_id`, SMTP `host` / `port`). */
+            non_secret_meta?: {
                 [key: string]: string;
             };
         };
@@ -6106,20 +13006,38 @@ export interface components {
         };
         /** @description 4-stage pipeline readiness snapshot (`GET /api/v1/analytics/readiness`). */
         ReadinessGatesResponseDto: {
+            anomaly_alerts?: components["schemas"]["AnomalyAlertDto"][];
+            /** Format: int64 */
+            cache_ttl_secs?: number;
             control_plane_checks: components["schemas"]["ControlPlaneReadinessCheckDto"][];
+            evaluated_at?: string;
             snapshot_hash: string;
             stages: components["schemas"]["ReadinessStageDto"][];
         };
         /** @description Single fail-closed readiness gate verdict. */
         ReadinessStageDto: {
             blocking_reasons: string[];
+            checks?: components["schemas"]["GateCheckItemDto"][];
             /** Format: int32 */
             coverage_bps: number;
             evaluated_at: string;
             expires_at: string;
             label: string;
+            plain_english_meaning?: string;
+            remediation_action?: string | null;
             stage: string;
             verdict: string;
+        };
+        /** @description One automatic safety check displayed inside the 2-step Resume Checklist (`18.1`). */
+        RearmCheckItemDto: {
+            /** @description Stable check key. */
+            check_id: string;
+            /** @description Verification detail line. */
+            detail: string;
+            /** @description Plain-English title. */
+            label: string;
+            /** @description True when the check passed. */
+            passed: boolean;
         };
         /** @description Request body for Step 2 `POST /api/v1/kill/rearm/confirm`. */
         RearmConfirmRequestDto: {
@@ -6132,6 +13050,8 @@ export interface components {
             reason: string;
             /** @description 64-hex `recon_snapshot_hash_hex` echoed from Step 1 preflight. */
             recon_snapshot_hash_hex: string;
+            /** @description Optional resume mode (`"PAPER"` recommended default, or `"LIVE"`). */
+            resume_mode?: string | null;
             /** @description Optional 6-digit phone code fallback if `X-TOTP-Code` header is omitted. */
             totp_code?: string | null;
         };
@@ -6156,6 +13076,8 @@ export interface components {
         };
         /** @description Response body returned by Step 1 `POST /api/v1/kill/rearm/preflight`. */
         RearmPreflightResponseDto: {
+            /** @description Plain-English 6-item preflight safety verification checklist (`18.1`). */
+            checks?: components["schemas"]["RearmCheckItemDto"][];
             /**
              * Format: int64
              * @description Expiry UTC timestamp in nanoseconds.
@@ -6171,7 +13093,7 @@ export interface components {
              * @description Single-use `120 s` challenge UUIDv7.
              */
             rearm_challenge_id: string;
-            /** @description Canonical 64-hex BLAKE3 digest of live C01/C02 reconciliation snapshot. */
+            /** @description Canonical 64-hex BLAKE3 digest of live broker gateway/OMS reconciliation snapshot. */
             recon_snapshot_hash_hex: string;
             /** @description Scope key being re-armed. */
             scope_key: string;
@@ -6195,7 +13117,7 @@ export interface components {
             /** @description Target Fyers subscription tier (`STANDARD` or `PRIME`). */
             fyers_plan_tier?: string;
         };
-        /** @description Hardware-tiered shared MLX checkpoint recommendation row (`ADR-C15-05`). */
+        /** @description Hardware-tiered shared MLX checkpoint recommendation row. */
         RecommendedMlxTierDto: {
             /** @description Approximate unified memory footprint. */
             approx_ram: string;
@@ -6205,6 +13127,22 @@ export interface components {
             engine_note: string;
             /** @description Host RAM tier label (`>= 64 GB`, `36-63 GB`, `16-35 GB`). */
             ram_tier: string;
+        };
+        /** @description Request payload for `POST /api/v1/tax/fy/{fy_label}/reconcile-diff`. */
+        ReconcileDiffReqDto: {
+            /** @description Optional entity code partition. */
+            entity?: string | null;
+        };
+        /** @description Response payload for `POST /api/v1/tax/fy/{fy_label}/reconcile-diff`. */
+        ReconcileDiffRespDto: {
+            /** @description Blocking unresolved diffs remaining. */
+            blocking_unresolved_diffs: number;
+            /** @description Target FY label. */
+            fy_label: string;
+            /** @description Non-blocking info/resolved diffs count. */
+            resolved_diffs: number;
+            /** @description Total diffs evaluated. */
+            total_diffs: number;
         };
         /** @description Nine-kind broker reconciliation discrepancy row. */
         ReconciliationDiffDto: {
@@ -6223,6 +13161,8 @@ export interface components {
         };
         /** @description `POST /api/v1/auth/recovery-login` request. */
         RecoveryLoginRequest: {
+            /** @description Optional device label. */
+            device_label?: string;
             /** @description Owner password. */
             password: string;
             /** @description Single-use recovery code (`ABCD-EFGH-JKLM`). */
@@ -6230,7 +13170,36 @@ export interface components {
             /** @description Owner username. */
             username: string;
         };
-        /** @description Regime affinity heatmap cell exposed on `GET /api/v1/regime/state`. */
+        /** @description 5-step safety lock & cooldown recovery node (`04.2`). */
+        RecoveryStepDto: {
+            /** @description Plain-English detail. */
+            detail: string;
+            /** @description Step status (`DONE`, `ACTIVE`, `PENDING`). */
+            status: string;
+            /**
+             * Format: int32
+             * @description Step number (`1..=5`).
+             */
+            step: number;
+            /** @description Short step label. */
+            title: string;
+        };
+        /** @description Response returned after refreshing broker balance freshness (`04.2`). */
+        RefreshBrokerBalanceAckDto: {
+            /**
+             * Format: int64
+             * @description Updated capital snapshot age in seconds (`0`).
+             */
+            broker_capital_age_secs: number;
+            /** @description True once balance freshness reset cleanly. */
+            refreshed: boolean;
+            /**
+             * Format: date-time
+             * @description Timestamp (UTC).
+             */
+            refreshed_at: string;
+        };
+        /** @description Regime affinity heatmap cell exposed on `GET /api/v1/regime/state` and `affinity-matrix`. */
         RegimeAffinityCellDto: {
             /**
              * Format: double
@@ -6252,7 +13221,79 @@ export interface components {
             /** @description Strategy identifier. */
             strategy_label: string;
         };
-        /** @description Response payload for `GET /api/v1/regime/state`. */
+        /** @description Response payload for `GET /api/v1/regime/affinity-matrix`. */
+        RegimeAffinityMatrixRespDto: {
+            /** @description Bayesian strategy × mood affinity cells. */
+            affinity_cells: components["schemas"]["RegimeAffinityCellDto"][];
+            /** @description Live multiplier matrix applied to Top-20 intraday queue (`09.5`). */
+            compatibility_rows: components["schemas"]["RegimeCompatibilityRowDto"][];
+            /** @description Underserved regime opportunities guiding overnight discovery. */
+            underserved_regimes: components["schemas"]["UnderservedRegimeDto"][];
+        };
+        /** @description Response payload for `GET /api/v1/regime/allocations`. */
+        RegimeAllocationsRespDto: {
+            /** @description Per-strategy allocations. */
+            allocations: components["schemas"]["StrategyAllocationItemDto"][];
+            /**
+             * Format: double
+             * @description Enforced pairwise correlation ceiling (`0.65`).
+             */
+            corr_cap: number;
+            /**
+             * Format: double
+             * @description Highest pairwise correlation observed across live sleeves.
+             */
+            max_pairwise_corr: number;
+            /**
+             * Format: double
+             * @description Annualized portfolio volatility estimate (%).
+             */
+            portfolio_ann_vol_pct: number;
+            /**
+             * Format: double
+             * @description Target annualized volatility ceiling (%).
+             */
+            target_ann_vol_pct: number;
+            /**
+             * Format: double
+             * @description Volatility scaling factor (`<= 1.0`, never forces leverage).
+             */
+            vol_scale_factor: number;
+        };
+        /** @description One row of the Paper `09.5` Regime Compatibility Matrix (applied to Top-20 queue). */
+        RegimeCompatibilityRowDto: {
+            /**
+             * Format: double
+             * @description High-volatility multiplier.
+             */
+            high_vol_mult: number;
+            /** @description High-volatility classification. */
+            high_vol_tag: string;
+            /**
+             * Format: double
+             * @description Panic multiplier.
+             */
+            panic_mult: number;
+            /** @description Panic classification. */
+            panic_tag: string;
+            /**
+             * Format: double
+             * @description Range multiplier.
+             */
+            range_mult: number;
+            /** @description Range classification. */
+            range_tag: string;
+            /** @description Plain-English strategy family name. */
+            strategy_family: string;
+            /**
+             * Format: double
+             * @description Trend multiplier (e.g. `1.18`).
+             */
+            trend_mult: number;
+            /** @description Trend classification (`Boost`, `Neutral`, `Muted`, `Blocked`). */
+            trend_tag: string;
+        };
+        /** @description Backward-compatible response payload for `GET /api/v1/regime/state`. */
         RegimeStateRespDto: {
             /** @description Active confirmed Intraday regime label. */
             active_intraday: string;
@@ -6262,7 +13303,7 @@ export interface components {
             affinity_cells: components["schemas"]["RegimeAffinityCellDto"][];
             /**
              * Format: double
-             * @description Adams-MacKay BOCPD changepoint probability (`P(r_t <= 2)`).
+             * @description Sudden-shift changepoint probability (`P(r_t <= 2)`).
              */
             changepoint_prob: number;
             /** @description 4 Intraday regime probabilities (`CalmBalanced..FlashShock`). */
@@ -6273,6 +13314,34 @@ export interface components {
             shock_bypass_active: boolean;
             /** @description True when `> 4.5σ` unknown-tail guard capped portfolio weight to `<= 0.25x`. */
             unknown_tail_flag: boolean;
+        };
+        /** @description Regime transition history item powering the *"Inspect Shift Log"* drawer (`09.2`). */
+        RegimeTransitionEventDto: {
+            /**
+             * Format: int32
+             * @description Seconds spent in prior mood before transition.
+             */
+            dwell_elapsed_sec: number;
+            /** @description Previous plain-English mood label. */
+            from_mood: string;
+            /** @description Horizon (`MACRO` or `INTRADAY`). */
+            horizon: string;
+            /** @description True when sudden-shift safeguard bypassed the calm dwell timer. */
+            sudden_shift_bypass: boolean;
+            /** @description Formatted timestamp string. */
+            timestamp_ist: string;
+            /** @description New plain-English mood label. */
+            to_mood: string;
+            /**
+             * Format: uuid
+             * @description Transition UUID.
+             */
+            transition_id: string;
+            /**
+             * Format: int32
+             * @description Trigger probability (`0..=100`).
+             */
+            trigger_pct: number;
         };
         /** @description Response for `GET /api/v1/registry/counters`. */
         RegistryCountersListDto: {
@@ -6357,7 +13426,7 @@ export interface components {
         };
         /** @description Acknowledgement for `POST /api/v1/registry/invalidate`. */
         RegistryInvalidateAckDto: {
-            /** @description Number of Valkey `tf:c14:fp:*` entries purged via individual `DEL` (zero `KEYS` commands). */
+            /** @description Number of Valkey `tf:registry:fp:*` entries purged via individual `DEL` (zero `KEYS` commands). */
             cache_keys_purged: number;
             /** @description Always `true` verifying `global_n` was preserved monotonically. */
             global_n_preserved: boolean;
@@ -6366,6 +13435,10 @@ export interface components {
         };
         /** @description Request payload for `POST /api/v1/registry/invalidate` (requires `X-TOTP-Code`). */
         RegistryInvalidateRequestDto: {
+            /** @description Optional invalidation dimension (`KERNEL`, `RULES`, or `DATASET`). */
+            dimension?: string | null;
+            /** @description Optional prior version identifier invalidated. */
+            old_version?: string | null;
             /** @description Mandatory audit reason (`>= 8` characters). */
             reason: string;
             /** @description Optional 6-digit phone TOTP fallback when `X-TOTP-Code` header is omitted. */
@@ -6384,7 +13457,7 @@ export interface components {
             active_entries: number;
             /**
              * Format: int64
-             * @description Corrupt files deleted (`tf_c14_memo_corrupt_total`).
+             * @description Corrupt files deleted (`tf_registry_memo_corrupt_total`).
              */
             corrupt_files_deleted: number;
             /** @description Cumulative LRU evictions. */
@@ -6407,8 +13480,6 @@ export interface components {
         };
         /** @description Single trial detail DTO for `GET /api/v1/registry/trials/{trial_id}`. */
         RegistryTrialDetailDto: {
-            /** @description Optional C18 retirement reason code. */
-            c18_reason_code?: string | null;
             /** @description Hex-encoded 32-byte canonical AST hash. */
             canonical_ast_hex: string;
             /** @description Whether counted in `global_n`. */
@@ -6426,6 +13497,8 @@ export interface components {
             fail_reason?: string | null;
             /** @description Hex-encoded 32-byte composite fingerprint. */
             fingerprint_hex: string;
+            /** @description Optional approval gates retirement reason code. */
+            governance_reason_code?: string | null;
             /** @description Whether invalidated stale. */
             is_stale: boolean;
             /**
@@ -6474,6 +13547,23 @@ export interface components {
             /** @description Operator rejection reason code. */
             reason_code: string;
         };
+        /** @description One rejection bucket for zero-winners / edge-case breakdown (`07.2`). */
+        RejectionBucketDto: {
+            /**
+             * Format: int32
+             * @description Count of strategies rejected here.
+             */
+            count: number;
+            /** @description Plain-English explanation. */
+            explanation: string;
+            /** @description Plain-English bucket label. */
+            label: string;
+            /**
+             * Format: int32
+             * @description Share of rejected strategies in basis points (`0..=10_000`).
+             */
+            share_bps: number;
+        };
         /** @description Active replay manifest provenance breakdown. */
         ReplayManifestMixDto: {
             /**
@@ -6507,12 +13597,246 @@ export interface components {
              */
             skipped_rows: number;
         };
+        /** @description Request payload for `POST /api/v1/tax/fy/{fy_label}/diffs/{diff_id}/resolve`. */
+        ResolveDiffReqDto: {
+            /** @description Resolution action (`ACCEPT_BROKER`, `KEEP_TRUEFILL`, `MARK_REVIEWED`, `REIMPORTED`, `OPENING_LOT_ADDED`). */
+            action: string;
+            /** @description Optional entity code partition. */
+            entity?: string | null;
+            /** @description Mandatory plain-English audit note. */
+            note: string;
+        };
+        /** @description Response payload for `POST /api/v1/tax/fy/{fy_label}/diffs/{diff_id}/resolve`. */
+        ResolveDiffRespDto: {
+            /** @description Remaining blocking unresolved diffs after resolution. */
+            blocking_unresolved_diffs: number;
+            /**
+             * Format: uuid
+             * @description Resolved diff UUID.
+             */
+            diff_id: string;
+            /** @description Target FY label. */
+            fy_label: string;
+            /** @description Resolution action recorded. */
+            resolution_action: string;
+        };
+        /** @description Response returned after resolving a reconciliation discrepancy. */
+        ResolveReconDiffAckDto: {
+            action: string;
+            broker_name: string;
+            /** Format: uuid */
+            diff_id: string;
+            resolved_at: string;
+            status: string;
+            symbol: string;
+        };
+        /** @description Request body to resolve a broker reconciliation discrepancy (`POST /api/v1/brokers/reconciliation/diffs/{diff_id}/resolve`). */
+        ResolveReconDiffRequest: {
+            /** @description Resolution action (`ACCEPT_BROKER`, `KEEP_LOCAL`, `MARK_RESOLVED`). */
+            action: string;
+            /** @description Operator audit note explaining the resolution. */
+            resolution_note?: string;
+        };
+        /** @description One historical restore drill record (`GET /api/v1/storage/restore-drills`, Paper `14.4`). */
+        RestoreDrillRecordDto: {
+            /** @description Backup source label (`TrueFill Vault (USB SSD)` or `Google Drive (Encrypted)`). */
+            backup_source: string;
+            /** @description Plain-English verification note. */
+            detail: string;
+            /**
+             * Format: uuid
+             * @description Unique drill ID.
+             */
+            drill_id: string;
+            /**
+             * Format: int32
+             * @description Duration in seconds.
+             */
+            duration_secs: number;
+            /** @description Executed timestamp (RFC-3339). */
+            executed_at: string;
+            /** @description True when all checksums and row counts matched. */
+            passed: boolean;
+            /**
+             * Format: int32
+             * @description Tested size in tenths of GiB.
+             */
+            size_tested_tenths_gb: number;
+            /** @description Tax records size summary (`42.6 MB · 100% intact`). */
+            tax_records_label: string;
+        };
+        /** @description Paginated list of restore drills (`GET /api/v1/storage/restore-drills`). */
+        RestoreDrillsListDto: {
+            /** @description Restore drill records (newest first). */
+            drills: components["schemas"]["RestoreDrillRecordDto"][];
+            /** @description Next scheduled quarterly/weekly check label. */
+            next_scheduled_label: string;
+            /** @description Count of passing drills. */
+            passed_count: number;
+            /** @description Total drills returned. */
+            total_count: number;
+        };
         RestoreTrashResponse: {
             restored: boolean;
             /** Format: uuid */
             restored_entity_id?: string | null;
             /** Format: uuid */
             trash_id: string;
+        };
+        /** @description Response for `POST /api/v1/journal/reconciliation/resync`. */
+        ResyncReconciliationRespDto: {
+            /**
+             * Format: int32
+             * @description Count of open diffs exceeding ₹1.00 (`100` paise).
+             */
+            open_diffs_over_1_inr: number;
+            /**
+             * Format: int32
+             * @description Count of checked broker statements.
+             */
+            statements_checked: number;
+            /** @description True once statement reconciliation completed. */
+            synced: boolean;
+        };
+        /** @description Immutable retired strategy archive DTO (`GET /api/v1/governance/retired`). */
+        RetiredStrategyDto: {
+            badge_label: string;
+            broker_label: string;
+            can_restart_practice: boolean;
+            /** Format: int32 */
+            cooldown_days: number;
+            cooldown_until_date: string;
+            /** Format: int64 */
+            days_elapsed: number;
+            /** Format: int64 */
+            lifetime_pnl_paise: number;
+            /** Format: int32 */
+            lifetime_trades: number;
+            notes: string;
+            plain_reason: string;
+            /** Format: uuid */
+            postmortem_id: string;
+            reason_code: string;
+            rule_epoch_tag: string;
+            /** Format: uuid */
+            strategy_id: string;
+            strategy_name: string;
+        };
+        /** @description Unified Risk & Rules Overview payload (`GET /api/v1/rms/overview`). */
+        RiskRulesOverviewDto: {
+            /** @description Active intraday MIS symbols count across all 3 brokers. */
+            active_symbols_count: number;
+            /** @description Preview labels of active symbols. */
+            active_symbols_preview: string[];
+            /** @description MWPL stock ban watch entries. */
+            ban_watch: components["schemas"]["BanWatchEntryDto"][];
+            /** @description Live 3-broker margin snapshots. */
+            brokers: components["schemas"]["MarginSnapshotDto"][];
+            /** @description Complete 11-item SEBI pre-trade safety checklist. */
+            checklist: components["schemas"]["SebiChecklistItemDto"][];
+            /**
+             * Format: int32
+             * @description Number of SEBI pre-trade checks currently passing.
+             */
+            checks_passed_count: number;
+            /**
+             * Format: int32
+             * @description Total SEBI pre-trade checks (`11`).
+             */
+            checks_total_count: number;
+            /**
+             * Format: int32
+             * @description Combined cash ratio in bps.
+             */
+            combined_cash_ratio_bps: number;
+            /**
+             * Format: int32
+             * @description Combined collateral ratio in bps.
+             */
+            combined_collateral_ratio_bps: number;
+            /**
+             * Format: int64
+             * @description Combined free margin across all 3 segment-locked brokers in paise.
+             */
+            combined_free_margin_paise: number;
+            /**
+             * Format: int64
+             * @description Active daily loss cap in paise.
+             */
+            daily_loss_cap_paise: number;
+            /**
+             * Format: int64
+             * @description Remaining daily loss headroom in paise.
+             */
+            daily_loss_headroom_paise: number;
+            /**
+             * Format: int32
+             * @description Daily loss utilization in bps (`0..=10000`).
+             */
+            daily_loss_used_bps: number;
+            /**
+             * Format: int64
+             * @description Today's realized + MTM daily loss used in paise.
+             */
+            daily_loss_used_paise: number;
+            /** @description All 7 Execution Protection & Bad-Fill Safety Guards. */
+            execution_guards: components["schemas"]["ExecutionGuardTileDto"][];
+            /**
+             * Format: int64
+             * @description Oldest broker funds fetch age in seconds.
+             */
+            funds_fetched_age_secs: number;
+            /** @description Server generation timestamp (UTC RFC 3339). */
+            generated_at: string;
+            /** @description True when all 3 brokers are flat (`₹0` margin used). */
+            is_flat_account: boolean;
+            /** @description Active 5-level RMS limit profiles. */
+            limit_profiles: components["schemas"]["RmsLimitProfileDto"][];
+            /**
+             * Format: int32
+             * @description Max active live symbols cap (`52`).
+             */
+            max_active_symbols_cap: number;
+            /**
+             * Format: int32
+             * @description Monthly max drawdown brake in bps (`300` = `3.0%`).
+             */
+            monthly_drawdown_brake_bps: number;
+            /**
+             * Format: int64
+             * @description Monthly max drawdown cap in paise.
+             */
+            monthly_drawdown_cap_paise: number;
+            /** @description Server-computed stress matrix & net Greeks. */
+            stress: components["schemas"]["StressMatrixDto"];
+            /**
+             * Format: int64
+             * @description Total combined live equity (cash + collateral after haircut) in paise.
+             */
+            total_capital_paise: number;
+            /** @description Edge-case warnings (`50:50` breach, vol spike, cooldown, stale rules sync). */
+            warnings: components["schemas"]["RiskWarningsDto"];
+        };
+        /** @description Live warning & edge-case diagnostics matching Paper `05.2`. */
+        RiskWarningsDto: {
+            /** @description Broker names currently below the SEBI 50:50 cash rule. */
+            cash_5050_breach_brokers: string[];
+            /**
+             * Format: int64
+             * @description Remaining seconds of active loss cooldown blocking limit loosening (`0` = inactive).
+             */
+            cooldown_remaining_secs: number;
+            /**
+             * Format: int64
+             * @description Age of last exchange rules circular sync in hours.
+             */
+            rules_sync_age_hours: number;
+            /** @description True when exchange rules notice sync is older than 24 hours. */
+            rules_sync_stale: boolean;
+            /** @description True when volatility jump triggered reduced position sizing. */
+            vol_spike_alert: boolean;
+            /** @description Plain-English volatility spike summary (if active). */
+            vol_spike_message?: string | null;
         };
         /** @description Response for `GET /api/v1/journal/rl-evolution`. */
         RlEvolutionRespDto: {
@@ -6592,12 +13916,12 @@ export interface components {
             };
             /**
              * Format: int64
-             * @description C14 `global_n` after directive application (`>= global_n_before`).
+             * @description Search registry `global_n` after directive application (`>= global_n_before`).
              */
             global_n_after: number;
             /**
              * Format: int64
-             * @description C14 `global_n` before directive application.
+             * @description Search registry `global_n` before directive application.
              */
             global_n_before: number;
             /**
@@ -6605,7 +13929,7 @@ export interface components {
              * @description Source verified OPE evaluation UUID.
              */
             source_eval_id: string;
-            /** @description Target component (`C04_DISCOVERY`, `C05_ML`, `C02_SIM_CAL`). */
+            /** @description Target component (`STRATEGY_DISCOVERY`, `ML_RUNTIME`, `OMS_SIM_CAL`). */
             target_component: string;
             /** @description Trading week ending date (`YYYY-MM-DD`). */
             trading_week_end: string;
@@ -6614,7 +13938,7 @@ export interface components {
         RlFeedbackDirectivesRespDto: {
             /** @description Returned page of directives. */
             items: components["schemas"]["RlFeedbackDirectiveDto"][];
-            /** @description Total directives available. */
+            /** @description Total directives available matching filters. */
             total: number;
         };
         /** @description One DR-OPE evaluation record returned by `GET /api/v1/rl/ope-evaluations`. */
@@ -6662,20 +13986,20 @@ export interface components {
         RlOpeEvaluationsRespDto: {
             /** @description Returned page of evaluations. */
             items: components["schemas"]["RlOpeEvaluationDto"][];
-            /** @description Total evaluations available. */
+            /** @description Total evaluations available matching filters. */
             total: number;
         };
         /** @description Request payload for `POST /api/v1/rl/rollback/{policy_id}`. */
         RlRollbackReqDto: {
-            /** @description Operator audit justification. */
+            /** @description Operator audit justification (`<= 500` chars). */
             reason: string;
         };
         /** @description Response payload for `POST /api/v1/rl/rollback/{policy_id}`. */
         RlRollbackRespDto: {
-            /** @description C12 P1 alert code emitted. */
-            c12_p1_alert_code: string;
             /** @description Count of open campaigns safely draining on prior pinned policies (`RACE-24`). */
             draining_open_campaigns: number;
+            /** @description P1 alert code emitted. */
+            emitted_p1_alert_code: string;
             /**
              * Format: uuid
              * @description Prior active policy UUID.
@@ -6689,6 +14013,98 @@ export interface components {
              */
             to_policy_id: string;
         };
+        /** @description Rollback target summary returned on `GET /api/v1/rl/closed-loop/status`. */
+        RlRollbackTargetDto: {
+            /** @description True iff currently serving new entries. */
+            is_active: boolean;
+            /** @description True iff this is the rule-only safe baseline policy. */
+            is_safe_baseline: boolean;
+            /** @description Human-readable policy label. */
+            label: string;
+            /**
+             * Format: uuid
+             * @description Certified policy UUID.
+             */
+            policy_id: string;
+        };
+        /** @description 5-level RMS limit profile DTO (`rms_limit_profiles` in `m0012`). */
+        RmsLimitProfileDto: {
+            /** @description Direction policy (`LONG_ONLY`, `HEDGED_SPREAD_ONLY`, `NAKED_SHORT_ALLOWED`, `LONG_SHORT_PAIR`). */
+            direction_policy: string;
+            /** @description Hierarchy level (`GLOBAL`, `BROKER_ACCOUNT`, `STRATEGY`, `UNDERLYING`, `ORDER`). */
+            level: string;
+            /**
+             * Format: int64
+             * @description Max absolute delta exposure in paise.
+             */
+            max_abs_delta_paise: number;
+            /**
+             * Format: int64
+             * @description Max absolute vega exposure in paise.
+             */
+            max_abs_vega_paise: number;
+            /**
+             * Format: int64
+             * @description Max daily loss allowed in paise.
+             */
+            max_daily_loss_paise: number;
+            /**
+             * Format: int64
+             * @description Max margin allowed in paise.
+             */
+            max_margin_paise: number;
+            /**
+             * Format: int64
+             * @description Max single-order notional in paise (`> 0`).
+             */
+            max_order_notional_paise: number;
+            /**
+             * Format: int64
+             * @description Max tail stress loss allowed in paise.
+             */
+            max_tail_loss_paise: number;
+            /** @description Target key (e.g. `DEFAULT`, `zerodha`, `dhan`, `fyers`). */
+            target_key: string;
+            /** @description Last updated timestamp (RFC 3339 UTC). */
+            updated_at: string;
+        };
+        /** @description Request payload for `PUT /api/v1/rms/profiles/{level}/{target_key}`. */
+        RmsLimitProfileReq: {
+            /** @description Direction policy (`LONG_ONLY`, `HEDGED_SPREAD_ONLY`, `NAKED_SHORT_ALLOWED`, `LONG_SHORT_PAIR`). */
+            direction_policy: string;
+            /**
+             * Format: int64
+             * @description Max absolute delta exposure in paise.
+             */
+            max_abs_delta_paise: number;
+            /**
+             * Format: int64
+             * @description Max absolute vega exposure in paise.
+             */
+            max_abs_vega_paise: number;
+            /**
+             * Format: int64
+             * @description Max daily loss allowed in paise.
+             */
+            max_daily_loss_paise: number;
+            /**
+             * Format: int64
+             * @description Max margin allowed in paise.
+             */
+            max_margin_paise: number;
+            /**
+             * Format: int64
+             * @description Max single-order notional in paise (`> 0`).
+             */
+            max_order_notional_paise: number;
+            /**
+             * Format: int64
+             * @description Max tail stress loss allowed in paise.
+             */
+            max_tail_loss_paise: number;
+            /** @description Mandatory audit reason (`>= 8` non-whitespace chars). */
+            reason: string;
+        };
         /** @description Rollback request payload. */
         RollbackSecretRequest: {
             /**
@@ -6697,14 +14113,50 @@ export interface components {
              */
             target_version: number;
         };
-        /** @description Response returned after atomically applying a C10 rule override and hot-reloading the snapshot. */
+        /** @description One exchange fee, lot-size, or regulatory rule revision (`GET /api/v1/rules/history`). */
+        RuleChangeHistoryDto: {
+            approved_by_totp: boolean;
+            circular_ref: string;
+            effective_from: string;
+            event_id: string;
+            exchange: string;
+            impact_note: string;
+            new_value_summary: string;
+            old_value_summary: string;
+            raw_pdf_blake3_hex?: string | null;
+            review_status: string;
+            rule_domain: string;
+            symbol_or_scope: string;
+        };
+        /** @description Response payload for `GET /api/v1/rules/history`. */
+        RuleChangeHistoryRespDto: {
+            items: components["schemas"]["RuleChangeHistoryDto"][];
+            total: number;
+        };
+        /** @description Regulatory epoch verification entry (`Paper 13.5`). */
+        RuleEpochReadinessDto: {
+            effective_date_ist: string;
+            epoch_id: string;
+            summary: string;
+            verified: boolean;
+        };
+        /** @description Historical rule timeline milestone (`02.6`). */
+        RuleHistoryEntryDto: {
+            effective_date: string;
+            expiry_weekday_label: string;
+            fee_regime_label: string;
+            /** Format: int32 */
+            lot_size: number;
+            note: string;
+        };
+        /** @description Response returned after atomically applying a rule override and hot-reloading the snapshot. */
         RuleOverrideAckDto: {
             applied: boolean;
             event_subject: string;
             snapshot_blake3_hex: string;
             superseded: boolean;
         };
-        /** @description TOTP-gated manual C10 contract rule override request (`POST /api/v1/rules/overrides`). */
+        /** @description TOTP-gated manual contract rule override request (`POST /api/v1/rules/overrides`). */
         RuleOverrideReq: {
             exchange: string;
             /** Format: int32 */
@@ -6733,6 +14185,48 @@ export interface components {
             /** Format: int64 */
             valid_until_ns?: number | null;
         };
+        /** @description Optional rejection body for `POST /api/v1/rules/autonomous-ledger/{entry_id}/reject`. */
+        RuleRejectRequest: {
+            reason: string;
+        };
+        /** @description Response for approve/reject actions on a staged rule ledger entry. */
+        RuleReviewAckDto: {
+            entry_id: string;
+            event_subject: string;
+            review_state: string;
+            updated_at: string;
+        };
+        /** @description Response payload for `POST /api/v1/rules/sync`. */
+        RuleSyncAckDto: {
+            last_synced_at: string;
+            snapshot_blake3_hex: string;
+            synced: boolean;
+            /** Format: int32 */
+            watchers_checked: number;
+        };
+        /** @description One autonomous circular watcher run row (`GET /api/v1/rules/updater-runs`). */
+        RuleUpdaterRunDto: {
+            finished_at?: string | null;
+            /** Format: int32 */
+            http_status?: number | null;
+            /** Format: int32 */
+            items_fetched: number;
+            /** Format: int32 */
+            new_drafts_created: number;
+            run_id: string;
+            run_status: string;
+            started_at: string;
+            trigger_kind: string;
+            watcher_source: string;
+        };
+        /** @description Response payload for `GET /api/v1/rules/updater-runs`. */
+        RuleUpdaterRunsRespDto: {
+            is_stale: boolean;
+            last_synced_at: string;
+            runs: components["schemas"]["RuleUpdaterRunDto"][];
+            /** Format: int64 */
+            stale_hours: number;
+        };
         /** @description Point-in-time resolved contract, statutory fee, and tax rule payload (`GET /api/v1/rules/as-of`). */
         RulesAsOfDto: {
             /** Format: int64 */
@@ -6758,6 +14252,47 @@ export interface components {
             tick_size_1e4?: number | null;
             underlying: string;
         };
+        /** @description Complete response for `GET /api/v1/analytics/rules-readiness-matrix`. */
+        RulesReadinessMatrixDto: {
+            cas_and_synthesis: components["schemas"]["CasAndSynthesisAuditDto"];
+            /** Format: int32 */
+            cold_1m_coverage_bps: number;
+            epochs: components["schemas"]["RuleEpochReadinessDto"][];
+            /** Format: int32 */
+            live_l5_coverage_bps: number;
+            /** Format: int32 */
+            rules_corpus_bps: number;
+            /** Format: int64 */
+            rules_corpus_bytes: number;
+            rules_snapshot_hash: string;
+            segments: components["schemas"]["SegmentYearCoverageDto"][];
+            years: number[];
+        };
+        /** @description Runner connectivity and overnight safety cutoff status (`06.3`, `06.6`). */
+        RunnerHealthDto: {
+            /** Format: int32 */
+            active_workers: number;
+            connected: boolean;
+            /** Format: int64 */
+            last_heartbeat_age_secs: number;
+            overnight_cutoff_ist: string;
+        };
+        /** @description Response for `POST /api/v1/jobs/runner/reconnect`. */
+        RunnerReconnectAckDto: {
+            connected: boolean;
+            /** Format: int64 */
+            last_heartbeat_age_secs: number;
+            message: string;
+        };
+        /** @description Request payload for `POST /api/v1/host/session-lock/takeover` (Paper `14.2`). */
+        SafeTakeoverReqDto: {
+            /** @description Operator confirmed the previous computer is closed or unplugged. */
+            confirmed_old_host_closed: boolean;
+            /** @description Audit reason (min 5 chars). */
+            reason: string;
+            /** @description Operator agreed to resume safely in Practice mode first. */
+            start_in_paper_mode: boolean;
+        };
         /** @description Saved log/metric filter view (`monitor_saved_views`). */
         SavedMonitorViewDto: {
             /**
@@ -6774,6 +14309,67 @@ export interface components {
              * @description View UUID.
              */
             view_id: string;
+        };
+        /** @description Manual lakehouse scan response (`POST /api/v1/analytics/scan`). */
+        ScanAckDto: {
+            /** Format: int64 */
+            bytes_scanned: number;
+            /** Format: int32 */
+            corrupt_files: number;
+            evaluated_at: string;
+            /** Format: int64 */
+            files_scanned: number;
+            /** Format: uuid */
+            scan_id: string;
+            scan_state: string;
+            /** Format: int64 */
+            skipped_unchanged: number;
+        };
+        /** @description Broker segment card shown at the top of Paper `12.1`. */
+        ScreenerBrokerCardDto: {
+            active_trade_symbol: string;
+            /** Format: int64 */
+            available_cash_paise: number;
+            broker_key: string;
+            can_fund: boolean;
+            /** Format: int64 */
+            daily_data_bytes: number;
+            description: string;
+            display_name: string;
+            top20_queue_label: string;
+            top_picks_count: number;
+            /** Format: int64 */
+            updated_ago_secs: number;
+        };
+        /** @description Response payload for exclude / clear-exclude operations. */
+        ScreenerExcludeAckDto: {
+            canonical_id: string;
+            /** Format: int64 */
+            instrument_key: number;
+            manual_excluded: boolean;
+            pending_demotion: boolean;
+            universe_hash: string;
+        };
+        /** @description Excluded / blocked instrument row (`GET /api/v1/screener/excluded`, `Paper 12.5`). */
+        ScreenerExcludedItemDto: {
+            block_severity: string;
+            canonical_id?: string | null;
+            category: string;
+            effective_at_ist: string;
+            operator_removable: boolean;
+            plain_english_reason: string;
+            reason_code: string;
+            segment: string;
+            symbol: string;
+        };
+        /** @description Response payload for `GET /api/v1/screener/excluded`. */
+        ScreenerExcludedRespDto: {
+            hard_blocks: number;
+            items: components["schemas"]["ScreenerExcludedItemDto"][];
+            manual_excludes: number;
+            shortable_eq_callout: string;
+            temp_bans: number;
+            total: number;
         };
         /** @description Seven-factor integer bps breakdown serialized without floating-point math. */
         ScreenerFactorsDto: {
@@ -6792,33 +14388,132 @@ export interface components {
             /** Format: int32 */
             top5_depth_resilience_bps: number;
         };
-        /** @description Active universe member with exact integer composite score and pin status. */
+        /** @description Response payload for `GET /api/v1/screener/fno-history`. */
+        ScreenerFnoHistoryRespDto: {
+            lot_transitions: components["schemas"]["LotTransitionRowDto"][];
+            membership_events: components["schemas"]["FoMembershipEventDto"][];
+            multi_lot_callout: string;
+            post_aug_2024: components["schemas"]["SebiThresholdEraDto"];
+            pre_aug_2024: components["schemas"]["SebiThresholdEraDto"];
+        };
+        /** @description Selection funnel counters (`Paper 12.1`). */
+        ScreenerFunnelDto: {
+            active_tier_a_count: number;
+            active_top20_cap: number;
+            excluded_count: number;
+            market_universe_count: number;
+            watchlist_backup_count: number;
+        };
+        /** @description Active universe member with exact integer composite score, pin/lock state, and disk metrics. */
         ScreenerMemberDto: {
+            /** Format: int32 */
+            backup_age_days: number;
+            backup_compacted_180d: boolean;
+            /** Format: int64 */
+            broker_free_cash_paise: number;
             broker_segment: string;
+            can_fund: boolean;
             canonical_id: string;
             /** Format: int32 */
             composite_score_bps: number;
             /** Format: int32 */
             dwell_days: number;
             /** Format: int64 */
+            est_daily_bytes: number;
+            /** Format: int64 */
+            est_five_yr_bytes: number;
+            four_pillar_bps: components["schemas"]["FourPillarScoreDto"];
+            /** Format: int64 */
             instrument_key: number;
+            /** Format: int64 */
+            lot_margin_paise: number;
+            manual_excluded: boolean;
+            /** Format: int32 */
+            median_spread_bps: number;
+            monthly_win_history: number[];
+            open_position_summary?: string | null;
+            pending_approval_lock: boolean;
+            pending_demotion: boolean;
             pin_reason: string;
+            plain_explainer: string;
+            rank: number;
+            /** Format: int64 */
+            slippage_savings_paise: number;
+            slot_status_label: string;
+            /** Format: int32 */
+            spread_vs_market_pct_bps: number;
+            subtitle: string;
+            symbol_short: string;
             system_protected: boolean;
             tier: string;
+            /** Format: int64 */
+            turnover_20d_paise: number;
+            /** Format: int32 */
+            win_rate_bps: number;
         };
         /** @description Pin/unpin response payload. */
         ScreenerPinAckDto: {
             canonical_id: string;
             /** Format: int64 */
             instrument_key: number;
+            pending_demotion: boolean;
             pin_reason: string;
             universe_hash: string;
         };
+        /** @description Queued weekly Saturday `09:00 IST` swap proposal (`Paper 12.2`). */
+        ScreenerQueuedSwapDto: {
+            broker_segment: string;
+            /** Format: int64 */
+            daily_bytes_delta: number;
+            decision_status: string;
+            in_canonical_id: string;
+            in_reason: string;
+            /** Format: int32 */
+            in_score_bps: number;
+            in_symbol_short: string;
+            out_canonical_id: string;
+            out_has_open_position: boolean;
+            out_reason: string;
+            /** Format: int32 */
+            out_score_bps: number;
+            out_symbol_short: string;
+            /** Format: int32 */
+            score_gain_bps: number;
+            swap_id: string;
+        };
+        /** @description Active review guard row (`Paper 12.2`). */
+        ScreenerReviewGuardDto: {
+            guard_id: string;
+            guard_name: string;
+            last_checked_ist: string;
+            protection_summary: string;
+            severity: string;
+            status_label: string;
+        };
         /** @description Manual rerun acknowledgment (`POST /api/v1/screener/runs`). */
         ScreenerRunAckDto: {
+            demoted_from_tier_b: string[];
             evaluated_symbols: number;
             /** Format: uuid */
             run_id: string;
+            run_kind: string;
+            tier_a_used: number;
+            tier_b_used: number;
+            tier_c_used: number;
+            universe_hash: string;
+        };
+        /** @description Audit header row returned by `GET /api/v1/screener/runs`. */
+        ScreenerRunHistoryItemDto: {
+            as_of_date: string;
+            created_at: string;
+            disqualified_count: number;
+            /** Format: int64 */
+            est_daily_bytes: number;
+            evaluated_symbols: number;
+            /** Format: uuid */
+            run_id: string;
+            run_kind: string;
+            status: string;
             tier_a_used: number;
             tier_b_used: number;
             tier_c_used: number;
@@ -6831,8 +14526,10 @@ export interface components {
             composite_score_bps: number;
             disqualifier_reason?: string | null;
             factors: components["schemas"]["ScreenerFactorsDto"];
+            four_pillar_bps: components["schemas"]["FourPillarScoreDto"];
             /** Format: int64 */
             instrument_key: number;
+            symbol_short: string;
             /** Format: int64 */
             tie_break_hash: number;
         };
@@ -6842,12 +14539,52 @@ export interface components {
             run_id: string;
             scores: components["schemas"]["ScreenerScoreRowDto"][];
         };
+        /** @description Storage budget telemetry aligned with `ADR-C13-07` (`~15 GB/yr` live, `~29 GB` 5-yr, `45 GB` cap). */
+        ScreenerStorageBudgetDto: {
+            /** Format: int64 */
+            current_five_yr_used_mb: number;
+            /** Format: int64 */
+            five_yr_bootstrap_mb: number;
+            /** Format: int64 */
+            live_annual_mb: number;
+            /** Format: int32 */
+            losing_trials_ttl_days: number;
+            /** Format: int32 */
+            outer_wing_aged_days: number;
+            /** Format: int64 */
+            projected_annual_mb: number;
+            /** Format: int32 */
+            raw_buffer_days: number;
+            /** Format: int64 */
+            ssd_cap_mb: number;
+            /** Format: int32 */
+            tier_b_aged_days: number;
+            trim_guard_active: boolean;
+        };
+        /** @description Response payload for `GET /api/v1/screener/tier-budgets` (`Paper 12.7`). */
+        ScreenerTierBudgetsDto: {
+            per_symbol_disk: components["schemas"]["SymbolDiskFootprintDto"][];
+            storage_budget: components["schemas"]["ScreenerStorageBudgetDto"];
+            tier_a_cap: number;
+            tier_a_used: number;
+            tier_b_cap: number;
+            tier_b_used: number;
+            tier_c_cap: number;
+            tier_c_used: number;
+        };
         /** @description Active dynamic universe snapshot (`GET /api/v1/screener/universe`). */
         ScreenerUniverseDto: {
+            broker_cards: components["schemas"]["ScreenerBrokerCardDto"][];
+            funnel: components["schemas"]["ScreenerFunnelDto"];
             members: components["schemas"]["ScreenerMemberDto"][];
+            next_review_countdown: string;
+            next_review_ist: string;
             pinned_saturation_warn: boolean;
+            queued_swaps: components["schemas"]["ScreenerQueuedSwapDto"][];
+            review_guards: components["schemas"]["ScreenerReviewGuardDto"][];
             /** Format: uuid */
             run_id: string;
+            storage_budget: components["schemas"]["ScreenerStorageBudgetDto"];
             tier_a_cap: number;
             tier_a_used: number;
             tier_b_cap: number;
@@ -6855,7 +14592,145 @@ export interface components {
             tier_c_cap: number;
             tier_c_used: number;
             universe_hash: string;
+            universe_status: string;
             updated_at: string;
+            weights: components["schemas"]["ScreenerWeightsDto"];
+        };
+        /** @description Response payload for `PUT /api/v1/screener/weights`. */
+        ScreenerWeightsAckDto: {
+            affected_swaps: components["schemas"]["ScreenerQueuedSwapDto"][];
+            universe_hash: string;
+            weights: components["schemas"]["ScreenerWeightsDto"];
+        };
+        /** @description Scoring weights configuration (both 4-pillar & derived 7-factor integer bps). */
+        ScreenerWeightsDto: {
+            applies_at_label: string;
+            /** Format: int32 */
+            clean_trend_bps: number;
+            /** Format: int32 */
+            liquidity_bps: number;
+            /** Format: int64 */
+            seven_factor_sum_bps: number;
+            /** Format: int32 */
+            tight_spreads_bps: number;
+            /** Format: int32 */
+            volatility_bps: number;
+        };
+        /** @description Single row of the Complete 11-Item SEBI Pre-Trade Safety Checklist (Paper `05.1`). */
+        SebiChecklistItemDto: {
+            /** @description Live current reading. */
+            current_value: string;
+            /**
+             * Format: int32
+             * @description Checklist item number (`1..=11`).
+             */
+            index: number;
+            /** @description Enforced safety limit label. */
+            limit_label: string;
+            /** @description Plain-English safety rule title. */
+            rule_name: string;
+            /** @description Status (`PASS`, `WARN`, `BLOCK`). */
+            status: string;
+            /** @description Plain-English explanation of what this rule protects. */
+            what_this_means: string;
+        };
+        /** @description SEBI Aug 30, 2024 F&O eligibility thresholds summary (`Paper 12.6`). */
+        SebiThresholdEraDto: {
+            /** Format: int64 */
+            addv_paise: number;
+            era_label: string;
+            /** Format: int64 */
+            mqsos_paise: number;
+            /** Format: int64 */
+            mwpl_paise: number;
+            /** Format: int32 */
+            psf_review_day: number;
+        };
+        /** @description Category count DTO for `01.7`. */
+        SecurityEventCountsDto: {
+            /**
+             * Format: int64
+             * @description All events.
+             */
+            all: number;
+            /**
+             * Format: int64
+             * @description API key events.
+             */
+            api_keys: number;
+            /**
+             * Format: int64
+             * @description Failed logins, lockouts & reuse revocations.
+             */
+            failed_lockouts: number;
+            /**
+             * Format: int64
+             * @description Sign-ins & session lifecycle.
+             */
+            sign_ins: number;
+            /**
+             * Format: int64
+             * @description Step-up 2FA, password, recovery & passkeys.
+             */
+            step_up: number;
+        };
+        /** @description Response body for JSON `GET /api/v1/auth/security-events`. */
+        SecurityEventsResponse: {
+            /** @description Total counts per filter category (`01.7`). */
+            counts: components["schemas"]["SecurityEventCountsDto"];
+            /** @description Filtered redacted audit events. */
+            events: unknown[];
+        };
+        /** @description `PUT /api/v1/auth/settings` request. */
+        SecuritySettingsRequest: {
+            /**
+             * Format: int32
+             * @description Idle auto-lock timeout in minutes (`1..=240`).
+             */
+            idle_lock_minutes: number;
+            /**
+             * Format: int32
+             * @description Maximum interactive session lifetime in hours (`1..=24`).
+             */
+            max_session_hours: number;
+        };
+        /** @description Segment row in `GET /api/v1/analytics/rules-readiness-matrix` (`Paper 13.5`). */
+        SegmentYearCoverageDto: {
+            segment_label: string;
+            size_display: string;
+            storage_mode: string;
+            year_bps: number[];
+        };
+        /** @description Request payload for `POST /api/v1/strategies/{strategy_id}/send-to-paper`. */
+        SendToPaperRequestDto: {
+            /** @description Optional operator note saved in the audit trail. */
+            operator_note?: string | null;
+        };
+        /** @description Response payload for `POST /api/v1/strategies/{strategy_id}/send-to-paper`. */
+        SendToPaperResponseDto: {
+            /** @description Segment-locked broker (`DHAN`, `ZERODHA`, `FYERS`). */
+            broker: string;
+            /** @description Deployment mode (always `PAPER_SHADOW`). */
+            deployment_mode: string;
+            /** @description Confirmation timestamp (UTC RFC 3339). */
+            queued_at: string;
+            /**
+             * Format: uuid
+             * @description Assigned paper shadow slot UUID.
+             */
+            slot_id: string;
+            /**
+             * Format: int32
+             * @description Assigned 1-based shadow slot number.
+             */
+            slot_number: number;
+            /** @description Current lifecycle status. */
+            status: string;
+            /**
+             * Format: uuid
+             * @description Graduated strategy UUID.
+             */
+            strategy_id: string;
         };
         ServiceNamesDto: {
             api_gateway: string;
@@ -6863,6 +14738,15 @@ export interface components {
             migrator: string;
             ml_service: string;
             ui: string;
+        };
+        /** @description Pre-market / next-session schedule step (`02.9`). */
+        SessionScheduleStepDto: {
+            /** @description Status badge (`"DONE"`, `"SCHEDULED"`, `"ACTIVE"`). */
+            status: string;
+            /** @description Scheduled IST time (`"08:35 IST"`). */
+            time_ist: string;
+            /** @description Plain-English step title. */
+            title: string;
         };
         /** @description All 6 exchange-segment session states + US-DST MCX close + AMO + contiguous MIS window. */
         SessionStateDto: {
@@ -6889,6 +14773,20 @@ export interface components {
             /** @description Requested execution mode (`PAPER`, `LIVE_DISABLED`, `LIVE_ARMED`). */
             execution_mode: string;
         };
+        /** @description `POST /api/v1/auth/setup/init` request (Step 1 of Paper `01.2` pairing flow). */
+        SetupInitRequest: {
+            /** @description Desired owner username (`3..=64` chars). */
+            username: string;
+        };
+        /** @description `POST /api/v1/auth/setup/init` response (`Cache-Control: no-store`). */
+        SetupInitResponse: {
+            /** @description Ephemeral single-use setup token (`600 s` TTL). */
+            setup_token: string;
+            /** @description Base32 TOTP secret for manual phone app entry. */
+            totp_base32: string;
+            /** @description Provisioning `otpauth://` URI rendered into scannable QR code. */
+            totp_otpauth_uri: string;
+        };
         /** @description Single shadow slot row returned by `GET /api/v1/autofactory/shadow-slots`. */
         ShadowSlotDto: {
             /**
@@ -6901,6 +14799,11 @@ export interface components {
              * @description Reference backtest max DD (`bps`).
              */
             backtest_max_dd_bps: number;
+            /**
+             * Format: double
+             * @description Normalized anti-overfit score (`0.0..=1.0`).
+             */
+            norm_dsr?: number;
             /**
              * Format: int64
              * @description Observed shadow max DD (`bps`).
@@ -6917,14 +14820,34 @@ export interface components {
              */
             shadow_trades: number;
             /**
+             * Format: double
+             * @description Sharpe lift vs raw baseline rules.
+             */
+            sharpe_lift?: number;
+            /**
+             * Format: double
+             * @description Slippage drift vs backtest (%).
+             */
+            slippage_drift_pct?: number;
+            /**
              * Format: uuid
              * @description Slot UUID.
              */
             slot_id: string;
+            /**
+             * Format: int32
+             * @description Display slot number (`1..=10`).
+             */
+            slot_number?: number;
             /** @description Status (`ACTIVE`, `GRADUATED`, `EVICTED_LOW_RANK`, `SHADOW_FAILED`). */
             status: string;
             /** @description Strategy identifier. */
             strategy_id: string;
+            /**
+             * Format: double
+             * @description Win-rate drift vs backtest (percentage points).
+             */
+            win_rate_drift_pp?: number;
         };
         /** @description Shadowed child-override warning DTO. */
         ShadowedRuleWarningDto: {
@@ -6939,16 +14862,66 @@ export interface components {
             /** @description Shadowing parent layer. */
             shadowed_by: string;
         };
+        /** @description One point in the 2-hour sudden-shift trigger curve SVG (`09.2`). */
+        ShockCurvePointDto: {
+            /**
+             * Format: int32
+             * @description Sudden shift probability (`0..=100`).
+             */
+            shock_pct: number;
+            /** @description IST clock label (`12:00`, `13:44`, ...). */
+            time_ist: string;
+        };
+        /** @description Response payload for `GET /api/v1/risk/short-margins`. */
+        ShortMarginAuditRespDto: {
+            /** @description Audit rows (newest first). */
+            items: components["schemas"]["ShortMarginAuditRowDto"][];
+            /** @description Total rows returned. */
+            total: number;
+        };
+        /** @description One short-margin verification proof (`GET /api/v1/risk/short-margins`). */
+        ShortMarginAuditRowDto: {
+            /** @description Audit row UUID. */
+            audit_id: string;
+            /** @description Broker name (`Dhan`, `Zerodha`, `Fyers`). */
+            broker_name: string;
+            /**
+             * Format: int64
+             * @description Exposure margin in paise.
+             */
+            exposure_margin_paise: number;
+            /**
+             * Format: int64
+             * @description Headroom remaining after check in paise.
+             */
+            headroom_after_paise: number;
+            /** @description Order intent (`OPENING`, `SCALE_IN`, `RISK_REDUCING`, `EMERGENCY_FLATTEN`). */
+            order_intent: string;
+            /**
+             * Format: int64
+             * @description Short quantity.
+             */
+            short_qty: number;
+            /**
+             * Format: int64
+             * @description SPAN margin in paise.
+             */
+            span_margin_paise: number;
+            /** @description Trading date (IST). */
+            trading_date: string;
+            /** @description Verdict (`ALLOW`, `BLOCK_SHORT_MARGIN`, `BLOCK_CASH_RATIO_50_50`). */
+            verdict: string;
+        };
         /** @description Request body for `POST /api/v1/monitor/alerts/{id}/silence`. */
         SilenceAlertRequest: {
-            /** @description Plain-English silence reason. */
+            /** @description Plain-English silence reason (`<= 500` chars). */
             comment?: string;
             /**
              * Format: int32
              * @description Duration in minutes (`1..=240`).
              */
             duration_mins?: number;
-            /** @description Alert severity (`P0`, `P1`, `P2`). */
+            /** @description Alert severity (`P0`, `P1`, `P2`). Server always verifies authoritatively against live state. */
             severity?: string;
         };
         /** @description Request payload for `POST /api/v1/ledger/decisions/{decision_id}/similar`. */
@@ -7047,6 +15020,39 @@ export interface components {
             /** @description Strategy ID. */
             strategy_id: string;
         };
+        /** @description Complete 6-pillar robustness matrix (`07.6`). */
+        SixPillarMatrixDto: {
+            /** @description True iff all 6 pillars pass. */
+            all_passed: boolean;
+            /** @description Bootstrap resamples executed (`1_000`). */
+            bootstrap_resamples: number;
+            /** @description Six pillar rows. */
+            pillars: components["schemas"]["SixPillarRowDto"][];
+            /** @description Strategy name evaluated. */
+            reference_strategy_title: string;
+            /** @description True iff execution stress matrix passes. */
+            stress_passed: boolean;
+            /** @description Execution stress tiers (`1.5x`, `2.0x`, `3.0x`). */
+            stress_tiers: components["schemas"]["StressTierSummaryDto"][];
+        };
+        /** @description One row of the 6-pillar robustness scorecard matrix (`07.6`). */
+        SixPillarRowDto: {
+            /** @description Plain-English pillar title. */
+            name: string;
+            /** @description Observed metric formatted for UI display. */
+            observed_label: string;
+            /** @description True iff the strategy passes this pillar. */
+            passed: boolean;
+            /**
+             * Format: int32
+             * @description Pillar number (`1..=6`).
+             */
+            pillar: number;
+            /** @description Plain-English explanation of what is verified. */
+            plain_description: string;
+            /** @description Required bar formatted for UI display. */
+            threshold_label: string;
+        };
         /** @description Per-instrument slippage circuit breaker DTO. */
         SlippageGuardSnapshotDto: {
             /**
@@ -7076,6 +15082,46 @@ export interface components {
              * @description Rolling median realized slippage in bps.
              */
             median_slippage_bps: number;
+        };
+        /** @description Point on the calibrated SVI volatility smile curve (`03.1`, `03.7`, `03.10`). */
+        SmilePointDto: {
+            /** Format: int64 */
+            call_gex_paise: number;
+            /** Format: int32 */
+            log_moneyness_bps: number;
+            /** Format: int32 */
+            market_iv_bps: number;
+            /** Format: int64 */
+            net_gex_paise: number;
+            /** Format: int64 */
+            put_gex_paise: number;
+            /** Format: int64 */
+            strike_1e4: number;
+            /** Format: int32 */
+            svi_iv_bps: number;
+        };
+        /** @description One pinned historical snapshot protecting `>180d` partitions from compacting (`06.2`). */
+        SnapshotPinDto: {
+            created_at_ist: string;
+            label: string;
+            /** Format: uuid */
+            pin_id: string;
+            /** Format: int64 */
+            protected_bytes: number;
+            scope: string;
+        };
+        /** @description Snapshot tamper-check response (`GET /api/v1/lakehouse/snapshots/{hash}/verify`). */
+        SnapshotVerifyDto: {
+            checked_at: string;
+            dataset_label: string;
+            recorded_at?: string | null;
+            /** Format: int64 */
+            row_count: number;
+            /** Format: int64 */
+            size_bytes: number;
+            snapshot_hash: string;
+            tamper_check_label: string;
+            verified: boolean;
         };
         /** @description Response payload for `GET /api/v1/tax/speculative-breakdown`. */
         SpeculativeBreakdownRespDto: {
@@ -7111,11 +15157,35 @@ export interface components {
              */
             stt_deducted_36_1_xv_paise: number;
         };
+        /** @description Stage 1 underserved market-gap candidate score. */
+        StageGapScoreDto: {
+            /**
+             * Format: double
+             * @description Gap priority score (`0.0..=1.0`).
+             */
+            gap_score: number;
+            /** @description Market symbol or sector group. */
+            market: string;
+            /** @description Plain-English mood label. */
+            mood_label: string;
+        };
+        /** @description Response payload for `POST /api/v1/rules/staged/{event_id}/{approve,reject}`. */
+        StagedRuleDecisionAckDto: {
+            approved_by_totp: boolean;
+            event_id: string;
+            review_status: string;
+            snapshot_blake3_hex: string;
+        };
+        /** @description Request payload for `POST /api/v1/rules/staged/{event_id}/{approve,reject}`. */
+        StagedRuleDecisionReq: {
+            /** @description Operator justification (`>= 8` non-whitespace chars). */
+            reason: string;
+        };
         /** @description Response returned after starting a Zero-Overlap Broker Migration (`used(Old) + cap(New) <= C_global`). */
         StartBrokerMigrationAckDto: {
             /**
              * Format: int64
-             * @description Global C16 capital ceiling (`C_global`, paise).
+             * @description Global capital ceiling (`C_global`, paise).
              */
             c_global_paise: number;
             /**
@@ -7132,7 +15202,7 @@ export interface components {
             old_stage: string;
             /**
              * Format: int64
-             * @description Monotonic `tf:c18:rev_epoch` after broadcasting `MIGRATION_HEADROOM`.
+             * @description Monotonic `tf:governance:rev_epoch` after broadcasting `MIGRATION_HEADROOM`.
              */
             rev_epoch: number;
         };
@@ -7140,12 +15210,12 @@ export interface components {
         StartBrokerMigrationReqDto: {
             /**
              * Format: int64
-             * @description Global C16 capital cap (`C_global`, paise).
+             * @description Global capital cap (`C_global`, paise).
              */
             c_global_paise: number;
             /**
              * Format: int64
-             * @description Current verified exposure on `Broker Old` (`used(Old)`, paise).
+             * @description Current verified exposure on source broker (`used(Old)`, paise).
              */
             initial_old_used_paise: number;
             /** @description 64-char hex ML model hash. */
@@ -7175,11 +15245,49 @@ export interface components {
             strategy_id: string;
             /** @description 64-char hex canonical Strategy IR hash (must match both certs). */
             strategy_ir_hash_hex: string;
-            /** @description Optional 6-digit TOTP code (header `X-TOTP-Code` preferred). */
+            /** @description Optional 6-digit phone code (`X-TOTP-Code` header preferred). */
             totp_code?: string | null;
+        };
+        /** @description Response for `POST /api/v1/storage/cleanup/execute`. */
+        StorageCleanupExecuteAckDto: {
+            active_universe_touched: boolean;
+            /** Format: int64 */
+            freed_bytes: number;
+            pinned_snapshots_touched: boolean;
+            /** Format: int64 */
+            remaining_losing_trials_bytes: number;
+            /** Format: int64 */
+            remaining_raw_buffer_bytes: number;
+            tax_records_touched: boolean;
+        };
+        /** @description Request body for `POST /api/v1/storage/cleanup/execute`. */
+        StorageCleanupExecuteRequest: {
+            age_tier_b_unpinned?: boolean;
+            clear_losing_trials?: boolean;
+            clear_raw_buffer?: boolean;
+        };
+        /** @description Preview payload for `GET /api/v1/storage/cleanup/preview`. */
+        StorageCleanupPreviewDto: {
+            /** Format: int64 */
+            active_universe_bytes_removed: number;
+            items: components["schemas"]["CleanupPreviewItemDto"][];
+            pinned_snapshot_count: number;
+            /** Format: int64 */
+            tax_protected_bytes_removed: number;
+            /** Format: int64 */
+            total_reclaimable_bytes: number;
         };
         /** @description Lakehouse & metadata storage budget breakdown (`GET /api/v1/analytics/storage-health`). */
         StorageHealthDto: {
+            analytics_pg_budget_warn?: boolean;
+            /** Format: int64 */
+            analytics_pg_bytes?: number;
+            /** Format: int64 */
+            analytics_pg_cap_bytes?: number;
+            /** Format: int32 */
+            analytics_pg_util_bps?: number;
+            /** Format: int64 */
+            bootstrap_5yr_bytes?: number;
             /** Format: int64 */
             bronze_bytes: number;
             /** Format: int64 */
@@ -7192,29 +15300,90 @@ export interface components {
             pg_metadata_bytes: number;
             /** Format: int64 */
             pg_metadata_target_bytes: number;
+            /** Format: int32 */
+            runway_256gb_years?: number;
+            /** Format: int32 */
+            runway_512gb_years?: number;
             /** Format: int64 */
             silver_bytes: number;
             /** Format: int64 */
             target_annual_bytes: number;
             /** Format: int64 */
             total_live_annual_bytes: number;
+            within_budget?: boolean;
         };
-        /** @description Single Storage v2 tier allocation bucket. */
+        /** @description Storage profile summary row. */
+        StorageProfileCardDto: {
+            /**
+             * Format: int32
+             * @description Raw buffer retention days.
+             */
+            bronze_days: number;
+            /**
+             * Format: int32
+             * @description Search cache cap in GiB.
+             */
+            cache_gib: number;
+            /**
+             * Format: int32
+             * @description Active disk cap in GiB.
+             */
+            disk_cap_gb: number;
+            /**
+             * Format: int32
+             * @description Container RAM limit label.
+             */
+            docker_ram_cap_gb: number;
+            /** @description Plain-English profile name. */
+            label: string;
+            /** @description Stable profile identifier. */
+            profile_id: string;
+            /** @description Projected local history years. */
+            projected_local_years: string;
+        };
+        /** @description Response for `PUT /api/v1/storage/retention`. */
+        StorageRetentionAckDto: {
+            /** Format: int32 */
+            bronze_retention_days: number;
+            /** Format: int32 */
+            search_cache_cap_gib: number;
+        };
+        /** @description Request body for `PUT /api/v1/storage/retention`. */
+        StorageRetentionRequest: {
+            /** Format: int32 */
+            bronze_retention_days: number;
+            /** Format: int32 */
+            search_cache_cap_gib: number;
+        };
+        /** @description Single storage tier allocation bucket. */
         StorageTierBucketDto: {
             /** Format: int64 */
             bytes_used: number;
-            c21_tax_protected: boolean;
             compression: string;
             retention_policy: string;
+            tax_protected: boolean;
             tier_name: string;
         };
-        /** @description Complete Storage v2 tiering breakdown (`GET /api/v1/storage/tiering-breakdown`). */
+        /** @description Complete storage tiering breakdown (`GET /api/v1/storage/tiering-breakdown`). */
         StorageTieringBreakdownDto: {
+            /** Format: int64 */
+            active_cap_bytes: number;
+            /** Format: int32 */
+            bronze_retention_days: number;
             buckets: components["schemas"]["StorageTierBucketDto"][];
             /** Format: int32 */
+            compression_ratio_x: number;
+            /** Format: int32 */
             deep_cold_zstd19_days: number;
+            /** Format: int64 */
+            five_year_bootstrap_bytes: number;
+            /** Format: int64 */
+            monitoring_cap_bytes: number;
+            /** Format: int64 */
+            monitoring_used_bytes: number;
             /** Format: int32 */
             outer_wing_aging_days: number;
+            per_symbol_groups: components["schemas"]["PerSymbolStorageGroupDto"][];
             /** Format: int64 */
             pg_metadata_bytes: number;
             /** Format: int64 */
@@ -7222,9 +15391,47 @@ export interface components {
             /** Format: int32 */
             retained_l5_atm_offset: number;
             /** Format: int64 */
+            rules_corpus_bytes: number;
+            /** Format: int32 */
+            search_cache_cap_gib: number;
+            /** Format: int32 */
+            ssd_256gb_years: number;
+            /** Format: int32 */
+            ssd_512gb_years: number;
+            /** Format: int64 */
             target_annual_bytes: number;
             /** Format: int64 */
+            tax_records_bytes: number;
+            /** Format: int64 */
             total_annual_projected_bytes: number;
+            /** Format: int64 */
+            uncompressed_raw_annual_bytes: number;
+        };
+        /** @description Strategy capital allocation row returned by `GET /api/v1/regime/allocations`. */
+        StrategyAllocationItemDto: {
+            /**
+             * Format: int64
+             * @description Fixed-point integer budget in paise (`₹1 = 100 paise`).
+             */
+            capital_budget_paise: number;
+            /** @description Correlation cluster identifier. */
+            cluster_id: string;
+            /** @description Deployment directive (`Active`, `Scaled`, `Drain Only`, `Practice Only`, `Shock Defense`). */
+            directive: string;
+            /** @description Plain-English allocation note. */
+            reason: string;
+            /**
+             * Format: uuid
+             * @description Strategy UUID.
+             */
+            strategy_id: string;
+            /** @description Plain-English strategy label. */
+            strategy_label: string;
+            /**
+             * Format: double
+             * @description Portfolio capital weight (%).
+             */
+            weight_pct: number;
         };
         /** @description Response for `GET /api/v1/journal/comparisons/strategies`. */
         StrategyComparisonRespDto: {
@@ -7271,6 +15478,41 @@ export interface components {
              */
             win_rate_bps: number;
         };
+        /** @description Exact integer-paise fee realism breakdown (`07.1` Budget 2026 rates). */
+        StrategyFeeRealismDto: {
+            /**
+             * Format: int64
+             * @description Brokerage fees in paise.
+             */
+            brokerage_paise: number;
+            /**
+             * Format: int64
+             * @description Exchange turnover, SEBI, stamp duty & GST in paise.
+             */
+            exchange_stamp_gst_paise: number;
+            /**
+             * Format: int64
+             * @description Gross simulated profit in paise.
+             */
+            gross_profit_paise: number;
+            /**
+             * Format: int64
+             * @description Net profit after all realistic costs in paise.
+             */
+            net_profit_paise: number;
+            /**
+             * Format: int64
+             * @description Simulated execution slippage cost in paise.
+             */
+            slippage_paise: number;
+            /**
+             * Format: int64
+             * @description Securities Transaction Tax (Budget 2026) in paise.
+             */
+            stt_paise: number;
+            /** @description Plain-English tax rule note. */
+            tax_note: string;
+        };
         /** @description Response payload for `GET /api/v1/strategies/{strategy_id}/gauntlet`. */
         StrategyGauntletReportDto: {
             capital_spec?: components["schemas"]["DiscoveryCapitalSpecDto"] | null;
@@ -7286,15 +15528,15 @@ export interface components {
             cpcv_positive_paths: number;
             /**
              * Format: int64
-             * @description Monotonic C14 `cumulative_unique_trials_n` (`>= 1`).
+             * @description Monotonic `cumulative_unique_trials_n` (`>= 1`).
              */
             cumulative_unique_trials_n: number;
             /**
              * Format: double
-             * @description Stage-4 Bailey–López de Prado DSR using C14 `global_n` (`>= 0.95`).
+             * @description Stage-4 Bailey–López de Prado DSR using `global_n` (`>= 0.95`).
              */
             dsr: number;
-            /** @description Optional C14 9-variant fail reason. */
+            /** @description Optional search registry 9-variant fail reason. */
             fail_reason?: string | null;
             /**
              * Format: double
@@ -7350,7 +15592,7 @@ export interface components {
         StrategyIrDetailDto: {
             /** @description Semantic AST node count (`1..=40`). */
             ast_node_count: number;
-            /** @description Canonical C14 AST hash (`64` hex chars). */
+            /** @description Canonical Search Registry AST hash (`64` hex chars). */
             canonical_ast_hex: string;
             /** @description Full canonical `StrategyIr` JSON document. */
             ir_json: unknown;
@@ -7369,6 +15611,11 @@ export interface components {
              */
             strategy_id: string;
         };
+        /** @description Response payload for `GET /api/v1/strategies`. */
+        StrategyListResponseDto: {
+            /** @description Available discovered strategies. */
+            strategies: components["schemas"]["StrategySummaryDto"][];
+        };
         /** @description Response payload for `GET /api/v1/ml/models/{strategy_id}`. */
         StrategyMlModelsRespDto: {
             /** @description Registered Champion/Challenger models for this strategy. */
@@ -7378,6 +15625,241 @@ export interface components {
              * @description Strategy UUID.
              */
             strategy_id: string;
+        };
+        /** @description One plain-English rule flow step on a winner card (`07.1`). */
+        StrategyRuleStepDto: {
+            /** @description Plain-English explanation. */
+            detail: string;
+            /** @description Step category (`ENTRY`, `RISK_GUARD`, `EXIT`). */
+            kind: string;
+            /** @description Concise step title. */
+            title: string;
+        };
+        /** @description Summary row for `GET /api/v1/strategies`. */
+        StrategySummaryDto: {
+            /** @description Segment-locked broker (`DHAN`, `ZERODHA`, `FYERS`). */
+            broker: string;
+            /** @description 12-character fingerprint prefix for verification. */
+            fingerprint_12: string;
+            /** @description Whether currently enrolled in paper shadow trading. */
+            in_paper_shadow: boolean;
+            /** @description Canonical payoff template name. */
+            payoff_template: string;
+            /** @description Product rule (`Intraday MIS only`). */
+            product_rule: string;
+            /** @description Market segment label (`Cash Equities`, `Index & Stock F&O`, `MCX Commodities`). */
+            segment: string;
+            /**
+             * Format: uuid
+             * @description Strategy UUID.
+             */
+            strategy_id: string;
+            /** @description Plain-English display title. */
+            title: string;
+            /** @description Validation verdict (`PASS` or `FAIL`). */
+            verdict: string;
+        };
+        /** @description Highlighted stress callout card matching Paper `05.1`. */
+        StressCalloutDto: {
+            /**
+             * Format: int64
+             * @description Estimated cash cushion remaining in exact integer paise.
+             */
+            cash_left_paise: number;
+            /**
+             * Format: int64
+             * @description Estimated rupee loss in exact integer paise (negative = loss).
+             */
+            est_loss_paise: number;
+            /** @description Plain-English shock label (e.g. `"-5% Gap & +20% Fear Shock"`). */
+            label: string;
+            /** @description Plain-English takeaway sentence. */
+            note: string;
+        };
+        /** @description One cell in the Spot × Volatility stress heatmap. */
+        StressMatrixCellDto: {
+            /**
+             * Format: int64
+             * @description Projected cash left after this shock in exact integer paise.
+             */
+            cash_left_paise: number;
+            /** @description True when shock stays inside the 2.5× emergency safety buffer. */
+            inside_buffer: boolean;
+            /**
+             * Format: int64
+             * @description Projected P&L in exact integer paise.
+             */
+            pnl_paise: number;
+            /**
+             * Format: int32
+             * @description Spot shock in basis points (`-1000..=1000`).
+             */
+            spot_bps: number;
+            /**
+             * Format: int32
+             * @description Volatility shock in basis points (`-2000..=2000`).
+             */
+            vol_bps: number;
+        };
+        /** @description Full server-computed stress matrix & net Greeks (`GET /api/v1/rms/accounts/{id}/stress`). */
+        StressMatrixDto: {
+            /** @description True when `worst_tail_loss_paise` stays inside the emergency cash buffer. */
+            buffer_holds: boolean;
+            /**
+             * Format: int32
+             * @description Safety buffer multiple × 100 (`250` = `2.50×`).
+             */
+            buffer_multiple_x100: number;
+            /** @description 35 cells ordered row-major (`vol_idx * 7 + spot_idx`). */
+            cells: components["schemas"]["StressMatrixCellDto"][];
+            /**
+             * Format: int64
+             * @description Computation timestamp (UTC milliseconds).
+             */
+            computed_at_ms: number;
+            /** @description Canonical `7 × 3` matrix from `tf_rms::stress::evaluate_7x3_stress_matrix`. */
+            grid_7x3_paise: number[][];
+            /** @description Featured stress scenario callout. */
+            highlight_callout: components["schemas"]["StressCalloutDto"];
+            /**
+             * Format: int64
+             * @description Net rupee Delta in paise per 1% spot move.
+             */
+            net_delta_paise: number;
+            /**
+             * Format: int64
+             * @description Net rupee Gamma in paise.
+             */
+            net_gamma_paise: number;
+            /**
+             * Format: int64
+             * @description Net daily Theta decay in paise/day.
+             */
+            net_theta_paise: number;
+            /**
+             * Format: int64
+             * @description Net rupee Vega in paise per +1% IV move.
+             */
+            net_vega_paise: number;
+            /** @description Spot shock column axis in bps (`[-1000, -500, -200, 0, 200, 500, 1000]`). */
+            spot_shocks_bps: number[];
+            /** @description True if any leg used fallback ATM IV due to missing/non-finite IV. */
+            stale_iv_flag: boolean;
+            /** @description Volatility shock row axis in bps (`[2000, 1000, 0, -1000, -2000]`). */
+            vol_shocks_bps: number[];
+            /**
+             * Format: int64
+             * @description Worst-case loss across the grid in exact integer paise (`>= 0`).
+             */
+            worst_tail_loss_paise: number;
+        };
+        /** @description One stress tier point from `tf_strategy::exec_stress`. */
+        StressTierSummaryDto: {
+            /**
+             * Format: int32
+             * @description Fill ratio in basis points.
+             */
+            fill_ratio_bps: number;
+            /**
+             * Format: int32
+             * @description Max drawdown in basis points.
+             */
+            max_dd_bps: number;
+            /** @description Slippage multiplier label (`"1.5x"`, `"2.0x"`, `"3.0x"`). */
+            multiplier_label: string;
+            /**
+             * Format: int64
+             * @description Cumulative net P&L in exact paise.
+             */
+            net_pnl_paise: number;
+            /**
+             * Format: int32
+             * @description Extra round-trip delay in milliseconds.
+             */
+            rtt_ms: number;
+            /**
+             * Format: int64
+             * @description Annualized Sharpe scaled by `10_000`.
+             */
+            sharpe_bps: number;
+        };
+        /** @description Single strike cell in the `ATM ± 10` option-chain completeness pill grid (`Paper 13.7`). */
+        StrikeCellDto: {
+            /** @description Call (`CE`) cell status (`REAL`, `HIST`, `EST`, `GAP`). */
+            ce_status: string;
+            /** @description Human label (e.g. `-10`, `ATM`, `+10`). */
+            label: string;
+            /**
+             * Format: int32
+             * @description Signed offset from ATM (`-10..=10`).
+             */
+            offset: number;
+            /** @description Put (`PE`) cell status (`REAL`, `HIST`, `EST`, `GAP`). */
+            pe_status: string;
+            /**
+             * Format: int32
+             * @description Strike SVI residual in bps.
+             */
+            svi_residual_bps: number;
+        };
+        /** @description Gatheral SVI calibration & Durrleman butterfly no-arbitrage summary. */
+        SviSummaryDto: {
+            arbitrage_free: boolean;
+            calibrated: boolean;
+            /** Format: double */
+            param_a: number;
+            /** Format: double */
+            param_b: number;
+            /** Format: double */
+            param_m: number;
+            /** Format: double */
+            param_rho: number;
+            /** Format: double */
+            param_sigma: number;
+            points: components["schemas"]["SmilePointDto"][];
+            /** Format: int32 */
+            skew_25d_bps: number;
+            status_label: string;
+        };
+        /** @description Response payload for `POST /api/v1/system/mode`. */
+        SwitchTradingModeAckDto: {
+            /** @description Resulting active mode (`"LIVE"` or `"PAPER"`). */
+            mode: string;
+            /** @description True when phone code verification was required and passed (`PAPER -> LIVE`). */
+            totp_verified: boolean;
+            /** @description Updated timestamp (IST). */
+            updated_at_ist: string;
+        };
+        /** @description Request body for `POST /api/v1/system/mode`. */
+        SwitchTradingModeReqDto: {
+            /** @description Optional operator reason logged to immutable audit trail. */
+            reason?: string | null;
+            /** @description Target trading mode (`"LIVE"` or `"PAPER"`). */
+            target_mode: string;
+            /** @description Optional 6-digit phone code fallback when switching `PAPER -> LIVE`. */
+            totp_code?: string | null;
+        };
+        /** @description One cell in the `12 × 24` symbol coverage calendar matrix (`Paper 13.1`). */
+        SymbolCalendarCellDto: {
+            /** Format: int32 */
+            coverage_bps: number;
+            dominant_source: string;
+            /** Format: int32 */
+            gap_secs: number;
+            status_label: string;
+            /** Format: int64 */
+            total_quotes: number;
+            trade_date: string;
+        };
+        /** @description One row of the `12 × 24` symbol coverage calendar matrix (`Paper 13.1`). */
+        SymbolCalendarRowDto: {
+            broker_name: string;
+            cells: components["schemas"]["SymbolCalendarCellDto"][];
+            exchange: string;
+            /** Format: int64 */
+            instrument_key: number;
+            symbol: string;
+            tier: string;
         };
         /** @description Per-symbol coverage drilldown (`GET /api/v1/analytics/coverage/symbol/{instrument_key}`). */
         SymbolCoverageDto: {
@@ -7401,6 +15883,20 @@ export interface components {
             live_real_rows: number;
             tier: string;
         };
+        /** @description Per-symbol 5-year disk footprint row (`Paper 12.7`). */
+        SymbolDiskFootprintDto: {
+            broker_segment: string;
+            canonical_id: string;
+            /** Format: int64 */
+            est_daily_bytes: number;
+            /** Format: int64 */
+            est_five_yr_bytes: number;
+            open_position_summary?: string | null;
+            pin_reason: string;
+            symbol_short: string;
+            system_protected: boolean;
+            tier: string;
+        };
         /** @description One symbol exclusion or F&O eligibility history row (`GET /api/v1/screener/exclusions-history`). */
         SymbolExclusionRowDto: {
             /** @description Effective timestamp (IST ISO-8601). */
@@ -7412,12 +15908,120 @@ export interface components {
             /** @description Exchange ticker symbol. */
             symbol: string;
         };
-        /** @description Response payload for `GET /api/v1/tax/fy/{fy_label}/summary`. */
-        TaxFySummaryRespDto: {
-            /** @description Count of unresolved blocking reconciliation diffs. */
-            blocking_unresolved_diffs: number;
+        /** @description Per-symbol storage audit row (`Paper 13.4` drawer). */
+        SymbolStorageAuditDto: {
+            broker_name: string;
+            /** Format: int64 */
+            bytes_on_disk: number;
+            /** Format: int64 */
+            instrument_key: number;
+            last_verified_ist: string;
+            /** Format: int64 */
+            rows_captured: number;
+            /** Format: int32 */
+            share_bps: number;
+            symbol: string;
+            tier: string;
+        };
+        /** @description Public masked PAN entity DTO (zero raw PANs ever exposed). */
+        TaxEntityDto: {
+            /** @description Whether CA profile confirmation timestamp is set. */
+            ca_profile_confirmed: boolean;
+            /** @description Default income tax regime (`NEW_115BAC` or `OLD`). */
+            default_tax_regime: string;
+            /** @description Friendly display label. */
+            display_label: string;
+            /** @description Partition code (`PRIMARY`, `HUF_FAMILY`, ...). */
+            entity_code: string;
+            /** @description Entity type (`INDIVIDUAL` or `HUF`). */
+            entity_type: string;
+            /** @description Masked PAN (`ABCDE****F`). */
+            masked_pan: string;
+            /** @description OpenBao KVv2 secret reference path. */
+            openbao_secret_ref: string;
+            /** @description Whether operator opted out of Sec 44AD in prior 5 FYs. */
+            opted_out_44ad_prior_5y: boolean;
+            /**
+             * Format: uuid
+             * @description Entity UUID.
+             */
+            pan_entity_id: string;
+            /**
+             * Format: int32
+             * @description Taxpayer surcharge slab in bps (`0..=3700`).
+             */
+            taxpayer_surcharge_slab_bps: number;
+        };
+        /** @description One business expense row (`GET /api/v1/tax/fy/{fy_label}/expenses`). */
+        TaxExpenseItemDto: {
+            /**
+             * Format: int64
+             * @description Amount in paise.
+             */
+            amount_paise: number;
+            /** @description Expense category. */
+            category: string;
+            /**
+             * Format: uuid
+             * @description Expense UUID.
+             */
+            expense_id: string;
+            /** @description Date incurred (`YYYY-MM-DD`). */
+            incurred_date_ist: string;
+            /** @description Invoice reference. */
+            invoice_ref: string;
+            /** @description Audit notes. */
+            notes: string;
+            /** @description Receipt SHA-256 hex digest. */
+            receipt_sha256: string;
+            /** @description Status (`POSTED` or `DRAFT`). */
+            status: string;
+            /** @description Vendor name. */
+            vendor_name: string;
+        };
+        /** @description Response payload for `PATCH /api/v1/tax/fy/{fy_label}/settings`. */
+        TaxFySettingsRespDto: {
+            /** @description Contract note coverage JSON. */
+            contract_notes_months_json: unknown;
+            /**
+             * Format: int32
+             * @description Digital transaction percentage in bps.
+             */
+            digital_txn_pct_bps: number;
+            /** @description Active entity code. */
+            entity_code: string;
+            /** @description Sec 139(1) timely filing toggle. */
+            filed_within_sec_139_1: boolean;
             /** @description Target FY label. */
             fy_label: string;
+            /** @description Legacy pre-2022 ICAI toggle. */
+            icai_legacy_opt_prem: boolean;
+            /**
+             * Format: int64
+             * @description Other slab income in paise.
+             */
+            other_slab_income_paise: number;
+            /** @description Active regime override (`NEW_115BAC`, `OLD`, or `None`). */
+            tax_regime_override?: string | null;
+        };
+        /** @description Response payload for `GET /api/v1/tax/fy/{fy_label}/summary`. */
+        TaxFySummaryRespDto: {
+            /** @description Active tax regime (`NEW_115BAC` or `OLD`). */
+            active_tax_regime: string;
+            /** @description Per-quarter advance tax schedule. */
+            advance_tax_quarters: components["schemas"]["AdvanceTaxQuarterDto"][];
+            /** @description Latest AIS/TIS reconciliation summary if uploaded. */
+            ais_tis_reconciled_clean?: boolean | null;
+            /** @description Count of unresolved blocking reconciliation diffs. */
+            blocking_unresolved_diffs: number;
+            /** @description Per-broker business turnover breakdown. */
+            broker_breakdowns: components["schemas"]["BrokerBreakdownDto"][];
+            /** @description Active entity code (`PRIMARY`, ...). */
+            entity_code: string;
+            /** @description Target FY label. */
+            fy_label: string;
+            /** @description Latest manifest SHA-256 hex digest if computed/locked. */
+            last_manifest_sha256?: string | null;
             /**
              * Format: int32
              * @description Current lock version (`0` if unlocked).
@@ -7433,10 +16037,46 @@ export interface components {
              * @description Net LTCG pre-Budget (paise).
              */
             ltcg_pre_budget_paise: number;
+            /**
+             * Format: int64
+             * @description Non-speculative F&O/MCX ICAI turnover (paise).
+             */
+            non_speculative_icai_turnover_paise: number;
+            /**
+             * Format: int64
+             * @description Non-speculative F&O/MCX net P&L (paise).
+             */
+            non_speculative_net_pnl_paise: number;
             /** @description Masked PAN label (zero raw PAN). */
             pan_masked: string;
             /** @description Sec 44AB alert tier (`CLEAR`, `WARN_80_PCT`, `WARN_95_PCT`, `MANDATORY_AUDIT_100_PCT`). */
             sec_44ab_alert: string;
+            /**
+             * Format: int64
+             * @description Active Sec 44AB threshold in paise (`10 Cr` when digital >= 95%, else `1 Cr`).
+             */
+            sec_44ab_threshold_paise: number;
+            /** @description Active FY settings. */
+            settings: components["schemas"]["TaxFySettingsRespDto"];
+            /**
+             * Format: int64
+             * @description Estimated Indian income tax slab liability on business + other income (paise).
+             */
+            slab_tax_total_paise: number;
+            /** @description Active snapshot state (`DRAFT`, `LOCKED`, or `AMENDMENT_DRAFT`). */
+            snapshot_state: string;
+            /** @description Locked/superseded snapshot history. */
+            snapshots: components["schemas"]["TaxSnapshotSummaryDto"][];
+            /**
+             * Format: int64
+             * @description Speculative intraday equity ICAI turnover (paise).
+             */
+            speculative_icai_turnover_paise: number;
+            /**
+             * Format: int64
+             * @description Speculative intraday equity net P&L (paise).
+             */
+            speculative_net_pnl_paise: number;
             /**
              * Format: int64
              * @description Net STCG post-Budget (`>= 2024-07-23`, paise).
@@ -7447,6 +16087,11 @@ export interface components {
              * @description Net STCG pre-Budget (`<= 2024-07-22`, paise).
              */
             stcg_pre_budget_paise: number;
+            /**
+             * Format: int64
+             * @description STT deducted under Sec 36(1)(xv) (paise).
+             */
+            stt_deducted_36_1_xv_paise: number;
             /** @description True iff Sec 44AB CA Tax Audit is triggered. */
             tax_audit_required: boolean;
             /**
@@ -7454,6 +16099,11 @@ export interface components {
              * @description Total Sec 234B + 234C estimated interest (paise).
              */
             total_advance_tax_interest_paise: number;
+            /**
+             * Format: int64
+             * @description Total advance tax paid across challans (paise).
+             */
+            total_advance_tax_paid_paise: number;
             /**
              * Format: int64
              * @description Total Schedule CG tax incl. surcharge & 4% cess (paise).
@@ -7469,6 +16119,39 @@ export interface components {
              * @description Total ICAI business turnover (paise).
              */
             total_icai_turnover_paise: number;
+            /**
+             * Format: int64
+             * @description Total combined tax liability (CG + slab, paise).
+             */
+            total_tax_liability_paise: number;
+        };
+        /** @description One reconciliation diff item (`GET /api/v1/tax/fy/{fy_label}/diffs`). */
+        TaxReconDiffDto: {
+            /**
+             * Format: int32
+             * @description Broker ID (`1` Dhan, `2` Zerodha, `3` Fyers).
+             */
+            broker_id: number;
+            /**
+             * Format: int64
+             * @description Signed discrepancy in paise.
+             */
+            delta_paise: number;
+            /** @description Structured JSON metadata (zero raw PAN). */
+            details_json: unknown;
+            /**
+             * Format: uuid
+             * @description Diff UUID.
+             */
+            diff_id: string;
+            /** @description Diff kind (`AMOUNT_MISMATCH`, `MISSING_OPENING_LOT`, `MISSING_IN_BROKER`, etc.). */
+            diff_kind: string;
+            /** @description Resolution action (`ACCEPT_BROKER`, `KEEP_TRUEFILL`, etc.). */
+            resolution_action?: string | null;
+            /** @description True once resolved by operator. */
+            resolved: boolean;
+            /** @description Operator audit note. */
+            resolved_by_note?: string | null;
         };
         /** @description Active Indian Income Tax rule set serialized with exact integer bps & paise. */
         TaxRulesDto: {
@@ -7490,6 +16173,32 @@ export interface components {
             sec_44ad_standard_limit_paise: number;
             /** Format: int32 */
             stcg_111a_rate_bps: number;
+        };
+        /** @description Snapshot history row shown in Paper `11.6` manifest history. */
+        TaxSnapshotSummaryDto: {
+            /** @description Export manifest SHA-256 hex digest. */
+            export_manifest_sha256: string;
+            /** @description Optional ITR-3 acknowledgement number. */
+            itr_ack_number?: string | null;
+            /** @description Lock timestamp (RFC 3339). */
+            locked_at_utc: string;
+            /**
+             * Format: int64
+             * @description Archive size in bytes.
+             */
+            pack_size_bytes: number;
+            /**
+             * Format: uuid
+             * @description Snapshot UUID.
+             */
+            snapshot_id: string;
+            /** @description State (`LOCKED` or `SUPERSEDED_BY_AMENDMENT`). */
+            state: string;
+            /**
+             * Format: int32
+             * @description Monotonic version number.
+             */
+            version_num: number;
         };
         /** @description OpenAPI schema for inbound Telegram Bot chat metadata. */
         TelegramChatDto: {
@@ -7532,6 +16241,74 @@ export interface components {
             ok: boolean;
             /** @description Scrubbed callback text. */
             reply_text: string;
+        };
+        /** @description Point on the multi-day theta decay curve (`03.1`). */
+        ThetaDecayPointDto: {
+            date_label: string;
+            /** Format: int32 */
+            dte_days: number;
+            /** Format: int64 */
+            remaining_time_value_paise: number;
+            /** Format: int64 */
+            theta_per_day_paise: number;
+        };
+        /** @description Response for `POST /api/v1/home/risk-limits/tighten`. */
+        TightenRiskLimitsAckDto: {
+            /** @description True (always instant with zero phone code required). */
+            applied_without_totp: boolean;
+            /**
+             * Format: int64
+             * @description Resulting daily hard stop-loss cap in exact integer paise.
+             */
+            daily_loss_cap_paise: number;
+            /**
+             * Format: int32
+             * @description Resulting max slippage guard in basis points.
+             */
+            max_slippage_bps: number;
+        };
+        /** @description Request body for zero-TOTP instant risk tightening (`POST /api/v1/home/risk-limits/tighten`). */
+        TightenRiskLimitsReqDto: {
+            /**
+             * Format: int64
+             * @description Optional stricter (smaller positive magnitude) daily hard stop-loss cap in exact integer paise.
+             */
+            daily_loss_cap_paise?: number | null;
+            /**
+             * Format: int32
+             * @description Optional stricter (smaller) max slippage guard in basis points.
+             */
+            max_slippage_bps?: number | null;
+        };
+        /** @description Response for `POST /api/v1/portfolio/positions/{position_id}/tighten-stop`. */
+        TightenStopAckDto: {
+            /**
+             * Format: int64
+             * @description Updated tighter stop price scaled by `10_000`.
+             */
+            new_stop_1e4: number;
+            /**
+             * Format: uuid
+             * @description Position UUID.
+             */
+            position_id: string;
+            /**
+             * Format: int64
+             * @description Previous stop price scaled by `10_000`.
+             */
+            previous_stop_1e4: number;
+            /** @description Updated timestamp (IST). */
+            updated_at_ist: string;
+        };
+        /** @description Request body for zero-TOTP risk-reducing `POST /api/v1/portfolio/positions/{position_id}/tighten-stop`. */
+        TightenStopReqDto: {
+            /**
+             * Format: int64
+             * @description Stricter stop-loss price scaled by `10_000`.
+             */
+            new_stop_1e4: number;
+            /** @description Optional reason. */
+            reason?: string | null;
         };
         /** @description Response for `GET /api/v1/journal/trades/{decision_id}/timing-counterfactual`. */
         TimingCounterfactualRespDto: {
@@ -7583,6 +16360,49 @@ export interface components {
             /** @description True if forward exit simulation halted at original stop-loss or MIS EOD. */
             stopped_out: boolean;
         };
+        /** @description One informational TLH opportunity row (read-only; zero order buttons). */
+        TlhOpportunityDto: {
+            /**
+             * Format: int64
+             * @description Current cost basis in paise.
+             */
+            cost_basis_paise: number;
+            /**
+             * Format: int64
+             * @description Estimated tax offset in paise.
+             */
+            estimated_tax_offset_paise: number;
+            /** @description Holding class if sold today (`STCG` or `LTCG`). */
+            gain_class: string;
+            /** @description ISIN. */
+            isin: string;
+            /**
+             * Format: int64
+             * @description Mark-to-market value in paise.
+             */
+            market_value_paise: number;
+            /**
+             * Format: int64
+             * @description Open quantity available to harvest.
+             */
+            open_qty: number;
+            /**
+             * Format: int64
+             * @description Unrealized loss magnitude in paise (`> 0`).
+             */
+            unrealized_loss_paise: number;
+        };
+        /** @description Response payload for `GET /api/v1/tax/fy/{fy_label}/tlh-radar`. */
+        TlhRadarRespDto: {
+            /** @description Active entity code. */
+            entity_code: string;
+            /** @description Target FY label. */
+            fy_label: string;
+            /** @description Strictly informational disclaimer. */
+            informational_only: boolean;
+            /** @description Detected unrealized loss opportunities. */
+            opportunities: components["schemas"]["TlhOpportunityDto"][];
+        };
         /** @description One ranked candidate in the Top-20 conviction allocator queue (`GET /api/v1/allocation/top20-queue`). */
         Top20CandidateDto: {
             /**
@@ -7590,7 +16410,7 @@ export interface components {
              * @description Allocated margin in exact integer paise.
              */
             allocated_margin_paise: number;
-            /** @description Target broker (`Dhan`, `Zerodha`, `Fyers`). */
+            /** @description Segment-locked broker (`Dhan` for F&O, `Zerodha` for EQ, `Fyers` for MCX). */
             broker_name: string;
             /**
              * Format: int32
@@ -7606,8 +16426,10 @@ export interface components {
             rank: number;
             /** @description Short-margin statutory rule badge (`+2% Expiry ELM`, `0 Calendar Benefit`, `20% EQ Floor`, `MCX Tender Buffer`). */
             short_margin_badge: string;
-            /** @description Allocation outcome (`ALLOCATED`, `SKIPPED_MARGIN`, `SKIPPED_RULE`). */
+            /** @description Allocation outcome (`ALLOCATED`, `SKIPPED_CORRELATION`, `SKIPPED_MARGIN`, `SKIPPED_RULE`). */
             status: string;
+            /** @description Plain-English strategy label for Paper `07.5` display. */
+            strategy_label?: string;
             /** @description Instrument symbol. */
             symbol: string;
         };
@@ -7615,18 +16437,61 @@ export interface components {
         Top20QueueRespDto: {
             /**
              * Format: int32
+             * @description Count of active candidates clearing the conviction floor.
+             */
+            above_floor_count?: number;
+            /**
+             * Format: int32
+             * @description Minimum conviction floor in basis points (`7500` = `75%`).
+             */
+            conviction_floor_bps?: number;
+            /**
+             * Format: int32
+             * @description Pairwise correlation cap in basis points (`6500` = `0.65`).
+             */
+            correlation_cap_bps?: number;
+            /**
+             * Format: int32
              * @description Hard Top-20 ceiling enforced (`RACE-26`).
              */
             max_rank_cap: number;
+            /** @description Enforced product rule (`100% MIS`). */
+            product_rule?: string;
             /** @description Ranked candidate queue. */
             queue: components["schemas"]["Top20CandidateDto"][];
             /** @description Trading date (IST). */
             trading_date_ist: string;
+            /**
+             * Format: int32
+             * @description Total screened universe size across all 3 brokers (`52`).
+             */
+            universe_total?: number;
         };
         /** @description Request body for `POST /api/v1/brokers/totp-preview`. */
         TotpPreviewRequest: {
             /** @description Base32 authenticator setup key (zeroized immediately; never persisted or logged). */
             totp_seed: string;
+        };
+        /** @description `POST /api/v1/auth/totp/rotate/finish` request. */
+        TotpRotateFinishRequest: {
+            /** @description Token from `/totp/rotate/start`. */
+            rotation_token: string;
+            /** @description First 6-digit code from the newly paired phone authenticator app. */
+            totp_code: string;
+        };
+        /** @description `POST /api/v1/auth/totp/rotate/start` optional request body. */
+        TotpRotateStartRequest: {
+            /** @description Current master password (allowed instead of `X-TOTP-Code` when `needs_totp_repair` is true). */
+            current_password?: string | null;
+        };
+        /** @description `POST /api/v1/auth/totp/rotate/start` response (`Cache-Control: no-store`). */
+        TotpRotateStartResponse: {
+            /** @description Single-use rotation handle (`600 s` TTL). */
+            rotation_token: string;
+            /** @description Fresh Base32 authenticator key. */
+            totp_base32: string;
+            /** @description Fresh `otpauth://` QR provisioning URI. */
+            totp_otpauth_uri: string;
         };
         /** @description Single trade action inside replay timeline. */
         TradeActionReplayDto: {
@@ -7668,6 +16533,20 @@ export interface components {
              */
             ts_ns: number;
         };
+        /** @description One stage inside the 4-stage encrypted transfer progress indicator (Paper `14.4`). */
+        TransferStageDto: {
+            /** @description Plain-English detail. */
+            detail: string;
+            /** @description Status (`DONE`, `ACTIVE`, `PENDING`). */
+            status: string;
+            /**
+             * Format: int32
+             * @description Step number (`1..=4`).
+             */
+            step: number;
+            /** @description Plain-English stage title. */
+            title: string;
+        };
         TrashRecordDto: {
             actor: string;
             /** Format: date-time */
@@ -7682,29 +16561,121 @@ export interface components {
             restored_at?: string | null;
             snapshot: unknown;
         };
-        /** @description `POST /api/v1/auth/unlock` request. */
+        /** @description Optional request body for `POST /api/v1/screener/runs`. */
+        TriggerScreenerRunRequest: {
+            /** @description `DAILY_EOD`, `WEEKLY_REBALANCE`, `MANUAL_DRY_RUN`, or `EMERGENCY_DISK_SQUEEZE`. */
+            run_kind?: string | null;
+            /** @description Optional target Tier-B cap when triggering `EMERGENCY_DISK_SQUEEZE`. */
+            target_tier_b_cap?: number | null;
+        };
+        /** @description `GET/PUT /api/v1/ui/preferences` payload (`00.5` colorblind palette). */
+        UiPreferencesDto: {
+            /** @description Okabe-Ito colorblind-safe high-contrast palette toggle (`00.5`). */
+            colorblind_palette?: boolean;
+            /** @description Default cockpit mode (`PAPER` or `LIVE`). */
+            default_mode?: string;
+            /** @description P0 audio siren toggle. */
+            p0_audio_siren_enabled?: boolean;
+            /** @description Pinned underlyings list. */
+            pinned_underlyings?: string[];
+            /**
+             * Format: int32
+             * @description WebSocket conflation interval in ms (`50..=1000`).
+             */
+            ws_conflation_ms?: number;
+        };
+        /** @description Saved UI view filter preset (`m0020` `ui_saved_views`). */
+        UiSavedViewDto: {
+            /** @description Creation timestamp (UTC RFC 3339). */
+            created_at: string;
+            /** @description Arbitrary saved filter JSON. */
+            filter_json: unknown;
+            /** @description Route path (`"/"`, `"/journal"`, etc.). */
+            route_path: string;
+            /**
+             * Format: uuid
+             * @description Saved view UUID.
+             */
+            view_id: string;
+            /** @description Friendly view name. */
+            view_name: string;
+        };
+        /** @description Underserved regime ranking forwarded from regime engine to Alpha Loop Stage 1. */
+        UnderservedRegimeDto: {
+            /**
+             * Format: double
+             * @description Active live strategy coverage (`0.0..=1.0`).
+             */
+            coverage: number;
+            /**
+             * Format: double
+             * @description Time share over trailing 252 trading days (`0.0..=1.0`).
+             */
+            frequency: number;
+            /**
+             * Format: double
+             * @description Gap score (`0.0..=1.0`).
+             */
+            gap_score: number;
+            /** @description Plain-English market mood label. */
+            mood_label: string;
+        };
+        /** @description `POST /api/v1/auth/unlock` request (accepts 6-digit phone code OR master password). */
         UnlockSessionRequest: {
-            /** @description Owner password (or 6-digit TOTP code). */
-            password: string;
+            /** @description Optional master password fallback. */
+            password?: string | null;
+            /** @description Optional 6-digit phone authenticator code (primary Paper `01.3` unlock flow). */
+            totp_code?: string | null;
+        };
+        /** @description One unseen monthly validation bar (`07.1`). */
+        UnseenMonthBarDto: {
+            /** @description Month label (e.g. `"Jul 26"`). */
+            month: string;
+            /**
+             * Format: int32
+             * @description Monthly net return in basis points.
+             */
+            return_bps: number;
+        };
+        /** @description Upcoming exchange holiday row (`03.2`). */
+        UpcomingHolidayDto: {
+            date: string;
+            exchange: string;
+            label: string;
+            session_type: string;
         };
         /** @description Request payload for `PUT /api/v1/system/ai-engine`. */
         UpdateAiEngineReqDto: {
+            /** @description Pause optional local AI jobs while on battery power. */
+            ac_only_guardrail?: boolean | null;
             /** @description Loopback/host-gateway base URL (ignored when `preset == "disabled"`). */
             base_url?: string;
             /** @description Target model identifier. */
             model?: string;
+            /** @description Optional local engine bearer API key (stored in memory as `SecretString`, never echoed). */
+            optional_api_key?: string | null;
             /** @description Engine preset (`splash`, `omlx`, `openai_compatible`, `ollama`, `disabled`). */
             preset: string;
+            /**
+             * Format: int32
+             * @description Optional request rate limit per minute (`1..=600`).
+             */
+            rate_limit_rpm?: number | null;
             /** @description Require strict JSON Schema outputs. */
             strict_json_schema?: boolean;
             /** @description Deterministically strip `<think>...</think>` reasoning blocks before JSON parsing. */
             strip_thinking?: boolean;
+            /**
+             * Format: int32
+             * @description Optional request timeout in seconds (`1..=120`).
+             */
+            timeout_secs?: number | null;
         };
         /** @description Request payload for `PATCH /api/v1/ledger/decisions/{decision_id}/tags`. */
         UpdateDecisionTagsReqDto: {
             /**
              * Format: int64
-             * @description Prohibited financial override fields — if populated, endpoint MUST reject with HTTP `403` (`EC-C08-16`).
+             * @description Prohibited financial override fields — if populated, endpoint MUST reject with HTTP `403`.
              */
             net_pnl_paise?: number | null;
             /** @description Replacement operator journal notes (`operator_notes`). */
@@ -7713,15 +16684,195 @@ export interface components {
             operator_tags?: string[];
             /**
              * Format: int64
-             * @description Prohibited statutory charge override — rejected with HTTP `403` (`EC-C08-16`).
+             * @description Prohibited statutory charge override — rejected with HTTP `403`.
              */
             statutory_charges_paise?: number | null;
         };
-        /** @description One-time Recovery Kit response (`Cache-Control: no-store`). */
+        /** @description Request body for `PUT /api/v1/notifications/routes`. */
+        UpdateNotificationRoutesReqDto: {
+            /** @description Updated routing rules. */
+            rules: components["schemas"]["NotificationRuleDto"][];
+        };
+        /** @description Ack DTO returned by `PUT /api/v1/governance/rules`. */
+        UpdatePromotionRulesAckDto: {
+            loosened: boolean;
+            required_totp: boolean;
+            rules: components["schemas"]["PromotionRulesDto"];
+        };
+        /** @description Update request body for `PUT /api/v1/governance/rules`. */
+        UpdatePromotionRulesRequestDto: {
+            /** Format: int32 */
+            max_drawdown_bps: number;
+            /** Format: int32 */
+            max_portfolio_corr_bps: number;
+            /** Format: int32 */
+            max_slippage_drift_bps: number;
+            /** Format: int32 */
+            max_win_rate_drift_bps: number;
+            /** Format: int32 */
+            min_cash_buffer_multiple_bps: number;
+            /** Format: int32 */
+            min_cash_headroom_bps: number;
+            /** Format: int32 */
+            min_completed_trades: number;
+            /** Format: int32 */
+            min_practice_days: number;
+            /** Format: int32 */
+            retirement_cooldown_days: number;
+            /** @description Required only when loosening any threshold (`X-TOTP-Code` header preferred). */
+            totp_code?: string | null;
+            /** Format: int32 */
+            watchlist_auto_halve_dip_bps: number;
+        };
+        /** @description Request for `PATCH /api/v1/tax/entities/{entity_code}`. */
+        UpdateTaxEntityReqDto: {
+            /** @description When `true`, records CA confirmation timestamp. */
+            confirm_ca_profile?: boolean | null;
+            /** @description Optional updated default tax regime (`NEW_115BAC` or `OLD`). */
+            default_tax_regime?: string | null;
+            /** @description Optional updated display label. */
+            display_label?: string | null;
+            /** @description Optional updated 44AD opt-out flag. */
+            opted_out_44ad_prior_5y?: boolean | null;
+            /**
+             * Format: int32
+             * @description Optional updated surcharge slab in bps (`0..=3700`).
+             */
+            taxpayer_surcharge_slab_bps?: number | null;
+        };
+        /** @description Request payload for `PATCH /api/v1/tax/fy/{fy_label}/settings`. */
+        UpdateTaxFySettingsReqDto: {
+            /** @description Monthly contract-note coverage JSON map. */
+            contract_notes_months_json?: unknown;
+            /**
+             * Format: int32
+             * @description Digital transaction percentage in bps (`0..=10000`).
+             */
+            digital_txn_pct_bps?: number | null;
+            /** @description Optional entity code partition. */
+            entity?: string | null;
+            /** @description Whether return filed/planned on or before Sec 139(1) due date. */
+            filed_within_sec_139_1?: boolean | null;
+            /** @description Legacy pre-2022 ICAI options sale-premium turnover toggle. */
+            icai_legacy_opt_prem?: boolean | null;
+            /**
+             * Format: int64
+             * @description Optional other slab income in paise (`>= 0`).
+             */
+            other_slab_income_paise?: number | null;
+            /** @description Optional FY regime override (`NEW_115BAC` or `OLD`). */
+            tax_regime_override?: string | null;
+        };
+        /** @description Request body for `PUT /api/v1/screener/weights`. */
+        UpdateWeightsRequest: {
+            /** Format: int32 */
+            clean_trend_bps: number;
+            /** Format: int32 */
+            liquidity_bps: number;
+            /** Format: int32 */
+            tight_spreads_bps: number;
+            /** Format: int32 */
+            volatility_bps: number;
+        };
+        /** @description USB encrypted backup vault status (Paper `14.1`, `14.3`, `14.6`). */
+        UsbVaultStatusDto: {
+            /**
+             * Format: int32
+             * @description Total USB drive capacity in GiB.
+             */
+            capacity_gb: number;
+            /**
+             * Format: int32
+             * @description Days since last verified USB backup.
+             */
+            days_since_last_backup: number;
+            /**
+             * Format: int32
+             * @description Flagged corrupted block index if last verify detected a mismatch (Paper `14.3`).
+             */
+            flagged_mismatch_block?: number | null;
+            /**
+             * Format: int32
+             * @description Free USB drive space in GiB.
+             */
+            free_gb: number;
+            /** @description Volume label (e.g. `TrueFill Vault`). */
+            label: string;
+            /** @description Timestamp of last verified export (RFC-3339). */
+            last_export_at?: string | null;
+            /** @description True when the encrypted USB vault is currently mounted/available. */
+            mounted: boolean;
+            /** @description True when protected with an encryption passphrase. */
+            protected_with_passphrase: boolean;
+            /**
+             * Format: int32
+             * @description Used backup space on USB in GiB (tenths).
+             */
+            used_tenths_gb: number;
+            /** @description True when last checksum verification passed. */
+            verified: boolean;
+            /**
+             * Format: int32
+             * @description Number of verified backup snapshots recorded.
+             */
+            verified_backups_count: number;
+        };
+        /** @description One row of the 6-stage validation scorecard on each winner card (`07.1`). */
+        ValidationStageScoreDto: {
+            /** @description Plain-English stage name. */
+            name: string;
+            /** @description Observed value formatted for plain-English reading. */
+            observed: string;
+            /** @description True iff this stage passed. */
+            passed: boolean;
+            /**
+             * Format: int32
+             * @description Stage number (`1..=6`).
+             */
+            stage: number;
+            /** @description Required bar formatted for plain-English reading. */
+            threshold: string;
+        };
+        /** @description Vault health response including live open-position & emergency-stop seal guard state. */
+        VaultHealthResponse: {
+            /** @description Optional cluster name. */
+            cluster_name?: string | null;
+            /** @description True if Emergency Stop has been tripped. */
+            emergency_stop_active: boolean;
+            /** @description Whether OpenBao has been initialized. */
+            initialized: boolean;
+            /**
+             * Format: int32
+             * @description Active open position count (blocks seal unless emergency stop is active).
+             */
+            open_positions_count: number;
+            /** @description Whether OpenBao is reachable. */
+            reachable: boolean;
+            /** @description Current unseal progress `[submitted, threshold]`. */
+            seal_progress: [
+                number,
+                number
+            ];
+            /** @description Whether OpenBao is currently sealed. */
+            sealed: boolean;
+            /** @description Backing storage mode (`PersistentRaft` vs `LocalDevMemoryOnly`). */
+            storage_mode: string;
+            /**
+             * Format: int32
+             * @description Total Shamir shares configured (`3` default).
+             */
+            total_shares: number;
+            /** @description OpenBao server version. */
+            version: string;
+        };
+        /**
+         * @description One-time Recovery Kit response (`Cache-Control: no-store`).
+         *     `Debug` redacts `root_token` via [`SecretString`]; JSON emits it exactly once for offline backup.
+         */
         VaultInitializeResponse: {
             /** @description Whether initialization succeeded. */
             initialized: boolean;
-            /** @description One-time root token (never persisted). */
+            /** @description One-time root token (never persisted; redacted in `Debug`). */
             root_token: string;
             /** @description Three one-time Shamir shares (never persisted). */
             shares: string[];
@@ -7733,20 +16884,73 @@ export interface components {
         };
         /** @description Seal request payload. */
         VaultSealRequest: {
-            /** @description Override open-position seal block ONLY after C19 Emergency Stop has been tripped. */
+            /** @description Override open-position seal block ONLY after Kill Switch Emergency Stop has been tripped. */
             force_after_emergency_stop?: boolean;
         };
-        /** @description Unseal share submission payload. */
+        /** @description Unseal share submission payload (`SecretString`, never re-serialized). */
         VaultUnsealRequest: {
             /** @description One Shamir unseal share. */
             share: string;
         };
         /** @description USB encrypted keyfile unseal payload. */
         VaultUnsealUsbRequest: {
-            /** @description Base64-encoded encrypted `TFVS01` keyfile bytes. */
+            /** @description Base64-encoded encrypted `TFVS01` keyfile bytes (`<= 256 KiB`). */
             keyfile_b64: string;
             /** @description Passphrase used strictly in RAM to decrypt the keyfile. */
             passphrase: string;
+        };
+        /** @description USB Vault mount status response DTO. */
+        VaultUsbStatusResponse: {
+            /** @description True if an encrypted `*.key.enc` recovery keyfile is present. */
+            keyfile_detected: boolean;
+            /** @description Configured mount path. */
+            mount_path: string;
+            /** @description True if USB mount directory exists. */
+            mounted: boolean;
+            /** @description Number of retained `.snap.enc` snapshots on USB. */
+            snapshot_count: number;
+            /**
+             * Format: int64
+             * @description Combined byte size of snapshots.
+             */
+            total_bytes: number;
+            /** @description True if USB mount directory appears writable. */
+            writable: boolean;
+        };
+        /** @description Result of `POST /api/v1/storage/vault/verify` (Paper `14.1` / `14.3`). */
+        VaultVerifyRespDto: {
+            /** @description Count of verified files. */
+            files_checked: number;
+            /** @description Always true: live local SSD data stays untouched. */
+            local_ssd_intact: boolean;
+            /**
+             * Format: int32
+             * @description Flagged corrupted block number if `passed == false`.
+             */
+            mismatched_block?: number | null;
+            /** @description True when every file block matched its original checksum. */
+            passed: boolean;
+            /** @description Plain-English outcome summary. */
+            summary: string;
+            /** @description Verification timestamp (RFC-3339). */
+            verified_at: string;
+        };
+        /** @description Snapshot verification response. */
+        VaultVerifySnapshotResponse: {
+            /** @description 64-char BLAKE3 digest. */
+            blake3_hex: string;
+            /**
+             * Format: uuid
+             * @description Snapshot UUID.
+             */
+            snapshot_id: string;
+            /** @description True when BLAKE3 + AEAD tag passed. */
+            verified: boolean;
+            /**
+             * Format: date-time
+             * @description Verification timestamp (UTC).
+             */
+            verified_at: string;
         };
         /** @description Verify snapshot request. */
         VerifySnapshotRequest: {
@@ -7762,6 +16966,147 @@ export interface components {
             signature: string;
             /** Format: int64 */
             timestamp_secs: number;
+        };
+        /** @description Read-only What-If Margin Simulator response (`zero_order_sent: true`, `ARCH-14`). */
+        WhatIfMarginDto: {
+            /**
+             * Format: int64
+             * @description Incremental margin required in exact integer paise.
+             */
+            additional_margin_paise: number;
+            /** @description Target broker display label. */
+            broker_display_name: string;
+            /** @description Target broker slug. */
+            broker_slug: string;
+            /**
+             * Format: int32
+             * @description Resulting cash-to-total-margin ratio in bps.
+             */
+            cash_ratio_after_bps: number;
+            /** @description `"PASS"` (`>= 52%`), `"WARN"` (`50%..52%`), or `"BREACH"` (`< 50%`). */
+            cash_ratio_status: string;
+            /**
+             * Format: int64
+             * @description Estimated statutory charges (using Market Rules Budget 2026 STT `0.05%` FUT / `0.15%` OPT) in paise.
+             */
+            estimated_charges_paise: number;
+            /**
+             * Format: int64
+             * @description Estimated STT/CTT component in paise.
+             */
+            estimated_stt_ctt_paise: number;
+            /**
+             * Format: int64
+             * @description Extra expiry-day `+2%` ELM on short options in paise (`0` when non-expiry).
+             */
+            extra_expiry_elm_paise: number;
+            /**
+             * Format: int64
+             * @description Free margin left after adding this simulated trade in paise.
+             */
+            free_margin_after_paise: number;
+            /** @description Simulated instrument label. */
+            instrument_label: string;
+            /**
+             * Format: int32
+             * @description Lot size resolved from rules or request.
+             */
+            lot_size: number;
+            /**
+             * Format: int32
+             * @description Lots simulated.
+             */
+            lots: number;
+            /** @description True if symbol is currently under MWPL F&O ban. */
+            mwpl_banned: boolean;
+            /** @description True if simulated trade stays inside the 2.5× safety cushion. */
+            safety_buffer_holds: boolean;
+            /**
+             * Format: int32
+             * @description Number of SEBI pre-trade checks passing under this simulated trade.
+             */
+            sebi_checks_passed: number;
+            /**
+             * Format: int32
+             * @description Total SEBI pre-trade checks evaluated (`11`).
+             */
+            sebi_checks_total: number;
+            /**
+             * Format: int64
+             * @description Estimated stress P&L under a `-5%` spot gap in paise.
+             */
+            stress_5pct_gap_pnl_paise: number;
+            /** @description Simulated symbol. */
+            symbol: string;
+            /**
+             * Format: int64
+             * @description Total quantity (`lots * lot_size`).
+             */
+            total_qty: number;
+            /**
+             * Format: int64
+             * @description Estimated margin if implied volatility jumps `+15%` in paise.
+             */
+            vol_spike_15pct_margin_paise: number;
+            /** @description Plain-English warning messages. */
+            warnings: string[];
+            /** @description Always `true` — simulator never creates, queues, or submits any order (`ARCH-14`). */
+            zero_order_sent: boolean;
+        };
+        /** @description Read-only What-If Margin Simulator request (`POST /api/v1/rms/what-if/margin`). */
+        WhatIfMarginReq: {
+            /** @description Target broker key (`"dhan"`, `"zerodha"`, `"fyers"`, `"1"`, `"2"`, `"3"`, or UUID). */
+            broker_account_id: string;
+            /** @description Optional exchange (`"NSE"`, `"BSE"`, `"MCX"`). */
+            exchange?: string | null;
+            /** @description Optional human-readable instrument description (e.g. `"NIFTY 02 Jan 24500/24700 Spread"`). */
+            instrument_label?: string | null;
+            /** @description Optional expiry-day flag (adds `+2%` extra short option ELM & removes calendar relief). */
+            is_expiry_day?: boolean | null;
+            /**
+             * Format: int32
+             * @description Optional lot size override (resolved from bi-temporal rules when omitted).
+             */
+            lot_size?: number | null;
+            /**
+             * Format: int32
+             * @description Number of lots to simulate (`1..=10_000`).
+             */
+            lots: number;
+            /**
+             * Format: int64
+             * @description Optional reference price in `1e-4` INR.
+             */
+            price_1e4?: number | null;
+            /** @description Optional segment (`"EQ"`, `"FNO"`, `"FUT"`, `"OPT"`, `"COM"`). */
+            segment?: string | null;
+            /** @description Optional side (`"BUY"` or `"SELL"`, defaults to `"SELL"` for conservative margin check). */
+            side?: string | null;
+            /** @description Underlying or contract symbol (e.g. `"NIFTY"`, `"RELIANCE"`, `"GOLDM"`). */
+            symbol: string;
+        };
+        /** @description Live attribution snippet linked from managed positions when available. */
+        WinnerAttributionDto: {
+            /**
+             * Format: int64
+             * @description Adjustment contribution in paise.
+             */
+            adjustment_pnl_paise: number;
+            /**
+             * Format: int64
+             * @description Base entry contribution in paise.
+             */
+            base_pnl_paise: number;
+            /**
+             * Format: int64
+             * @description Realized net P&L in paise.
+             */
+            realized_net_pnl_paise: number;
+            /**
+             * Format: int64
+             * @description Unrealized P&L in paise.
+             */
+            unrealized_pnl_paise: number;
         };
         /** @description One 4-lane WebSocket health summary card (`GET /api/v1/analytics/coverage-5yr`). */
         WsLaneHealthCardDto: {
@@ -7784,18 +17129,28 @@ export interface components {
         };
         /** @description Rolling WS lane health daily metrics (`GET /api/v1/analytics/ws-lane-health`). */
         WsLaneHealthRowDto: {
+            assigned_symbols?: number;
             broker_name: string;
+            /** Format: int32 */
+            daily_mb?: number;
             /** Format: int64 */
             drop_count: number;
             /** Format: int32 */
             failover_count: number;
+            fyers_plan_tier?: string;
             lane: string;
             /** Format: int32 */
             max_failover_ms: number;
+            max_symbols_per_socket?: number;
+            /** Format: int32 */
+            p99_ms?: number;
+            rate_cap_summary?: string;
             /** Format: int64 */
             seq_gap_count: number;
             /** Format: int64 */
             shed_count: number;
+            /** Format: int32 */
+            ticks_per_sec?: number;
             trade_date: string;
         };
         /** @description Active lane shard layout summary row (`GET /api/v1/brokers/ws-lanes`). */
@@ -7845,6 +17200,125 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    get_action_center_audit_history: {
+        parameters: {
+            query?: {
+                /** @description Optional outcome filter (`APPROVED`, `REDUCED`, `REJECTED`, `EXPIRED`, `BLOCKED`). */
+                outcome?: string | null;
+                /** @description Page size (`1..=200`, default `50`). */
+                limit?: number | null;
+                /** @description Pagination offset. */
+                offset?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Append-only SHA-256 hash-chained decision history */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DecisionAuditHistoryRespDto"];
+                };
+            };
+        };
+    };
+    get_action_center_overview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Live Approvals & Alerts overview metrics and state */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionCenterOverviewDto"];
+                };
+            };
+        };
+    };
+    approve_action_center_item: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Pending approval order ID */
+                req_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActionCenterDecideReqDto"];
+            };
+        };
+        responses: {
+            /** @description Approval recorded */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalDecisionAckDto"];
+                };
+            };
+            /** @description Approval not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    reject_action_center_item: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Pending approval order ID */
+                req_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActionCenterDecideReqDto"];
+            };
+        };
+        responses: {
+            /** @description Rejection recorded without phone code */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalDecisionAckDto"];
+                };
+            };
+            /** @description Approval not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     receive_alertmanager_webhook: {
         parameters: {
             query?: never;
@@ -7927,7 +17401,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Historical & live data coverage summary */
+            /** @description Historical & live data coverage summary with 12x24 calendar matrix */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -7959,6 +17433,15 @@ export interface operations {
                     "application/json": components["schemas"]["SymbolCoverageDto"];
                 };
             };
+            /** @description Invalid instrument_key (path traversal rejected) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
         };
     };
     export_analytics_report: {
@@ -7974,7 +17457,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Exported coverage and readiness audit report */
+            /** @description Exported coverage and readiness audit report with BLAKE3 digest */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -8017,8 +17500,18 @@ export interface operations {
     list_analytics_gaps: {
         parameters: {
             query?: {
-                /** @description Optional status filter (`OPEN`, `BACKFILL_QUEUED`, `RESOLVED`, `EXEMPT`). */
+                /** @description Optional status filter (`OPEN`, `BACKFILL_QUEUED`, `QUEUED`, `RESOLVED_REAL`, `RESOLVED_SYNTH`, `EXEMPT`). */
                 status?: string | null;
+                /** @description Optional severity filter (`P0`, `P1`, `P2`, `INFO`). */
+                severity?: string | null;
+                /** @description Optional `m0022` gap kind filter. */
+                gap_kind?: string | null;
+                /** @description Optional symbol substring filter. */
+                symbol?: string | null;
+                /** @description Optional start trade date (`YYYY-MM-DD`). */
+                from?: string | null;
+                /** @description Optional end trade date (`YYYY-MM-DD`). */
+                to?: string | null;
             };
             header?: never;
             path?: never;
@@ -8033,6 +17526,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AnalyticsGapDto"][];
+                };
+            };
+        };
+    };
+    trigger_backfill_all_gaps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Queued idempotent backfills for all open gaps */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackfillAllAckDto"];
                 };
             };
         };
@@ -8058,6 +17571,15 @@ export interface operations {
                     "application/json": components["schemas"]["GapBackfillAckDto"];
                 };
             };
+            /** @description Exempt holiday gap cannot be backfilled */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
             /** @description Gap not found */
             404: {
                 headers: {
@@ -8065,6 +17587,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Backfill already queued or running for this gap */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    restore_archive_integrity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Archive checksum integrity restored and readiness re-evaluated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrityRestoreAckDto"];
                 };
             };
         };
@@ -8129,6 +17680,46 @@ export interface operations {
             };
         };
     };
+    get_rules_readiness_matrix: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 5-Year (2021-2026+) historical rules & data readiness matrix */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RulesReadinessMatrixDto"];
+                };
+            };
+        };
+    };
+    trigger_lakehouse_scan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Incremental Parquet footer-only lakehouse scan completed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScanAckDto"];
+                };
+            };
+        };
+    };
     get_storage_health: {
         parameters: {
             query?: never;
@@ -8138,7 +17729,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Lakehouse and Postgres metadata storage vs annual targets */
+            /** @description Lakehouse and Postgres metadata storage vs canonical targets */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -8192,7 +17783,7 @@ export interface operations {
             };
         };
     };
-    c27_list_api_keys: {
+    auth_list_api_keys: {
         parameters: {
             query?: never;
             header?: never;
@@ -8210,7 +17801,7 @@ export interface operations {
             };
         };
     };
-    c27_create_api_key: {
+    auth_create_api_key: {
         parameters: {
             query?: never;
             header?: never;
@@ -8234,7 +17825,7 @@ export interface operations {
             };
         };
     };
-    c27_revoke_api_key: {
+    auth_revoke_api_key: {
         parameters: {
             query?: never;
             header?: never;
@@ -8255,7 +17846,7 @@ export interface operations {
             };
         };
     };
-    c27_bootstrap_state: {
+    auth_bootstrap_state: {
         parameters: {
             query?: never;
             header?: never;
@@ -8275,7 +17866,7 @@ export interface operations {
             };
         };
     };
-    c27_lock: {
+    auth_lock: {
         parameters: {
             query?: never;
             header?: never;
@@ -8293,7 +17884,7 @@ export interface operations {
             };
         };
     };
-    login: {
+    auth_login: {
         parameters: {
             query?: never;
             header?: never;
@@ -8302,50 +17893,33 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["LoginRequest"];
+                "application/json": components["schemas"]["AuthLoginRequest"];
             };
         };
         responses: {
-            /** @description Authenticated session issued */
+            /** @description Rotating dual-cookie session issued */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["AuthStatusDto"];
-                };
+                content?: never;
             };
             /** @description Invalid credentials */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
+                content?: never;
             };
-            /** @description Rate limit exceeded */
-            429: {
+            /** @description First-time setup required */
+            428: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
+                content?: never;
             };
-        };
-    };
-    logout: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Session cleared and revoked server-side */
-            204: {
+            /** @description Progressive brute-force lockout active */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8353,7 +17927,7 @@ export interface operations {
             };
         };
     };
-    me: {
+    auth_logout: {
         parameters: {
             query?: never;
             header?: never;
@@ -8362,18 +17936,34 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Current authenticated owner */
+            /** @description Session revoked and cookies cleared */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["AuthStatusDto"];
-                };
+                content?: never;
             };
         };
     };
-    c27_passkey_login_finish: {
+    auth_me: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authenticated operator profile and security summary */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    auth_passkey_login_finish: {
         parameters: {
             query?: never;
             header?: never;
@@ -8395,7 +17985,7 @@ export interface operations {
             };
         };
     };
-    c27_passkey_login_start: {
+    auth_passkey_login_start: {
         parameters: {
             query?: never;
             header?: never;
@@ -8413,7 +18003,7 @@ export interface operations {
             };
         };
     };
-    c27_passkey_register_finish: {
+    auth_passkey_register_finish: {
         parameters: {
             query?: never;
             header?: never;
@@ -8435,7 +18025,7 @@ export interface operations {
             };
         };
     };
-    c27_passkey_register_start: {
+    auth_passkey_register_start: {
         parameters: {
             query?: never;
             header?: never;
@@ -8453,7 +18043,86 @@ export interface operations {
             };
         };
     };
-    c27_change_password: {
+    auth_passkey_unlock_finish: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": unknown;
+            };
+        };
+        responses: {
+            /** @description Idle-locked session unlocked via Touch ID / Passkey */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    auth_passkey_unlock_start: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 120s single-use passkey unlock challenge */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    auth_delete_passkey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Base64URL credential ID */
+                credential_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Passkey removed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    auth_list_passkeys: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Registered Touch ID / security key metadata */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    auth_change_password: {
         parameters: {
             query?: never;
             header?: never;
@@ -8466,7 +18135,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Password rotated via Argon2id */
+            /** @description Password rotated via Argon2id; other sessions signed out */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -8475,7 +18144,7 @@ export interface operations {
             };
         };
     };
-    c27_regenerate_recovery_codes: {
+    auth_regenerate_recovery_codes: {
         parameters: {
             query?: never;
             header?: never;
@@ -8493,7 +18162,7 @@ export interface operations {
             };
         };
     };
-    c27_recovery_login: {
+    auth_recovery_login: {
         parameters: {
             query?: never;
             header?: never;
@@ -8513,9 +18182,16 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Progressive brute-force lockout active */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
-    c27_refresh: {
+    auth_refresh: {
         parameters: {
             query?: never;
             header?: never;
@@ -8540,7 +18216,7 @@ export interface operations {
             };
         };
     };
-    c27_security_events: {
+    auth_list_security_events: {
         parameters: {
             query?: never;
             header?: never;
@@ -8558,7 +18234,7 @@ export interface operations {
             };
         };
     };
-    c27_list_sessions: {
+    auth_list_sessions: {
         parameters: {
             query?: never;
             header?: never;
@@ -8576,7 +18252,7 @@ export interface operations {
             };
         };
     };
-    c27_revoke_other_sessions: {
+    auth_revoke_other_sessions: {
         parameters: {
             query?: never;
             header?: never;
@@ -8594,7 +18270,7 @@ export interface operations {
             };
         };
     };
-    c27_revoke_session: {
+    auth_revoke_session: {
         parameters: {
             query?: never;
             header?: never;
@@ -8615,7 +18291,7 @@ export interface operations {
             };
         };
     };
-    c27_remote_lock_session: {
+    auth_remote_lock_session: {
         parameters: {
             query?: never;
             header?: never;
@@ -8636,7 +18312,29 @@ export interface operations {
             };
         };
     };
-    c27_setup: {
+    auth_update_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SecuritySettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description Security settings updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    auth_setup: {
         parameters: {
             query?: never;
             header?: never;
@@ -8667,7 +18365,84 @@ export interface operations {
             };
         };
     };
-    c27_unlock: {
+    auth_setup_init: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetupInitRequest"];
+            };
+        };
+        responses: {
+            /** @description Ephemeral authenticator QR provisioning URI */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetupInitResponse"];
+                };
+            };
+            /** @description Owner already exists (RACE-31 singleton) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    auth_totp_rotate_finish: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TotpRotateFinishRequest"];
+            };
+        };
+        responses: {
+            /** @description Authenticator app updated and verified */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    auth_totp_rotate_start: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TotpRotateStartRequest"];
+            };
+        };
+        responses: {
+            /** @description Fresh authenticator QR URI */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TotpRotateStartResponse"];
+                };
+            };
+        };
+    };
+    auth_unlock: {
         parameters: {
             query?: never;
             header?: never;
@@ -8687,9 +18462,16 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Progressive brute-force lockout active */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
-    c27_verify_forward: {
+    auth_verify_forward: {
         parameters: {
             query?: never;
             header?: never;
@@ -8707,6 +18489,20 @@ export interface operations {
             };
             /** @description Unauthenticated */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Read-only API key forbidden on mutation/Grafana/Studio */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session is idle-locked */
+            423: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8772,14 +18568,17 @@ export interface operations {
     };
     get_autofactory_shadow_slots: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Filter by slot status (`ACTIVE`, `GRADUATED`, `EVICTED_LOW_RANK`, `SHADOW_FAILED`). */
+                status?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Active paper shadow tournament slots (<= 10) */
+            /** @description Active or filtered paper shadow tournament slots (<= 10) */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -8830,6 +18629,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AutoFactoryToggleRespDto"];
+                };
+            };
+            /** @description Reason exceeds 500 chars */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };
@@ -8947,7 +18755,7 @@ export interface operations {
             };
         };
     };
-    c24_list_brokers: {
+    list_brokers: {
         parameters: {
             query?: never;
             header?: never;
@@ -8965,7 +18773,7 @@ export interface operations {
             };
         };
     };
-    c24_audit_events: {
+    broker_hub_audit_events: {
         parameters: {
             query?: never;
             header?: never;
@@ -8983,7 +18791,32 @@ export interface operations {
             };
         };
     };
-    c24_broker_catalog: {
+    get_broker_balance_history: {
+        parameters: {
+            query?: {
+                /** @description Number of trailing days (`1..=90`, default `30`). */
+                days?: number | null;
+                /** @description Optional broker filter (`1=Dhan`, `2=Zerodha`, `3=Fyers`). */
+                broker_id?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Intraday & 30-day verified broker balance history */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrokerBalanceHistoryDto"];
+                };
+            };
+        };
+    };
+    broker_hub_catalog: {
         parameters: {
             query?: never;
             header?: never;
@@ -9001,7 +18834,7 @@ export interface operations {
             };
         };
     };
-    c24_verify_egress_ip: {
+    broker_hub_verify_egress_ip: {
         parameters: {
             query?: never;
             header?: never;
@@ -9039,7 +18872,7 @@ export interface operations {
             };
         };
     };
-    c24_oauth_callback: {
+    broker_hub_oauth_callback: {
         parameters: {
             query?: never;
             header?: never;
@@ -9067,6 +18900,48 @@ export interface operations {
             };
         };
     };
+    get_brokers_option_chain_alias: {
+        parameters: {
+            query?: {
+                /** @description Exchange (`NSE`, `BSE`, `MCX`; defaults to `NSE`). */
+                exchange?: string | null;
+                /** @description Underlying symbol (defaults to `NIFTY`). */
+                underlying?: string | null;
+                /** @description Expiry date `YYYY-MM-DD` or `YYYYMMDD` (defaults to `2026-12-31`). */
+                expiry?: string | null;
+                /** @description Strikes above and below ATM (`1..=120`, defaults to `10`). */
+                strikes_around_atm?: number | null;
+                /** @description Optional point-in-time historical rule lookup date (`YYYY-MM-DD` or `YYYYMMDD`). */
+                as_of_date?: string | null;
+                /** @description Optional simulation flag to preview exchange-holiday empty state (`03.3`). */
+                simulate_holiday?: boolean | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Alias for /api/v1/instruments/chain preserving parity matrix compatibility */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OptionChainResponseDto"];
+                };
+            };
+            /** @description Invalid query parameter */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     get_reconciliation_diffs: {
         parameters: {
             query?: never;
@@ -9087,7 +18962,52 @@ export interface operations {
             };
         };
     };
-    c24_totp_preview: {
+    resolve_reconciliation_diff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Reconciliation diff UUID */
+                diff_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResolveReconDiffRequest"];
+            };
+        };
+        responses: {
+            /** @description Discrepancy resolved and audited */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResolveReconDiffAckDto"];
+                };
+            };
+            /** @description Invalid resolution action */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Reconciliation diff not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    broker_hub_totp_preview: {
         parameters: {
             query?: never;
             header?: never;
@@ -9153,7 +19073,32 @@ export interface operations {
             };
         };
     };
-    c24_put_credentials: {
+    broker_hub_backfill_pause: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Broker UUID or provider slug */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackfillPauseRequest"];
+            };
+        };
+        responses: {
+            /** @description Historical backfill pause flag updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    broker_hub_put_credentials: {
         parameters: {
             query?: never;
             header?: never;
@@ -9185,7 +19130,7 @@ export interface operations {
             };
         };
     };
-    c24_delete_credentials: {
+    broker_hub_delete_credentials: {
         parameters: {
             query?: never;
             header?: never;
@@ -9220,7 +19165,34 @@ export interface operations {
             };
         };
     };
-    c24_set_execution_mode: {
+    broker_hub_dry_run: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Broker UUID or provider slug */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BrokerDryRunRequest"];
+            };
+        };
+        responses: {
+            /** @description Dry-run format & authenticator validation (zero persistence) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrokerDryRunResponse"];
+                };
+            };
+        };
+    };
+    broker_hub_set_execution_mode: {
         parameters: {
             query?: never;
             header?: never;
@@ -9322,7 +19294,70 @@ export interface operations {
             };
         };
     };
-    c24_oauth_complete_manual: {
+    complete_broker_manual_login_alias: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Broker ID (1=Dhan, 2=Zerodha, 3=Fyers) */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManualAuthRequest"];
+            };
+        };
+        responses: {
+            /** @description Manual login accepted */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManualAuthAckDto"];
+                };
+            };
+            /** @description Empty request token */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Missing 6-digit phone code */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Invalid or replayed 6-digit phone code */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unknown broker ID */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    broker_hub_oauth_complete_manual: {
         parameters: {
             query?: never;
             header?: never;
@@ -9347,7 +19382,7 @@ export interface operations {
             };
         };
     };
-    c24_oauth_initiate: {
+    broker_hub_oauth_initiate: {
         parameters: {
             query?: never;
             header?: never;
@@ -9375,7 +19410,7 @@ export interface operations {
             };
         };
     };
-    c24_run_probe: {
+    broker_hub_run_probe: {
         parameters: {
             query?: never;
             header?: never;
@@ -9396,7 +19431,7 @@ export interface operations {
             };
         };
     };
-    c24_probe_history: {
+    broker_hub_probe_history: {
         parameters: {
             query?: never;
             header?: never;
@@ -9417,7 +19452,7 @@ export interface operations {
             };
         };
     };
-    c24_refresh_funds: {
+    broker_hub_refresh_funds: {
         parameters: {
             query?: never;
             header?: never;
@@ -9438,7 +19473,7 @@ export interface operations {
             };
         };
     };
-    c24_sync_symbols: {
+    broker_hub_sync_symbols: {
         parameters: {
             query?: never;
             header?: never;
@@ -9471,13 +19506,53 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Read-only list of C20 CI chaos verification scorecards */
+            /** @description Read-only list of CI chaos verification scorecards */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["ChaosScorecardsListDto"];
+                };
+            };
+        };
+    };
+    get_conviction_top20_alias: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Alias returning Top-20 decreasing-conviction allocation queue */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Top20QueueRespDto"];
+                };
+            };
+        };
+    };
+    list_discovery_campaigns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List of Strategy Discovery campaigns */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscoveryCampaignListDto"];
                 };
             };
         };
@@ -9495,7 +19570,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description C04 Lane 3 discovery campaign queued */
+            /** @description Lane 3 discovery campaign queued */
             202: {
                 headers: {
                     [name: string]: unknown;
@@ -9504,13 +19579,85 @@ export interface operations {
                     "application/json": components["schemas"]["DiscoveryCampaignAckDto"];
                 };
             };
-            /** @description Invalid segment or payoff template */
+            /** @description Invalid segment, payoff template, budget, or cutoff time */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    retry_discovery_campaign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Campaign UUID to resume from last checkpoint */
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Campaign resumed from checkpoint */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscoveryCampaignAckDto"];
+                };
+            };
+            /** @description Campaign not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_discovery_overview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Complete Strategy Discovery overview payload (Paper 07.1-07.9) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscoveryOverviewDto"];
+                };
+            };
+        };
+    };
+    recheck_broker_cash: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Refreshed broker cash balance & 2.5x buffer check */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashRecheckAckDto"];
                 };
             };
         };
@@ -9528,7 +19675,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Deployment transitioned downward and tf:c18:rev_epoch bumped */
+            /** @description Deployment transitioned downward and tf:governance:rev_epoch bumped */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -9537,7 +19684,7 @@ export interface operations {
                     "application/json": components["schemas"]["DeploymentTransitionAckDto"];
                 };
             };
-            /** @description Invalid stage or upward promotion attempted via brake route */
+            /** @description Invalid stage, reason code, or upward promotion attempted via brake route */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -9555,13 +19702,33 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description Illegal FSM transition */
+            /** @description Illegal FSM transition or open positions blocking direct retirement */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_promotion_dossiers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List of promotion dossiers */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromotionDossierDto"][];
                 };
             };
         };
@@ -9590,6 +19757,38 @@ export interface operations {
             };
             /** @description Invalid stage, broker ID, or 64-hex artifact hash */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_promotion_dossier: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Promotion dossier UUID */
+                dossier_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Promotion dossier detail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromotionDossierDto"];
+                };
+            };
+            /** @description Dossier not found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -9633,7 +19832,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description Invalid or replayed 6-digit phone code */
+            /** @description Invalid, replayed, or locked-out 6-digit phone code */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -9651,7 +19850,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description Stale margin/cash headroom (<20% or >5s) or failed dossier checks */
+            /** @description Stale margin/cash headroom (<20% or >5s), expired dossier, or failed checks */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -9696,6 +19895,15 @@ export interface operations {
                     "application/json": components["schemas"]["RejectDossierAckDto"];
                 };
             };
+            /** @description Invalid reason code */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
             /** @description Dossier not found */
             404: {
                 headers: {
@@ -9703,6 +19911,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_governance_history: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Chronological governance history timeline */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GovernanceHistoryListDto"];
                 };
             };
         };
@@ -9723,6 +19951,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GovernanceMatrixDto"];
+                };
+            };
+        };
+    };
+    list_broker_migrations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Zero-overlap broker migrations list */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrokerMigrationDto"][];
                 };
             };
         };
@@ -9769,6 +20017,380 @@ export interface operations {
             };
         };
     };
+    list_retired_archive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Immutable retired strategies archive with cooldown progress */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RetiredStrategyDto"][];
+                };
+            };
+        };
+    };
+    get_promotion_rules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Active promotion rules and safety thresholds */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromotionRulesDto"];
+                };
+            };
+        };
+    };
+    update_promotion_rules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePromotionRulesRequestDto"];
+            };
+        };
+        responses: {
+            /** @description Promotion rules updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdatePromotionRulesAckDto"];
+                };
+            };
+            /** @description Threshold out of safe bounds */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Missing phone code when loosening safety rules */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Invalid phone code when loosening safety rules */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    tighten_home_risk_limits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TightenRiskLimitsReqDto"];
+            };
+        };
+        responses: {
+            /** @description Risk limits tightened immediately (zero phone code required) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TightenRiskLimitsAckDto"];
+                };
+            };
+            /** @description Attempted to loosen a risk limit without policy activation + phone code */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    post_migrate_off_gdrive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MigrateOffRemoteReqDto"];
+            };
+        };
+        responses: {
+            /** @description Zero-loss migration off optional Google Drive complete */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MigrateOffRemoteRespDto"];
+                };
+            };
+            /** @description Missing, invalid, or replayed 6-digit phone code */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Checksum mismatch blocked disconnect */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    post_host_detect: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HostDetectReqDto"];
+            };
+        };
+        responses: {
+            /** @description Re-probed host hardware profile and recomputed budgets */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostRuntimeProfileDto"];
+                };
+            };
+        };
+    };
+    post_host_portable_export: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PortableExportReqDto"];
+            };
+        };
+        responses: {
+            /** @description Encrypted portable backup exported and verified */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortableExportRespDto"];
+                };
+            };
+            /** @description Invalid destination or weak passphrase */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Missing, invalid, or replayed 6-digit phone code */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Open live positions block export without drain_live */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    post_host_portable_import: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PortableImportReqDto"];
+            };
+        };
+        responses: {
+            /** @description Portable bundle verified, imported, and session lock epoch bumped */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortableImportRespDto"];
+                };
+            };
+            /** @description Invalid or unsafe bundle_path rejected */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Missing, invalid, or replayed 6-digit phone code */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Checksum mismatch aborted before bumping session lock */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_host_profile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Auto-detected single-host profile, gauges, warnings, and probe history */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostRuntimeProfileDto"];
+                };
+            };
+        };
+    };
+    post_host_session_lock_takeover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SafeTakeoverReqDto"];
+            };
+        };
+        responses: {
+            /** @description Single-host session lock safely transferred to this machine */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostSessionLockDto"];
+                };
+            };
+            /** @description Operator safety confirmations required */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Missing, invalid, or replayed 6-digit phone code */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_host_storage_profiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Storage sizing profiles, USB vault, and optional cloud mirror status */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostStorageProfilesRespDto"];
+                };
+            };
+        };
+    };
     get_instruments_chain: {
         parameters: {
             query?: {
@@ -9776,10 +20398,14 @@ export interface operations {
                 exchange?: string | null;
                 /** @description Underlying symbol (defaults to `NIFTY`). */
                 underlying?: string | null;
-                /** @description Expiry date `YYYY-MM-DD` (defaults to `2026-12-31`). */
+                /** @description Expiry date `YYYY-MM-DD` or `YYYYMMDD` (defaults to `2026-12-31`). */
                 expiry?: string | null;
                 /** @description Strikes above and below ATM (`1..=120`, defaults to `10`). */
                 strikes_around_atm?: number | null;
+                /** @description Optional point-in-time historical rule lookup date (`YYYY-MM-DD` or `YYYYMMDD`). */
+                as_of_date?: string | null;
+                /** @description Optional simulation flag to preview exchange-holiday empty state (`03.3`). */
+                simulate_holiday?: boolean | null;
             };
             header?: never;
             path?: never;
@@ -9787,13 +20413,75 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description L5 option chain with backend-computed Black-76 Greeks and provenance */
+            /** @description L5 option chain with Black-76 Greeks, SVI smile, Dealer GEX, rules, and payoff preview */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["OptionChainResponseDto"];
+                };
+            };
+            /** @description Invalid exchange, underlying, expiry, strikes_around_atm, or excluded agri contract */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_chain_catalog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Active NSE/BSE/MCX underlyings and excluded agricultural contracts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChainCatalogResponseDto"];
+                };
+            };
+        };
+    };
+    post_payoff_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayoffPreviewRequestDto"];
+            };
+        };
+        responses: {
+            /** @description Read-only multi-leg payoff preview with Market Rules Budget 2026 statutory charges and exact short margin */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayoffPreviewResponseDto"];
+                };
+            };
+            /** @description Invalid simulation legs, exchange, underlying, or expiry */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };
@@ -10034,6 +20722,112 @@ export interface operations {
             };
         };
     };
+    get_jobs_checklist: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 16-task daily checklist, Gantt bands, 7-day streak & runner health */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailyChecklistResponseDto"];
+                };
+            };
+        };
+    };
+    get_latest_dag: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Latest Pre-Market Readiness DAG run graph */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DagRunGraphDto"];
+                };
+            };
+        };
+    };
+    get_dag_by_id: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description DAG run UUID */
+                dag_run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Pre-Market Readiness DAG run graph */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DagRunGraphDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    cancel_dag: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description DAG run UUID */
+                dag_run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DagCancelRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description DAG cancelled */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DagCancelAckDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     list_jobs_dlq: {
         parameters: {
             query?: never;
@@ -10064,7 +20858,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["JobDlqReplayRequest"] | null;
+            };
+        };
         responses: {
             /** @description DLQ task re-enqueued */
             200: {
@@ -10082,6 +20880,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_jobs_history: {
+        parameters: {
+            query?: {
+                limit?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Checkpointed job run history & overnight cutoff */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRunHistoryResponseDto"];
+                };
+            };
+        };
+    };
+    reconnect_runner: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Background task runner heartbeat restored */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunnerReconnectAckDto"];
                 };
             };
         };
@@ -10128,6 +20968,165 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobRunDto"][];
+                };
+            };
+        };
+    };
+    get_job_logs: {
+        parameters: {
+            query?: {
+                tail?: number | null;
+                level?: string | null;
+            };
+            header?: never;
+            path: {
+                /** @description Task UUID */
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Redacted bounded task log tail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobLogsTailDto"];
+                };
+            };
+            /** @description Task not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    pause_job_task: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Task UUID */
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Task paused */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobControlAckDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    resume_job_task: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Task UUID */
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Task resumed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobControlAckDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    trigger_job_task: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Task UUID */
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Task triggered safely */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobControlAckDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_journal_analytics_summary: {
+        parameters: {
+            query?: {
+                /** @description Period granularity (`daily`, `weekly`, `monthly`, `yearly`). */
+                period?: string | null;
+                /** @description Calendar basis (`fy` Indian Apr–Mar vs `cal` Jan–Dec). */
+                calendar?: string | null;
+                /** @description Grouping dimension (`all`, `broker`, `strategy`, `symbol`, `regime`, `dow`, `hour`, `side`, `tag`). */
+                group_by?: string | null;
+                /** @description Optional start civil date (`YYYY-MM-DD`). */
+                from?: string | null;
+                /** @description Optional end civil date (`YYYY-MM-DD`). */
+                to?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Complete Trade Journal analytics summary backing Paper 08.1, 08.5-08.10, 08.15 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalAnalyticsSummaryRespDto"];
                 };
             };
         };
@@ -10192,7 +21191,164 @@ export interface operations {
             };
         };
     };
+    get_journal_group_by_alias: {
+        parameters: {
+            query?: {
+                /** @description Period granularity (`daily`, `weekly`, `monthly`, `yearly`). */
+                period?: string | null;
+                /** @description Calendar basis (`fy` Indian Apr–Mar vs `cal` Jan–Dec). */
+                calendar?: string | null;
+                /** @description Grouping dimension (`all`, `broker`, `strategy`, `symbol`, `regime`, `dow`, `hour`, `side`, `tag`). */
+                group_by?: string | null;
+                /** @description Optional start civil date (`YYYY-MM-DD`). */
+                from?: string | null;
+                /** @description Optional end civil date (`YYYY-MM-DD`). */
+                to?: string | null;
+            };
+            header?: never;
+            path: {
+                /** @description Grouping dimension axis */
+                axis: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Exact integer grouped rollups */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalRollupsRespDto"];
+                };
+            };
+        };
+    };
+    get_leaks_and_reconciliation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Timing leaks, broker contract-note diffs, skipped counterfactuals & plan bridge (Paper 08.2) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalLeaksAndReconciliationRespDto"];
+                };
+            };
+        };
+    };
+    get_model_vs_strategy_alias: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Combined model and strategy comparison matrix */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelComparisonRespDto"];
+                };
+            };
+        };
+    };
+    get_journal_period_alias: {
+        parameters: {
+            query?: {
+                /** @description Period granularity (`daily`, `weekly`, `monthly`, `yearly`). */
+                period?: string | null;
+                /** @description Calendar basis (`fy` Indian Apr–Mar vs `cal` Jan–Dec). */
+                calendar?: string | null;
+                /** @description Grouping dimension (`all`, `broker`, `strategy`, `symbol`, `regime`, `dow`, `hour`, `side`, `tag`). */
+                group_by?: string | null;
+                /** @description Optional start civil date (`YYYY-MM-DD`). */
+                from?: string | null;
+                /** @description Optional end civil date (`YYYY-MM-DD`). */
+                to?: string | null;
+            };
+            header?: never;
+            path: {
+                /** @description Period granularity (daily, weekly, monthly, yearly) */
+                period: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Exact integer period rollups */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalRollupsRespDto"];
+                };
+            };
+        };
+    };
+    post_reconciliation_resync: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Broker contract-note reconciliation re-synced */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResyncReconciliationRespDto"];
+                };
+            };
+            /** @description Interactive session required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     get_rl_evolution: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description RL learning evolution snapshots timeline */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RlEvolutionRespDto"];
+                };
+            };
+        };
+    };
+    get_rl_learnings_alias: {
         parameters: {
             query?: never;
             header?: never;
@@ -10243,6 +21399,29 @@ export interface operations {
             };
         };
     };
+    get_trade_counterfactuals_alias: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Trade decision UUIDv7 */
+                decision_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bidirectional entry and risk-bounded exit timing counterfactuals */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimingCounterfactualRespDto"];
+                };
+            };
+        };
+    };
     patch_journal_trade_tags: {
         parameters: {
             query?: never;
@@ -10266,6 +21445,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PatchJournalTradeTagsRespDto"];
+                };
+            };
+            /** @description Unknown field or invalid tag/note */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
             /** @description Financial columns are immutable */
@@ -10298,6 +21486,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TimingCounterfactualRespDto"];
+                };
+            };
+        };
+    };
+    get_kernel_shard_status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Trading mode (LIVE or PAPER) */
+                mode: string;
+                /** @description Shard ID (e.g. 0 or primary) */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Execution engine shard pulse and storage envelope */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KernelShardStatusDto"];
                 };
             };
         };
@@ -10424,6 +21637,58 @@ export interface operations {
             };
         };
     };
+    get_lakehouse_quality: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Data provenance, completeness, open gaps, and honest storage envelope */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LakehouseQualityDto"];
+                };
+            };
+        };
+    };
+    verify_lakehouse_snapshot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 64-character lowercase hex BLAKE3 snapshot digest */
+                hash: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Tamper-check verification result for the requested lakehouse snapshot */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SnapshotVerifyDto"];
+                };
+            };
+            /** @description Malformed snapshot hash (must be 64 hex chars) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     list_decisions: {
         parameters: {
             query?: {
@@ -10431,6 +21696,12 @@ export interface operations {
                 mode?: string | null;
                 /** @description Optional taken filter (`true` = taken trades, `false` = skipped signals). */
                 taken?: boolean | null;
+                /** @description Optional start timestamp (UTC ns). */
+                from_ts?: number | null;
+                /** @description Optional end timestamp (UTC ns). */
+                to_ts?: number | null;
+                /** @description Optional strategy ID filter. */
+                strategy_id?: string | null;
                 /** @description Page size (`1..=200`, default `50`). */
                 limit?: number | null;
                 /** @description Optional opaque cursor (UUID of last returned row). */
@@ -10442,7 +21713,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Cursor-paginated C08 decision ledger rows */
+            /** @description Cursor-paginated decision ledger rows */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -10478,6 +21749,38 @@ export interface operations {
                 };
             };
             /** @description Decision not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_similar_decisions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Anchor decision UUIDv7 */
+                decision_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Top-K HNSW cosine similar setups */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SimilarDecisionsRespDto"];
+                };
+            };
+            /** @description Anchor decision not found */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -10558,6 +21861,15 @@ export interface operations {
                     "application/json": components["schemas"]["LedgerDecisionRowDto"];
                 };
             };
+            /** @description Unknown field or invalid tag/note */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
             /** @description Attempted mutation of immutable financial columns */
             403: {
                 headers: {
@@ -10611,6 +21923,36 @@ export interface operations {
             };
         };
     };
+    download_ledger_export: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Export UUID */
+                export_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Download generated formula-safe journal export bytes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Export not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     get_latest_postmortem: {
         parameters: {
             query?: never;
@@ -10620,7 +21962,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Latest grounded C08 post-mortem report */
+            /** @description Latest grounded decision ledger post-mortem report */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -10672,6 +22014,15 @@ export interface operations {
                     "application/json": components["schemas"]["MlDriftRespDto"];
                 };
             };
+            /** @description Invalid model hash format */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
             /** @description Model hash not found */
             404: {
                 headers: {
@@ -10679,6 +22030,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_all_ml_models: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description All registered ML helper and trained model scorecards */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AllMlModelsRespDto"];
                 };
             };
         };
@@ -10708,7 +22079,16 @@ export interface operations {
                     "application/json": components["schemas"]["ClearFallbackAckDto"];
                 };
             };
-            /** @description Missing or invalid X-TOTP-Code */
+            /** @description Invalid model hash format */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Missing, invalid, replayed, or locked X-TOTP-Code */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -10719,6 +22099,110 @@ export interface operations {
             };
             /** @description Model hash not found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Audit reason must be 8..=500 chars */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    run_ml_health_check: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 64-char hex BLAKE3 model hash */
+                ml_model_hash: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Health check completed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MlHealthCheckRespDto"];
+                };
+            };
+            /** @description Invalid model hash format */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Model hash not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    rollback_ml_model: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 64-char hex BLAKE3 model hash */
+                ml_model_hash: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModelRollbackReqDto"];
+            };
+        };
+        responses: {
+            /** @description Rolled back model to archived version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelRollbackRespDto"];
+                };
+            };
+            /** @description Invalid model hash format */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Model hash or version not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Invalid target version or reason */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -10751,7 +22235,7 @@ export interface operations {
             };
         };
     };
-    c26_alerts_list: {
+    monitor_alerts_list: {
         parameters: {
             query?: never;
             header?: never;
@@ -10769,7 +22253,7 @@ export interface operations {
             };
         };
     };
-    c26_alert_silence: {
+    monitor_alert_silence: {
         parameters: {
             query?: never;
             header?: never;
@@ -10792,6 +22276,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Invalid duration or comment */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description P0 alert cannot be silenced or read-only API key */
             403: {
                 headers: {
@@ -10801,7 +22292,7 @@ export interface operations {
             };
         };
     };
-    c26_bookmarks_list: {
+    monitor_bookmarks_list: {
         parameters: {
             query?: never;
             header?: never;
@@ -10819,7 +22310,7 @@ export interface operations {
             };
         };
     };
-    c26_bookmarks_create: {
+    monitor_bookmarks_create: {
         parameters: {
             query?: never;
             header?: never;
@@ -10841,9 +22332,23 @@ export interface operations {
                     "application/json": components["schemas"]["IncidentBookmarkDto"];
                 };
             };
+            /** @description Invalid bookmark kind, title, note, or payload */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Read-only API key rejected */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
-    c26_bookmarks_delete: {
+    monitor_bookmarks_delete: {
         parameters: {
             query?: never;
             header?: never;
@@ -10862,9 +22367,16 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Bookmark not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
-    c26_export_bundle: {
+    monitor_export_bundle: {
         parameters: {
             query?: never;
             header?: never;
@@ -10884,9 +22396,16 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Read-only API key rejected */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
-    c26_grafana_status: {
+    monitor_grafana_status: {
         parameters: {
             query?: never;
             header?: never;
@@ -10900,11 +22419,13 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["MonitorGrafanaStatusDto"];
+                };
             };
         };
     };
-    c26_monitor_health: {
+    monitor_health: {
         parameters: {
             query?: never;
             header?: never;
@@ -10918,13 +22439,28 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["MonitorHealthResponseDto"];
+                };
             };
         };
     };
-    c26_monitor_logs: {
+    monitor_logs: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Service name filter. */
+                service?: string | null;
+                /** @description Log level filter. */
+                level?: string | null;
+                /** @description Distributed trace ID filter. */
+                trace_id?: string | null;
+                /** @description Substring query filter. */
+                q?: string | null;
+                /** @description Optional lower time bound (RFC3339 or relative `15m`, `1h`, `6h`, `24h`, `7d`, `14d`). */
+                since?: string | null;
+                /** @description Max lines (`1..=500`, default `200`). */
+                limit?: number | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -10938,11 +22474,23 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Invalid since parameter */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
-    c26_metrics_query_range: {
+    monitor_metrics_query_range: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Allowlisted `PromQueryId` key. */
+                query_id?: string | null;
+                /** @description Window (`15m`, `1h`, `6h`, `24h`, `7d`). */
+                window?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -10965,7 +22513,7 @@ export interface operations {
             };
         };
     };
-    c26_saved_views_list: {
+    monitor_saved_views_list: {
         parameters: {
             query?: never;
             header?: never;
@@ -10983,7 +22531,7 @@ export interface operations {
             };
         };
     };
-    c26_saved_views_create: {
+    monitor_saved_views_create: {
         parameters: {
             query?: never;
             header?: never;
@@ -11005,9 +22553,23 @@ export interface operations {
                     "application/json": components["schemas"]["SavedMonitorViewDto"];
                 };
             };
+            /** @description Invalid title or filter JSON too large */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Read-only API key rejected */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
-    c26_saved_views_delete: {
+    monitor_saved_views_delete: {
         parameters: {
             query?: never;
             header?: never;
@@ -11026,9 +22588,16 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Saved view not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
-    c26_storage_audit: {
+    monitor_storage_audit: {
         parameters: {
             query?: never;
             header?: never;
@@ -11046,7 +22615,7 @@ export interface operations {
             };
         };
     };
-    c26_storage_trim: {
+    monitor_storage_trim: {
         parameters: {
             query?: never;
             header?: never;
@@ -11071,9 +22640,16 @@ export interface operations {
             };
         };
     };
-    c26_traces_search: {
+    monitor_traces_search: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Service filter. */
+                service?: string | null;
+                /** @description Minimum trace duration in milliseconds. */
+                min_duration_ms?: number | null;
+                /** @description Result limit (`1..=50`). */
+                limit?: number | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -11089,7 +22665,7 @@ export interface operations {
             };
         };
     };
-    c26_trace_waterfall: {
+    monitor_trace_waterfall: {
         parameters: {
             query?: never;
             header?: never;
@@ -11107,6 +22683,377 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Invalid trace_id */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_notifications: {
+        parameters: {
+            query?: {
+                /** @description Optional numeric severity (`0..=3`). */
+                severity?: number | null;
+                /** @description Optional plain category filter (`URGENT`, `ACTION_NEEDED`, `HEADS_UP`, `DAILY_SUMMARY`). */
+                category?: string | null;
+                /** @description Filter to unacknowledged alerts only. */
+                unacked_only?: boolean | null;
+                /** @description Page size (`1..=200`, default `50`). */
+                limit?: number | null;
+                /** @description Pagination offset. */
+                offset?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Chronological scrubbed alert feed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationsListRespDto"];
+                };
+            };
+        };
+    };
+    ack_all_notifications: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description All unread notifications acknowledged */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AckAllNotificationsRespDto"];
+                };
+            };
+        };
+    };
+    get_notification_channels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Delivery channel status and routing rules */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationChannelsRespDto"];
+                };
+            };
+        };
+    };
+    register_push_subscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PushSubscriptionReqDto"];
+            };
+        };
+        responses: {
+            /** @description Web Push device registered safely */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PushSubscriptionAckDto"];
+                };
+            };
+            /** @description Invalid or SSRF-blocked push endpoint URL */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    update_notification_routes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateNotificationRoutesReqDto"];
+            };
+        };
+        responses: {
+            /** @description Notification routing rules updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationChannelsRespDto"];
+                };
+            };
+            /** @description Cannot disable quiet-hours bypass for P0 safety alerts */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    test_notification_failover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Synthetic failover check completed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FailoverTestRespDto"];
+                };
+            };
+        };
+    };
+    ack_notification: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Notification UUID to acknowledge */
+                notif_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Notification acknowledged and broadcast immediately */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AckNotificationRespDto"];
+                };
+            };
+        };
+    };
+    mute_notification: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Notification UUID */
+                notif_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MuteNotificationReqDto"];
+            };
+        };
+        responses: {
+            /** @description Mute preference updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationItemDto"];
+                };
+            };
+            /** @description Notification not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Urgent unacknowledged P0 alerts cannot be muted */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    refresh_broker_balance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Broker balance freshness updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefreshBrokerBalanceAckDto"];
+                };
+            };
+        };
+    };
+    get_oms_calibration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Weekly fill-realism slippage calibration review */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalibrationReviewResponseDto"];
+                };
+            };
+        };
+    };
+    approve_oms_calibration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Pending calibration version number */
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CalibrationDecisionReqDto"];
+            };
+        };
+        responses: {
+            /** @description Weekly fill-realism calibration approved and activated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalibrationDecisionAckDto"];
+                };
+            };
+            /** @description Invalid notes length */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Missing or invalid 6-digit phone code */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Pending calibration version not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Calibration already decided or TOTP replayed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    reject_oms_calibration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Pending calibration version number */
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CalibrationDecisionReqDto"];
+            };
+        };
+        responses: {
+            /** @description Pending calibration rejected; current parameters preserved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalibrationDecisionAckDto"];
+                };
+            };
+            /** @description Pending calibration version not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
         };
     };
@@ -11216,7 +23163,16 @@ export interface operations {
                     "application/json": components["schemas"]["ApprovalDecisionAckDto"];
                 };
             };
-            /** @description Paper mode forbidden from accessing Live secret/truefill/c01/* paths */
+            /** @description Missing 6-digit phone code for LIVE risk-increasing approval */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Paper/Live isolation violation or invalid/replayed phone code */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -11234,7 +23190,193 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description Approval expired or C03/C16/C18/C19 freshness check failed */
+            /** @description Approval expired or RMS/policy engine/approval gates/kill switch freshness check failed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Quantity increase forbidden or invalid lot multiple */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 30-second phone-code cooldown active after 3 failed attempts */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    dismiss_oms_approval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Trading mode (LIVE or PAPER) */
+                mode: string;
+                /** @description Approval order ID */
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Expired or stale approval dismissed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PendingApprovalOrderDto"];
+                };
+            };
+            /** @description Approval order not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    recheck_oms_approval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Trading mode (LIVE or PAPER) */
+                mode: string;
+                /** @description Approval order ID */
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Fresh quote checked and approval TTL reset */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PendingApprovalOrderDto"];
+                };
+            };
+            /** @description Approval order not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Trading halted or broker balance stale */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_oms_orders: {
+        parameters: {
+            query?: {
+                /** @description Optional state filter (`FILLED`, `PARTIAL`, `SENT`, `ACK`, `CANCELLED`). */
+                state?: string | null;
+                /** @description Optional pagination cursor. */
+                cursor?: string | null;
+                /** @description Page size (`1..=200`, default `50`). */
+                limit?: number | null;
+            };
+            header?: never;
+            path: {
+                /** @description Trading mode (LIVE or PAPER) */
+                mode: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cursor-paginated working & completed orders with lifecycle timeline */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OmsOrdersPageDto"];
+                };
+            };
+            /** @description Invalid trading mode */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description limit outside [1..=200] */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    cancel_oms_order: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Trading mode (LIVE or PAPER) */
+                mode: string;
+                /** @description Working order UUID to cancel (zero TOTP) */
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Working order cancelled */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CancelOrderAckDto"];
+                };
+            };
+            /** @description Order not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Order already terminal and cannot be cancelled */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -11303,7 +23445,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description Anti-Tilt rejected mid-session policy loosening (ERR_C16_ANTI_TILT_ACTIVE) */
+            /** @description Anti-Tilt rejected mid-session policy loosening (ERR_POLICY_ANTI_TILT_ACTIVE) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -11332,7 +23474,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Active C16 PolicySet and optional scheduled next-session version */
+            /** @description Active Policy Engine PolicySet and optional scheduled next-session version */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -11376,6 +23518,29 @@ export interface operations {
             };
         };
     };
+    get_policy_history: {
+        parameters: {
+            query?: {
+                /** @description Maximum entries to return (`1..=200`, default `50`). */
+                limit?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Append-only policy change log entries (newest first) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PolicyHistoryRespDto"];
+                };
+            };
+        };
+    };
     get_policy_runtime_state: {
         parameters: {
             query?: never;
@@ -11385,7 +23550,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Live intraday/weekly/monthly C16 policy counters and lock state */
+            /** @description Live intraday/weekly/monthly policy counters and lock state */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -11396,7 +23561,7 @@ export interface operations {
             };
         };
     };
-    c27_portfolio_summary_probe: {
+    auth_portfolio_summary_probe: {
         parameters: {
             query?: never;
             header?: never;
@@ -11414,6 +23579,164 @@ export interface operations {
             };
         };
     };
+    get_portfolio_pnl: {
+        parameters: {
+            query?: {
+                /** @description Trading mode (`LIVE` or `PAPER`). Defaults to active mode. */
+                mode?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Exact integer-paise P&L KPIs, intraday curve, capital split & paper summary */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortfolioPnlDto"];
+                };
+            };
+        };
+    };
+    get_portfolio_positions: {
+        parameters: {
+            query?: {
+                /** @description Mode filter (`LIVE` or `PAPER`). Defaults to active mode. */
+                mode?: string | null;
+                /** @description Opaque pagination cursor (index offset). */
+                cursor?: string | null;
+                /** @description Page size (`1..=200`, default `50`). */
+                limit?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cursor-paginated open multi-leg positions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortfolioPositionsPageDto"];
+                };
+            };
+            /** @description limit outside [1..=200] */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    close_position: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Open position UUID to close (close-only flatten) */
+                position_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClosePositionReqDto"];
+            };
+        };
+        responses: {
+            /** @description Position closed safely (short legs first, hedge leg second) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClosePositionAckDto"];
+                };
+            };
+            /** @description Missing 6-digit phone code in LIVE mode */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Invalid or replayed 6-digit phone code */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Open position not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    tighten_position_stop: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Open position UUID to tighten stop-loss (zero TOTP) */
+                position_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TightenStopReqDto"];
+            };
+        };
+        responses: {
+            /** @description Stop-loss tightened immediately without phone code */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TightenStopAckDto"];
+                };
+            };
+            /** @description Open position not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Attempted to loosen stop-loss (risk-increasing) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     get_position_attribution: {
         parameters: {
             query?: never;
@@ -11426,7 +23749,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description C07 adjustment & hedge-drag P&L attribution */
+            /** @description Position manager adjustment & hedge-drag P&L attribution */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -11498,6 +23821,66 @@ export interface operations {
             };
         };
     };
+    get_regime_affinity_matrix: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bayesian affinity matrix, live compatibility multipliers, and underserved regimes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegimeAffinityMatrixRespDto"];
+                };
+            };
+        };
+    };
+    get_regime_allocations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Correlation-capped volatility-targeted portfolio allocations */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegimeAllocationsRespDto"];
+                };
+            };
+        };
+    };
+    get_regime_current: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Canonical live market mood radar, 60d timeline, 2h shock curve, structure cards, and shift log */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurrentRegimeRespDto"];
+                };
+            };
+        };
+    };
     get_regime_state: {
         parameters: {
             query?: never;
@@ -11527,7 +23910,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Monotonic C14 global-N and holdout touch counters */
+            /** @description Monotonic search registry global-N and holdout touch counters */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -11547,7 +23930,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description 7-dimension C14 permutation search coverage matrix */
+            /** @description 7-dimension permutation search coverage matrix */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -11625,14 +24008,14 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description C14 trial UUID */
+                /** @description trial UUID */
                 trial_id: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description C14 trial details */
+            /** @description trial details */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -11654,7 +24037,12 @@ export interface operations {
     };
     get_premarket_risk_plan: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Optional IST trading date (`YYYY-MM-DD`). */
+                date?: string | null;
+                /** @description Optional broker id (`1=Dhan`, `2=Zerodha`, `3=Fyers`). */
+                broker_id?: number | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -11668,6 +24056,66 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PremarketPlanRespDto"];
+                };
+            };
+        };
+    };
+    refresh_premarket_risk_plan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Re-derived 08:45 IST per-broker pre-market risk plans */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PremarketPlanRespDto"];
+                };
+            };
+        };
+    };
+    get_risk_rate_limits_alias: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Alias returning broker rate-limit and OTR 35:1 telemetry */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RateGovernorAuditRespDto"];
+                };
+            };
+        };
+    };
+    get_short_margins: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Short-margin audit verification proofs */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShortMarginAuditRespDto"];
                 };
             };
         };
@@ -11699,6 +24147,8 @@ export interface operations {
                 limit?: number | null;
                 /** @description Offset (`>= 0`, default `0`). */
                 offset?: number | null;
+                /** @description Optional target component filter (`STRATEGY_DISCOVERY`, `ML_RUNTIME`, `OMS_SIM_CAL`). */
+                target_component?: string | null;
             };
             header?: never;
             path?: never;
@@ -11724,6 +24174,10 @@ export interface operations {
                 limit?: number | null;
                 /** @description Offset (`>= 0`, default `0`). */
                 offset?: number | null;
+                /** @description Optional algorithm filter (`CQL`, `IQL`, `LINUCB`, `THOMPSON`). */
+                algorithm?: string | null;
+                /** @description Optional filter to include only gate-passing evaluations. */
+                passed_only?: boolean | null;
             };
             header?: never;
             path?: never;
@@ -11785,6 +24239,215 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
+            /** @description Reason exceeds 500 chars */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_broker_margin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Broker key: dhan, zerodha, fyers, 1, 2, 3, all, or account UUID */
+                broker_account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Live broker margin & SEBI 50:50 breakdown */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarginSnapshotDto"];
+                };
+            };
+            /** @description Unknown broker account */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_broker_stress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Broker key: dhan, zerodha, fyers, 1, 2, 3, all, or account UUID */
+                broker_account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Server-computed Spot × Volatility stress matrix & net Greeks */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StressMatrixDto"];
+                };
+            };
+            /** @description Unknown broker account */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_rms_overview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Complete live Risk & Rules overview matching Paper 05.1–05.9 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RiskRulesOverviewDto"];
+                };
+            };
+        };
+    };
+    put_rms_limit_profile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description GLOBAL, BROKER_ACCOUNT, STRATEGY, UNDERLYING, or ORDER */
+                level: string;
+                /** @description Profile target key (e.g. DEFAULT, dhan, zerodha, fyers) */
+                target_key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RmsLimitProfileReq"];
+            };
+        };
+        responses: {
+            /** @description Updated RMS limit profile */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RmsLimitProfileDto"];
+                };
+            };
+            /** @description Validation failed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Missing X-TOTP-Code for loosening */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Invalid X-TOTP-Code */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Anti-Tilt or loss cooldown blocked loosening */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Database unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    post_what_if_margin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WhatIfMarginReq"];
+            };
+        };
+        responses: {
+            /** @description Strictly read-only What-If margin & stress simulation (zero order sent) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhatIfMarginDto"];
+                };
+            };
+            /** @description Invalid simulation parameters */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unknown broker account */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
         };
     };
     get_rules_as_of: {
@@ -11838,13 +24501,108 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Autonomous 5-year rules ledger & 18 circular watchers */
+            /** @description Autonomous 5-year rules ledger (8 milestones, 18 circular watchers) */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["AutonomousRulesLedgerRespDto"];
+                };
+            };
+        };
+    };
+    approve_autonomous_ledger_entry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Staged rule ledger entry ID */
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Staged rule approved and applied */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleReviewAckDto"];
+                };
+            };
+            /** @description Missing X-TOTP-Code header */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Invalid or replayed X-TOTP-Code */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Rule ledger entry not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    reject_autonomous_ledger_entry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Staged rule ledger entry ID */
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RuleRejectRequest"];
+            };
+        };
+        responses: {
+            /** @description Staged rule rejected */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleReviewAckDto"];
+                };
+            };
+            /** @description Rule ledger entry not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Rejection reason too short */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };
@@ -11858,13 +24616,40 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Gap-free 2021-2026 contiguous historical rule windows */
+            /** @description Gap-free 2021-2026 contiguous historical rule windows, safe MIS windows & blocked CAS list */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["ContiguousWindowsRespDto"];
+                };
+            };
+        };
+    };
+    get_rules_history: {
+        parameters: {
+            query?: {
+                /** @description Optional exchange filter (`NSE`, `BSE`, `MCX`, `SEBI`, `CBDT`). */
+                exchange?: string | null;
+                /** @description Optional domain filter (`LOT_SIZE`, `STT_CTT`, `EXPIRY_DAY`, ...). */
+                domain?: string | null;
+                /** @description Max records returned (`1..=200`, default `50`). */
+                limit?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Chronological exchange fee, lot-size, and circular change history */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleChangeHistoryRespDto"];
                 };
             };
         };
@@ -11882,7 +24667,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Audited C10 bi-temporal rule override applied and snapshot reloaded */
+            /** @description Audited bi-temporal rule override applied and snapshot reloaded */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -11969,6 +24754,116 @@ export interface operations {
             };
         };
     };
+    approve_staged_rule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Staged rule change event UUID */
+                event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StagedRuleDecisionReq"];
+            };
+        };
+        responses: {
+            /** @description Approved staged circular rule diff with 6-digit phone code */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StagedRuleDecisionAckDto"];
+                };
+            };
+            /** @description Missing X-TOTP-Code header */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Invalid X-TOTP-Code */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Reason too short or invalid event UUID */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    reject_staged_rule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Staged rule change event UUID */
+                event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StagedRuleDecisionReq"];
+            };
+        };
+        responses: {
+            /** @description Rejected staged circular rule diff */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StagedRuleDecisionAckDto"];
+                };
+            };
+            /** @description Reason too short or invalid event UUID */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    sync_rules_now: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Triggered manual exchange rules circular sync check */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleSyncAckDto"];
+                };
+            };
+        };
+    };
     get_rules_upcoming: {
         parameters: {
             query?: {
@@ -11994,6 +24889,137 @@ export interface operations {
             };
         };
     };
+    get_rules_updater_runs: {
+        parameters: {
+            query?: {
+                /** @description Optional watcher source filter (`NSE_CIRCULAR_RSS`, `BSE_NOTICE_BOARD`, ...). */
+                watcher_source?: string | null;
+                /** @description Max records returned (`1..=100`, default `25`). */
+                limit?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Recent autonomous exchange circular watcher run telemetry */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleUpdaterRunsRespDto"];
+                };
+            };
+        };
+    };
+    exclude_screener_symbol: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExcludeSymbolRequest"];
+            };
+        };
+        responses: {
+            /** @description Symbol excluded (fail-safe tightening, TOTP-free) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreenerExcludeAckDto"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unknown symbol */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Open position or approval lock prevents immediate exclusion */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    clear_screener_exclude: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Numeric InstrumentKey or canonical symbol ID */
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operator manual exclusion removed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreenerExcludeAckDto"];
+                };
+            };
+            /** @description No manual exclusion active */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_screener_excluded: {
+        parameters: {
+            query?: {
+                reason?: string | null;
+                search?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Excluded and blocked instruments (PCA/T2T/ASM/GSM/MCX Agri/F&O Ban/Manual) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreenerExcludedRespDto"];
+                };
+            };
+        };
+    };
     get_exclusions_history: {
         parameters: {
             query?: never;
@@ -12010,6 +25036,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExclusionsHistoryRespDto"];
+                };
+            };
+        };
+    };
+    get_screener_fno_history: {
+        parameters: {
+            query?: {
+                underlying?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 2021-2026 F&O lot-size transitions, SEBI thresholds & point-in-time membership */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreenerFnoHistoryRespDto"];
                 };
             };
         };
@@ -12045,8 +25093,26 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
+            /** @description Missing or invalid X-TOTP-Code */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
             /** @description Unknown symbol */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Hard disqualifier cannot be overridden by operator pin */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -12058,7 +25124,10 @@ export interface operations {
     };
     unpin_screener_symbol: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description When `true`, queues `pending_demotion = true` on system-protected symbols instead of `409`. */
+                queue_after_exit?: boolean | null;
+            };
             header?: never;
             path: {
                 /** @description Numeric InstrumentKey or canonical symbol ID */
@@ -12068,13 +25137,22 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OPERATOR_PIN removed */
+            /** @description OPERATOR_PIN removed or queued after exit */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["ScreenerPinAckDto"];
+                };
+            };
+            /** @description Missing or invalid X-TOTP-Code */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
             /** @description Symbol not pinned */
@@ -12086,13 +25164,35 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description System-protected pin cannot be removed via UI */
+            /** @description System-protected pin cannot be removed while active risk exists */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_screener_runs: {
+        parameters: {
+            query?: {
+                limit?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Recent screener run audit history */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreenerRunHistoryItemDto"][];
                 };
             };
         };
@@ -12104,9 +25204,13 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["TriggerScreenerRunRequest"] | null;
+            };
+        };
         responses: {
-            /** @description Manual universe scoring rerun completed */
+            /** @description Manual universe scoring rerun or disk squeeze completed */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -12122,6 +25226,9 @@ export interface operations {
             query?: {
                 /** @description Optional historical screener run UUID (defaults to latest active run). */
                 run_id?: string | null;
+                underlying?: string | null;
+                min_score?: number | null;
+                limit?: number | null;
             };
             header?: never;
             path?: never;
@@ -12140,7 +25247,61 @@ export interface operations {
             };
         };
     };
-    get_screener_universe: {
+    decide_screener_swap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Queued Saturday swap identifier */
+                swap_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecideSwapRequest"];
+            };
+        };
+        responses: {
+            /** @description Saturday swap decision recorded */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreenerQueuedSwapDto"];
+                };
+            };
+            /** @description Invalid decision */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Missing or invalid X-TOTP-Code */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Queued swap not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_screener_tier_budgets: {
         parameters: {
             query?: never;
             header?: never;
@@ -12149,13 +25310,80 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Active screened universe tiers and pinned symbols */
+            /** @description Tier counts, storage budget and per-symbol 5-year disk footprint */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreenerTierBudgetsDto"];
+                };
+            };
+        };
+    };
+    get_screener_universe: {
+        parameters: {
+            query?: {
+                tier?: string | null;
+                broker?: string | null;
+                pinned_only?: boolean | null;
+                search?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Active screened universe tiers, broker cards, funnel, storage & pinned symbols */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["ScreenerUniverseDto"];
+                };
+            };
+        };
+    };
+    update_screener_weights: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateWeightsRequest"];
+            };
+        };
+        responses: {
+            /** @description Balanced scoring weights saved for Saturday 09:00 IST review */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreenerWeightsAckDto"];
+                };
+            };
+            /** @description Weights must sum to exactly 10000 bps (100%) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Missing or invalid X-TOTP-Code */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };
@@ -12178,6 +25406,285 @@ export interface operations {
             };
         };
     };
+    execute_storage_cleanup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["StorageCleanupExecuteRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Safe cleanup completed with zero loss to tax, active universe, or pinned studies */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorageCleanupExecuteAckDto"];
+                };
+            };
+        };
+    };
+    preview_storage_cleanup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No-data-loss storage cleanup preview confirming tax & active universe untouched */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorageCleanupPreviewDto"];
+                };
+            };
+        };
+    };
+    list_storage_pins: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Active snapshot pins protecting >180d history from compaction */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SnapshotPinDto"][];
+                };
+            };
+        };
+    };
+    create_storage_pin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateSnapshotPinRequest"];
+            };
+        };
+        responses: {
+            /** @description Snapshot pin created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SnapshotPinDto"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    delete_storage_pin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Snapshot pin UUID */
+                pin_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Pin removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    post_storage_portable_export_alias: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PortableExportReqDto"];
+            };
+        };
+        responses: {
+            /** @description Encrypted portable backup exported and verified (alias) */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortableExportRespDto"];
+                };
+            };
+            /** @description Missing, invalid, or replayed 6-digit phone code */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    post_storage_remote_migrate_off: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Optional cloud remote ID (gdrive_ultra_crypt) */
+                remote_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MigrateOffRemoteReqDto"];
+            };
+        };
+        responses: {
+            /** @description Zero-loss migration off optional cloud remote complete */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MigrateOffRemoteRespDto"];
+                };
+            };
+            /** @description Unknown remote ID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Missing, invalid, or replayed 6-digit phone code */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_restore_drills: {
+        parameters: {
+            query?: {
+                /** @description Maximum records to return (`1..=50`, default `20`). */
+                limit?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Historical encrypted backup restore drills */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestoreDrillsListDto"];
+                };
+            };
+        };
+    };
+    post_run_restore_drill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Executed fresh read-back restore drill into isolated scratch directory */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestoreDrillRecordDto"];
+                };
+            };
+        };
+    };
+    update_storage_retention: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StorageRetentionRequest"];
+            };
+        };
+        responses: {
+            /** @description Raw buffer retention & search cache cap updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorageRetentionAckDto"];
+                };
+            };
+            /** @description Invalid retention days or cache cap */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     get_storage_tiering_breakdown: {
         parameters: {
             query?: never;
@@ -12187,13 +25694,53 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Storage v2 tiering breakdown vs ~14 GB/yr and <100 MB/yr targets */
+            /** @description Storage tiering breakdown (~15 GB/yr live / ~29.1 GB 5-yr / <=45 GB cap) */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["StorageTieringBreakdownDto"];
+                };
+            };
+        };
+    };
+    post_verify_vault: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description USB Vault checksum verification outcome */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VaultVerifyRespDto"];
+                };
+            };
+        };
+    };
+    list_strategies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Summary list of discovered strategies */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrategyListResponseDto"];
                 };
             };
         };
@@ -12242,7 +25789,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Canonical StrategyIr AST and C14 digest */
+            /** @description Canonical StrategyIr AST and search registry digest */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -12253,6 +25800,51 @@ export interface operations {
             };
             /** @description Strategy not found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    send_strategy_to_paper: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Passing strategy UUID to enroll in paper shadow trading */
+                strategy_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendToPaperRequestDto"];
+            };
+        };
+        responses: {
+            /** @description Strategy enrolled in PAPER_SHADOW only */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SendToPaperResponseDto"];
+                };
+            };
+            /** @description Strategy not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Strategy failed validation, already enrolled, or shadow slots full */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -12355,7 +25947,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ComputeSelfTestReqDto"] | null;
+            };
+        };
         responses: {
             /** @description Executes 5-kernel CPU <-> Metal parity self-test and records result */
             200: {
@@ -12377,13 +25973,33 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Current C15 compute backend status, memory budget, and latest parity run */
+            /** @description Current compute backend status, memory budget, and latest parity run */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["ComputeStatusDto"];
+                };
+            };
+        };
+    };
+    get_header_snapshot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sticky safety header snapshot with 3 segment-locked broker cards */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeaderSnapshotDto"];
                 };
             };
         };
@@ -12408,9 +26024,94 @@ export interface operations {
             };
         };
     };
-    get_ais_tis_reconciliation: {
+    switch_trading_mode: {
         parameters: {
             query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SwitchTradingModeReqDto"];
+            };
+        };
+        responses: {
+            /** @description Trading mode updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SwitchTradingModeAckDto"];
+                };
+            };
+            /** @description Invalid mode value */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Missing 6-digit phone code when switching PAPER -> LIVE */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Invalid or replayed 6-digit phone code */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Emergency stop is active; cannot switch to LIVE */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_home_system_status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Home system status, onboarding checklist, holiday schedule & flatten ledger */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeSystemStatusDto"];
+                };
+            };
+        };
+    };
+    get_ais_tis_reconciliation: {
+        parameters: {
+            query?: {
+                /** @description Optional FY label */
+                fy?: string;
+                /** @description Optional entity code */
+                entity?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -12424,6 +26125,407 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AisTisReconciliationRespDto"];
+                };
+            };
+        };
+    };
+    list_entities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List masked tax entities */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListTaxEntitiesRespDto"];
+                };
+            };
+        };
+    };
+    create_entity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateTaxEntityReqDto"];
+            };
+        };
+        responses: {
+            /** @description Masked tax entity created (raw PAN never persisted) */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxEntityDto"];
+                };
+            };
+            /** @description Invalid entity or PAN details */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    update_entity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tax entity code */
+                entity_code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateTaxEntityReqDto"];
+            };
+        };
+        responses: {
+            /** @description Tax entity profile updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxEntityDto"];
+                };
+            };
+            /** @description Entity not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    reconcile_ais_tis_upload: {
+        parameters: {
+            query?: {
+                /** @description Optional entity code partition (`PRIMARY`, `HUF_FAMILY`, ...). Defaults to `PRIMARY`. */
+                entity?: string | null;
+            };
+            header?: never;
+            path: {
+                /** @description Financial year label */
+                fy_label: string;
+            };
+            cookie?: never;
+        };
+        /** @description Offline AIS/TIS JSON export (max 50 MiB) */
+        requestBody: {
+            content: {
+                "application/json": string;
+            };
+        };
+        responses: {
+            /** @description Offline AIS/TIS JSON reconciled against TrueFill books */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AisTisReconcileRespDto"];
+                };
+            };
+            /** @description FY is locked */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Payload exceeded 50 MiB limit */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Invalid AIS/TIS JSON */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    amend_fy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Financial year label */
+                fy_label: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AmendFyReqDto"];
+            };
+        };
+        responses: {
+            /** @description Locked snapshot superseded and FY reopened for amendment revision */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AmendFyRespDto"];
+                };
+            };
+            /** @description Missing or invalid X-TOTP-Code */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description FY is not currently locked */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Reason is required */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    add_carry_forward_loss: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Financial year label */
+                fy_label: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddCarryForwardLossReqDto"];
+            };
+        };
+        responses: {
+            /** @description Prior-year loss bucket recorded */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddCarryForwardLossRespDto"];
+                };
+            };
+            /** @description FY is locked */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Invalid loss bucket */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    add_challan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Financial year label */
+                fy_label: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddChallanReqDto"];
+            };
+        };
+        responses: {
+            /** @description Advance tax Challan 280 recorded */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddChallanRespDto"];
+                };
+            };
+            /** @description FY is locked */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Invalid challan input */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_diffs: {
+        parameters: {
+            query?: {
+                /** @description Optional entity code partition (`PRIMARY`, ...). */
+                entity?: string | null;
+                /** @description Optional status filter (`OPEN`, `RESOLVED`, or `ALL`). */
+                status?: string | null;
+            };
+            header?: never;
+            path: {
+                /** @description Financial year label */
+                fy_label: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Reconciliation diffs for FY */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListTaxDiffsRespDto"];
+                };
+            };
+        };
+    };
+    resolve_diff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Financial year label */
+                fy_label: string;
+                /** @description Reconciliation diff UUID */
+                diff_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResolveDiffReqDto"];
+            };
+        };
+        responses: {
+            /** @description Diff resolved with audit trail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResolveDiffRespDto"];
+                };
+            };
+            /** @description Diff not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description FY is locked */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Invalid action or empty note */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_expenses: {
+        parameters: {
+            query?: {
+                /** @description Optional entity code partition (`PRIMARY`, `HUF_FAMILY`, ...). Defaults to `PRIMARY`. */
+                entity?: string | null;
+            };
+            header?: never;
+            path: {
+                /** @description Financial year label */
+                fy_label: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List recorded business expenses */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListTaxExpensesRespDto"];
                 };
             };
         };
@@ -12453,6 +26555,15 @@ export interface operations {
                     "application/json": components["schemas"]["AddTaxExpenseRespDto"];
                 };
             };
+            /** @description FY is locked */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
             /** @description Invalid expense fields */
             422: {
                 headers: {
@@ -12466,7 +26577,12 @@ export interface operations {
     };
     export_ca_pack: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Optional entity code partition (`PRIMARY`, ...). */
+                entity?: string | null;
+                /** @description Optional archive member filename to download individually (e.g. `manifest.json`). */
+                file?: string | null;
+            };
             header?: never;
             path: {
                 /** @description Financial year label */
@@ -12476,13 +26592,22 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Signed 8-file CA ZIP pack */
+            /** @description Signed 8-file CA ZIP pack (or single ?file= member) */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/zip": unknown;
+                };
+            };
+            /** @description Requested archive member not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };
@@ -12492,6 +26617,12 @@ export interface operations {
             query?: {
                 /** @description Broker tradebook format (`DHAN`, `ZERODHA`, `FYERS`, or `NORMALIZED`). */
                 format?: string | null;
+                /** @description Optional entity code partition (`PRIMARY`, `HUF_FAMILY`, ...). */
+                entity?: string | null;
+                /** @description When `true`, returns a dry-run preview without mutating ledger state or PostgreSQL. */
+                preview?: boolean | null;
+                /** @description When `true`, marks imported rows as historical opening delivery lots. */
+                opening_lots?: boolean | null;
             };
             header?: never;
             path: {
@@ -12507,13 +26638,22 @@ export interface operations {
             };
         };
         responses: {
-            /** @description CSV tradebook imported & reconciled */
+            /** @description CSV tradebook imported & reconciled (or previewed when ?preview=true) */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["ImportCsvRespDto"];
+                };
+            };
+            /** @description FY is locked; amend with phone code before importing */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
             /** @description Payload exceeded 50 MiB limit */
@@ -12525,7 +26665,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description Invalid CSV schema or ISIN */
+            /** @description Invalid CSV schema, FY label, or ISIN */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -12581,9 +26721,84 @@ export interface operations {
             };
         };
     };
-    get_tax_summary: {
+    reconcile_diff: {
         parameters: {
             query?: never;
+            header?: never;
+            path: {
+                /** @description Financial year label */
+                fy_label: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReconcileDiffReqDto"];
+            };
+        };
+        responses: {
+            /** @description Reconciliation summary recomputed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReconcileDiffRespDto"];
+                };
+            };
+        };
+    };
+    update_fy_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Financial year label */
+                fy_label: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateTaxFySettingsReqDto"];
+            };
+        };
+        responses: {
+            /** @description FY tax settings updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxFySettingsRespDto"];
+                };
+            };
+            /** @description FY is locked */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Invalid settings value */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_tax_summary: {
+        parameters: {
+            query?: {
+                /** @description Optional entity code partition (`PRIMARY`, `HUF_FAMILY`, ...). Defaults to `PRIMARY`. */
+                entity?: string | null;
+            };
             header?: never;
             path: {
                 /** @description Financial year label */
@@ -12602,11 +26817,51 @@ export interface operations {
                     "application/json": components["schemas"]["TaxFySummaryRespDto"];
                 };
             };
+            /** @description Invalid FY label */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_tlh_radar: {
+        parameters: {
+            query?: {
+                /** @description Optional entity code partition (`PRIMARY`, `HUF_FAMILY`, ...). Defaults to `PRIMARY`. */
+                entity?: string | null;
+            };
+            header?: never;
+            path: {
+                /** @description Financial year label */
+                fy_label: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read-only Tax-Loss Harvesting radar (zero order buttons) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TlhRadarRespDto"];
+                };
+            };
         };
     };
     get_speculative_breakdown: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Optional FY label */
+                fy?: string;
+                /** @description Optional entity code */
+                entity?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -12679,6 +26934,106 @@ export interface operations {
             };
         };
     };
+    auth_get_ui_preferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operator UI accessibility preferences */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UiPreferencesDto"];
+                };
+            };
+        };
+    };
+    auth_put_ui_preferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UiPreferencesDto"];
+            };
+        };
+        responses: {
+            /** @description Updated operator UI preferences */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UiPreferencesDto"];
+                };
+            };
+        };
+    };
+    list_saved_views: {
+        parameters: {
+            query?: {
+                /** @description Optional route path filter. */
+                route_path?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Saved UI filter views */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UiSavedViewDto"][];
+                };
+            };
+        };
+    };
+    create_saved_view: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateSavedViewReqDto"];
+            };
+        };
+        responses: {
+            /** @description Saved UI view preset created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UiSavedViewDto"];
+                };
+            };
+            /** @description Invalid route path or view name */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     vault_audit_events: {
         parameters: {
             query?: never;
@@ -12711,7 +27066,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["VaultHealthResponse"];
+                };
             };
         };
     };
@@ -12785,6 +27142,37 @@ export interface operations {
             };
         };
     };
+    vault_export_recovery_kit_usb: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExportRecoveryKitRequest"];
+            };
+        };
+        responses: {
+            /** @description Encrypted TFVS01 recovery kit generated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportRecoveryKitResponse"];
+                };
+            };
+            /** @description Step-up TOTP required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     vault_seal: {
         parameters: {
             query?: never;
@@ -12803,7 +27191,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["VaultHealthResponse"];
+                };
             };
             /** @description Step-up TOTP required */
             403: {
@@ -13017,6 +27407,15 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
+                content: {
+                    "application/json": components["schemas"]["VaultVerifySnapshotResponse"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
                 content?: never;
             };
         };
@@ -13036,6 +27435,15 @@ export interface operations {
         responses: {
             /** @description Updated unseal progress */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VaultHealthResponse"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -13061,7 +27469,56 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
+                content: {
+                    "application/json": components["schemas"]["VaultHealthResponse"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
                 content?: never;
+            };
+        };
+    };
+    vault_unseal_reset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Unseal progress reset to 0 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VaultHealthResponse"];
+                };
+            };
+        };
+    };
+    vault_usb_status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description USB encrypted Vault mount status */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VaultUsbStatusResponse"];
+                };
             };
         };
     };
@@ -13135,6 +27592,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
+            /** @description Non-MIS product or broker segment mismatch */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
         };
     };
     receive_telegram_webhook_alias: {
@@ -13198,7 +27664,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Alertmanager v4 alerts scrubbed, deduplicated, and queued/dispatched to C12 */
+            /** @description Alertmanager v4 alerts scrubbed, deduplicated, and queued/dispatched to alerting */
             202: {
                 headers: {
                     [name: string]: unknown;
@@ -13293,7 +27759,7 @@ export interface operations {
             };
         };
     };
-    c27_session_events_ws: {
+    analytics_readiness_ws: {
         parameters: {
             query?: never;
             header?: never;
@@ -13302,16 +27768,18 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Authenticated session-events stream status */
+            /** @description Live readiness & backfill progress frame */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["AnalyticsWsEvent"];
+                };
             };
         };
     };
-    c24_auth_events_ws: {
+    auth_session_events_ws: {
         parameters: {
             query?: never;
             header?: never;
@@ -13320,7 +27788,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Live broker auth status snapshot (zero raw tokens) */
+            /** @description Authenticated session-events stream */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -13329,9 +27797,40 @@ export interface operations {
             };
         };
     };
-    c26_monitor_logs_ws: {
+    broker_hub_auth_events_ws: {
         parameters: {
             query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Live broker auth status snapshot or WS upgrade (zero raw tokens) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    monitor_logs_ws: {
+        parameters: {
+            query?: {
+                /** @description Service name filter. */
+                service?: string | null;
+                /** @description Log level filter. */
+                level?: string | null;
+                /** @description Distributed trace ID filter. */
+                trace_id?: string | null;
+                /** @description Substring query filter. */
+                q?: string | null;
+                /** @description Optional lower time bound (RFC3339 or relative `15m`, `1h`, `6h`, `24h`, `7d`, `14d`). */
+                since?: string | null;
+                /** @description Max lines (`1..=500`, default `200`). */
+                limit?: number | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -13358,7 +27857,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Current Vault status event payload */
+            /** @description Current Vault status event payload or WebSocket stream */
             200: {
                 headers: {
                     [name: string]: unknown;

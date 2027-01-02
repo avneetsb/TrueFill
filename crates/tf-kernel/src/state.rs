@@ -1,5 +1,5 @@
 //! Pure deterministic `BTreeMap`-only `KernelState` with canonical BLAKE3 rolling & full state
-//! hashes (`tf-p2-f4-t2`, `ARCH-01`, `FR-C09-02`).
+//! hashes (`tf-p2-f4-t2`, `ARCH-01`).
 
 use std::collections::BTreeMap;
 
@@ -18,10 +18,10 @@ use crate::prng::{
     KERNEL_RNG_STREAM_COUNT, capture_word_positions, init_kernel_rng_streams, restore_rng_streams,
 };
 
-/// Canonical 32-byte `kernel_version` fingerprint identifying this compiled C09 semantics release.
-pub const KERNEL_VERSION_V1: [u8; 32] = *b"TRUEFILL_C09_KERNEL_V1_000000001";
+/// Canonical 32-byte `kernel_version` fingerprint identifying this compiled kernel semantics release.
+pub const KERNEL_VERSION_V1: [u8; 32] = *b"TRUEFILL_KERNEL_V1_0000000000001";
 
-/// Execution mode sharing the exact same compiled `tf_kernel::step()` function (`FR-C09-01`).
+/// Execution mode sharing the exact same compiled `tf_kernel::step()` function.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum KernelRunMode {
     /// Historical offline backtest.
@@ -30,7 +30,7 @@ pub enum KernelRunMode {
     MlTrain,
     /// Real-time live-feed paper trading (`L5MatchingSimulator`).
     Paper,
-    /// Live capital execution guarded by C18 Ed25519 certs and C19 SHM latch.
+    /// Live capital execution guarded by Ed25519 certs and Kill Switch SHM latch.
     Live,
     /// Deterministic `TFWL` WAL replay & `tf-cli replay bisect`.
     WalReplay,
@@ -61,7 +61,7 @@ pub struct KernelConfig {
     pub run_mode: KernelRunMode,
     /// Shard index (`0..=99`).
     pub shard_id: u8,
-    /// Broker account string hashed for C18 `CertCache` lookup.
+    /// Broker account string hashed for Approval Gates `CertCache` lookup.
     pub broker_account_id: String,
     /// Primary segment-locked broker for this shard.
     pub primary_broker: BrokerId,
@@ -107,15 +107,15 @@ pub struct KernelStateSnapshot {
     pub late_ticks_clamped: u64,
     /// Running per-event BLAKE3 rolling state hash (`b"TF_ROLL_V1"`).
     pub rolling_hash: [u8; 32],
-    /// Current global C19 kill mode.
+    /// Current global kill mode.
     pub kill_mode: KillMode,
     /// Observed kill latch epoch.
     pub kill_latch_epoch: u64,
-    /// Observed C18 revocation epoch.
+    /// Observed approval gates revocation epoch.
     pub cert_rev_epoch: u64,
-    /// Active C16 policy hash.
+    /// Active policy hash.
     pub active_policy_hash: [u8; 32],
-    /// Active C10 rules hash.
+    /// Active rules hash.
     pub active_rules_hash: [u8; 32],
     /// Active SPAN effective date (`YYYYMMDD`).
     pub span_effective_yyyymmdd: u32,
@@ -123,7 +123,7 @@ pub struct KernelStateSnapshot {
     pub total_realized_pnl_paise: i64,
     /// Cumulative statutory charges paid (exact paise).
     pub total_charges_paise: i64,
-    /// Current C03 intraday escalation state.
+    /// Current RMS intraday escalation state.
     pub escalation_state: EscalationState,
     /// Deterministic `BTreeMap` of open/closed positions keyed by `InstrumentKey`.
     pub positions: BTreeMap<u64, KernelPosition>,
@@ -131,22 +131,22 @@ pub struct KernelStateSnapshot {
     pub last_ltp: BTreeMap<u64, Price>,
     /// Deterministic `BTreeMap` of per-broker pre-market risk allowances keyed by `broker_id as u8`.
     pub broker_allowances: BTreeMap<u8, BrokerRiskAllowance>,
-    /// Active C16 runtime rolling state.
+    /// Active policy engine runtime rolling state.
     pub policy_runtime: PolicyRuntimeState,
-    /// Active C03 baseline RMS policy.
+    /// Active baseline RMS policy.
     pub rms_policy: RmsBaselinePolicy,
     /// Count of ML timeouts recorded in WAL.
     pub ml_timeouts_count: u64,
 }
 
-/// Complete in-memory C09 deterministic kernel state (`ARCH-01`: strictly `BTreeMap`-based).
+/// Complete in-memory deterministic kernel state (`ARCH-01`: strictly `BTreeMap`-based).
 #[derive(Clone, Debug)]
 pub struct KernelState {
     /// Serializable state core.
     pub snap: KernelStateSnapshot,
     /// 4 orthogonal deterministic `ChaCha8Rng` streams (`0..=3`).
     pub rng_streams: [ChaCha8Rng; KERNEL_RNG_STREAM_COUNT],
-    /// Compiled flat zero-allocation C16 `EffectivePolicyTable`.
+    /// Compiled flat zero-allocation Policy Engine `EffectivePolicyTable`.
     pub policy_table: EffectivePolicyTable,
 }
 
@@ -205,7 +205,7 @@ impl KernelState {
         }
     }
 
-    /// Update the per-event BLAKE3 rolling hash (`b"TF_ROLL_V1"` per C09 Sub-Spec §2.3).
+    /// Update the per-event BLAKE3 rolling hash (`b"TF_ROLL_V1"` per Kernel Sub-Spec §2.3).
     pub fn update_rolling_hash(&mut self, event: &KernelEvent, commands: &[KernelCommand]) {
         let mut ev_buf = Vec::new();
         let _ = ciborium::into_writer(event, &mut ev_buf);
@@ -225,7 +225,7 @@ impl KernelState {
         self.snap.rolling_hash = *h.finalize().as_bytes();
     }
 
-    /// Compute the canonical full-state BLAKE3 hash (`b"TF_STATE_V1"` per C09 Sub-Spec §2.3).
+    /// Compute the canonical full-state BLAKE3 hash (`b"TF_STATE_V1"` per Kernel Sub-Spec §2.3).
     #[must_use]
     pub fn compute_full_state_hash(&self) -> [u8; 32] {
         let word_pos = capture_word_positions(&self.rng_streams);

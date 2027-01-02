@@ -1,6 +1,6 @@
 # TrueFill Implementation Plan — Phase 1 (`tf-p1-f6`, `tf-p1-f7`): C13 Lakehouse & 14 Base External Updaters (`m0009`; `18` Total w/ `tf-p1-f14`)
 
-[Home](../../README.md) | [Plan Root](../README.md) | [Phase Index](README.md) | [Bead Ledger](../BEAD_DEPENDENCY_LEDGER.md) | [Architecture](../../ARCHITECTURE.md) | [Libraries Registry](../../pillars/libraries/README.md) | [Solo Runbook](../../pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md)
+[Home](../../README.md) | [Plan Root](../README.md) | [Phase Index](README.md) | [Bead Ledger](../BEAD_DEPENDENCY_LEDGER.md) | [Architecture](../../ARCHITECTURE.md) | [Libraries Registry](../../spec/pillars/libraries/README.md) | [Solo Runbook](../../spec/pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md)
 
 > **Split Module:** Focused recursive slice containing `tf-p1-f6, tf-p1-f7` extracted cleanly from the original phase document to keep every file concise and reviewable.
 
@@ -37,7 +37,7 @@ Create C13 `m0009` (5 tables), implement Bronze `.bin.zst` writer with `80%` spi
 Turns live NATS tick streams and archived exchange responses into bit-reproducible, point-in-time-safe Apache Arrow + Zstd Parquet datasets powering Phase 2 simulations, Phase 3 research, and Phase 4 ML/regime training.
 
 ##### Context
-Grounded in [`C13_medallion_data_pipeline.md`](../../components/C13_medallion_data_pipeline.md) and [`DATABASE_AND_SCHEMA_DESIGN.md`](../../pillars/DATABASE_AND_SCHEMA_DESIGN.md) (`m0009`).
+Grounded in [`C13_medallion_data_pipeline.md`](../../spec/components/C13_medallion_data_pipeline.md) and [`DATABASE_AND_SCHEMA_DESIGN.md`](../../spec/pillars/DATABASE_AND_SCHEMA_DESIGN.md) (`m0009`).
 
 ##### Priority
 `P0` (Required for EG-P1-1 coverage SLA and EG-P1-3 `< 500 ms` DataFusion scan).
@@ -80,13 +80,13 @@ Grounded in [`C13_medallion_data_pipeline.md`](../../components/C13_medallion_da
 - **Type:** `task`
 - **Estimated Effort:** `< 5 min`
 - **Research Completed:** `yes`
-- **Owning Component(s):** C13 (`crates/app-migrations/src/m0009_tf_c13_lakehouse_catalog.rs`)
+- **Owning Component(s):** C13 (`crates/app-migrations/src/m0009_tf_lakehouse_catalog.rs`)
 
 ##### Objective
-Create reversible SeaORM 2.0 migration `m0009_tf_c13_lakehouse_catalog.rs` creating all 5 C13 catalog tables (`lakehouse_partitions`, `lakehouse_snapshots`, `lakehouse_snapshot_files`, `data_quality_issues`, `offsite_restore_drills`).
+Create reversible SeaORM 2.0 migration `m0009_tf_lakehouse_catalog.rs` creating all 5 C13 catalog tables (`lakehouse_partitions`, `lakehouse_snapshots`, `lakehouse_snapshot_files`, `data_quality_issues`, `offsite_restore_drills`).
 
 ##### Description
-Register `m0009_tf_c13_lakehouse_catalog` at `// FACTORY_ANCHOR:migration_mods` and `// FACTORY_ANCHOR:migration_list`. Enforce 32-byte `BYTEA` checks on `dataset_snapshot_hash` and `rules_snapshot_hash`, hard `CHECK (pit_leak_count = 0)` on `lakehouse_snapshots`, all 9 `rule_code` values (`DQ-01`..`DQ-07`, `PIT_LEAK`, `SCHEMA_DRIFT`) on `data_quality_issues`, and indexes `idx_lh_part_lookup`, `idx_lh_part_backup`, and `idx_dq_date_status`. Implement `down()` dropping in reverse FK order.
+Register `m0009_tf_lakehouse_catalog` at `// FACTORY_ANCHOR:migration_mods` and `// FACTORY_ANCHOR:migration_list`. Enforce 32-byte `BYTEA` checks on `dataset_snapshot_hash` and `rules_snapshot_hash`, hard `CHECK (pit_leak_count = 0)` on `lakehouse_snapshots`, all 9 `rule_code` values (`DQ-01`..`DQ-07`, `PIT_LEAK`, `SCHEMA_DRIFT`) on `data_quality_issues`, and indexes `idx_lh_part_lookup`, `idx_lh_part_backup`, and `idx_dq_date_status`. Implement `down()` dropping in reverse FK order.
 
 ##### Context
 Matches `C13_medallion_data_pipeline.md` L318–L395 and `DATABASE_AND_SCHEMA_DESIGN.md` §2.2 verbatim.
@@ -135,7 +135,7 @@ Matches `C13_medallion_data_pipeline.md` L318–L395 and `DATABASE_AND_SCHEMA_DE
 Implement the immutable Bronze `.bin.zst` (`ZSTD(3)`) writer backed by a `131_072`-frame ring spilling to `_staging/emergency_spill_*.wal` at `80%` fill (`104_857` frames) and JetStream ACK-after-commit via `WritePool<PendingEvent>` (seam `S7`).
 
 ##### Description
-Buffer incoming `TF_TICKS_LIVE` JetStream messages as `PendingEvent { payload, ack_handle }` inside generic `WritePool<PendingEvent>`. Flush batches to `_staging/*.tmp`, call `sync_all()`, atomically `rename()` to `bronze/.../*.bin.zst`, record BLAKE3 hash in `lakehouse_partitions`, and invoke `ack_handle.ack()` **only after** both disk rename and DB commit succeed (eliminating pre-commit ACK data loss per seam `S7`). When ring fill crosses `>= 0.80` (`tf_c13_bronze_ring_fill_ratio`), spill asynchronously to NVMe emergency WAL and emit C12 `P0` alert.
+Buffer incoming `TF_TICKS_LIVE` JetStream messages as `PendingEvent { payload, ack_handle }` inside generic `WritePool<PendingEvent>`. Flush batches to `_staging/*.tmp`, call `sync_all()`, atomically `rename()` to `bronze/.../*.bin.zst`, record BLAKE3 hash in `lakehouse_partitions`, and invoke `ack_handle.ack()` **only after** both disk rename and DB commit succeed (eliminating pre-commit ACK data loss per seam `S7`). When ring fill crosses `>= 0.80` (`tf_lakehouse_bronze_ring_fill_ratio`), spill asynchronously to NVMe emergency WAL and emit C12 `P0` alert.
 
 ##### Context
 Satisfies `ASYNC_EVENTING_JOBS_AND_EXTERNAL_UPDATERS.md` §2.4 and `EC-C13-15` zero-loss burst guard.
@@ -395,7 +395,7 @@ Implement dial-time SSRF DNS pinning + `path.ancestors()` traversal guards + `Ci
 Automates zero-babysitting daily ingestion of Indian exchange archives, SPAN `.spn` files, MWPL ban lists, monthly lot/freeze masters, corporate actions, holidays/US-DST, FII/DII (PIT-stamped `19:30 IST`), India VIX, all 3 segment-locked broker instrument masters (`Dhan`, `Zerodha`, `Fyers`), read-only statutory circulars, and immutable Jan 31 2018 FMV checksum audits — archiving untouched raw files to Bronze *before* parsing (`PRE-C13-05` schema drift protection).
 
 ##### Context
-Grounded in [`ASYNC_EVENTING_JOBS_AND_EXTERNAL_UPDATERS.md`](../../pillars/ASYNC_EVENTING_JOBS_AND_EXTERNAL_UPDATERS.md) §4 (all 14 sources verbatim).
+Grounded in [`ASYNC_EVENTING_JOBS_AND_EXTERNAL_UPDATERS.md`](../../spec/pillars/ASYNC_EVENTING_JOBS_AND_EXTERNAL_UPDATERS.md) §4 (all 14 sources verbatim).
 
 ##### Priority
 `P0` (Required for automated daily operation with `<= 15 min/day` operator budget).
@@ -547,7 +547,7 @@ Implements Sources #1–#3 verbatim from `ASYNC_EVENTING_JOBS_AND_EXTERNAL_UPDAT
 Implement automated updaters #4 (NCL SPAN `.spn` XML `s` + `i1..i5`), #5 (NSE/BSE daily MWPL + F&O ban CSV), and #6 (monthly `qtyfreeze.xls` + `fo_mktlots.csv` with 2-of-3 broker consensus fallback across Dhan/Zerodha/Fyers).
 
 ##### Description
-Parse `nsccl.{YYYYMMDD}.{s|i1..i5}.zip` using `quick-xml` validating `16` `<ra>` scenarios per underlying (`1–2 d` stale -> `+15%` buffer fallback; `> 2 d` stale -> `P0` hard stop). Parse `fo_secban_{DDMMYYYY}.csv` into `surveillance_lists` (`FNO_BAN`); if delayed past `08:45 IST`, carry forward yesterday's bans plus `SOFT_BAN` for `MWPL >= 85%`. Parse monthly lot/freeze masters into `bitemporal_contract_rules`, flagging `>= 20%` deltas into `circular_impact_reports` (`requires_c18_regate = true`); on XLS drift, cross-vote across `>= 3` broker masters.
+Parse `nsccl.{YYYYMMDD}.{s|i1..i5}.zip` using `quick-xml` validating `16` `<ra>` scenarios per underlying (`1–2 d` stale -> `+15%` buffer fallback; `> 2 d` stale -> `P0` hard stop). Parse `fo_secban_{DDMMYYYY}.csv` into `surveillance_lists` (`FNO_BAN`); if delayed past `08:45 IST`, carry forward yesterday's bans plus `SOFT_BAN` for `MWPL >= 85%`. Parse monthly lot/freeze masters into `bitemporal_contract_rules`, flagging `>= 20%` deltas into `circular_impact_reports` (`requires_governance_regate = true`); on XLS drift, cross-vote across `>= 3` broker masters.
 
 ##### Context
 Implements Sources #4–#6 verbatim from `ASYNC_EVENTING_JOBS_AND_EXTERNAL_UPDATERS.md` §4.3 & §4.5.
@@ -700,7 +700,7 @@ Completes the `14` base external sources (with Source #12 auth delivered in `tf-
 Implement nightly `02:00 IST` encrypted `rclone crypt` offsite sync (`--bwlimit 25M`, `10%` read-back check) and Sunday `03:30 IST` random Parquet restore drill recording BLAKE3 verification in `offsite_restore_drills`.
 
 ##### Description
-Load `StorageRemoteProfile` (`usb_vault_crypt` at `/Volumes/TrueFillVault`, or optional Google Ultra 20 TB `gdrive_ultra_crypt` — `tf-p1-f11-t6`; zero multi-Mac `local_peer_m5` sync) strictly from OpenBao `secret/truefill/c13/rclone_crypt` into ephemeral `SecretString`-backed env vars (never written to plaintext config files). Upload sealed Bronze/Silver/Gold partitions missing `offsite_verified_at` (`~17.2 GB/yr` Silver + `~2.8 GB/yr` Gold = `~20 GB/yr`, `~55–80 MB/day`, reduced from `~32 GB/yr`), update timestamps only after `10%` SHA-256/BLAKE3 spot read-back passes, and block local Bronze pruning while any partition remains unverified (`7d–30d` Bronze / `90d` PG cold offload keeping active PG `< 2.5 GB` driven dynamically by `host_probe` free disk; `C21` tax tables permanently excluded). On Sundays (`03:30 IST`), download random archived Parquet files, verify full BLAKE3 equality vs `lakehouse_partitions.file_blake3_hex`, insert `offsite_restore_drills`, and fire C12 `P0` clearing `offsite_verified_at` on mismatch.
+Load `StorageRemoteProfile` (`usb_vault_crypt` at `/Volumes/TrueFillVault`, or optional Google Ultra 20 TB `gdrive_ultra_crypt` — `tf-p1-f11-t6`; zero multi-Mac `local_peer_m5` sync) strictly from OpenBao `secret/truefill/lakehouse/rclone_crypt` into ephemeral `SecretString`-backed env vars (never written to plaintext config files). Upload sealed Bronze/Silver/Gold partitions missing `offsite_verified_at` (`~17.2 GB/yr` Silver + `~2.8 GB/yr` Gold = `~20 GB/yr`, `~55–80 MB/day`, reduced from `~32 GB/yr`), update timestamps only after `10%` SHA-256/BLAKE3 spot read-back passes, and block local Bronze pruning while any partition remains unverified (`7d–30d` Bronze / `90d` PG cold offload keeping active PG `< 2.5 GB` driven dynamically by `host_probe` free disk; `C21` tax tables permanently excluded). On Sundays (`03:30 IST`), download random archived Parquet files, verify full BLAKE3 equality vs `lakehouse_partitions.file_blake3_hex`, insert `offsite_restore_drills`, and fire C12 `P0` clearing `offsite_verified_at` on mismatch.
 
 ##### Context
 Implements `JOB_NIGHTLY_OFFSITE_BACKUP` and `JOB_WEEKLY_SUNDAY_RESTORE_DRILL` from `ASYNC_EVENTING_JOBS_AND_EXTERNAL_UPDATERS.md` §3.4.
@@ -744,4 +744,4 @@ Implements `JOB_NIGHTLY_OFFSITE_BACKUP` and `JOB_WEEKLY_SUNDAY_RESTORE_DRILL` fr
 
 - **Phase Index:** [README.md](README.md) | **Master Ledger:** [BEAD_DEPENDENCY_LEDGER.md](../BEAD_DEPENDENCY_LEDGER.md)
 - **Sibling Slice(s):** [P1_f4_f5_c01_brokers_and_black76](P1_f4_f5_c01_brokers_and_black76.md) | [P1_f8_f9_api_gateway_and_ui1](P1_f8_f9_api_gateway_and_ui1.md)
-- **Engineering Deep-Dives:** [Libraries Registry](../../pillars/libraries/README.md) | [Scaffold Guide](../../pillars/SCAFFOLD_INTEGRATION_GUIDE.md) | [Solo Runbook](../../pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md)
+- **Engineering Deep-Dives:** [Libraries Registry](../../spec/pillars/libraries/README.md) | [Scaffold Guide](../../spec/pillars/SCAFFOLD_INTEGRATION_GUIDE.md) | [Solo Runbook](../../spec/pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md)

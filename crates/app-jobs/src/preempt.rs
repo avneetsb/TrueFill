@@ -2,7 +2,7 @@
 //! `MEMORYPRESSURE_CRITICAL`, NVMe `< 15.0%` / `>= 17.0%` hysteresis, and `0 s -> +30 s SIGTERM
 //! -> +40 s SIGKILL` escalation timeline).
 
-use crate::worker::{C11JobStore, PriorityLane};
+use crate::worker::{PriorityLane, WorkflowJobStore};
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
@@ -14,7 +14,7 @@ use uuid::Uuid;
 pub const LANE3_CONTROL_SUBJECT: &str = "tf.jobs.control.3";
 
 /// Prometheus gauge tracking active Lane 3 jobs during live market hours.
-pub const METRIC_LANE3_ACTIVE_DURING_MARKET: &str = "tf_c11_lane3_active_during_market";
+pub const METRIC_LANE3_ACTIVE_DURING_MARKET: &str = "tf_workflow_lane3_active_during_market";
 
 /// NVMe free-space pause threshold (`15.00%` expressed in integer basis points).
 pub const NVME_PAUSE_THRESHOLD_BPS: u16 = 1_500;
@@ -31,11 +31,11 @@ pub const PREEMPT_SIGTERM_TO_SIGKILL_SECS: u64 = 10;
 /// Trigger that initiated Lane 3 preemption.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum PreemptTrigger {
-    /// `08:40 IST` (`JOB_C17_PRE_OPEN_SOFT_STOP`).
+    /// `08:40 IST` (`JOB_AUTOFACTORY_PRE_OPEN_SOFT_STOP`).
     PreOpenSoftStop0840,
     /// `08:45 IST` (`NSE_OPEN-30m`) hard pause.
     HardPause0845,
-    /// macOS `MEMORYPRESSURE_CRITICAL` telemetry event from C15.
+    /// macOS `MEMORYPRESSURE_CRITICAL` telemetry event from compute engine.
     MemoryPressureCritical,
     /// NVMe free space dropped below `15.00%` (`free_pct_bps < 1500`).
     NvmeLowSpace {
@@ -219,7 +219,7 @@ where
         revoke_lease: F,
     ) -> Result<PreemptOutcome, PreemptError>
     where
-        J: C11JobStore,
+        J: WorkflowJobStore,
         F: AsyncFnOnce(Uuid),
     {
         metrics::gauge!(METRIC_LANE3_ACTIVE_DURING_MARKET).set(1.0);
@@ -339,7 +339,8 @@ where
 mod tests {
     use super::*;
     use crate::worker::{
-        C11ClaimRequest, C11JobState, CatchUpPolicy, InMemoryC11JobStore, NewC11JobSpec,
+        CatchUpPolicy, InMemoryWorkflowJobStore, NewWorkflowJobSpec, WorkflowClaimRequest,
+        WorkflowJobState,
     };
     use chrono::{Duration as ChronoDuration, Utc};
     use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -404,13 +405,13 @@ mod tests {
 
     #[tokio::test]
     async fn grace_30s_then_sigkill_40s() {
-        let store = Arc::new(InMemoryC11JobStore::default());
+        let store = Arc::new(InMemoryWorkflowJobStore::default());
         let now = Utc::now();
         let job = store
-            .enqueue_c11(NewC11JobSpec {
-                job_kind: "c17.autofactory".to_string(),
+            .enqueue_workflow(NewWorkflowJobSpec {
+                job_kind: "autofactory".to_string(),
                 lane: PriorityLane::HeavyResearch,
-                initial_state: C11JobState::Queued,
+                initial_state: WorkflowJobState::Queued,
                 dag_run_id: None,
                 node_key: None,
                 idempotency_key: "lane3-preempt-1".to_string(),
@@ -424,14 +425,14 @@ mod tests {
             .await
             .expect("enqueue");
         let claimed = store
-            .claim_next_c11(
-                &C11ClaimRequest {
+            .claim_next_workflow(
+                &WorkflowClaimRequest {
                     lanes: vec![PriorityLane::HeavyResearch],
                     worker_id: "research-worker-1".to_string(),
                     lease_secs: 90,
                     nvme_low_space_guard_active: false,
                 },
-                &["c17.autofactory".to_string()],
+                &["autofactory".to_string()],
                 now,
             )
             .await
@@ -493,10 +494,14 @@ mod tests {
         );
 
         // Lease token was incremented (revoked) and pause_requested set.
-        let updated = store.get_c11(job.job_id).await.expect("get").expect("row");
+        let updated = store
+            .get_workflow(job.job_id)
+            .await
+            .expect("get")
+            .expect("row");
         assert!(updated.pause_requested);
         assert_eq!(updated.lease_token, 2);
-        assert_eq!(updated.state, C11JobState::Paused);
+        assert_eq!(updated.state, WorkflowJobState::Paused);
 
         // Verify NVMe < 15.0% pause / >= 17.0% resume hysteresis.
         let mut guard = NvmeHeadroomGuard::default();

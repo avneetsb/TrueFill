@@ -11,6 +11,7 @@ app-cache = { path = "../app-cache" }
 app-core = { path = "../app-core" }
 app-db = { path = "../app-db" }
 app-llm = { path = "../app-llm" }
+app-pools = { path = "../app-pools" }
 arrow.workspace = true
 async-trait.workspace = true
 blake3.workspace = true

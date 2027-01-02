@@ -1,6 +1,6 @@
-//! C18 automated live alpha-decay (`CUSUM` / Page-Hinkley) & EWMA slippage monitor
-//! (`tf-p4-f5-t1`, `FR-C18-06`, `FR-C18-08`), hedge-safe wind-down ordering, and `180`-day C14
-//! retirement zombie postmortem builder (`tf-p4-f5-t2`, `FR-C18-09`).
+//! Approval gates automated live alpha-decay (`CUSUM` / Page-Hinkley) & EWMA slippage monitor
+//! (`tf-p4-f5-t1`), hedge-safe wind-down ordering, and `180`-day search registry
+//! retirement zombie postmortem builder (`tf-p4-f5-t2`).
 
 use serde::{Deserialize, Serialize};
 use tf_core::Paise;
@@ -24,10 +24,26 @@ pub const SLIPPAGE_DRIFT_PROBATION_PCT: f64 = 25.0;
 pub const SLIPPAGE_DRIFT_DRAIN_PCT: f64 = 60.0;
 /// Drawdown breach multiple of backtest max DD triggering `DRAIN_ONLY` (`1.5x`).
 pub const DD_DRAIN_MULTIPLE: f64 = 1.50;
-/// Hard wind-down deadline before escalating open legs to C19 scoped `FLATTEN_ALL` (`3_600 s`).
+/// Hard wind-down deadline before escalating open legs to scoped `FLATTEN_ALL` (`3_600 s`).
 pub const WIND_DOWN_DEADLINE_SECS: i64 = 3_600;
-/// C14 anti-zombie cooldown duration on retirement (`180` calendar days).
-pub const C14_ZOMBIE_COOLDOWN_DAYS: i64 = 180;
+/// Search registry anti-zombie cooldown duration on retirement (`180` calendar days).
+pub const REGISTRY_ZOMBIE_COOLDOWN_DAYS: i64 = 180;
+
+/// Structured retirement reason codes matching `m0018` `retirement_postmortems.reason_code CHECK`.
+pub const VALID_RETIREMENT_REASON_CODES: &[&str] = &[
+    "ALPHA_DECAY",
+    "SLIPPAGE_CROWDING",
+    "REGULATORY_CHANGE",
+    "DRAWDOWN_BREACH",
+    "BROKER_INCOMPATIBILITY",
+    "OPERATOR_MANUAL",
+];
+
+/// Validate a retirement reason code against the exact `m0018` SQL CHECK allowlist.
+#[must_use]
+pub fn is_valid_retirement_reason_code(code: &str) -> bool {
+    VALID_RETIREMENT_REASON_CODES.contains(&code.trim())
+}
 
 /// Leg classification enforcing hedge-safe exit order (`ShortOption -> FutOrEq -> LongHedge`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -85,7 +101,7 @@ pub struct DecayMonitorState {
     pub ewma_slippage_bps: f64,
     /// Observed live drawdown (`bps`).
     pub current_dd_bps: i64,
-    /// Timestamp (`secs` UTC) when `DRAIN_ONLY` began (for `3_600 s` C19 escalation).
+    /// Timestamp (`secs` UTC) when `DRAIN_ONLY` began (for `3_600 s` kill switch escalation).
     pub wind_down_started_at_secs: Option<i64>,
 }
 
@@ -100,8 +116,8 @@ pub struct DecayVerdict {
     pub alert_priority: Option<String>,
     /// Reason string when a brake fired.
     pub reason: Option<String>,
-    /// True when `DRAIN_ONLY` exceeded `3_600 s` with remaining open legs -> call C19 `/oob-kill/trip`.
-    pub escalate_c19_flatten: bool,
+    /// True when `DRAIN_ONLY` exceeded `3_600 s` with remaining open legs -> call `/oob-kill/trip`.
+    pub escalate_kill_switch_flatten: bool,
 }
 
 impl DecayMonitorState {
@@ -133,7 +149,7 @@ impl DecayMonitorState {
     }
 
     /// Incorporate one completed live trade (`realized_r`, `realized_slippage_bps`, `current_dd_bps`)
-    /// and evaluate `PROBATION` / `DRAIN_ONLY` transitions (`FR-C18-06`).
+    /// and evaluate `PROBATION` / `DRAIN_ONLY` transitions.
     #[must_use]
     pub fn record_trade(
         &mut self,
@@ -164,7 +180,7 @@ impl DecayMonitorState {
                     "live DD {} bps >= 1.5x backtest max DD ({dd_limit} bps)",
                     self.current_dd_bps
                 )),
-                escalate_c19_flatten: false,
+                escalate_kill_switch_flatten: false,
             };
         }
 
@@ -175,7 +191,7 @@ impl DecayMonitorState {
                 capital_cap_mult: 1.0,
                 alert_priority: None,
                 reason: None,
-                escalate_c19_flatten: false,
+                escalate_kill_switch_flatten: false,
             };
         }
 
@@ -192,7 +208,7 @@ impl DecayMonitorState {
                     "CUSUM S_t={:.2} / slippage_drift={slip_drift:.1}% breached DRAIN_ONLY",
                     self.cusum_s_t
                 )),
-                escalate_c19_flatten: false,
+                escalate_kill_switch_flatten: false,
             };
         }
 
@@ -206,7 +222,7 @@ impl DecayMonitorState {
                     "CUSUM S_t={:.2} / slippage_drift={slip_drift:.1}% breached PROBATION (50% cap)",
                     self.cusum_s_t
                 )),
-                escalate_c19_flatten: false,
+                escalate_kill_switch_flatten: false,
             };
         }
 
@@ -215,14 +231,18 @@ impl DecayMonitorState {
             capital_cap_mult: 1.0,
             alert_priority: None,
             reason: None,
-            escalate_c19_flatten: false,
+            escalate_kill_switch_flatten: false,
         }
     }
 
     /// Check whether `DRAIN_ONLY` has exceeded `wind_down_deadline_secs = 3_600` with open legs
-    /// still remaining -> escalates to C19 scoped `FLATTEN_ALL` (`/oob-kill/trip`).
+    /// still remaining -> escalates to scoped `FLATTEN_ALL` (`/oob-kill/trip`).
     #[must_use]
-    pub const fn should_escalate_c19_flatten(&self, now_secs: i64, open_leg_count: usize) -> bool {
+    pub const fn should_escalate_kill_switch_flatten(
+        &self,
+        now_secs: i64,
+        open_leg_count: usize,
+    ) -> bool {
         if open_leg_count == 0 {
             return false;
         }
@@ -233,14 +253,14 @@ impl DecayMonitorState {
     }
 }
 
-/// Immutable retirement postmortem & C14 `180`-day zombie handoff record (`tf-p4-f5-t2`).
+/// Immutable retirement postmortem & search registry `180`-day zombie handoff record (`tf-p4-f5-t2`).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RetirementPostmortemRecord {
     /// Postmortem UUID.
     pub postmortem_id: Uuid,
     /// Retired strategy UUID.
     pub strategy_id: Uuid,
-    /// Canonical 32-byte C14 AST hash stamped as `RETIRED_WITH_REASON`.
+    /// Canonical 32-byte Search Registry AST hash stamped as `RETIRED_WITH_REASON`.
     pub canonical_ast_hash: [u8; 32],
     /// Broker account ID.
     pub broker_account_id: String,
@@ -251,12 +271,12 @@ pub struct RetirementPostmortemRecord {
     /// Lifetime live trade count.
     pub lifetime_trades: u32,
     /// Cooldown expiration day (`today_epoch_days + 180`).
-    pub c14_cooldown_until_epoch_days: i64,
-    /// Valkey zombie lookup key (`tf:c14:zombie:{canonical_ast_hex}`).
-    pub c14_zombie_cache_key: String,
+    pub registry_cooldown_until_epoch_days: i64,
+    /// Valkey zombie lookup key (`tf:registry:zombie:{canonical_ast_hex}`).
+    pub registry_zombie_cache_key: String,
 }
 
-/// Build an immutable [`RetirementPostmortemRecord`] and canonical C14 Valkey zombie key (`180 d`).
+/// Build an immutable [`RetirementPostmortemRecord`] and canonical Search Registry Valkey zombie key (`180 d`).
 #[must_use]
 #[allow(clippy::too_many_arguments)]
 pub fn seal_retirement_postmortem(
@@ -278,7 +298,8 @@ pub fn seal_retirement_postmortem(
         reason_code: reason_code.into(),
         lifetime_pnl_paise,
         lifetime_trades,
-        c14_cooldown_until_epoch_days: today_epoch_days.saturating_add(C14_ZOMBIE_COOLDOWN_DAYS),
-        c14_zombie_cache_key: format!("tf:c14:zombie:{hex}"),
+        registry_cooldown_until_epoch_days: today_epoch_days
+            .saturating_add(REGISTRY_ZOMBIE_COOLDOWN_DAYS),
+        registry_zombie_cache_key: format!("tf:registry:zombie:{hex}"),
     }
 }

@@ -1,5 +1,5 @@
 #![forbid(unsafe_code)]
-//! `tf-research-worker` standalone C11 Lane 3 daemon (`tf-p3-f4-t4`, `ARCH-04` isolated).
+//! `tf-research-worker` standalone Lane 3 daemon (`tf-p3-f4-t4`, `ARCH-04` isolated).
 
 use std::process::ExitCode;
 use std::sync::Arc;
@@ -9,9 +9,9 @@ use app_cache::{CacheStore, PooledRedisCache};
 use app_core::{AppError, AppResult};
 use app_http::{hydrate_and_validate_config, shutdown_signal};
 use app_jobs::{JobEngine, JobRegistry, SeaOrmJobStore};
-use app_llm::{LlmClient, OllamaLlmClient};
+use app_llm::{LlmClient, build_llm_client};
 use app_pools::{AsyncTaskPool, DbPool, HttpClientPool, RedisPool};
-use tf_research_worker::c04_handler::C04DiscoveryCampaignHandler;
+use tf_research_worker::discovery_handler::DiscoveryCampaignHandler;
 
 const EX_CONFIG: u8 = 78;
 
@@ -38,19 +38,32 @@ async fn run() -> AppResult<()> {
     let cache: Arc<dyn CacheStore> = Arc::new(PooledRedisCache::new(redis, "truefill"));
     let http = HttpClientPool::build(&cfg)?;
 
-    let llm: Option<Arc<dyn LlmClient>> =
-        if cfg.llm_provider.eq_ignore_ascii_case("ollama") && !cfg.llm_base_url.trim().is_empty() {
-            Some(Arc::new(OllamaLlmClient::new(
-                http,
-                cfg.llm_base_url.clone(),
-                cfg.llm_model.clone(),
-            )))
-        } else {
-            None
-        };
+    let llm: Option<Arc<dyn LlmClient>> = if matches!(
+        cfg.llm_provider.trim().to_ascii_lowercase().as_str(),
+        "splash" | "omlx" | "openai" | "openai_compatible" | "ollama"
+    ) && !cfg.llm_base_url.trim().is_empty()
+    {
+        match build_llm_client(&cfg, http) {
+            Ok(client) => {
+                tracing::info!(
+                    provider = client.provider_name(),
+                    base_url = %cfg.llm_base_url,
+                    model = %cfg.llm_model,
+                    "local AI co-pilot wired for discovery (ARCH-04 isolated)"
+                );
+                Some(client)
+            }
+            Err(err) => {
+                tracing::warn!(error = %err, "local AI co-pilot disabled; falling back to pure evolutionary search");
+                None
+            }
+        }
+    } else {
+        None
+    };
 
     let mut registry = JobRegistry::new();
-    registry.register(Arc::new(C04DiscoveryCampaignHandler::new(cache, llm)));
+    registry.register(Arc::new(DiscoveryCampaignHandler::new(cache, llm)));
 
     let store = Arc::new(SeaOrmJobStore::new(db));
     let async_pool = AsyncTaskPool::new(cfg.async_pool_max_concurrency.min(4));
@@ -64,7 +77,7 @@ async fn run() -> AppResult<()> {
         sched_rx,
     );
 
-    tracing::info!("tf-research-worker C11 Lane 3 scheduler started (ARCH-04 isolated)");
+    tracing::info!("tf-research-worker Lane 3 scheduler started (ARCH-04 isolated)");
     shutdown_signal("tf-research-worker".to_string()).await;
     let _ = sched_tx.send(true);
     let _ = handle.await;

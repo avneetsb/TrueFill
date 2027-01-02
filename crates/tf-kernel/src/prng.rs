@@ -1,24 +1,24 @@
 //! BLAKE3-derived 4-stream `ChaCha8Rng` PRNG and `word_pos: [u128; 4]` checkpoint continuity
-//! (`tf-p2-f4-t4`, `FR-C09-03`, `PRE-C09-02`).
+//! (`tf-p2-f4-t4`).
 
 use blake3::Hasher;
 use rand_chacha::ChaCha8Rng;
 use rand_chacha::rand_core::SeedableRng;
 use uuid::Uuid;
 
-/// Stream 0: C02 L5 simulator empirical RTT sampling.
+/// Stream 0: L5 simulator empirical RTT sampling.
 pub const RNG_STREAM_SIM_RTT: usize = 0;
-/// Stream 1: C02 optional stochastic passive queue fill draw.
+/// Stream 1: OMS optional stochastic passive queue fill draw.
 pub const RNG_STREAM_SIM_QUEUE: usize = 1;
-/// Stream 2: C03 SEBI 4-snapshot intraday peak-margin timestamp sampling.
+/// Stream 2: RMS SEBI 4-snapshot intraday peak-margin timestamp sampling.
 pub const RNG_STREAM_RMS_PEAK: usize = 2;
-/// Stream 3: C04 randomized strategy tie-breaking.
+/// Stream 3: randomized strategy tie-breaking.
 pub const RNG_STREAM_STRATEGY: usize = 3;
 /// Total orthogonal ChaCha8 streams inside `KernelState`.
 pub const KERNEL_RNG_STREAM_COUNT: usize = 4;
 
 /// Derive 4 orthogonal `ChaCha8Rng` streams from `blake3(run_id || user_seed.to_le_bytes())`
-/// with `set_stream(0..=3)` matching C09 Sub-Spec §3.1 verbatim.
+/// with `set_stream(0..=3)` matching Kernel Sub-Spec §3.1 verbatim.
 #[must_use]
 pub fn init_kernel_rng_streams(
     run_id: Uuid,

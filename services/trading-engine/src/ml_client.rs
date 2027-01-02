@@ -8,7 +8,7 @@ use tf_core::InstrumentKey;
 use tf_kernel::event::{KernelEvent, MlDecisionSignal};
 use uuid::Uuid;
 
-/// Hard remote ML inference timeout (`5_000 µs = 5 ms`) matching C09 `tf-p2-f4-t6`.
+/// Hard remote ML inference timeout (`5_000 µs = 5 ms`) matching kernel `tf-p2-f4-t6`.
 pub const ML_INFERENCE_TIMEOUT_MICROS: u64 = 5_000;
 
 /// Async port abstracting remote `ml-service:3001` inference calls.

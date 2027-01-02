@@ -35,7 +35,7 @@ pub enum OfflineRlAlgorithm {
     Iql,
 }
 
-/// Sample-weighted offline RL transition consumed from C08 `rl_replay_manifests`.
+/// Sample-weighted offline RL transition consumed from decision ledger `rl_replay_manifests`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct WeightedOfflineTransition {
     /// 64D state vector.

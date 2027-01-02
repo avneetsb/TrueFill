@@ -19,6 +19,7 @@ use uuid::Uuid;
 
 use crate::hub::audit::BrokerAuditLog;
 use crate::hub::catalog::{find_descriptor, static_vault_rel_path};
+use crate::hub::pg_store::BrokerHubPgRepository;
 use crate::hub::vault_onboarding::BrokerVaultOnboarding;
 
 /// OAuth state TTL in seconds (`300 s`).
@@ -103,6 +104,7 @@ pub struct BrokerOAuthManager {
     audit: BrokerAuditLog,
     aead_key: [u8; 32],
     states: Arc<RwLock<HashMap<[u8; 32], PendingOAuthState>>>,
+    pg: Option<BrokerHubPgRepository>,
 }
 
 impl BrokerOAuthManager {
@@ -116,7 +118,7 @@ impl BrokerOAuthManager {
         signing_secret: &SecretString,
     ) -> Self {
         let aead_key = blake3::derive_key(
-            "truefill-c24-oauth-pkce-verifier-v1",
+            "truefill-broker-hub-oauth-pkce-verifier-v1",
             signing_secret.expose().as_bytes(),
         );
         Self {
@@ -126,7 +128,15 @@ impl BrokerOAuthManager {
             audit,
             aead_key,
             states: Arc::new(RwLock::new(HashMap::new())),
+            pg: None,
         }
+    }
+
+    /// Attach a durable PostgreSQL repository for `broker_oauth_states`.
+    #[must_use]
+    pub fn with_pg(mut self, pg: BrokerHubPgRepository) -> Self {
+        self.pg = Some(pg);
+        self
     }
 
     fn race27_lock_key(account_id: Uuid) -> String {
@@ -143,6 +153,26 @@ impl BrokerOAuthManager {
         out.extend_from_slice(nonce.as_slice());
         out.extend_from_slice(&ct);
         Ok(out)
+    }
+
+    /// Decrypt and verify an AEAD-encrypted PKCE verifier into a zeroizing [`SecretString`].
+    pub fn decrypt_verifier(&self, blob: &[u8]) -> AppResult<SecretString> {
+        if blob.len() < 13 {
+            return Err(AppError::Validation(format!(
+                "{ERR_OAUTH_STATE_INVALID}: malformed verifier envelope"
+            )));
+        }
+        let (nonce_bytes, ct) = blob.split_at(12);
+        let cipher = ChaCha20Poly1305::new((&self.aead_key).into());
+        let nonce = chacha20poly1305::Nonce::from_slice(nonce_bytes);
+        let pt = cipher.decrypt(nonce, ct).map_err(|_| {
+            AppError::Validation(format!(
+                "{ERR_OAUTH_STATE_INVALID}: verifier integrity check failed"
+            ))
+        })?;
+        let text = String::from_utf8(pt)
+            .map_err(|_| AppError::Internal("pkce verifier utf-8 decode failed".to_string()))?;
+        Ok(SecretString::new(text))
     }
 
     /// Compute PKCE S256 `code_challenge = BASE64URL(SHA-256(verifier))`.
@@ -189,6 +219,16 @@ impl BrokerOAuthManager {
         let pkce_verifier_enc = self.encrypt_verifier(&code_verifier)?;
         let expires_at = now + Duration::seconds(OAUTH_STATE_TTL_SECS);
 
+        if let Some(pg) = &self.pg {
+            pg.insert_oauth_state(
+                &state_sha256,
+                account_id,
+                &pkce_verifier_enc,
+                operator_session_id,
+                expires_at,
+            )
+            .await?;
+        }
         {
             let mut guard = self
                 .states
@@ -250,6 +290,17 @@ impl BrokerOAuthManager {
                 "Paste either the full broker redirect URL or the session code.".to_string(),
             ));
         }
+        if trimmed.len() > 4_096 {
+            return Err(AppError::Validation(
+                "Pasted redirect URL or session code exceeds maximum length (4096 bytes)."
+                    .to_string(),
+            ));
+        }
+        if trimmed.chars().any(char::is_control) {
+            return Err(AppError::Validation(
+                "Pasted input must not contain control characters.".to_string(),
+            ));
+        }
 
         // If the operator pasted a full redirect URL, extract known query params
         if let Some((_, query)) = trimmed.split_once('?') {
@@ -283,7 +334,7 @@ impl BrokerOAuthManager {
     }
 
     /// Atomically consume a 300s single-use OAuth state, persist the exchanged 24h access token
-    /// write-only into OpenBao via C25, release `RACE-27`, and publish a scrubbed NATS event
+    /// write-only into OpenBao, release `RACE-27`, and publish a scrubbed NATS event
     /// carrying ONLY `kv_version` (ZERO raw token bytes!).
     pub async fn complete_callback(
         &self,
@@ -294,7 +345,16 @@ impl BrokerOAuthManager {
     ) -> AppResult<OAuthCompletionDto> {
         let state_sha256: [u8; 32] =
             *blake3::keyed_hash(&self.aead_key, state_nonce.as_bytes()).as_bytes();
-        let (account_id, session_id) = {
+        let (account_id, session_id) = if let Some(pg) = &self.pg {
+            let consumed = pg.consume_oauth_state(&state_sha256, now).await?;
+            let Some((acct_id, verifier_enc, sess_id)) = consumed else {
+                return Err(AppError::Validation(format!(
+                    "{ERR_OAUTH_STATE_INVALID}: unknown, replayed, or expired state nonce"
+                )));
+            };
+            let _verifier = self.decrypt_verifier(&verifier_enc)?;
+            (acct_id, sess_id)
+        } else {
             let mut guard = self
                 .states
                 .write()
@@ -313,6 +373,7 @@ impl BrokerOAuthManager {
                     "{ERR_OAUTH_STATE_INVALID}: state replayed, expired, or provider mismatch"
                 )));
             }
+            let _verifier = self.decrypt_verifier(&entry.pkce_verifier_enc)?;
             entry.consumed_at = Some(now);
             (entry.broker_account_id, entry.operator_session_id)
         };
@@ -392,8 +453,8 @@ impl BrokerOAuthManager {
     }
 
     /// Fail-closed credential wipe (`DELETE /api/v1/brokers/{id}/credentials`):
-    /// returns `409 OPEN_POSITIONS_EXIST` if any C02 OMS open position exists, otherwise wipes
-    /// KV v2 data via C25 and publishes `tf.broker.auth.wiped.{slug}`.
+    /// returns `409 OPEN_POSITIONS_EXIST` if any OMS open position exists, otherwise wipes
+    /// KV v2 data via vault and publishes `tf.broker.auth.wiped.{slug}`.
     pub async fn wipe_credentials(
         &self,
         account_id: Uuid,

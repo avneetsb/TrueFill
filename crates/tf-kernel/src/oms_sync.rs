@@ -1,4 +1,4 @@
-//! C07/C09 Causal Fill Commit -> `RACE-22` Disaster SL-L Sync Bridge (`tf-p2-f12-t3`,
+//! Position manager/Kernel Causal Fill Commit -> `RACE-22` Disaster SL-L Sync Bridge (`tf-p2-f12-t3`,
 //! `ARCH-01` pure deterministic).
 //!
 //! Guarantees strict causal ordering: every `PARTIAL_FILL` or `PARTIAL_CLOSE` commits into
@@ -12,7 +12,7 @@ use tf_core::{BrokerId, InstrumentKey};
 use tf_oms::disaster_sl_resize::{PositionResizeEvent, SlResizeCoordinator, SlSyncCommand};
 use tf_oms::fsm::Side;
 
-/// Causal position + Disaster SL-L synchronization engine inside C09.
+/// Causal position + Disaster SL-L synchronization engine inside kernel.
 #[derive(Clone, Debug, Default)]
 pub struct KernelOmsSync {
     positions: BTreeMap<(u8, InstrumentKey), (i32, u64)>,
@@ -37,7 +37,7 @@ impl KernelOmsSync {
             Side::Buy => i32::try_from(fill_qty).unwrap_or(i32::MAX),
             Side::Sell => -i32::try_from(fill_qty).unwrap_or(i32::MAX),
         };
-        // Step 1: Commit fill into C07/C09 position state FIRST.
+        // Step 1: Commit fill into /kernel position state FIRST.
         entry.0 = entry.0.saturating_add(signed_delta);
         entry.1 = entry.1.saturating_add(1);
         let (net_open_qty, position_seq) = *entry;

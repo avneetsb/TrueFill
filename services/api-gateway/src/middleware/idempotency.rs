@@ -56,6 +56,18 @@ fn hash_request(method: &Method, path_and_query: &str, body: &[u8]) -> String {
     hex
 }
 
+/// Maximum request body size buffered by the idempotency middleware for a given path.
+/// Tax tradebook CSV and AIS/TIS reconciliation uploads permit up to `50 MiB` (S4 override).
+fn max_body_bytes_for_path(path: &str) -> usize {
+    if path.starts_with("/api/v1/tax/fy/")
+        && (path.ends_with("/import-csv") || path.ends_with("/ais-tis-reconcile"))
+    {
+        tf_tax::reconcile::MAX_CSV_IMPORT_BYTES
+    } else {
+        DEFAULT_MAX_BODY_BYTES
+    }
+}
+
 /// Axum middleware enforcing `24 h` `X-Idempotency-Key` deduplication on `POST`/`PUT`/`PATCH`.
 pub(crate) async fn enforce_idempotency_key(
     State(state): State<AppState>,
@@ -78,6 +90,10 @@ pub(crate) async fn enforce_idempotency_key(
     };
 
     let path = req.uri().path().to_string();
+    // Support bundles may be up to 10 MiB binary/JSON attachments and are read-only snapshots.
+    if path == "/api/v1/monitor/export-bundle" {
+        return next.run(req).await;
+    }
     let path_and_query = req
         .uri()
         .path_and_query()
@@ -100,13 +116,19 @@ pub(crate) async fn enforce_idempotency_key(
         .map_or_else(|| "anon".to_string(), |p| p.subject.clone());
 
     let (parts, body) = req.into_parts();
-    let body_bytes = match to_bytes(body, DEFAULT_MAX_BODY_BYTES).await {
+    let max_bytes = max_body_bytes_for_path(&path);
+    let body_bytes = match to_bytes(body, max_bytes).await {
         Ok(b) => b,
         Err(_) => {
+            let msg = if max_bytes > DEFAULT_MAX_BODY_BYTES {
+                "request payload exceeds 50 MiB maximum limit"
+            } else {
+                "request payload exceeds 2 MiB maximum limit"
+            };
             return ErrorBody::new(
                 StatusCode::PAYLOAD_TOO_LARGE,
                 ERR_PAYLOAD_TOO_LARGE,
-                "request payload exceeds 2 MiB maximum limit",
+                msg,
                 None,
             )
             .with_instance(path)
@@ -303,5 +325,25 @@ mod tests {
             .expect("resp");
         assert_eq!(r_bad.status(), StatusCode::BAD_REQUEST);
         assert_eq!(read_json(r_bad).await["code"], ERR_VALIDATION_FAILED);
+    }
+
+    #[test]
+    fn tax_upload_paths_allow_50mib_idempotency_buffering() {
+        assert_eq!(
+            max_body_bytes_for_path("/api/v1/tax/fy/FY2025-26/import-csv"),
+            tf_tax::reconcile::MAX_CSV_IMPORT_BYTES
+        );
+        assert_eq!(
+            max_body_bytes_for_path("/api/v1/tax/fy/FY2025-26/ais-tis-reconcile"),
+            tf_tax::reconcile::MAX_CSV_IMPORT_BYTES
+        );
+        assert_eq!(
+            max_body_bytes_for_path("/api/v1/jobs"),
+            DEFAULT_MAX_BODY_BYTES
+        );
+        assert_eq!(
+            max_body_bytes_for_path("/api/v1/tax/fy/FY2025-26/expenses"),
+            DEFAULT_MAX_BODY_BYTES
+        );
     }
 }

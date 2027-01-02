@@ -1,12 +1,12 @@
-//! C19 deterministic 7-phase short-first hedge-safe `FLATTEN_ALL` coordinator (`tf-p2-f5-t4`,
-//! `FR-C19-04`, `ARCH-01` pure).
+//! Kill switch deterministic 7-phase short-first hedge-safe `FLATTEN_ALL` coordinator (`tf-p2-f5-t4`,
+//! , `ARCH-01` pure).
 //!
 //! Strictly executes:
 //! 1. Latch `FlattenAll` (`0b11`) + `tf.kill.latch`
 //! 2. Cancel working orders (`cancel_confirm_timeout_ms = 2_000`)
 //! 3. Filter fresh broker REST positions skipping `net_qty == 0`
 //! 4. Sort Bucket 1 (`Short Options`) -> Bucket 2 (`FUT`/`EQ`) -> Bucket 3 (`Long Option Hedges`, gated strictly on Bucket 1 fills)
-//! 5. Slice past C10 `freeze_qty` aligned to `lot_size` via reserved `20%` emergency OPS lane
+//! 5. Slice past market rules `freeze_qty` aligned to `lot_size` via reserved `20%` emergency OPS lane
 //! 6. `MARKET` + `500 ms` 4-stage tick-rounded step-limit fallback (`±1% -> ±2% -> ±5% -> circuit_band`)
 //! 7. Verification loop (`250 ms..5_000 ms` exponential backoff, `12` attempts) + `30 s` P0 escalation.
 
@@ -47,11 +47,11 @@ pub struct LiveRestPosition {
     pub kind: InstrumentKind,
     /// Signed live net quantity (`0` skipped unconditionally!).
     pub net_qty: i32,
-    /// C10 contract lot size (`>= 1`).
+    /// Market rules contract lot size (`>= 1`).
     pub lot_size: u32,
-    /// C10 exchange freeze quantity (`>= lot_size`).
+    /// Market rules exchange freeze quantity (`>= lot_size`).
     pub freeze_qty: u32,
-    /// C10 minimum price tick in `1e-4` INR (`>= 1`).
+    /// Market rules minimum price tick in `1e-4` INR (`>= 1`).
     pub tick_size_1e4: i64,
     /// Reference LTP in `1e-4` INR.
     pub reference_ltp: Price,
@@ -91,7 +91,7 @@ pub struct FlattenPlan {
     pub wave_2_long_hedges: Vec<FlattenSliceOrder>,
 }
 
-/// Classify a non-zero position into its mandatory unwind bucket (`FR-C19-04`).
+/// Classify a non-zero position into its mandatory unwind bucket.
 #[must_use]
 pub const fn classify_bucket(kind: InstrumentKind, net_qty: i32) -> FlattenBucket {
     match kind {

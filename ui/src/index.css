@@ -173,20 +173,20 @@
   --ring: var(--color-border-focus);
 }
 
-/* 00.5 Okabe-Ito Colorblind-Safe Semantic Palette Override */
+/* 00.5 Okabe-Ito Colorblind-Safe Semantic Palette Override (Emergency Stop crimson stays invariant!) */
 [data-colorblind="okabe-ito"] {
-  --color-profit: #0072b2;
-  --color-profit-text: #7dd3fc;
-  --color-profit-tint: rgba(0, 114, 178, 0.16);
-  --color-profit-border: rgba(0, 114, 178, 0.5);
-  --color-loss: #d55e00;
+  --color-profit: #2563eb;
+  --color-profit-text: #93c5fd;
+  --color-profit-tint: rgba(37, 99, 235, 0.16);
+  --color-profit-border: rgba(37, 99, 235, 0.5);
+  --color-loss: #ea580c;
   --color-loss-text: #fdba74;
-  --color-loss-tint: rgba(213, 94, 0, 0.16);
-  --color-loss-border: rgba(213, 94, 0, 0.5);
-  --color-cb-pos: #0072b2;
-  --color-cb-neg: #d55e00;
-  --success: #0072b2;
-  --destructive: #d55e00;
+  --color-loss-tint: rgba(234, 88, 12, 0.16);
+  --color-loss-border: rgba(234, 88, 12, 0.5);
+  --color-cb-pos: #2563eb;
+  --color-cb-neg: #ea580c;
+  --success: #2563eb;
+  --destructive: var(--color-live);
 }
 
 @layer base {
@@ -201,5 +201,55 @@
   .tabular-nums {
     font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Themed scrollbars (Paper tokens) */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-scrollbar-thumb) var(--color-scrollbar-track);
+}
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+*::-webkit-scrollbar-track {
+  background: var(--color-scrollbar-track);
+}
+*::-webkit-scrollbar-thumb {
+  background: var(--color-scrollbar-thumb);
+  border-radius: 6px;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--color-scrollbar-thumb-hover);
+}
+
+/* Value-change flashes on live tiles; disabled for reduced motion. */
+@keyframes tf-flash-up {
+  from {
+    background-color: rgba(34, 197, 94, 0.28);
+  }
+  to {
+    background-color: transparent;
+  }
+}
+@keyframes tf-flash-down {
+  from {
+    background-color: rgba(244, 63, 94, 0.28);
+  }
+  to {
+    background-color: transparent;
+  }
+}
+.tf-flash-up {
+  animation: tf-flash-up 600ms ease-out;
+}
+.tf-flash-down {
+  animation: tf-flash-down 600ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tf-flash-up,
+  .tf-flash-down {
+    animation: none;
   }
 }

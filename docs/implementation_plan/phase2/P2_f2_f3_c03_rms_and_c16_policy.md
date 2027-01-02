@@ -1,6 +1,6 @@
 # TrueFill Implementation Plan — Phase 2 (`tf-p2-f2`, `tf-p2-f3`): C03 Indian RMS/SPAN & C16 Policy (`m0012`)
 
-[Home](../../README.md) | [Plan Root](../README.md) | [Phase Index](README.md) | [Bead Ledger](../BEAD_DEPENDENCY_LEDGER.md) | [Architecture](../../ARCHITECTURE.md) | [Libraries Registry](../../pillars/libraries/README.md) | [Solo Runbook](../../pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md)
+[Home](../../README.md) | [Plan Root](../README.md) | [Phase Index](README.md) | [Bead Ledger](../BEAD_DEPENDENCY_LEDGER.md) | [Architecture](../../ARCHITECTURE.md) | [Libraries Registry](../../spec/pillars/libraries/README.md) | [Solo Runbook](../../spec/pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md)
 
 > **Split Module:** Focused recursive slice containing `tf-p2-f2, tf-p2-f3` extracted cleanly from the original phase document to keep every file concise and reviewable.
 
@@ -36,7 +36,7 @@ Implement TrueFill's Indian exchange risk engine: `m0012` RMS tables, streaming 
 Delivers `tf-rms` pure deterministic crate (zero floats in `charges.rs` per `ARCH-09`, zero `tokio`/`sqlx`/`HashMap` per `ARCH-01`), `m0012` C03 tables, pre-trade 5-level hard gate (`< 20 µs` p99) with full SEBI pre-trade compliance (`50:50`, 4-snapshot peak margin `<= 85%`, hedge-first, freeze-qty, read-only CNC holdings check), prior `MAX_ACTIVE_UNDERLYINGS_PER_BROKER = 1` (**superseded in `tf-p2-f13-t6` by Top-20 decreasing-conviction allocator `RACE-26`**; intraday `MIS`-only enforced by `IntradayMisOrder` & `ARCH-14`), intraday escalation hysteresis FSM, and `>= 30` anonymized 3-broker golden contract-note fixtures.
 
 ##### Context
-- Spec: [C03_indian_rms_span_charges.md](../../components/C03_indian_rms_span_charges.md), [C03 Sub-Spec](../../components/subspecs/C03_span_16_scenario_and_indian_charges_tables.md).
+- Spec: [C03_indian_rms_span_charges.md](../../spec/components/C03_indian_rms_span_charges.md), [C03 Sub-Spec](../../spec/subspecs/C03_span_16_scenario_and_indian_charges_tables.md).
 
 ##### Priority
 `P0`
@@ -54,7 +54,7 @@ Delivers `tf-rms` pure deterministic crate (zero floats in `charges.rs` per `ARC
 `open`
 
 ##### Definition of Done
-- [ ] Code/spec/migration matches exact component contracts (zero drift against `components/` & `pillars/`)
+- [ ] Code/spec/migration matches exact component contracts (zero drift against `spec/components/` & `spec/pillars/`)
 - [ ] Zero workspace `unsafe` violations (`crates/arch-tests` `ARCH-01..ARCH-13` pass; `unsafe` quarantined to `tf-sys-apple` & `tf-shm`)
 - [ ] Unit, property, golden, or integration tests pass cleanly with zero warnings (`-D warnings`)
 - [ ] Zero placeholder stubs, zero hardcoded secrets, zero silent fallbacks (`unwrap`/`expect`/`panic` denied)
@@ -75,16 +75,16 @@ Delivers `tf-rms` pure deterministic crate (zero floats in `charges.rs` per `ARC
 - **Type:** `task`
 - **Estimated Effort:** `< 5 min`
 - **Research Completed:** `yes`
-- **Owning Component(s):** `C03` (`crates/app-migrations/src/m0012_tf_c03_rms_and_c16_constraints.rs`)
+- **Owning Component(s):** `C03` (`crates/app-migrations/src/m0012_tf_rms_and_policy_constraints.rs`)
 
 ##### Objective
-Create the 4 C03 RMS tables inside reversible migration `m0012_tf_c03_rms_and_c16_constraints.rs` with `BIGINT` `Paise(i64)` columns and exact indexes.
+Create the 4 C03 RMS tables inside reversible migration `m0012_tf_rms_and_policy_constraints.rs` with `BIGINT` `Paise(i64)` columns and exact indexes.
 
 ##### Description
 Add `rms_span_files` (`UNIQUE (exchange, effective_date, session_slot)`, `sha256_hex CHAR(64)`), `rms_limit_profiles` (5 levels, `direction_policy CHECK`, `UNIQUE (level, target_key)`), `rms_broker_margin_snapshots` (`idx_rms_margin_acct_ts`, `anomaly_discarded BOOLEAN`), and `rms_risk_events` (`idx_rms_risk_events_ts`, `BRIN` index on `ts_ns`). Pair cleanly inside `m0012` with C16 table creation (`tf-p2-f3-t1`) so `down()` drops C16 then C03 in reverse order.
 
 ##### Context
-- Schema DDL: [C03_indian_rms_span_charges.md](../../components/C03_indian_rms_span_charges.md) §6.3, [DATABASE_AND_SCHEMA_DESIGN.md](../../pillars/DATABASE_AND_SCHEMA_DESIGN.md) §2.2 row `m0012`.
+- Schema DDL: [C03_indian_rms_span_charges.md](../../spec/components/C03_indian_rms_span_charges.md) §6.3, [DATABASE_AND_SCHEMA_DESIGN.md](../../spec/pillars/DATABASE_AND_SCHEMA_DESIGN.md) §2.2 row `m0012`.
 
 ##### Priority
 `P0`
@@ -102,12 +102,12 @@ Add `rms_span_files` (`UNIQUE (exchange, effective_date, session_slot)`, `sha256
 `open`
 
 ##### Definition of Done
-- [ ] Code/spec/migration matches exact component contracts (zero drift against `components/` & `pillars/`)
+- [ ] Code/spec/migration matches exact component contracts (zero drift against `spec/components/` & `spec/pillars/`)
 - [ ] Zero workspace `unsafe` violations (`crates/arch-tests` `ARCH-01..ARCH-13` pass; `unsafe` quarantined to `tf-sys-apple` & `tf-shm`)
 - [ ] Unit, property, golden, or integration tests pass cleanly with zero warnings (`-D warnings`)
 - [ ] Zero placeholder stubs, zero hardcoded secrets, zero silent fallbacks (`unwrap`/`expect`/`panic` denied)
 - [ ] Clean commit ready for Beads closure (`bd close tf-p2-f2-t1`) — no unapproved pushes
-- [ ] **Single Machine Verifier:** `cargo test -p app-migrations -- m0012_c03_rms_tables`
+- [ ] **Single Machine Verifier:** `cargo test -p app-migrations -- m0012_rms_tables`
 
 ##### Activity Log
 - `2026-12-27`: Created atomic bead for the 4 C03 tables in `m0012`.
@@ -132,7 +132,7 @@ Implement a streaming `quick-xml 0.37` + `zip 9.10.1` (with `app_storage::LocalF
 Verify ZIP CRC32 (`crc32fast`) and SHA-256 digest (`sha2`), stream XML tokens without building a DOM tree, extract `<pointInTime>`, `<ccDef>`, `<intraTiers>`, `<dSpread>`, `<somRate>`, `<futPf>`, and `<oopPf>` 16-scenario arrays (`ra[1..16]`) plus composite delta (`delta_1e4`), convert directly to `Paise(i64)` (`* 100`), and store in `BTreeMap<InstrumentKey, SpanRiskArray>`. Return typed `RmsError::InvalidSpanXml` on malformed files. Add peak-memory test confirming `< 20 MB` RSS delta on a 200 MB synthetic `.spn` fixture.
 
 ##### Context
-- XML mapping: [C03 Sub-Spec](../../components/subspecs/C03_span_16_scenario_and_indian_charges_tables.md) §1.1.
+- XML mapping: [C03 Sub-Spec](../../spec/subspecs/C03_span_16_scenario_and_indian_charges_tables.md) §1.1.
 - Spike baseline: `tf-p0-f3-t8` (Phase 0 `quick-xml` spike).
 
 ##### Priority
@@ -151,7 +151,7 @@ Verify ZIP CRC32 (`crc32fast`) and SHA-256 digest (`sha2`), stream XML tokens wi
 `open`
 
 ##### Definition of Done
-- [ ] Code/spec/migration matches exact component contracts (zero drift against `components/` & `pillars/`)
+- [ ] Code/spec/migration matches exact component contracts (zero drift against `spec/components/` & `spec/pillars/`)
 - [ ] Zero workspace `unsafe` violations (`crates/arch-tests` `ARCH-01..ARCH-13` pass; `unsafe` quarantined to `tf-sys-apple` & `tf-shm`)
 - [ ] Unit, property, golden, or integration tests pass cleanly with zero warnings (`-D warnings`)
 - [ ] Zero placeholder stubs, zero hardcoded secrets, zero silent fallbacks (`unwrap`/`expect`/`panic` denied)
@@ -181,7 +181,7 @@ Implement the 2-stage missing-SPAN fallback combining prior-day `.spn` buffer (`
 When today's `BEGIN_DAY` `.spn` fails download (`<= 2` trading days stale), load prior-day `SpanSnapshot` with `+15%` (`1500 bps`) buffer AND query authenticated segment-locked broker basket-margin endpoints (`Dhan /margincalculator`, `Zerodha /margins/basket`, `Fyers` margin endpoint; AngelOne & Upstox pruned), applying a conservative `+10%` (`1000 bps`) haircut multiplier (`cal_factor = max(1_000, broker_basket / local_span * 1_100)`) while firing C12 `P1`. When staleness exceeds `rms.span.max_stale_trading_days` (`2`), return `RiskRejectCode::StaleSpanParameters` blocking all new F&O entries with C12 `P0`. Verify live funds/holdings freshness via `LiveBrokerAccountState`: `> 30 s` stale fails closed with `BlockReason::StaleBrokerCapital`.
 
 ##### Context
-- Spec: [C03_indian_rms_span_charges.md](../../components/C03_indian_rms_span_charges.md) `PRE-C03-01`, [RUST_ECOSYSTEM_AND_FEASIBILITY.md](../../pillars/RUST_ECOSYSTEM_AND_FEASIBILITY.md) line 207.
+- Spec: [C03_indian_rms_span_charges.md](../../spec/components/C03_indian_rms_span_charges.md) `PRE-C03-01`, [RUST_ECOSYSTEM_AND_FEASIBILITY.md](../../spec/pillars/RUST_ECOSYSTEM_AND_FEASIBILITY.md) line 207.
 
 ##### Priority
 `P1`
@@ -199,7 +199,7 @@ When today's `BEGIN_DAY` `.spn` fails download (`<= 2` trading days stale), load
 `open`
 
 ##### Definition of Done
-- [ ] Code/spec/migration matches exact component contracts (zero drift against `components/` & `pillars/`)
+- [ ] Code/spec/migration matches exact component contracts (zero drift against `spec/components/` & `spec/pillars/`)
 - [ ] Zero workspace `unsafe` violations (`crates/arch-tests` `ARCH-01..ARCH-13` pass; `unsafe` quarantined to `tf-sys-apple` & `tf-shm`)
 - [ ] Unit, property, golden, or integration tests pass cleanly with zero warnings (`-D warnings`)
 - [ ] Zero placeholder stubs, zero hardcoded secrets, zero silent fallbacks (`unwrap`/`expect`/`panic` denied)
@@ -230,8 +230,8 @@ Implement the 16-scenario SPAN + Exposure calculator, incremental hedge-close gu
 Implement `ScanningRisk`, `InterMonthSpread`, `ShortOptionMin`, `NOV`, `TotalSpan`, `ExposureMargin` (`1/3` rate on matched futures calendar spreads), upfront long-option cash rule (`InsufficientCashForOptionBuy`), `HedgeCloseViolatesMargin` guard, and `effective_used = max(local, broker)` with `> 50%` glitch-discard (`anomaly_discarded`) + `> 5%` drift `P2` alert. Implement `peak_margin.rs` sampling 4 deterministic timestamps per NSE/BSE/MCX session via C09 Stream `2` `ChaCha8Rng` and computing `50/100/500 bps` SEBI penalty slabs. Assert exact worked fixture: Naked Strangle `₹1,47,009.00` vs Hedged Iron Condor `₹1,08,819.75` (`-51.95%` SPAN).
 
 ##### Context
-- Worked math: [C03 Sub-Spec](../../components/subspecs/C03_span_16_scenario_and_indian_charges_tables.md) §1.3 & §2.
-- Spec: [C03_indian_rms_span_charges.md](../../components/C03_indian_rms_span_charges.md) `FR-C03-02..04`.
+- Worked math: [C03 Sub-Spec](../../spec/subspecs/C03_span_16_scenario_and_indian_charges_tables.md) §1.3 & §2.
+- Spec: [C03_indian_rms_span_charges.md](../../spec/components/C03_indian_rms_span_charges.md) `FR-C03-02..04`.
 
 ##### Priority
 `P0`
@@ -249,7 +249,7 @@ Implement `ScanningRisk`, `InterMonthSpread`, `ShortOptionMin`, `NOV`, `TotalSpa
 `open`
 
 ##### Definition of Done
-- [ ] Code/spec/migration matches exact component contracts (zero drift against `components/` & `pillars/`)
+- [ ] Code/spec/migration matches exact component contracts (zero drift against `spec/components/` & `spec/pillars/`)
 - [ ] Zero workspace `unsafe` violations (`crates/arch-tests` `ARCH-01..ARCH-13` pass; `unsafe` quarantined to `tf-sys-apple` & `tf-shm`)
 - [ ] Unit, property, golden, or integration tests pass cleanly with zero warnings (`-D warnings`)
 - [ ] Zero placeholder stubs, zero hardcoded secrets, zero silent fallbacks (`unwrap`/`expect`/`panic` denied)
@@ -279,7 +279,7 @@ Implement the `7×3` Spot×IV Black-76 stress matrix, physical delivery ramp (`T
 Evaluate `[-1000, -500, -200, 0, +200, +500, +1000]` bps spot × `[-2000, 0, +2000]` bps relative IV shocks using `tf-black76` (`< 100 µs` for 100 legs), aggregate net Delta/Gamma/Vega/Theta, implement single-stock expiry delivery ramp (`10%/25%/45%/70%/100%`) + `15:00 IST` ITM option alert / `15:25 IST` auto-close hook, full SEBI pre-trade compliance (`50:50` cash:collateral, 4-snapshot peak margin `<= 85%`, hedge-first, freeze-qty, CNC holdings check preventing short delivery), `MAX_ACTIVE_UNDERLYINGS_PER_BROKER = 1` (`BlockReason::BrokerSingleSymbolLock`), MWPL ban blocking `Opening`/`ScaleIn` while allowing `RiskReducing`/`EmergencyFlatten`, fat-finger price collar (`300/1500/3000 bps`), and escalation hysteresis (`75%/68%` Warn, `90%` Block, `98%` AutoFlatten).
 
 ##### Context
-- Spec: [C03_indian_rms_span_charges.md](../../components/C03_indian_rms_span_charges.md) `FR-C03-05..07`, `NFR-C03-01..03`.
+- Spec: [C03_indian_rms_span_charges.md](../../spec/components/C03_indian_rms_span_charges.md) `FR-C03-05..07`, `NFR-C03-01..03`.
 
 ##### Priority
 `P0`
@@ -297,7 +297,7 @@ Evaluate `[-1000, -500, -200, 0, +200, +500, +1000]` bps spot × `[-2000, 0, +20
 `open`
 
 ##### Definition of Done
-- [ ] Code/spec/migration matches exact component contracts (zero drift against `components/` & `pillars/`)
+- [ ] Code/spec/migration matches exact component contracts (zero drift against `spec/components/` & `spec/pillars/`)
 - [ ] Zero workspace `unsafe` violations (`crates/arch-tests` `ARCH-01..ARCH-13` pass; `unsafe` quarantined to `tf-sys-apple` & `tf-shm`)
 - [ ] Unit, property, golden, or integration tests pass cleanly with zero warnings (`-D warnings`)
 - [ ] Zero placeholder stubs, zero hardcoded secrets, zero silent fallbacks (`unwrap`/`expect`/`panic` denied)
@@ -327,7 +327,7 @@ Implement zero-float `i128 -> Paise(i64)` Indian statutory charges across all 6 
 Compute `brokerage_paise` (flat ₹20 booked once on first fill of `broker_order_id`), `stt_ctt_paise` (date-versioned from C10, including `2024-09-30` vs `2024-10-01` STT switch and `0.125%` ITM option exercise on intrinsic value / pre-2019 contract value), `exchange_txn_paise`, `sebi_fee_paise`, `ipft_paise`, `stamp_duty_paise` (BUY-side only), and `gst_paise = (gst_base * 1800 + 5000) / 10_000` where `gst_base` excludes STT/CTT and Stamp Duty. Short-circuit immediately to `ChargeBreakdown::ZERO` when `is_virtual_netting == true`. Verify `>= 30` golden contract notes across `Dhan` (F&O), `Zerodha` (EQ), and `Fyers` (MCX) within `±5 paise` (`±₹0.05`).
 
 ##### Context
-- Spec: [C03_indian_rms_span_charges.md](../../components/C03_indian_rms_span_charges.md) `FR-C03-08`, `ARCH-09` (no `f32`/`f64` inside `charges.rs`).
+- Spec: [C03_indian_rms_span_charges.md](../../spec/components/C03_indian_rms_span_charges.md) `FR-C03-08`, `ARCH-09` (no `f32`/`f64` inside `charges.rs`).
 
 ##### Priority
 `P0`
@@ -345,7 +345,7 @@ Compute `brokerage_paise` (flat ₹20 booked once on first fill of `broker_order
 `open`
 
 ##### Definition of Done
-- [ ] Code/spec/migration matches exact component contracts (zero drift against `components/` & `pillars/`)
+- [ ] Code/spec/migration matches exact component contracts (zero drift against `spec/components/` & `spec/pillars/`)
 - [ ] Zero workspace `unsafe` violations (`crates/arch-tests` `ARCH-01..ARCH-13` pass; `unsafe` quarantined to `tf-sys-apple` & `tf-shm`)
 - [ ] Unit, property, golden, or integration tests pass cleanly with zero warnings (`-D warnings`)
 - [ ] Zero placeholder stubs, zero hardcoded secrets, zero silent fallbacks (`unwrap`/`expect`/`panic` denied)
@@ -377,16 +377,16 @@ Compute `brokerage_paise` (flat ₹20 booked once on first fill of `broker_order
 Implement the operator's 5-domain Trading Constitution (`PolicySet`) with `< 5 µs` flat `EffectivePolicyTable` evaluation, `Strictest-Wins` composition, Anti-Tilt `is_loosening` lock, `RiskReducing` exemptions, and historical dry-run API.
 
 ##### Description
-Delivers the 3 C16 tables inside `m0012`, pure `crates/tf-constraints` (zero `SystemTime`/`Instant`/`HashMap`/`tokio` per `ARCH-01`), TOTP-protected policy activation routes returning `409 Conflict` (`ERR_C16_ANTI_TILT_ACTIVE`) on mid-session loosening, and `POST /api/v1/policies/dry-run`.
+Delivers the 3 C16 tables inside `m0012`, pure `crates/tf-constraints` (zero `SystemTime`/`Instant`/`HashMap`/`tokio` per `ARCH-01`), TOTP-protected policy activation routes returning `409 Conflict` (`ERR_POLICY_ANTI_TILT_ACTIVE`) on mid-session loosening, and `POST /api/v1/policies/dry-run`.
 
 ##### Context
-- Spec: [C16_user_constraints_policy_engine.md](../../components/C16_user_constraints_policy_engine.md).
+- Spec: [C16_user_constraints_policy_engine.md](../../spec/components/C16_user_constraints_policy_engine.md).
 
 ##### Priority
 `P0`
 
 ##### Dependencies
-- `tf-p2-f2-t4` (C03 `RmsBaselinePolicy` `P_C03`), `tf-p1-f1-t6` (C10 exchange session state + lot sizes).
+- `tf-p2-f2-t4` (C03 `RmsBaselinePolicy` `P_RMS`), `tf-p1-f1-t6` (C10 exchange session state + lot sizes).
 
 ##### Predecessors
 - `tf-p2-f2-t4`
@@ -398,7 +398,7 @@ Delivers the 3 C16 tables inside `m0012`, pure `crates/tf-constraints` (zero `Sy
 `open`
 
 ##### Definition of Done
-- [ ] Code/spec/migration matches exact component contracts (zero drift against `components/` & `pillars/`)
+- [ ] Code/spec/migration matches exact component contracts (zero drift against `spec/components/` & `spec/pillars/`)
 - [ ] Zero workspace `unsafe` violations (`crates/arch-tests` `ARCH-01..ARCH-13` pass; `unsafe` quarantined to `tf-sys-apple` & `tf-shm`)
 - [ ] Unit, property, golden, or integration tests pass cleanly with zero warnings (`-D warnings`)
 - [ ] Zero placeholder stubs, zero hardcoded secrets, zero silent fallbacks (`unwrap`/`expect`/`panic` denied)
@@ -419,16 +419,16 @@ Delivers the 3 C16 tables inside `m0012`, pure `crates/tf-constraints` (zero `Sy
 - **Type:** `task`
 - **Estimated Effort:** `< 5 min`
 - **Research Completed:** `yes`
-- **Owning Component(s):** `C16` (`crates/app-migrations/src/m0012_tf_c03_rms_and_c16_constraints.rs`)
+- **Owning Component(s):** `C16` (`crates/app-migrations/src/m0012_tf_rms_and_policy_constraints.rs`)
 
 ##### Objective
-Add the 3 C16 policy tables to `m0012_tf_c03_rms_and_c16_constraints.rs` enforcing single-active policy uniqueness and 32-byte `policy_hash` checks.
+Add the 3 C16 policy tables to `m0012_tf_rms_and_policy_constraints.rs` enforcing single-active policy uniqueness and 32-byte `policy_hash` checks.
 
 ##### Description
 Create `user_policies` (`schema_version = 1`, `status CHECK`, `policy_hash BYTEA CHECK (octet_length = 32)`, partial unique index `uq_user_policies_single_active ON user_policies ((1)) WHERE status = 'ACTIVE'`), `policy_change_log` (`reason >= 8` chars, `is_loosening`, `outcome CHECK`, `totp_verified`), and `policy_runtime_state` (`PRIMARY KEY (trading_date, scope_type, scope_id)`, `last_wal_seq_id`). Verify `m0012` `up -> down -> up` cleanly across all 7 tables (4 C03 + 3 C16).
 
 ##### Context
-- Schema DDL: [C16_user_constraints_policy_engine.md](../../components/C16_user_constraints_policy_engine.md) §6.3.
+- Schema DDL: [C16_user_constraints_policy_engine.md](../../spec/components/C16_user_constraints_policy_engine.md) §6.3.
 
 ##### Priority
 `P0`
@@ -446,12 +446,12 @@ Create `user_policies` (`schema_version = 1`, `status CHECK`, `policy_hash BYTEA
 `open`
 
 ##### Definition of Done
-- [ ] Code/spec/migration matches exact component contracts (zero drift against `components/` & `pillars/`)
+- [ ] Code/spec/migration matches exact component contracts (zero drift against `spec/components/` & `spec/pillars/`)
 - [ ] Zero workspace `unsafe` violations (`crates/arch-tests` `ARCH-01..ARCH-13` pass; `unsafe` quarantined to `tf-sys-apple` & `tf-shm`)
 - [ ] Unit, property, golden, or integration tests pass cleanly with zero warnings (`-D warnings`)
 - [ ] Zero placeholder stubs, zero hardcoded secrets, zero silent fallbacks (`unwrap`/`expect`/`panic` denied)
 - [ ] Clean commit ready for Beads closure (`bd close tf-p2-f3-t1`) — no unapproved pushes
-- [ ] **Single Machine Verifier:** `cargo test -p app-migrations -- m0012_c16_single_active_unique`
+- [ ] **Single Machine Verifier:** `cargo test -p app-migrations -- m0012_policy_single_active_unique`
 
 ##### Activity Log
 - `2026-12-27`: Created atomic bead for the 3 C16 tables in `m0012`.
@@ -476,7 +476,7 @@ Implement the 5-domain `PolicySet` Rust schema with canonical BLAKE3 `policy_has
 Implement `CapitalPolicy`, `RiskLossPolicy`, `TradeBehaviorPolicy`, `AutonomyPolicy`, `ResearchBudgetPolicy`, `PolicyRule`, `PolicySet` (`schema_version = 1`, `global`, `by_broker`, `by_strategy`), and `validate()` checking `max_daily_loss <= max_weekly_loss <= max_monthly_loss <= total_deployable_capital`, non-overlapping sorted `TimeWindowIst` intervals, every `[min..max]` bound from C16 §2.3, and shadowed override diagnostics (e.g., strategy cap exceeding global cap).
 
 ##### Context
-- Spec: [C16_user_constraints_policy_engine.md](../../components/C16_user_constraints_policy_engine.md) `FR-C16-01`, §2.3, §6.2.
+- Spec: [C16_user_constraints_policy_engine.md](../../spec/components/C16_user_constraints_policy_engine.md) `FR-C16-01`, §2.3, §6.2.
 
 ##### Priority
 `P0`
@@ -494,7 +494,7 @@ Implement `CapitalPolicy`, `RiskLossPolicy`, `TradeBehaviorPolicy`, `AutonomyPol
 `open`
 
 ##### Definition of Done
-- [ ] Code/spec/migration matches exact component contracts (zero drift against `components/` & `pillars/`)
+- [ ] Code/spec/migration matches exact component contracts (zero drift against `spec/components/` & `spec/pillars/`)
 - [ ] Zero workspace `unsafe` violations (`crates/arch-tests` `ARCH-01..ARCH-13` pass; `unsafe` quarantined to `tf-sys-apple` & `tf-shm`)
 - [ ] Unit, property, golden, or integration tests pass cleanly with zero warnings (`-D warnings`)
 - [ ] Zero placeholder stubs, zero hardcoded secrets, zero silent fallbacks (`unwrap`/`expect`/`panic` denied)
@@ -518,13 +518,13 @@ Implement `CapitalPolicy`, `RiskLossPolicy`, `TradeBehaviorPolicy`, `AutonomyPol
 - **Owning Component(s):** `C16` (`crates/tf-constraints/src/{intersect,evaluator,runtime_state}.rs`)
 
 ##### Objective
-Compile the 4-layer intersection `P_C03 ∩ P_Global ∩ P_Broker ∩ P_Strategy` into a flat zero-alloc `EffectivePolicyTable` evaluating `evaluate_order_intent()` in `< 5 µs` p99.
+Compile the 4-layer intersection `P_RMS ∩ P_Global ∩ P_Broker ∩ P_Strategy` into a flat zero-alloc `EffectivePolicyTable` evaluating `evaluate_order_intent()` in `< 5 µs` p99.
 
 ##### Description
 Implement exact `Strictest-Wins` operators (`min` caps, `max` floors, `&&` booleans, `min_by_rank` autonomy, interval/allowlist intersection, blocklist union, pointwise `min` drawdown ladder). Implement `PolicyRuntimeState` with rolling 3,600s entry ring buffer on C09 deterministic `Clock`, consecutive-loss cool-off timer, and `evaluate()` returning `ConstraintDecision::{Allow, ClampQty, RequireApproval, Block}` while flooring clamped quantities to C10 `lot_size` (`0` lot upgrades to `Block(BelowMinLotAfterClamp)`). Add Criterion bench confirming `< 5 µs` p99 and `0` heap allocs.
 
 ##### Context
-- Spec: [C16_user_constraints_policy_engine.md](../../components/C16_user_constraints_policy_engine.md) `FR-C16-02`, `FR-C16-03`, `NFR-C16-01`.
+- Spec: [C16_user_constraints_policy_engine.md](../../spec/components/C16_user_constraints_policy_engine.md) `FR-C16-02`, `FR-C16-03`, `NFR-C16-01`.
 
 ##### Priority
 `P0`
@@ -542,12 +542,12 @@ Implement exact `Strictest-Wins` operators (`min` caps, `max` floors, `&&` boole
 `open`
 
 ##### Definition of Done
-- [ ] Code/spec/migration matches exact component contracts (zero drift against `components/` & `pillars/`)
+- [ ] Code/spec/migration matches exact component contracts (zero drift against `spec/components/` & `spec/pillars/`)
 - [ ] Zero workspace `unsafe` violations (`crates/arch-tests` `ARCH-01..ARCH-13` pass; `unsafe` quarantined to `tf-sys-apple` & `tf-shm`)
 - [ ] Unit, property, golden, or integration tests pass cleanly with zero warnings (`-D warnings`)
 - [ ] Zero placeholder stubs, zero hardcoded secrets, zero silent fallbacks (`unwrap`/`expect`/`panic` denied)
 - [ ] Clean commit ready for Beads closure (`bd close tf-p2-f3-t3`) — no unapproved pushes
-- [ ] **Single Machine Verifier:** `cargo test -p tf-constraints --lib intersect evaluator runtime_state && cargo bench -p tf-constraints -- c16_eval --test`
+- [ ] **Single Machine Verifier:** `cargo test -p tf-constraints --lib intersect evaluator runtime_state && cargo bench -p tf-constraints -- policy_eval --test`
 
 ##### Activity Log
 - `2026-12-27`: Created atomic bead for `< 5 µs` `EffectivePolicyTable` compiler and evaluator.
@@ -572,7 +572,7 @@ Implement deterministic field-by-field `is_loosening(old, new) -> LooseningRepor
 Compare every field across `global`, `by_broker`, and `by_strategy` scopes flagging any raised cap, lowered floor, widened `TimeWindowIst`, enabled boolean flag, deleted stricter override, removed blocklist symbol, raised autonomy rank, or `anti_tilt_enabled: true -> false`. Add exhaustive property tests proving: (1) zero false negatives across single-field loosenings, (2) immediate tightening always passes, and (3) `0` blocked `OrderIntent::RiskReducing` or `EmergencyFlatten` orders across active daily locks, cool-offs, and blocklists (position flip guard clamps strictly to `abs(open_pos)`).
 
 ##### Context
-- Spec: [C16_user_constraints_policy_engine.md](../../components/C16_user_constraints_policy_engine.md) `FR-C16-03`, `FR-C16-05`.
+- Spec: [C16_user_constraints_policy_engine.md](../../spec/components/C16_user_constraints_policy_engine.md) `FR-C16-03`, `FR-C16-05`.
 
 ##### Priority
 `P0`
@@ -590,7 +590,7 @@ Compare every field across `global`, `by_broker`, and `by_strategy` scopes flagg
 `open`
 
 ##### Definition of Done
-- [ ] Code/spec/migration matches exact component contracts (zero drift against `components/` & `pillars/`)
+- [ ] Code/spec/migration matches exact component contracts (zero drift against `spec/components/` & `spec/pillars/`)
 - [ ] Zero workspace `unsafe` violations (`crates/arch-tests` `ARCH-01..ARCH-13` pass; `unsafe` quarantined to `tf-sys-apple` & `tf-shm`)
 - [ ] Unit, property, golden, or integration tests pass cleanly with zero warnings (`-D warnings`)
 - [ ] Zero placeholder stubs, zero hardcoded secrets, zero silent fallbacks (`unwrap`/`expect`/`panic` denied)
@@ -617,10 +617,10 @@ Compare every field across `global`, `by_broker`, and `by_strategy` scopes flagg
 Expose `GET /api/v1/policies/active`, `GET /api/v1/policies/runtime-state`, `POST /api/v1/policies/dry-run`, and TOTP-protected `PUT /api/v1/policies/activate` with unit and HTTP integration tests.
 
 ##### Description
-Implement `dry_run.rs` producing `PolicyDryRunReport` (blocked/clamped/queued deltas, `projected_net_pnl_delta_paise`, `shadowed_warnings`, `LooseningReport`) over `[1..365]` day decision streams (returning clean zero-row summary before C08 `m0016` lands in Phase 3). Wire Axum `routes/policies.rs` enforcing `app-auth` TOTP on activation, fail-closed `OPEN` assumption when C10 session lookup exceeds `250 ms`, HTTP `409 ERR_C16_ANTI_TILT_ACTIVE` on mid-session loosening (`202` if `schedule_if_anti_tilt=true`), HTTP `503` on Postgres outage without emitting `tf.policy.updated`, and immediate NATS `tf.policy.updated` broadcast on tightening.
+Implement `dry_run.rs` producing `PolicyDryRunReport` (blocked/clamped/queued deltas, `projected_net_pnl_delta_paise`, `shadowed_warnings`, `LooseningReport`) over `[1..365]` day decision streams (returning clean zero-row summary before C08 `m0016` lands in Phase 3). Wire Axum `routes/policies.rs` enforcing `app-auth` TOTP on activation, fail-closed `OPEN` assumption when C10 session lookup exceeds `250 ms`, HTTP `409 ERR_POLICY_ANTI_TILT_ACTIVE` on mid-session loosening (`202` if `schedule_if_anti_tilt=true`), HTTP `503` on Postgres outage without emitting `tf.policy.updated`, and immediate NATS `tf.policy.updated` broadcast on tightening.
 
 ##### Context
-- Spec: [C16_user_constraints_policy_engine.md](../../components/C16_user_constraints_policy_engine.md) `FR-C16-06`, §6.4.
+- Spec: [C16_user_constraints_policy_engine.md](../../spec/components/C16_user_constraints_policy_engine.md) `FR-C16-06`, §6.4.
 
 ##### Priority
 `P1`
@@ -638,7 +638,7 @@ Implement `dry_run.rs` producing `PolicyDryRunReport` (blocked/clamped/queued de
 `open`
 
 ##### Definition of Done
-- [ ] Code/spec/migration matches exact component contracts (zero drift against `components/` & `pillars/`)
+- [ ] Code/spec/migration matches exact component contracts (zero drift against `spec/components/` & `spec/pillars/`)
 - [ ] Zero workspace `unsafe` violations (`crates/arch-tests` `ARCH-01..ARCH-13` pass; `unsafe` quarantined to `tf-sys-apple` & `tf-shm`)
 - [ ] Unit, property, golden, or integration tests pass cleanly with zero warnings (`-D warnings`)
 - [ ] Zero placeholder stubs, zero hardcoded secrets, zero silent fallbacks (`unwrap`/`expect`/`panic` denied)
@@ -657,4 +657,4 @@ Implement `dry_run.rs` producing `PolicyDryRunReport` (blocked/clamped/queued de
 
 - **Phase Index:** [README.md](README.md) | **Master Ledger:** [BEAD_DEPENDENCY_LEDGER.md](../BEAD_DEPENDENCY_LEDGER.md)
 - **Sibling Slice(s):** [P2_f1_c02_oms_and_l5_sim](P2_f1_c02_oms_and_l5_sim.md)
-- **Engineering Deep-Dives:** [Libraries Registry](../../pillars/libraries/README.md) | [Scaffold Guide](../../pillars/SCAFFOLD_INTEGRATION_GUIDE.md) | [Solo Runbook](../../pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md)
+- **Engineering Deep-Dives:** [Libraries Registry](../../spec/pillars/libraries/README.md) | [Scaffold Guide](../../spec/pillars/SCAFFOLD_INTEGRATION_GUIDE.md) | [Solo Runbook](../../spec/pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md)

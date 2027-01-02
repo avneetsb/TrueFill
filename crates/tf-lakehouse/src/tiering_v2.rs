@@ -1,9 +1,9 @@
 //! Storage v2 nightly lifecycle policy (`tf-p1-f13-t6`):
 //! - `<= 90 d`: Full L5 on active `ATM ± 10` chain (`ZSTD(9)` / `ZSTD(15)` >30d)
 //! - `> 90 d`: Retain full L5 on `ATM ± 6`, age far outer wings (`|offset| > 6`) to
-//!   [`CompactL1Summary`] (`~1.9 B/row`), strictly respecting active C14/C18 snapshot pins
+//!   [`CompactL1Summary`] (`~1.9 B/row`), strictly respecting active search registry/approval gates snapshot pins
 //! - `> 180 d`: Re-compact cold Silver Parquet with `ZSTD(19)` + `DELTA_BINARY_PACKED`
-//! - Never touches or prunes C21 tax tables (`tax_*`, `grandfathered_fmv_20180131`).
+//! - Never touches or prunes tax tables (`tax_*`, `grandfathered_fmv_20180131`).
 
 use serde::{Deserialize, Serialize};
 use tf_core::instrument::InstrumentKey;
@@ -22,7 +22,7 @@ pub const RETAINED_L5_ATM_OFFSET: u8 = 6;
 pub const DEEP_COLD_ZSTD_LEVEL: i32 = 19;
 
 /// Compact `~1.9 B/row` (compressed) L1 summary for `> 90 d` far outer-wing strikes (`|offset| > 6`)
-/// and Tier-B `> 180 d` aging (`ADR-C13-05`, zero monetary floats).
+/// and Tier-B `> 180 d` aging (zero monetary floats).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CompactL1Summary {
     /// Instrument key.
@@ -67,7 +67,7 @@ impl From<&TickL5> for CompactL1Summary {
 /// Lifecycle action decided by [`plan_partition_tiering`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum TieringAction {
-    /// Keep full L5 intact at current compression (`<= 90 d` or pinned by C14/C18/C21).
+    /// Keep full L5 intact at current compression (`<= 90 d` or pinned by search registry/approval gates/tax engine).
     KeepFullL5 {
         /// Target Zstd level (`9` for `<= 30 d`, `15` for `31..=180 d`, `19` for `> 180 d`).
         zstd_level: i32,
@@ -77,11 +77,11 @@ pub enum TieringAction {
         /// Target Zstd level (`15` for `91..=180 d`, `19` for `> 180 d`).
         zstd_level: i32,
     },
-    /// Permanently protected from aging/pruning (e.g. C21 statutory tax table or pinned snapshot).
+    /// Permanently protected from aging/pruning (e.g. statutory tax table or pinned snapshot).
     ProtectedPermanent,
 }
 
-/// Metadata describing a Silver partition slice evaluated during nightly C11 Lane 2 tiering.
+/// Metadata describing a Silver partition slice evaluated during nightly Lane 2 tiering.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PartitionTieringInput {
     /// Table or dataset identifier (any `tax_*` or `grandfathered_fmv_20180131` is permanently protected).
@@ -92,14 +92,14 @@ pub struct PartitionTieringInput {
     pub age_days: u32,
     /// Absolute strike step distance from ATM (`0` for ATM / EQ / FUT; `1..=10+` for option wings).
     pub atm_strike_offset: u8,
-    /// `true` if referenced by any active C14 trial or C18 live/paper promotion snapshot.
+    /// `true` if referenced by any active trial or live/paper promotion snapshot.
     pub pinned_by_snapshot: bool,
 }
 
-/// Returns `true` iff `table_or_dataset` belongs to C21 statutory Indian tax tables that are
+/// Returns `true` iff `table_or_dataset` belongs to statutory Indian tax tables that are
 /// permanently immune from cold offload or pruning.
 #[must_use]
-pub fn is_c21_tax_protected(table_or_dataset: &str) -> bool {
+pub fn is_tax_protected(table_or_dataset: &str) -> bool {
     let lower = table_or_dataset.to_ascii_lowercase();
     lower.starts_with("tax_") || lower == "grandfathered_fmv_20180131" || lower.contains("/tax_")
 }
@@ -107,7 +107,7 @@ pub fn is_c21_tax_protected(table_or_dataset: &str) -> bool {
 /// Determine the Storage v2 lifecycle action for a partition slice.
 #[must_use]
 pub fn plan_partition_tiering(input: &PartitionTieringInput) -> TieringAction {
-    if is_c21_tax_protected(&input.dataset_name) {
+    if is_tax_protected(&input.dataset_name) {
         return TieringAction::ProtectedPermanent;
     }
     let zstd_level = if input.age_days > DEEP_COLD_ZSTD19_DAYS {
@@ -170,7 +170,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn enforces_90d_atm_pm6_pin_guard_180d_zstd19_and_c21_immunity() {
+    fn enforces_90d_atm_pm6_pin_guard_180d_zstd19_and_tax_immunity() {
         // <= 90d keeps full L5 even on outer wing ATM ± 9
         let young_wing = PartitionTieringInput {
             dataset_name: "silver/nfo".to_string(),
@@ -223,7 +223,7 @@ mod tests {
             TieringAction::KeepFullL5 { zstd_level: 19 }
         );
 
-        // C21 tax tables are permanently protected regardless of age
+        // tax tables are permanently protected regardless of age
         let tax = PartitionTieringInput {
             dataset_name: "tax_fifo_lots".to_string(),
             instrument_key: InstrumentKey(5),
@@ -235,6 +235,6 @@ mod tests {
             plan_partition_tiering(&tax),
             TieringAction::ProtectedPermanent
         );
-        assert!(is_c21_tax_protected("grandfathered_fmv_20180131"));
+        assert!(is_tax_protected("grandfathered_fmv_20180131"));
     }
 }

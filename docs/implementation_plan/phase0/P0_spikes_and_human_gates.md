@@ -1,6 +1,6 @@
 # Phase 0 — Technical Feasibility Spikes (`tf-p0-f4`) & Human Gates (`tf-p0-f5`)
 
-[Phase 0 README](README.md) | [Bootstrap, Workspace & Arch](P0_f1_f2_scaffold_and_core.md) | [Implementation Plan Hub](../README.md) | [Bead Dependency Ledger](../BEAD_DEPENDENCY_LEDGER.md) | [Master Wiki](../../README.md) | [Rust Ecosystem](../../pillars/RUST_ECOSYSTEM_AND_FEASIBILITY.md) | [Scaffold Guide](../../pillars/SCAFFOLD_INTEGRATION_GUIDE.md)
+[Phase 0 README](README.md) | [Bootstrap, Workspace & Arch](P0_f1_f2_scaffold_and_core.md) | [Implementation Plan Hub](../README.md) | [Bead Dependency Ledger](../BEAD_DEPENDENCY_LEDGER.md) | [Master Wiki](../../README.md) | [Rust Ecosystem](../../spec/pillars/RUST_ECOSYSTEM_AND_FEASIBILITY.md) | [Scaffold Guide](../../spec/pillars/SCAFFOLD_INTEGRATION_GUIDE.md)
 
 ---
 
@@ -46,7 +46,7 @@ flowchart LR
 - **Type:** `feature`
 - **Estimated Effort:** `~30 min framing/verification (6 spikes < 5 min harness run; <= 4 h time-box each)`
 - **Research Completed:** `yes`
-- **Owning Component(s):** [Rust Ecosystem](../../pillars/RUST_ECOSYSTEM_AND_FEASIBILITY.md), `crates/tf-sys-apple`, `crates/tf-shm`, `crates/tf-lakehouse`, `crates/tf-ml`, `crates/tf-brokers`
+- **Owning Component(s):** [Rust Ecosystem](../../spec/pillars/RUST_ECOSYSTEM_AND_FEASIBILITY.md), `crates/tf-sys-apple`, `crates/tf-shm`, `crates/tf-lakehouse`, `crates/tf-ml`, `crates/tf-brokers`
 
 ##### Objective
 Convert every residual technical assumption across supply-chain, Apple Metal GPU, POSIX shared memory, Parquet/DataFusion storage, pure-Rust ML, and Indian broker/SPAN wire parsing into measured machine evidence before Phase 1 coding starts.
@@ -96,7 +96,7 @@ Grounded in Pillar 4 Sections 3 and 5 (`Risks 1–6`). Each spike carries a stri
 - **Type:** `spike`
 - **Estimated Effort:** `< 5 min`
 - **Research Completed:** `yes`
-- **Owning Component(s):** `deny.toml`, `Cargo.toml`, [Rust Ecosystem](../../pillars/RUST_ECOSYSTEM_AND_FEASIBILITY.md)
+- **Owning Component(s):** `deny.toml`, `Cargo.toml`, [Rust Ecosystem](../../spec/pillars/RUST_ECOSYSTEM_AND_FEASIBILITY.md)
 
 ##### Objective
 Confirm every external Pillar 4 OSS crate resolves cleanly under `edition = "2024"`, `resolver = "3"`, `rust-version = "1.95"`, and `deny.toml` on both macOS ARM64 and Linux Docker.
@@ -146,7 +146,7 @@ Pillar 4 Spike 1 — **Time-box: `<= 4 h`**. Pass criterion: `cargo check --work
 - **Type:** `spike`
 - **Estimated Effort:** `< 5 min`
 - **Research Completed:** `yes`
-- **Owning Component(s):** `crates/tf-sys-apple`, `crates/tf-black76`, [Rust Ecosystem](../../pillars/RUST_ECOSYSTEM_AND_FEASIBILITY.md)
+- **Owning Component(s):** `crates/tf-sys-apple`, `crates/tf-black76`, [Rust Ecosystem](../../spec/pillars/RUST_ECOSYSTEM_AND_FEASIBILITY.md)
 
 ##### Objective
 Measure batched Black-76 throughput and numerical parity for a `16 KiB` page-aligned zero-copy Metal MSL kernel inside quarantined `crates/tf-sys-apple`.
@@ -196,7 +196,7 @@ Pillar 4 Spike 2 — **Time-box: `<= 4 h`**. Pass criterion: `>= 100M` prices/se
 - **Type:** `spike`
 - **Estimated Effort:** `< 5 min`
 - **Research Completed:** `yes`
-- **Owning Component(s):** `crates/tf-shm`, [Rust Ecosystem](../../pillars/RUST_ECOSYSTEM_AND_FEASIBILITY.md), [C18/C19 Sub-Spec](../../components/subspecs/C18_C19_governance_crypto_and_flatten_protocol.md)
+- **Owning Component(s):** `crates/tf-shm`, [Rust Ecosystem](../../spec/pillars/RUST_ECOSYSTEM_AND_FEASIBILITY.md), [C18/C19 Sub-Spec](../../spec/subspecs/C18_C19_governance_crypto_and_flatten_protocol.md)
 
 ##### Objective
 Verify sub-10 ns atomic reads over `384 B` (`3 × 128 B`, `#[repr(C, align(128))]`) POSIX SHM `/tf_kill_watchdog_v1` and cross-process `kill -9` writer detection within `<= 3 s`.
@@ -246,7 +246,7 @@ Pillar 4 Spike 3 — **Time-box: `<= 4 h`**. Retires Risk 4 (`unsafe` quarantine
 - **Type:** `spike`
 - **Estimated Effort:** `< 5 min`
 - **Research Completed:** `yes`
-- **Owning Component(s):** `crates/tf-lakehouse`, [Rust Ecosystem](../../pillars/RUST_ECOSYSTEM_AND_FEASIBILITY.md)
+- **Owning Component(s):** `crates/tf-lakehouse`, [Rust Ecosystem](../../spec/pillars/RUST_ECOSYSTEM_AND_FEASIBILITY.md)
 
 ##### Objective
 Prove 1-day `NIFTY` L5 option-chain Silver Parquet (`50M` synthetic `TickL5` rows) hits `>= 10×` Zstd compression and `< 500 ms` filtered DataFusion scan on local NVMe.
@@ -295,7 +295,7 @@ Pillar 4 Spike 4 — **Time-box: `<= 4 h`**. Pass criterion: Zstd ratio `>= 10×
 - **Type:** `spike`
 - **Estimated Effort:** `< 5 min`
 - **Research Completed:** `yes`
-- **Owning Component(s):** `crates/tf-ml`, [Rust Ecosystem](../../pillars/RUST_ECOSYSTEM_AND_FEASIBILITY.md)
+- **Owning Component(s):** `crates/tf-ml`, [Rust Ecosystem](../../spec/pillars/RUST_ECOSYSTEM_AND_FEASIBILITY.md)
 
 ##### Objective
 Prove pure-Rust ML executes a `500`-tree `forust-ml` ensemble via `16 B FlatTreeNode` in `< 250 µs` p99 (`0` heap allocs) and matches `candle-nn` CQL Metal vs CPU outputs within `< 1e-4`.
@@ -344,7 +344,7 @@ Pillar 4 Spike 5 — **Time-box: `<= 4 h`**. Pass criterion: `tf-ml` p99 `< 250 
 - **Type:** `spike`
 - **Estimated Effort:** `< 5 min`
 - **Research Completed:** `yes`
-- **Owning Component(s):** `crates/tf-brokers`, `crates/tf-rms`, `infra/egress/envoy.yaml`, [Rust Ecosystem](../../pillars/RUST_ECOSYSTEM_AND_FEASIBILITY.md), [C01 Sub-Spec](../../components/subspecs/C01_broker_wire_protocols_and_black76_math.md)
+- **Owning Component(s):** `crates/tf-brokers`, `crates/tf-rms`, `infra/egress/envoy.yaml`, [Rust Ecosystem](../../spec/pillars/RUST_ECOSYSTEM_AND_FEASIBILITY.md), [C01 Sub-Spec](../../spec/subspecs/C01_broker_wire_protocols_and_black76_math.md)
 
 ##### Objective
 Verify read-only Dhan + Zerodha WebSocket binary decoding into `256 B TickL5` (`< 20 µs`, `0` allocs), streaming NCL `.spn.zip` XML parsing (`< 20 MB` RAM), and Envoy blocking an unlisted host (`403`).
@@ -397,7 +397,7 @@ Pillar 4 Spike 6 — **Time-box: `<= 4 h`**. Retires Risks 2 & 3 (broker wire dr
 - **Type:** `feature`
 - **Estimated Effort:** `~15 min gate registration (3 operator decisions)`
 - **Research Completed:** `yes`
-- **Owning Component(s):** Operator external accounts, OpenBao, Host NVMe, [Scaffold Guide](../../pillars/SCAFFOLD_INTEGRATION_GUIDE.md), [Naming Registry](../../pillars/NAMING_AND_TOPOLOGY_REGISTRY.md)
+- **Owning Component(s):** Operator external accounts, OpenBao, Host NVMe, [Scaffold Guide](../../spec/pillars/SCAFFOLD_INTEGRATION_GUIDE.md), [Naming Registry](../../spec/pillars/NAMING_AND_TOPOLOGY_REGISTRY.md)
 
 ##### Objective
 Track and verify completion of the three non-automatable external operator prerequisites required before live read-only feeds, SEBI-compliant egress, and production secret storage go active.
@@ -445,13 +445,13 @@ External gates run in parallel with `tf-p0-f1..f3` from Day 1 so `tf-p0-f4-s6` i
 - **Type:** `decision`
 - **Estimated Effort:** `< 5 min`
 - **Research Completed:** `yes`
-- **Owning Component(s):** `crates/tf-brokers`, OpenBao `secret/truefill/c01/brokers/*`, [Rust Ecosystem](../../pillars/RUST_ECOSYSTEM_AND_FEASIBILITY.md)
+- **Owning Component(s):** `crates/tf-brokers`, OpenBao `secret/truefill/broker/brokers/*`, [Rust Ecosystem](../../spec/pillars/RUST_ECOSYSTEM_AND_FEASIBILITY.md)
 
 ##### Objective
 Register active developer API apps and TOTP credentials for all 3 segment-locked Indian brokers (`Dhan=1` F&O, `Zerodha=2` EQ, `Fyers=3` MCX) and load them exclusively into OpenBao KV v2 (`HG-01`).
 
 ##### Description
-Operator creates official API applications in each broker portal, registers redirect URLs matching Tailnet HTTPS (`:8443`), records client IDs, API keys, API secrets, MPINs/PINs, and RFC 6238 TOTP seeds directly into `secret/truefill/c01/brokers/{broker_account_id}` inside OpenBao (never into `.env` or Git), and confirms `BrokerId` mapping `1=Dhan` (F&O), `2=Zerodha` (EQ), `3=Fyers` (MCX). AngelOne & Upstox are permanently pruned.
+Operator creates official API applications in each broker portal, registers redirect URLs matching Tailnet HTTPS (`:8443`), records client IDs, API keys, API secrets, MPINs/PINs, and RFC 6238 TOTP seeds directly into `secret/truefill/broker/brokers/{broker_account_id}` inside OpenBao (never into `.env` or Git), and confirms `BrokerId` mapping `1=Dhan` (F&O), `2=Zerodha` (EQ), `3=Fyers` (MCX). AngelOne & Upstox are permanently pruned.
 
 ##### Context
 Human Gate `HG-01` — blocks live read-only probe in `tf-p0-f4-s6` and Phase 1 `C01` broker adapters. Zero credentials or screenshots containing keys belong in Git.
@@ -472,12 +472,12 @@ Human Gate `HG-01` — blocks live read-only probe in `tf-p0-f4-s6` and Phase 1 
 `open`
 
 ##### Definition of Done
-- [ ] Spec/contract parity verified (all 3 broker slots `1..3` registered under `secret/truefill/c01/brokers/`).
+- [ ] Spec/contract parity verified (all 3 broker slots `1..3` registered under `secret/truefill/broker/brokers/`).
 - [ ] Workspace safety lints green (zero credentials stored in source tree).
 - [ ] Zero plaintext secrets printed to terminal output or Activity Log.
 - [ ] Non-secret metadata check confirms 3 broker entries exist in OpenBao (keys listed, values never read).
 - [ ] Operator sign-off date recorded in Decisions.
-- [ ] **Single Machine Verifier:** `bao kv list -address=http://127.0.0.1:8200 secret/truefill/c01/brokers | wc -l | awk '{exit !($1 >= 3)}'`
+- [ ] **Single Machine Verifier:** `bao kv list -address=http://127.0.0.1:8200 secret/truefill/broker/brokers | wc -l | awk '{exit !($1 >= 3)}'`
 
 ##### Activity Log
 - `2026-12-27` — Human Gate `HG-01` registered.
@@ -494,7 +494,7 @@ Human Gate `HG-01` — blocks live read-only probe in `tf-p0-f4-s6` and Phase 1 
 - **Type:** `decision`
 - **Estimated Effort:** `< 5 min`
 - **Research Completed:** `yes`
-- **Owning Component(s):** `infra/egress/envoy.yaml`, [Scaffold Guide](../../pillars/SCAFFOLD_INTEGRATION_GUIDE.md), [Naming Registry](../../pillars/NAMING_AND_TOPOLOGY_REGISTRY.md)
+- **Owning Component(s):** `infra/egress/envoy.yaml`, [Scaffold Guide](../../spec/pillars/SCAFFOLD_INTEGRATION_GUIDE.md), [Naming Registry](../../spec/pillars/NAMING_AND_TOPOLOGY_REGISTRY.md)
 
 ##### Objective
 Provision a dedicated static public IPv4 egress address (ISP static IP or Indian VPS egress tunnel) and register it in all 3 broker API IP-whitelist portals (`HG-02`).
@@ -542,7 +542,7 @@ Human Gate `HG-02` — required by SEBI retail algo framework and blocks live br
 - **Type:** `decision`
 - **Estimated Effort:** `< 5 min`
 - **Research Completed:** `yes`
-- **Owning Component(s):** `truefill-openbao`, `/Volumes/TrueFillVault` (USB-C vault), `~/TrueFillData/lakehouse`, [Naming Registry](../../pillars/NAMING_AND_TOPOLOGY_REGISTRY.md), [Rust Ecosystem](../../pillars/RUST_ECOSYSTEM_AND_FEASIBILITY.md)
+- **Owning Component(s):** `truefill-openbao`, `/Volumes/TrueFillVault` (USB-C vault), `~/TrueFillData/lakehouse`, [Naming Registry](../../spec/pillars/NAMING_AND_TOPOLOGY_REGISTRY.md), [Rust Ecosystem](../../spec/pillars/RUST_ECOSYSTEM_AND_FEASIBILITY.md)
 
 ##### Objective
 Initialize OpenBao Raft storage with an offline unseal key quorum, create Transit keys (`truefill-cert-signer`, `app-auth-totp`), and verify single-host `host_probe` auto-detection (Macs and unknown Linux/macOS cloud VMs) + USB-C `/Volumes/TrueFillVault` + optional Google Ultra 20 TB `gdrive_ultra_crypt` remote (`HG-03`).

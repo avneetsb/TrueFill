@@ -45,6 +45,9 @@ pub enum TaxMathError {
     /// Invalid decimal INR string during exact paise/1e4 parsing.
     #[error("invalid monetary string '{0}'")]
     InvalidMoneyString(String),
+    /// Invalid Indian Financial Year label (expected `"FY20XX-YY"`).
+    #[error("invalid financial year label '{0}'; expected format 'FY20XX-YY'")]
+    InvalidFyLabel(String),
 }
 
 /// Banker's rounding (round half to even) on exact `i128` rational `num / den` (`den > 0`).
@@ -358,6 +361,81 @@ pub const fn rule_119a_floor_100_inr_paise(amount_paise: i64) -> i64 {
         return 0;
     }
     (amount_paise / 10_000) * 10_000
+}
+
+/// Validates an Indian Financial Year label (`"FY20XX-YY"`, e.g. `"FY2025-26"`), returning
+/// the integer start year (e.g. `2025`). Strictly rejects path traversal, CRLF, spaces, or
+/// mismatched consecutive years.
+///
+/// # Errors
+/// Returns [`TaxMathError::InvalidFyLabel`] when `fy_label` is malformed.
+pub fn validate_fy_label(fy_label: &str) -> Result<i32, TaxMathError> {
+    let bytes = fy_label.as_bytes();
+    if bytes.len() != 9
+        || &bytes[0..2] != b"FY"
+        || bytes[6] != b'-'
+        || !bytes[2..6].iter().all(u8::is_ascii_digit)
+        || !bytes[7..9].iter().all(u8::is_ascii_digit)
+    {
+        return Err(TaxMathError::InvalidFyLabel(fy_label.to_owned()));
+    }
+    let start_year = fy_label[2..6]
+        .parse::<i32>()
+        .map_err(|_| TaxMathError::InvalidFyLabel(fy_label.to_owned()))?;
+    let end_yy = fy_label[7..9]
+        .parse::<i32>()
+        .map_err(|_| TaxMathError::InvalidFyLabel(fy_label.to_owned()))?;
+    if !(2000..=2099).contains(&start_year) || (start_year + 1).rem_euclid(100) != end_yy {
+        return Err(TaxMathError::InvalidFyLabel(fy_label.to_owned()));
+    }
+    Ok(start_year)
+}
+
+/// Neutralizes CSV/Excel formula injection (`=`, `+`, `@`, `\t`, `\r`, or leading `-` on
+/// non-numeric text) and formats the cell safely per RFC 4180.
+#[must_use]
+pub fn sanitize_csv_text_cell(raw: &str) -> String {
+    let flattened: String = raw
+        .chars()
+        .map(|c| match c {
+            '\r' | '\n' => ' ',
+            other => other,
+        })
+        .collect();
+    let neutralized = neutralize_formula_prefix(&flattened);
+    if neutralized.contains(',') || neutralized.contains('"') || neutralized.contains('\n') {
+        let escaped = neutralized.replace('"', "\"\"");
+        format!("\"{escaped}\"")
+    } else {
+        neutralized
+    }
+}
+
+/// Neutralizes Excel/Calc formula injection on string cells written via `rust_xlsxwriter`.
+#[must_use]
+pub fn sanitize_xlsx_text_cell(raw: &str) -> String {
+    let flattened: String = raw
+        .chars()
+        .map(|c| match c {
+            '\r' | '\n' => ' ',
+            other => other,
+        })
+        .collect();
+    neutralize_formula_prefix(&flattened)
+}
+
+fn neutralize_formula_prefix(value: &str) -> String {
+    let trimmed_start = value.trim_start();
+    let Some(first) = trimmed_start.chars().next() else {
+        return String::new();
+    };
+    let needs_prefix = matches!(first, '=' | '+' | '@' | '\t' | '\r')
+        || (first == '-' && parse_inr_to_paise(trimmed_start).is_err());
+    if needs_prefix {
+        format!("'{value}")
+    } else {
+        value.to_owned()
+    }
 }
 
 /// Validates a 12-character Indian ISIN (`^IN[A-Z0-9]{10}$`).

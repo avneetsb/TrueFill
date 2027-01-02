@@ -51,7 +51,7 @@ fn sample_input(diffs: Vec<TaxReconDiff>) -> CaExportPackInput {
         pan_masked: "ABCDE****F".to_owned(),
         fy_label: "FY2024-25".to_owned(),
         version_num: 1,
-        c10_rules_hash_hex: "a".repeat(64),
+        rules_hash_hex: "a".repeat(64),
         capital_gains: cg,
         business_trades: Vec::new(),
         business_expenses: Vec::new(),

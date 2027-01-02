@@ -3,7 +3,7 @@
 //!
 //! Enforces one identical deterministic rate-limit + `OTR 35:1` governor across Zerodha, Dhan,
 //! and Fyers in all 4 run modes (`BACKTEST`, `ML_TRAIN`, `PAPER`, `LIVE`) using solely
-//! deterministic C09 nanosecond timestamps (zero `std::time::Instant` on the hot path):
+//! deterministic kernel nanosecond timestamps (zero `std::time::Instant` on the hot path):
 //! - Strictly `< 10 orders/s` hard SEBI retail-algo ceiling (`8/s` standard + `2/s` emergency reserve)
 //! - `80%` window utilization 3-strike cool-off guard blocking non-risk-reducing entries
 //! - Integrated `OTR 35:1` hard brake from `tf_oms::otr_brake`

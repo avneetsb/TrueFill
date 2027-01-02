@@ -44,20 +44,31 @@ static_resources:
                         - "socket.fyers.in:443"
                         - "data-socket.fyers.in"
                         - "data-socket.fyers.in:443"
-                        # Indian Exchanges (bhavcopy, SPAN, MWPL, circulars)
+                        # Indian Exchanges & Regulator (bhavcopy, SPAN, MWPL, 18-source circular watchers)
                         - "archives.nseindia.com"
                         - "archives.nseindia.com:443"
+                        - "nsearchives.nseindia.com"
+                        - "nsearchives.nseindia.com:443"
                         - "www.nseindia.com"
                         - "www.nseindia.com:443"
                         - "www.bseindia.com"
                         - "www.bseindia.com:443"
+                        - "api.bseindia.com"
+                        - "api.bseindia.com:443"
                         - "www.mcxindia.com"
                         - "www.mcxindia.com:443"
-                        # Operator Alerts (C12 P0-P3)
+                        - "www.sebi.gov.in"
+                        - "www.sebi.gov.in:443"
+                        # Operator Alerts (P0-P3)
                         - "api.telegram.org"
                         - "api.telegram.org:443"
                         - "ntfy.sh"
                         - "ntfy.sh:443"
+                        # Dual-source SEBI static egress IPv4 verification (Broker Hub)
+                        - "api.ipify.org"
+                        - "api.ipify.org:443"
+                        - "ifconfig.me"
+                        - "ifconfig.me:443"
                       routes:
                         - match:
                             connect_matcher: {}

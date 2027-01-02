@@ -1,8 +1,8 @@
 #![forbid(unsafe_code)]
-//! TrueFill C09 unified deterministic execution kernel, `ARCH-08` mandatory safety constructor,
-//! 4-stream `ChaCha8Rng` checkpointing, `TFWL` CRC32C binary WAL, and `RFC-C09-02` replay bisect.
+//! TrueFill kernel unified deterministic execution kernel, `ARCH-08` mandatory safety constructor,
+//! 4-stream `ChaCha8Rng` checkpointing, `TFWL` CRC32C binary WAL, and replay bisect.
 
-/// Deterministic C09 `15:00/15:05/22:55 IST` intraday auto-flat coordinator (`tf-p2-f13-t5`).
+/// Deterministic kernel `15:00/15:05/22:55 IST` intraday auto-flat coordinator (`tf-p2-f13-t5`).
 pub mod auto_flat;
 /// Checkpoint header & SHA-256 verified binary snapshot codec (`tf-p2-f4-t4`).
 pub mod checkpoint;
@@ -10,13 +10,13 @@ pub mod checkpoint;
 pub mod command;
 /// Canonical `KernelEvent` variants & `EventSortKey(ts_ns, priority, seq_id)` (`tf-p2-f4-t2`).
 pub mod event;
-/// C07/C09 causal fill commit -> `RACE-22` Disaster SL-L sync bridge (`tf-p2-f12-t3`).
+/// Position manager/kernel causal fill commit -> `RACE-22` Disaster SL-L sync bridge (`tf-p2-f12-t3`).
 pub mod oms_sync;
 /// Pure 10-stage deterministic `step()` pipeline (`tf-p2-f4-t2`).
 pub mod pipeline;
 /// BLAKE3-derived 4-stream `ChaCha8Rng` PRNG & `word_pos` restoration (`tf-p2-f4-t4`).
 pub mod prng;
-/// JetStream `TF_KERNEL_WAL` tail reconciliation & `RFC-C09-02` bisect (`tf-p2-f4-t5`, `tf-p2-f4-t7`).
+/// JetStream `TF_KERNEL_WAL` tail reconciliation & bisect (`tf-p2-f4-t5`, `tf-p2-f4-t7`).
 pub mod recon;
 /// 4-step Disconnect Reconnect Barrier, `< 3 s` orphan-hedge unwind, and Indian cutoffs (`tf-p2-f12-t6`).
 pub mod reconnect_barrier;
@@ -48,10 +48,10 @@ use crate::state::{KernelConfig, KernelState};
 /// Errors returned when validating the 5 mandatory safety inputs in [`Kernel::new`] (`ARCH-08`).
 #[derive(Clone, Debug, PartialEq, Eq, Error)]
 pub enum KernelInitError {
-    /// C16 `PolicySet` failed strict bounds or loss-hierarchy validation.
-    #[error("invalid C16 PolicySet: {0}")]
+    /// Policy Engine `PolicySet` failed strict bounds or loss-hierarchy validation.
+    #[error("invalid Policy Engine PolicySet: {0}")]
     InvalidPolicy(String),
-    /// C19 `WatchdogShmRegion` magic or ABI header failed validation.
+    /// Kill Switch `WatchdogShmRegion` magic or ABI header failed validation.
     #[error("invalid WatchdogShmRegion header (magic={magic:#x}, abi={abi})")]
     InvalidWatchdogShm {
         /// Observed magic word.
@@ -59,31 +59,31 @@ pub enum KernelInitError {
         /// Observed ABI version.
         abi: u32,
     },
-    /// C10 `RulesSnapshot` has an empty contract table or zero hash.
-    #[error("invalid or empty C10 RulesSnapshot")]
+    /// Market Rules `RulesSnapshot` has an empty contract table or zero hash.
+    #[error("invalid or empty Market Rules RulesSnapshot")]
     EmptyRulesSnapshot,
-    /// C03 `SpanSnapshot` missing effective date.
-    #[error("invalid C03 SpanSnapshot: effective_date_yyyymmdd must be > 0")]
+    /// RMS `SpanSnapshot` missing effective date.
+    #[error("invalid RMS SpanSnapshot: effective_date_yyyymmdd must be > 0")]
     InvalidSpanSnapshot,
 }
 
-/// Unified deterministic C09 execution kernel (`ARCH-08`: zero `Default`, mandatory 5 safety inputs).
+/// Unified deterministic execution kernel (`ARCH-08`: zero `Default`, mandatory 5 safety inputs).
 #[derive(Clone, Debug)]
 pub struct Kernel {
     /// Pure deterministic kernel state (`BTreeMap`-only, 4-stream `ChaCha8Rng`).
     pub state: KernelState,
-    /// Validated C16 source `PolicySet`.
+    /// Validated policy engine source `PolicySet`.
     pub policy: PolicySet,
-    /// Verified C18 in-memory `CertCache`.
+    /// Verified approval gates in-memory `CertCache`.
     pub certs: CertCache,
-    /// Immutable C10 bi-temporal `RulesSnapshot`.
+    /// Immutable bi-temporal `RulesSnapshot`.
     pub rules: Arc<RulesSnapshot>,
-    /// Point-in-time C03 `SpanSnapshot`.
+    /// Point-in-time RMS `SpanSnapshot`.
     pub span: SpanSnapshot,
 }
 
 impl Kernel {
-    /// Construct and validate a guarded C09 [`Kernel`] requiring all 5 mandatory safety inputs
+    /// Construct and validate a guarded [`Kernel`] requiring all 5 mandatory safety inputs
     /// (`PolicySet`, `CertCache`, `&WatchdogShmRegion`, `Arc<RulesSnapshot>`, `SpanSnapshot`).
     ///
     /// Enforced at compile/CI time by `ARCH-08` (`crates/arch-tests/tests/kernel_constructor.rs`).
@@ -136,7 +136,7 @@ impl Kernel {
         })
     }
 
-    /// Execute one deterministic C09 step reading live C19 SHM latch atomically (`< 10 ns`).
+    /// Execute one deterministic kernel step reading live Kill Switch SHM latch atomically (`< 10 ns`).
     pub fn dispatch_event<H: StrategyPipelineHook>(
         &mut self,
         watchdog_shm: &WatchdogShmRegion,
@@ -156,7 +156,7 @@ impl Kernel {
         step(&mut self.state, &mut ctx, event)
     }
 
-    /// Execute one deterministic C09 step with the default [`NoopStrategyHook`].
+    /// Execute one deterministic kernel step with the default [`NoopStrategyHook`].
     pub fn dispatch_noop(
         &mut self,
         watchdog_shm: &WatchdogShmRegion,

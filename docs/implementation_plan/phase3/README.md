@@ -10,12 +10,12 @@ Phase 3 delivers TrueFill's quantitative research speed layer, honest multiple-t
 
 | Child Plan File | Features | Leaves | Primary Components & Migrations |
 |---|---|---|---|
-| [P3_f1_f2_c15_apple_silicon.md](P3_f1_f2_c15_apple_silicon.md) | `tf-p3-f1`, `tf-p3-f2` | `10` (`5 + 5`) | [C15](../../components/C15_apple_silicon_compute_engine.md) (`crates/tf-sys-apple`, `crates/tf-compute`, `m0017`, `5` `launchd` plists) |
-| [P3_f3_c14_permutation_registry.md](P3_f3_c14_permutation_registry.md) | `tf-p3-f3` | `6` | [C14](../../components/C14_permutation_search_registry.md) (`crates/tf-ledger::registry`, `m0017`, `ciborium 0.2.2` bytewise) |
-| [P3_f4_f5_c04_strategy_and_c07_position.md](P3_f4_f5_c04_strategy_and_c07_position.md) | `tf-p3-f4`, `tf-p3-f5` | `11` (`6 + 5`) | [C04](../../components/C04_automated_strategy_discovery.md) (`m0014`), [C07](../../components/C07_position_management.md) (`m0015`) |
-| [P3_f6_f7_f8_c08_ledger_and_ui3.md](P3_f6_f7_f8_c08_ledger_and_ui3.md) | `tf-p3-f6`, `tf-p3-f7`, `tf-p3-f8` | `18` (`6 + 7 + 5`) | [C08](../../components/C08_decision_ledger_post_exit_rl.md) (`m0016`, `m0022` rollups/counterfactuals/RL snapshots), [UI v3](../../components/UI_operator_command_center.md) (Views 6–7) |
-| [P3_f9_backtest_hardening_and_compute_autotuner.md](P3_f9_backtest_hardening_and_compute_autotuner.md) | `tf-p3-f9` | `6` | [C04](../../components/C04_automated_strategy_discovery.md), [C09](../../components/C09_unified_deterministic_kernel.md), [C15](../../components/C15_apple_silicon_compute_engine.md) (shared features, 6-pillar gauntlet, stress matrix, Loop 1, 2s autotuner, multi-shard P-core) |
-| [P3_f10_host_local_ai_engines.md](P3_f10_host_local_ai_engines.md) | `tf-p3-f10` | `4` | [C15](../../components/C15_apple_silicon_compute_engine.md), [C04](../../components/C04_automated_strategy_discovery.md), [C08](../../components/C08_decision_ledger_post_exit_rl.md), [C10](../../components/C10_bitemporal_market_rules_ledger.md), [C17](../../components/C17_autonomous_alpha_loop.md), [UI](../../components/UI_operator_command_center.md) (host-native Splash/oMLX OpenAI-compatible, `Qwen3.6-35B-A3B-6bit`, Paper `14.10` / `09.7`) |
+| [P3_f1_f2_c15_apple_silicon.md](P3_f1_f2_c15_apple_silicon.md) | `tf-p3-f1`, `tf-p3-f2` | `10` (`5 + 5`) | [C15](../../spec/components/C15_apple_silicon_compute_engine.md) (`crates/tf-sys-apple`, `crates/tf-compute`, `m0017`, `5` `launchd` plists) |
+| [P3_f3_c14_permutation_registry.md](P3_f3_c14_permutation_registry.md) | `tf-p3-f3` | `6` | [C14](../../spec/components/C14_permutation_search_registry.md) (`crates/tf-ledger::registry`, `m0017`, `ciborium 0.2.2` bytewise) |
+| [P3_f4_f5_c04_strategy_and_c07_position.md](P3_f4_f5_c04_strategy_and_c07_position.md) | `tf-p3-f4`, `tf-p3-f5` | `11` (`6 + 5`) | [C04](../../spec/components/C04_automated_strategy_discovery.md) (`m0014`), [C07](../../spec/components/C07_position_management.md) (`m0015`) |
+| [P3_f6_f7_f8_c08_ledger_and_ui3.md](P3_f6_f7_f8_c08_ledger_and_ui3.md) | `tf-p3-f6`, `tf-p3-f7`, `tf-p3-f8` | `18` (`6 + 7 + 5`) | [C08](../../spec/components/C08_decision_ledger_post_exit_rl.md) (`m0016`, `m0022` rollups/counterfactuals/RL snapshots), [UI v3](../../spec/components/UI_operator_command_center.md) (Views 6–7) |
+| [P3_f9_backtest_hardening_and_compute_autotuner.md](P3_f9_backtest_hardening_and_compute_autotuner.md) | `tf-p3-f9` | `6` | [C04](../../spec/components/C04_automated_strategy_discovery.md), [C09](../../spec/components/C09_unified_deterministic_kernel.md), [C15](../../spec/components/C15_apple_silicon_compute_engine.md) (shared features, 6-pillar gauntlet, stress matrix, Loop 1, 2s autotuner, multi-shard P-core) |
+| [P3_f10_host_local_ai_engines.md](P3_f10_host_local_ai_engines.md) | `tf-p3-f10` | `4` | [C15](../../spec/components/C15_apple_silicon_compute_engine.md), [C04](../../spec/components/C04_automated_strategy_discovery.md), [C08](../../spec/components/C08_decision_ledger_post_exit_rl.md), [C10](../../spec/components/C10_bitemporal_market_rules_ledger.md), [C17](../../spec/components/C17_autonomous_alpha_loop.md), [UI](../../spec/components/UI_operator_command_center.md) (host-native Splash/oMLX OpenAI-compatible, `Qwen3.6-35B-A3B-6bit`, Paper `14.10` / `09.7`) |
 | **Total Phase 3** | **`10` features (`tf-p3-f1..f10`)** | **`55` atomic leaves** | **`66` total beads (`1` epic + `10` features + `55` leaves)** |
 
 ---
@@ -61,19 +61,19 @@ flowchart TB
   F10 --> P4
 
   classDef ext fill:#f1f5f9,stroke:#334155,stroke-width:1.5px,color:#0f172a
-  classDef c15 fill:#e0f2fe,stroke:#0369a1,stroke-width:2px,color:#0c4a6e
-  classDef c14 fill:#f3e8ff,stroke:#7e22ce,stroke-width:2px,color:#581c87
-  classDef c04 fill:#dcfce7,stroke:#15803d,stroke-width:2px,color:#14532d
-  classDef c07 fill:#fef3c7,stroke:#b45309,stroke-width:2px,color:#78350f
-  classDef c08 fill:#dbeafe,stroke:#1d4ed8,stroke-width:2px,color:#1e3a8a
+  classDef compute fill:#e0f2fe,stroke:#0369a1,stroke-width:2px,color:#0c4a6e
+  classDef registry fill:#f3e8ff,stroke:#7e22ce,stroke-width:2px,color:#581c87
+  classDef discovery fill:#dcfce7,stroke:#15803d,stroke-width:2px,color:#14532d
+  classDef position fill:#fef3c7,stroke:#b45309,stroke-width:2px,color:#78350f
+  classDef ledger fill:#dbeafe,stroke:#1d4ed8,stroke-width:2px,color:#1e3a8a
   classDef ui fill:#ffe4e6,stroke:#be123c,stroke-width:2px,color:#881337
 
   class P2,P1L,P4 ext
-  class F1,F2 c15
-  class F3 c14
-  class F4 c04
-  class F5 c07
-  class F6,F7 c08
+  class F1,F2 compute
+  class F3 registry
+  class F4 discovery
+  class F5 position
+  class F6,F7 ledger
   class F8 ui
 ```
 
@@ -117,7 +117,7 @@ All eight numeric gates below must pass with recorded CI evidence before opening
 - **Type:** `epic`
 - **Estimated Effort:** `~275 min (10 features, 55 atomic leaves)`
 - **Research Completed:** `yes`
-- **Owning Component(s):** [C15](../../components/C15_apple_silicon_compute_engine.md), [C14](../../components/C14_permutation_search_registry.md), [C04](../../components/C04_automated_strategy_discovery.md) ([Sub-Spec](../../components/subspecs/C04_causal_features_ir_and_gauntlet_math.md)), [C07](../../components/C07_position_management.md), [C08](../../components/C08_decision_ledger_post_exit_rl.md), [UI v3](../../components/UI_operator_command_center.md)
+- **Owning Component(s):** [C15](../../spec/components/C15_apple_silicon_compute_engine.md), [C14](../../spec/components/C14_permutation_search_registry.md), [C04](../../spec/components/C04_automated_strategy_discovery.md) ([Sub-Spec](../../spec/subspecs/C04_causal_features_ir_and_gauntlet_math.md)), [C07](../../spec/components/C07_position_management.md), [C08](../../spec/components/C08_decision_ledger_post_exit_rl.md), [UI v3](../../spec/components/UI_operator_command_center.md)
 
 ##### Objective
 Deliver the full Phase 3 research, compute acceleration, permutation deduplication, causal strategy discovery, integer-exact position management, zero-paise decision ledger, post-exit counterfactual RL exporter, and UI v3 research cockpit views meeting all 8 quantitative exit gates (`G3-1..G3-8`).
@@ -130,7 +130,7 @@ Executes 8 coordinated features (`tf-p3-f1..f8`) decomposed into 41 `< 5 min` at
 - **Track 3D (`tf-p3-f6`, `tf-p3-f7`, `tf-p3-f8`):** C08 `m0016` 3-table monthly-partitioned (`T`, `T+1`, `T+2` + `DEFAULT`; C11 extends rolling to `T+3`) ledger + `vector(64)` HNSW (`app_db::format_vector_literal`), 6-term telescoping zero-paise waterfall, skip coalescing + non-blocking `outbound_persist`, NVMe spill WAL (`60 s` outage tolerance), `pgvector` `< 50 ms` similarity endpoint, `+5m..Expiry` counterfactual L5 replay job, C13 Gold RL Parquet exporter (`Reward_RL`, `arrow 60.1.0` `Metadata`, `parquet 60.3.0`, `datafusion 56.0.0`), grounded Ollama post-mortem + hallucination verifier, replay API, and UI v3 Strategy Lab, 7D coverage, Decision Replay, and HNSW views (`openapi-fetch 0.17.0`, `lightweight-charts 5.4.0`, `@tanstack/react-virtual 3.15.4`, `vite-plugin-pwa 2.0.0`).
 
 ##### Context
-Aligned with [DEVELOPMENT_LIFECYCLE.md](../../DEVELOPMENT_LIFECYCLE.md) Phase 3, [DATABASE_AND_SCHEMA_DESIGN.md](../../pillars/DATABASE_AND_SCHEMA_DESIGN.md) (`m0014..m0017`), [RUST_ECOSYSTEM_AND_FEASIBILITY.md](../../pillars/RUST_ECOSYSTEM_AND_FEASIBILITY.md), [API_DESIGN_AND_CONTRACTS.md](../../pillars/API_DESIGN_AND_CONTRACTS.md), and [CODING_PRACTICES_AND_REPO_STRUCTURE.md](../../pillars/CODING_PRACTICES_AND_REPO_STRUCTURE.md). Child plan files: [P3_f1_f2_c15_apple_silicon.md](P3_f1_f2_c15_apple_silicon.md) and [P3_f4_f5_c04_strategy_and_c07_position.md](P3_f4_f5_c04_strategy_and_c07_position.md).
+Aligned with [DEVELOPMENT_LIFECYCLE.md](../../lifecycle/DEVELOPMENT_LIFECYCLE.md) Phase 3, [DATABASE_AND_SCHEMA_DESIGN.md](../../spec/pillars/DATABASE_AND_SCHEMA_DESIGN.md) (`m0014..m0017`), [RUST_ECOSYSTEM_AND_FEASIBILITY.md](../../spec/pillars/RUST_ECOSYSTEM_AND_FEASIBILITY.md), [API_DESIGN_AND_CONTRACTS.md](../../spec/pillars/API_DESIGN_AND_CONTRACTS.md), and [CODING_PRACTICES_AND_REPO_STRUCTURE.md](../../spec/pillars/CODING_PRACTICES_AND_REPO_STRUCTURE.md). Child plan files: [P3_f1_f2_c15_apple_silicon.md](P3_f1_f2_c15_apple_silicon.md) and [P3_f4_f5_c04_strategy_and_c07_position.md](P3_f4_f5_c04_strategy_and_c07_position.md).
 
 ##### Priority
 `P1` (critical path unlocking Phase 4 ML, Regime, AutoFactory, and Tax Desk)
@@ -177,4 +177,4 @@ Aligned with [DEVELOPMENT_LIFECYCLE.md](../../DEVELOPMENT_LIFECYCLE.md) Phase 3,
 - **Child Plan 2:** [P3_f4_f5_c04_strategy_and_c07_position.md](P3_f4_f5_c04_strategy_and_c07_position.md) (`tf-p3-f4..f8`, `25` leaves)
 - **Child Plan 3:** [P3_f9_backtest_hardening_and_compute_autotuner.md](P3_f9_backtest_hardening_and_compute_autotuner.md) (`tf-p3-f9`, `6` leaves)
 - **Child Plan 4:** [P3_f10_host_local_ai_engines.md](P3_f10_host_local_ai_engines.md) (`tf-p3-f10`, `4` leaves)
-- **Master Wiki Root:** [README.md](../../README.md) | [DEVELOPMENT_LIFECYCLE.md](../../DEVELOPMENT_LIFECYCLE.md)
+- **Master Wiki Root:** [README.md](../../README.md) | [DEVELOPMENT_LIFECYCLE.md](../../lifecycle/DEVELOPMENT_LIFECYCLE.md)

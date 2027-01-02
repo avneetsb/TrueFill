@@ -1,5 +1,5 @@
 #![forbid(unsafe_code)]
-//! TrueFill C03 pure deterministic Indian RMS, streaming `.spn` 16-scenario SPAN margin,
+//! TrueFill RMS pure deterministic Indian RMS, streaming `.spn` 16-scenario SPAN margin,
 //! SEBI 50:50 collateral, 4-snapshot peak margin, `7 × 3` Black-76 stress matrix,
 //! 5-level `< 20 µs` hard risk gate, and float-free `i128 -> Paise` statutory charges (`ARCH-09`).
 

@@ -1,4 +1,4 @@
-//! Family 6: Eight canonical Indian market `PayoffTemplate`s (`tf-p3-f4-t2`, `SUB-C04 §1.7`).
+//! Family 6: Eight canonical Indian market `PayoffTemplate`s (`tf-p3-f4-t2`).
 //!
 //! Strictly enforces `ARCH-14` (`MIS`-only intraday cash equity flat by `15:10 IST`; zero
 //! automated overnight `CNC`/`NRML` equity exposure) and `HedgeFirstBasket` tier ordering for
@@ -19,7 +19,7 @@ pub enum PayoffDispatchMode {
     HedgeFirstBasket,
 }
 
-/// C03 margin classification for a [`PayoffTemplate`].
+/// margin classification for a [`PayoffTemplate`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum PayoffMarginProfile {
@@ -37,7 +37,7 @@ pub enum PayoffMarginProfile {
     CalendarTermSpread,
 }
 
-/// Eight canonical TrueFill payoff templates (`SUB-C04 §1.7`).
+/// Eight canonical TrueFill payoff templates.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 #[repr(u8)]
@@ -67,9 +67,9 @@ pub struct PayoffDescriptor {
     pub template: PayoffTemplate,
     /// Exact leg count (`1`, `2`, or `4`).
     pub leg_count: u8,
-    /// Required C02 OMS dispatch primitive.
+    /// Required OMS dispatch primitive.
     pub dispatch_mode: PayoffDispatchMode,
-    /// Required C03 margin classification.
+    /// Required margin classification.
     pub margin_profile: PayoffMarginProfile,
     /// Default segment-locked broker (`Zerodha = EQ`, `Dhan = F&O`, `Fyers = MCX`).
     pub default_broker: BrokerId,
@@ -77,12 +77,12 @@ pub struct PayoffDescriptor {
     pub requires_intraday_mis_flat: bool,
 }
 
-/// Mandatory gauntlet output capital specification (`SUB-C04 §4.6`, exact integer paise).
+/// Mandatory gauntlet output capital specification (exact integer paise).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DiscoveryCapitalSpec {
     /// Segment-locked broker (`Dhan = 1`, `Zerodha = 2`, `Fyers = 3`).
     pub broker_id: BrokerId,
-    /// C03 1-lot SPAN + Exposure (or cash equity) margin in exact paise (`> 0`).
+    /// 1-lot SPAN + Exposure (or cash equity) margin in exact paise (`> 0`).
     pub min_lot_margin_paise: Paise,
     /// SEBI 50:50 cash-collateral floor for `min_lot_margin_paise`.
     pub min_cash_component_paise: Paise,
@@ -123,7 +123,7 @@ impl DiscoveryCapitalSpec {
         }
     }
 
-    /// Verify all mandatory `SUB-C04 §4.6` integer capital invariants hold.
+    /// Verify all mandatory integer capital invariants hold.
     #[must_use]
     pub const fn satisfies_invariants(&self, max_dd_1_lot_paise: Paise) -> bool {
         let dd = max_dd_1_lot_paise.0 as i128;
@@ -255,7 +255,7 @@ mod tests {
         );
         assert_eq!(PayoffTemplate::IronCondor.descriptor().leg_count, 4);
 
-        // Worked SUB-C04 §4.6 example: NIFTY 1-lot Iron Condor on Dhan
+        // Worked example: NIFTY 1-lot Iron Condor on Dhan
         let spec = DiscoveryCapitalSpec::from_one_lot_metrics(
             BrokerId::Dhan,
             Paise(5_500_000),

@@ -1,5 +1,5 @@
 //! 4-Step Disconnect Reconnect Barrier, `< 3_000 ms` Orphan-Hedge Atomic Unwind,
-//! NTP Skew Gate, and C10-Driven Indian MIS & Physical-Settlement Cutoffs (`tf-p2-f12-t6`,
+//! NTP Skew Gate, and RULES-Driven Indian MIS & Physical-Settlement Cutoffs (`tf-p2-f12-t6`,
 //! `ARCH-01` pure deterministic).
 
 use chrono::NaiveDate;
@@ -9,9 +9,9 @@ use tf_rules::calendar::{MarketCalendar, hms, utc_ns_to_ist_date_sec};
 
 /// Hard deadline (`3_000 ms`) to unwind or re-hedge an orphan leg after reconnect.
 pub const ORPHAN_HEDGE_UNWIND_DEADLINE_NS: i64 = 3_000_000_000;
-/// NTP clock skew warning threshold (`250 ms` -> C12 `P2`).
+/// NTP clock skew warning threshold (`250 ms` -> Alerting `P2`).
 pub const NTP_SKEW_WARN_MS: i64 = 250;
-/// NTP clock skew hard entry-block threshold (`1_000 ms` -> `HALT_NEW_ENTRIES` + C12 `P1`).
+/// NTP clock skew hard entry-block threshold (`1_000 ms` -> `HALT_NEW_ENTRIES` + Alerting `P1`).
 pub const NTP_SKEW_BLOCK_MS: i64 = 1_000;
 /// NSE/NFO hard broker-safety MIS cutoff (`15:10 IST`).
 pub const NSE_MIS_CUTOFF_IST_SEC: u32 = hms(15, 10, 0);
@@ -59,7 +59,7 @@ pub enum OrphanHedgeDecision {
         /// Remaining nanoseconds before `P0` escalation.
         remaining_budget_ns: i64,
     },
-    /// Exceeded `3_000 ms` orphan-hedge deadline -> emit C12 `P0` & trigger emergency MPP flatten!
+    /// Exceeded `3_000 ms` orphan-hedge deadline -> emit Alerting `P0` & trigger emergency MPP flatten!
     EscalateEmergencyFlattenP0 {
         /// Orphan leg instrument key.
         instrument_key: InstrumentKey,
@@ -179,7 +179,7 @@ impl ReconnectBarrier {
     }
 }
 
-/// Reason a C10-driven Indian intraday MIS or physical-settlement expiry cutoff blocks entries.
+/// Reason a market rules-driven Indian intraday MIS or physical-settlement expiry cutoff blocks entries.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum IndianCutoffBlock {
@@ -201,7 +201,7 @@ pub fn mcx_mis_cutoff_ist_sec(date: NaiveDate) -> u32 {
     }
 }
 
-/// Evaluate C10-driven MIS square-off & physical-settlement stock-option expiry cutoff guards.
+/// Evaluate market rules-driven MIS square-off & physical-settlement stock-option expiry cutoff guards.
 pub fn check_indian_mis_and_expiry_cutoffs(
     broker_id: BrokerId,
     utc_ts_ns: i64,

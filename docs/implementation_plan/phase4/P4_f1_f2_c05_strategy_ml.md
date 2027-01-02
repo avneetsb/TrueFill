@@ -1,6 +1,6 @@
 # TrueFill Implementation Plan — Phase 4 (`tf-p4-f1`, `tf-p4-f2`): C05 Strategy-Conditioned ML (`m0014`)
 
-[Home](../../README.md) | [Plan Root](../README.md) | [Phase Index](README.md) | [Bead Ledger](../BEAD_DEPENDENCY_LEDGER.md) | [Architecture](../../ARCHITECTURE.md) | [Libraries Registry](../../pillars/libraries/README.md) | [Solo Runbook](../../pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md)
+[Home](../../README.md) | [Plan Root](../README.md) | [Phase Index](README.md) | [Bead Ledger](../BEAD_DEPENDENCY_LEDGER.md) | [Architecture](../../ARCHITECTURE.md) | [Libraries Registry](../../spec/pillars/libraries/README.md) | [Solo Runbook](../../spec/pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md)
 
 > **Split Module:** Focused recursive slice containing `tf-p4-f1, tf-p4-f2` extracted cleanly from the original phase document to keep every file concise and reviewable.
 
@@ -37,7 +37,7 @@ Deliver C05 PostgreSQL persistence (`ml_models`, `ml_drift_metrics`, `ml_shadow_
 Implements the deterministic pure-Rust GBDT pipeline of C05 without Python dependencies. Training executes in `services/ml-service` (`DB_POOL_MAX_CONNECTIONS=6`), exporting compiled trees into contiguous 16-byte L2-resident arrays evaluated inline inside C09 under hard non-widening stop and `[0.0, 1.0]` sizing clamps.
 
 ##### Context
-Grounded in [C05_strategy_ml_runtime_management.md](../../components/C05_strategy_ml_runtime_management.md) §2.1 (`FR-C05-01..03`, `FR-C05-06`) and §6.1–6.6, plus [DATABASE_AND_SCHEMA_DESIGN.md](../../pillars/DATABASE_AND_SCHEMA_DESIGN.md) (`m0014`).
+Grounded in [C05_strategy_ml_runtime_management.md](../../spec/components/C05_strategy_ml_runtime_management.md) §2.1 (`FR-C05-01..03`, `FR-C05-06`) and §6.1–6.6, plus [DATABASE_AND_SCHEMA_DESIGN.md](../../spec/pillars/DATABASE_AND_SCHEMA_DESIGN.md) (`m0014`).
 
 ##### Priority
 `P1`
@@ -57,7 +57,7 @@ Grounded in [C05_strategy_ml_runtime_management.md](../../components/C05_strateg
 ##### Definition of Done
 - [ ] **Implementation Scope:** All 5 child leaves (`tf-p4-f1-t1..t5`) match C05 §6.1–6.6 specs and `m0014` 3-table DDL.
 - [ ] **Safety & Lint Compliance:** `cargo clippy -p tf-ml -p tf-ml-service --all-targets -- -D warnings` passes with `#![forbid(unsafe_code)]`, zero `.unwrap()`/`.expect()`/`panic!`, and `ARCH-01`/`ARCH-02`/`ARCH-12` clean.
-- [ ] **No Reinvention:** Uses `forust-ml 0.8.1`, `app-ml`, `app-jobs` (`CheckpointCursor::C05Training`), and `tf-core` `Price(i64)`/`Paise(i64)`.
+- [ ] **No Reinvention:** Uses `forust-ml 0.8.1`, `app-ml`, `app-jobs` (`CheckpointCursor::MlTraining`), and `tf-core` `Price(i64)`/`Paise(i64)`.
 - [ ] **Test & Contract Proof:** `m0014` `up -> down -> up`, `< 250 µs` Criterion benchmark (`0` heap allocs), and `10_000`-tick parity suite pass.
 - [ ] **Clean Commit Readiness:** `git diff` scoped strictly to C05 crates/migrations/tests.
 - [ ] **Single Machine Verifier:** `cargo test -p tf-ml -p tf-ml-service --all-targets -- --nocapture && make check-migrations`
@@ -80,13 +80,13 @@ Grounded in [C05_strategy_ml_runtime_management.md](../../components/C05_strateg
 - **Owning Component(s):** `C05` (`crates/app-migrations`)
 
 ##### Objective
-Extend `crates/app-migrations/src/m0014_tf_c04_strategy_and_c05_ml.rs` with the exact 3 C05 tables and the single-champion partial unique index.
+Extend `crates/app-migrations/src/m0014_tf_discovery_strategy_and_ml.rs` with the exact 3 C05 tables and the single-champion partial unique index.
 
 ##### Description
 Add reversible SeaORM 2.0 `up()`/`down()` DDL for `ml_models` (32-byte `ml_model_hash`, `feature_schema_hash`, `dataset_snapshot_hash`, `role` check, `model_family` check), `ml_drift_metrics` (composite PK `(ts, ml_model_hash)`, `health_state` check), and `ml_shadow_comparisons`, plus `CREATE UNIQUE INDEX idx_one_champion_per_strat_family ON ml_models (strategy_id, model_family) WHERE role = 'CHAMPION'`.
 
 ##### Context
-Exact DDL in [C05](../../components/C05_strategy_ml_runtime_management.md) §6.3; registered at `FACTORY_ANCHOR:migration_mods`/`migration_list` in `crates/app-migrations/src/lib.rs`. Requires `strategy_catalog` from C04 in the same `m0014` migration.
+Exact DDL in [C05](../../spec/components/C05_strategy_ml_runtime_management.md) §6.3; registered at `FACTORY_ANCHOR:migration_mods`/`migration_list` in `crates/app-migrations/src/lib.rs`. Requires `strategy_catalog` from C04 in the same `m0014` migration.
 
 ##### Priority
 `P1`
@@ -104,12 +104,12 @@ Exact DDL in [C05](../../components/C05_strategy_ml_runtime_management.md) §6.3
 `open`
 
 ##### Definition of Done
-- [ ] **Implementation Scope:** `ml_models`, `ml_drift_metrics`, `ml_shadow_comparisons`, and `idx_one_champion_per_strat_family` exist in `m0014_tf_c04_strategy_and_c05_ml.rs` with exact column types and CHECK constraints.
+- [ ] **Implementation Scope:** `ml_models`, `ml_drift_metrics`, `ml_shadow_comparisons`, and `idx_one_champion_per_strat_family` exist in `m0014_tf_discovery_strategy_and_ml.rs` with exact column types and CHECK constraints.
 - [ ] **Safety & Lint Compliance:** `cargo clippy -p app-migrations --all-targets -- -D warnings` exits `0` with `#![forbid(unsafe_code)]` and zero panics.
 - [ ] **No Reinvention:** Reuses `sea-orm-migration 2.0` helpers and `FACTORY_ANCHOR` registration in `crates/app-migrations/src/lib.rs`.
 - [ ] **Test & Contract Proof:** `make check-migrations` runs `up -> down -> up` cleanly on PostgreSQL 17 and duplicate `CHAMPION` insert for same `(strategy_id, model_family)` fails with `SQLSTATE 23505`.
 - [ ] **Clean Commit Readiness:** `git diff` touches only `crates/app-migrations/` and migration test file.
-- [ ] **Single Machine Verifier:** `make check-migrations && cargo test -p app-migrations --test m0014_c05_single_champion`
+- [ ] **Single Machine Verifier:** `make check-migrations && cargo test -p app-migrations --test m0014_ml_single_champion`
 
 ##### Activity Log
 - `2026-12-27`: Created `tf-p4-f1-t1` from C05 §6.3 DDL contract.
@@ -132,10 +132,10 @@ Exact DDL in [C05](../../components/C05_strategy_ml_runtime_management.md) §6.3
 Implement the pure-Rust `forust-ml 0.8.1` histogram GBDT trainer (`ObjectiveType::{SquaredLoss, LogLoss, QuantileLoss}`, `save_booster`/`load_booster`, column-major `Matrix`) inside `services/ml-service` (`ml-service:3001`) configured with `DB_POOL_MAX_CONNECTIONS=6`.
 
 ##### Description
-Add `services/ml-service/src/train/meta_gbdt.rs` and `services/ml-service/src/train/quantile_mae_mfe.rs` consuming verified `C09_RECORD_L5` Triple-Barrier Parquet snapshots (`crates/tf-ml/src/triple_barrier.rs`), using `ObjectiveType::SquaredLoss` (bps regression), `ObjectiveType::LogLoss` (meta-label probability), and `ObjectiveType::QuantileLoss` (`MAE_q75`/`MAE_q90`), persisting/reloading models via `save_booster`/`load_booster`, computing concurrency uniqueness weights `w_i = 1 / mean_concurrency_i`, enforcing `PRE-C05-01` dataset origin check, and bounding the service Postgres pool strictly to `DB_POOL_MAX_CONNECTIONS=6`.
+Add `services/ml-service/src/train/meta_gbdt.rs` and `services/ml-service/src/train/quantile_mae_mfe.rs` consuming verified `KERNEL_RECORD_L5` Triple-Barrier Parquet snapshots (`crates/tf-ml/src/triple_barrier.rs`), using `ObjectiveType::SquaredLoss` (bps regression), `ObjectiveType::LogLoss` (meta-label probability), and `ObjectiveType::QuantileLoss` (`MAE_q75`/`MAE_q90`), persisting/reloading models via `save_booster`/`load_booster`, computing concurrency uniqueness weights `w_i = 1 / mean_concurrency_i`, enforcing `PRE-C05-01` dataset origin check, and bounding the service Postgres pool strictly to `DB_POOL_MAX_CONNECTIONS=6`.
 
 ##### Context
-Grounded in [C05](../../components/C05_strategy_ml_runtime_management.md) §2.1 (`FR-C05-01`, `FR-C05-02`), §4.1 (`PRE-C05-01`), and §6.6 (`forust-ml 0.8.1`, `MIT`, `deny.toml`-approved).
+Grounded in [C05](../../spec/components/C05_strategy_ml_runtime_management.md) §2.1 (`FR-C05-01`, `FR-C05-02`), §4.1 (`PRE-C05-01`), and §6.6 (`forust-ml 0.8.1`, `MIT`, `deny.toml`-approved).
 
 ##### Priority
 `P1`
@@ -155,8 +155,8 @@ Grounded in [C05](../../components/C05_strategy_ml_runtime_management.md) §2.1 
 ##### Definition of Done
 - [ ] **Implementation Scope:** `meta_gbdt.rs`, `quantile_mae_mfe.rs`, and `triple_barrier.rs` compile with `DB_POOL_MAX_CONNECTIONS=6` enforced in `services/ml-service` config validation.
 - [ ] **Safety & Lint Compliance:** `cargo clippy -p tf-ml-service --all-targets -- -D warnings` passes with `#![forbid(unsafe_code)]`, zero `.unwrap()`/`.expect()`, and `ARCH-12` (`cargo deny check`) confirming zero `burn-tch`/`burn-flex`/`pyo3`.
-- [ ] **No Reinvention:** Wraps scaffold `app-ml`, `app-jobs` (`CheckpointCursor::C05Training`), and pinned `forust-ml 0.8.1`.
-- [ ] **Test & Contract Proof:** Unit test verifies `PRE-C05-01` rejects non-`C09_RECORD_L5` datasets and trains deterministic histogram trees on a synthetic Triple-Barrier fixture.
+- [ ] **No Reinvention:** Wraps scaffold `app-ml`, `app-jobs` (`CheckpointCursor::MlTraining`), and pinned `forust-ml 0.8.1`.
+- [ ] **Test & Contract Proof:** Unit test verifies `PRE-C05-01` rejects non-`KERNEL_RECORD_L5` datasets and trains deterministic histogram trees on a synthetic Triple-Barrier fixture.
 - [ ] **Clean Commit Readiness:** `git status` clean with zero temporary Parquet artifacts left behind.
 - [ ] **Single Machine Verifier:** `DB_POOL_MAX_CONNECTIONS=6 cargo test -p tf-ml-service train::forust_meta_gbdt`
 
@@ -184,7 +184,7 @@ Compile exported `forust-ml` trees into contiguous 16-byte `#[repr(C, align(16))
 Define `FlatTreeNode { split_value: f32, left_child: u32, right_child: u32, feature_idx: u16, missing_goes_left: u8, _pad: u8 }` with compile-time `size_of == 16` and `align_of == 16` assertions, BLAKE3-256 (`blake3 1.8.9`) `ml_model_hash` load verification (`PRE-C05-02`), and a stack-only evaluator benchmarked on a 500-tree depth-6 ensemble (`~448 KiB`).
 
 ##### Context
-Grounded in [C05](../../components/C05_strategy_ml_runtime_management.md) §2.3 (`NFR-C05`), §4.1 (`PRE-C05-02`, `PRE-C05-03`), and §6.6 (`crates/tf-ml/src/gbdt_fast.rs`).
+Grounded in [C05](../../spec/components/C05_strategy_ml_runtime_management.md) §2.3 (`NFR-C05`), §4.1 (`PRE-C05-02`, `PRE-C05-03`), and §6.6 (`crates/tf-ml/src/gbdt_fast.rs`).
 
 ##### Priority
 `P1`
@@ -233,7 +233,7 @@ Implement out-of-fold Isotonic/Platt probability calibration, fractional-Kelly s
 Add `build_state_vec_64` (exact `[0..31]` C04, `[32..39]` C06, `[40..47]` L5, `[48..55]` Greeks, `[56..63]` position/margin layout), Isotonic (`n_val >= 1_000`) / Platt (`n_val < 1_000`) monotonic `[0.0, 1.0]` calibration (`PRE-C05-04`), Kelly formula `f = clamp(0.25 * (p - (1-p)/b), 0.0, 1.0)` with `b` in `[0.25..5.0]`, and `sl_dist_ml` / `tp_dist_ml` / `trail_dist_t` (`tighten_t <= 0.65`) formulas plus `PASSIVE_TOUCH`/`STEP_IN_LIMIT`/`AGGRESSIVE_CROSS` entry timing rules.
 
 ##### Context
-Grounded in [C05](../../components/C05_strategy_ml_runtime_management.md) §2.1 (`FR-C05-02`, `FR-C05-03`, `FR-C05-04`), §4.1 (`PRE-C05-04`), and §6.2 (`MlDecision`, `build_state_vec_64`).
+Grounded in [C05](../../spec/components/C05_strategy_ml_runtime_management.md) §2.1 (`FR-C05-02`, `FR-C05-03`, `FR-C05-04`), §4.1 (`PRE-C05-04`), and §6.2 (`MlDecision`, `build_state_vec_64`).
 
 ##### Priority
 `P1`
@@ -279,10 +279,10 @@ Grounded in [C05](../../components/C05_strategy_ml_runtime_management.md) §2.1 
 Implement `apply_safety_clamp` and verify `100%` train/serve feature parity (`delta <= 1e-12`) across `10_000` ticks between C09 Record mode and live evaluation.
 
 ##### Description
-Add `crates/tf-ml/src/clamp.rs` enforcing `size_final = clamp(size_multiplier, 0.0, min(1.0, c03_c16_max_mult))`, monotonic non-widening SL (`max` for `Side::Buy`, `min` for `Side::Sell`), direction lock, and C09 `5_000 µs` (`MlResponse` | `MlTimeout`) binary `TFWL` WAL logging. Write golden `10_000`-tick parity test comparing offline Record features/decisions against live streaming evaluation.
+Add `crates/tf-ml/src/clamp.rs` enforcing `size_final = clamp(size_multiplier, 0.0, min(1.0, rms_policy_max_mult))`, monotonic non-widening SL (`max` for `Side::Buy`, `min` for `Side::Sell`), direction lock, and C09 `5_000 µs` (`MlResponse` | `MlTimeout`) binary `TFWL` WAL logging. Write golden `10_000`-tick parity test comparing offline Record features/decisions against live streaming evaluation.
 
 ##### Context
-Grounded in [C05](../../components/C05_strategy_ml_runtime_management.md) §1.3, §2.1 (`FR-C05-06`), §2.3 (`delta <= 1e-12`), and §6.2 (`apply_safety_clamp`).
+Grounded in [C05](../../spec/components/C05_strategy_ml_runtime_management.md) §1.3, §2.1 (`FR-C05-06`), §2.3 (`delta <= 1e-12`), and §6.2 (`apply_safety_clamp`).
 
 ##### Priority
 `P1`
@@ -335,7 +335,7 @@ Deliver the `candle-core 0.11.1`/`candle-nn 0.11.1` Metal CQL Offline RL exit po
 Completes C05 runtime exit management and automated operational safety so drifting models degrade automatically to clean base C04 rules within one evaluation cycle without operator babysitting.
 
 ##### Context
-Grounded in [C05](../../components/C05_strategy_ml_runtime_management.md) §2.1 (`FR-C05-05`, `FR-C05-07`), §2.2, §6.3–6.4, and [API_DESIGN_AND_CONTRACTS.md](../../pillars/API_DESIGN_AND_CONTRACTS.md).
+Grounded in [C05](../../spec/components/C05_strategy_ml_runtime_management.md) §2.1 (`FR-C05-05`, `FR-C05-07`), §2.2, §6.3–6.4, and [API_DESIGN_AND_CONTRACTS.md](../../spec/pillars/API_DESIGN_AND_CONTRACTS.md).
 
 ##### Priority
 `P1`
@@ -384,7 +384,7 @@ Implement the `candle-core 0.11.1`/`candle-nn 0.11.1` Metal CQL Offline RL train
 Add `services/ml-service/src/train/cql_offline_rl.rs` and `crates/tf-ml/src/cql.rs` covering discrete actions `Hold`, `TightenTrail`, `TrailToBreakeven`, `PartialBook`, `AddHedge`, and `EarlyExit` (`gamma = 0.98`, `alpha_cql = 1.0`, `exit_advantage_min = 0.05R`). Enforce `PRE-C05-05` manifest check (`coverage_pct >= 98.0%`, `skipped_fraction >= 0.05`) and Metal-vs-CPU parity `abs(p_metal - p_cpu) < 1e-4`.
 
 ##### Context
-Grounded in [C05](../../components/C05_strategy_ml_runtime_management.md) §2.1 (`FR-C05-05`), §4.1 (`PRE-C05-05`), and §6.6 (`candle-core 0.11.1` + `candle-nn 0.11.1`, banning `burn-tch`/`burn-flex`).
+Grounded in [C05](../../spec/components/C05_strategy_ml_runtime_management.md) §2.1 (`FR-C05-05`), §4.1 (`PRE-C05-05`), and §6.6 (`candle-core 0.11.1` + `candle-nn 0.11.1`, banning `burn-tch`/`burn-flex`).
 
 ##### Priority
 `P1`
@@ -430,10 +430,10 @@ Grounded in [C05](../../components/C05_strategy_ml_runtime_management.md) §2.1 
 Implement the 10-bin Laplace-smoothed PSI monitor (`psi_window = 200`, min `50`, `eps = 1e-6`) paired with the 50-trade rolling Brier Score monitor in `crates/tf-ml/src/drift.rs`.
 
 ##### Description
-Classify live model health deterministically into `Healthy` (`PSI < 0.15`), `WarnPsi` (`0.15 <= PSI < 0.25`, cap `max_mult = 0.75`), or `FallbackDegraded` (`PSI >= 0.25` OR `Brier_live - Brier_val_baseline >= +0.05`), persist snapshots to `ml_drift_metrics`, and export `tf_c05_psi` and `tf_c05_brier_delta` Prometheus metrics via `app-telemetry`.
+Classify live model health deterministically into `Healthy` (`PSI < 0.15`), `WarnPsi` (`0.15 <= PSI < 0.25`, cap `max_mult = 0.75`), or `FallbackDegraded` (`PSI >= 0.25` OR `Brier_live - Brier_val_baseline >= +0.05`), persist snapshots to `ml_drift_metrics`, and export `tf_ml_psi` and `tf_ml_brier_delta` Prometheus metrics via `app-telemetry`.
 
 ##### Context
-Grounded in [C05](../../components/C05_strategy_ml_runtime_management.md) §2.1 (`FR-C05-07`), §2.2, and §6.3.
+Grounded in [C05](../../spec/components/C05_strategy_ml_runtime_management.md) §2.1 (`FR-C05-07`), §2.2, and §6.3.
 
 ##### Priority
 `P1`
@@ -479,10 +479,10 @@ Grounded in [C05](../../components/C05_strategy_ml_runtime_management.md) §2.1 
 Wire non-blocking automatic fallback from `FallbackDegraded` models to base C04 rules within `1` evaluation cycle and emit `tf.ml.drift.alert` plus C12 `P1` alert on `tf.alerts.emit.p1`.
 
 ##### Description
-Update `services/ml-service/src/serve/shadow_server.rs` and Valkey key `tf:c05:health:{strategy_id}` so any `PSI >= 0.25`, `Brier_delta >= +0.05`, or `5_000 µs` inference timeout transitions the active model to `FallbackDegraded`, disables ML overlay (reverting to clean C04 `BaseSignal` rules at `size_multiplier = 1.0`), publishes `tf.ml.drift.alert` and `tf.alerts.emit.p1`, and latches until TOTP-authenticated reset. Hash tamper publishes `tf.alerts.emit.p0`.
+Update `services/ml-service/src/serve/shadow_server.rs` and Valkey key `tf:ml:health:{strategy_id}` so any `PSI >= 0.25`, `Brier_delta >= +0.05`, or `5_000 µs` inference timeout transitions the active model to `FallbackDegraded`, disables ML overlay (reverting to clean C04 `BaseSignal` rules at `size_multiplier = 1.0`), publishes `tf.ml.drift.alert` and `tf.alerts.emit.p1`, and latches until TOTP-authenticated reset. Hash tamper publishes `tf.alerts.emit.p0`.
 
 ##### Context
-Grounded in [C05](../../components/C05_strategy_ml_runtime_management.md) §1.3, §2.1 (`FR-C05-06`, `FR-C05-07`), and §6.3 (Valkey & NATS contracts).
+Grounded in [C05](../../spec/components/C05_strategy_ml_runtime_management.md) §1.3, §2.1 (`FR-C05-06`, `FR-C05-07`), and §6.3 (Valkey & NATS contracts).
 
 ##### Priority
 `P1`
@@ -500,7 +500,7 @@ Grounded in [C05](../../components/C05_strategy_ml_runtime_management.md) §1.3,
 `open`
 
 ##### Definition of Done
-- [ ] **Implementation Scope:** Drift/timeout fallback path updates `tf:c05:health:{strategy_id}`, falls back to C04 rules within `1` cycle, and emits `tf.ml.drift.alert` + `tf.alerts.emit.p1` (and `p0` on SHA-256 tamper).
+- [ ] **Implementation Scope:** Drift/timeout fallback path updates `tf:ml:health:{strategy_id}`, falls back to C04 rules within `1` cycle, and emits `tf.ml.drift.alert` + `tf.alerts.emit.p1` (and `p0` on SHA-256 tamper).
 - [ ] **Safety & Lint Compliance:** `cargo clippy -p tf-ml-service -p tf-trading-engine --all-targets -- -D warnings` clean; non-blocking async publish never stalls P-core tick loop.
 - [ ] **No Reinvention:** Uses `app-events` (`async-nats 0.53`) and `app-cache` (`deadpool-redis 0.23`, `app_cache::SingleFlightGroup`) pools.
 - [ ] **Test & Contract Proof:** Integration test injects synthetic drifted distribution and stalled inference, asserting base C04 fallback, Valkey state latch, and exact NATS `p1`/`p0` payloads.
@@ -531,7 +531,7 @@ Expose OpenAPI 3.1 endpoints `GET /api/v1/ml/models/{strategy_id}`, `GET /api/v1
 Add Axum 0.8 + `utoipa 6.0` handlers in `services/api-gateway/src/routes/ml.rs` returning model calibration/lift scorecards, rolling 10-bin PSI breakdown plus Brier vs baseline, and TOTP + `X-Idempotency-Key` + `app-audit`-logged fallback reset. Regenerate `ui/src/api/schema.d.ts` via `make contracts`.
 
 ##### Context
-Grounded in [C05](../../components/C05_strategy_ml_runtime_management.md) §6.4 and [API_DESIGN_AND_CONTRACTS.md](../../pillars/API_DESIGN_AND_CONTRACTS.md) §2.4.
+Grounded in [C05](../../spec/components/C05_strategy_ml_runtime_management.md) §6.4 and [API_DESIGN_AND_CONTRACTS.md](../../spec/pillars/API_DESIGN_AND_CONTRACTS.md) §2.4.
 
 ##### Priority
 `P1`
@@ -580,7 +580,7 @@ Verify the C05 Stage 5 ablation gate enforces `enhanced_oos_sharpe >= raw_oos_sh
 Add deterministic ablation harness `services/ml-service/tests/oos_sharpe_ablation_gate.rs` evaluating a planted high-signal fixture (must pass and keep ML overlay) plus two negative fixtures (`+0.09` Sharpe lift and `> raw_max_dd_bps`, both must emit `ABLATION_REJECTED_BLOAT` and retain raw C04).
 
 ##### Context
-Grounded in [C05](../../components/C05_strategy_ml_runtime_management.md) §1.3, §2.1 (`FR-C05-02`), and [C17](../../components/C17_autonomous_alpha_loop.md) Stage 5 Ablation Lift Gate.
+Grounded in [C05](../../spec/components/C05_strategy_ml_runtime_management.md) §1.3, §2.1 (`FR-C05-02`), and [C17](../../spec/components/C17_autonomous_alpha_loop.md) Stage 5 Ablation Lift Gate.
 
 ##### Priority
 `P1`
@@ -619,4 +619,4 @@ Grounded in [C05](../../components/C05_strategy_ml_runtime_management.md) §1.3,
 
 - **Phase Index:** [README.md](README.md) | **Master Ledger:** [BEAD_DEPENDENCY_LEDGER.md](../BEAD_DEPENDENCY_LEDGER.md)
 - **Sibling Slice(s):** [P4_f3_f4_c06_regime_c17_autofactory](P4_f3_f4_c06_regime_c17_autofactory.md) | [P4_f5_c18_decay_and_hg06](P4_f5_c18_decay_and_hg06.md)
-- **Engineering Deep-Dives:** [Libraries Registry](../../pillars/libraries/README.md) | [Scaffold Guide](../../pillars/SCAFFOLD_INTEGRATION_GUIDE.md) | [Solo Runbook](../../pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md)
+- **Engineering Deep-Dives:** [Libraries Registry](../../spec/pillars/libraries/README.md) | [Scaffold Guide](../../spec/pillars/SCAFFOLD_INTEGRATION_GUIDE.md) | [Solo Runbook](../../spec/pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md)

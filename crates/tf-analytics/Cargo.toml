@@ -9,7 +9,10 @@ publish = false
 [dependencies]
 app-cache = { path = "../app-cache" }
 app-core = { path = "../app-core" }
+app-events = { path = "../app-events" }
+app-io = { path = "../app-io" }
 app-jobs = { path = "../app-jobs" }
+app-pools = { path = "../app-pools" }
 async-trait.workspace = true
 blake3.workspace = true
 chrono.workspace = true

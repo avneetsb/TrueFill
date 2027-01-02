@@ -1,5 +1,5 @@
 //! Immutable Bronze `.bin.zst` (`ZSTD(3)`) writer backed by a `131_072`-frame ring spilling to
-//! `_staging/emergency_spill_*.wal` at `>= 80%` fill (`104_857` frames) with C12 `P0` alert and
+//! `_staging/emergency_spill_*.wal` at `>= 80%` fill (`104_857` frames) with `P0` alert and
 //! JetStream ACK-after-commit via [`crate::write_pool::PostCommitWritePool`] (`tf-p1-f6-t2`).
 
 use std::fs::{self, File, OpenOptions};
@@ -44,7 +44,7 @@ pub trait BronzeCatalogStore: Send + Sync {
 
 /// Alert sink invoked when ring fill crosses `>= 80%` (`P0` emergency WAL spill).
 pub trait SpillAlertSink: Send + Sync {
-    /// Emit a C12 `P0` emergency spill alert with the current fill ratio in bps and WAL path.
+    /// Emit a Alerting `P0` emergency spill alert with the current fill ratio in bps and WAL path.
     fn emit_p0_spill_alert(&self, fill_ratio_bps: u32, spill_path: &Path);
 }
 
@@ -89,7 +89,7 @@ impl BronzeCatalogStore for InMemoryBronzeCatalog {
     }
 }
 
-/// Test alert collector verifying C12 `P0` spill alerts.
+/// Test alert collector verifying `P0` spill alerts.
 #[derive(Default)]
 pub struct RecordingSpillAlertSink {
     alerts: Mutex<Vec<(u32, PathBuf)>>,
@@ -260,7 +260,7 @@ impl BronzeRingBuffer {
     }
 
     /// Push one [`PendingEvent`] into the ring. When occupancy reaches `>= 80%`, spills the
-    /// buffered frames to `_staging/emergency_spill_*.wal`, syncs, emits a C12 `P0` alert, and
+    /// buffered frames to `_staging/emergency_spill_*.wal`, syncs, emits a `P0` alert, and
     /// retains ACK handles un-acked until the spill file is later committed & renamed.
     pub fn push(&mut self, event: PendingEvent<TickL5>) -> AppResult<Option<PathBuf>> {
         self.frames.push(event);
@@ -377,7 +377,7 @@ mod tests {
         let big_ring = BronzeRingBuffer::new(&root, DEFAULT_BRONZE_RING_CAPACITY, alerts.clone());
         assert_eq!(big_ring.spill_threshold, 104_857);
 
-        // 2. Verify emergency spill WAL triggers at exactly 80% fill (8 of 10 frames) + C12 P0 alert.
+        // 2. Verify emergency spill WAL triggers at exactly 80% fill (8 of 10 frames) + P0 alert.
         let mut ring = BronzeRingBuffer::new(&root, 10, alerts.clone());
         let mut spill_path = None;
         for seq in 1..=8_u64 {

@@ -1,5 +1,5 @@
-//! 180-day C18 anti-zombie retirement block (`tf:c14:zombie:{canonical_ast_hex}`, TTL `15_552_000 s`)
-//! and `DeadZonePrior` hyperbox builder steering C04/C17 hypothesis generation away from proven
+//! 180-day approval gates anti-zombie retirement block (`tf:registry:zombie:{canonical_ast_hex}`, TTL `15_552_000 s`)
+//! and `DeadZonePrior` hyperbox builder steering strategy discovery/alpha loop hypothesis generation away from proven
 //! losing parameter clusters (`tf-p3-f3-t5`).
 
 use std::collections::BTreeMap;
@@ -18,11 +18,11 @@ pub const ZOMBIE_COOLDOWN_DAYS: i64 = 180;
 /// Exact Valkey TTL for `180` days (`180 * 86_400 = 15_552_000 s`).
 pub const ZOMBIE_TTL_SECS: u64 = 15_552_000;
 
-/// Format canonical Valkey anti-zombie key `tf:c14:zombie:{canonical_ast_hex}`.
+/// Format canonical Valkey anti-zombie key `tf:registry:zombie:{canonical_ast_hex}`.
 #[must_use]
 pub fn valkey_zombie_key(canonical_ast_hash: &[u8; 32]) -> String {
     format!(
-        "tf:c14:zombie:{}",
+        "tf:registry:zombie:{}",
         blake3::Hash::from_bytes(*canonical_ast_hash).to_hex()
     )
 }
@@ -34,13 +34,13 @@ pub struct ZombieCooldownStamp {
     pub trial_id: Uuid,
     /// Canonical AST hex digest.
     pub canonical_ast_hex: String,
-    /// C18 retirement reason code.
+    /// Approval gates retirement reason code.
     pub reason_code: String,
     /// Cooldown expiry date.
     pub cooldown_until: NaiveDate,
 }
 
-/// Hyperbox summarizing a repeatedly failing parameter/dimension cluster so C04/C17 skips it.
+/// Hyperbox summarizing a repeatedly failing parameter/dimension cluster so strategy discovery/alpha loop skips it.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct DeadZonePrior {
     /// 7-dimension coverage coordinates.
@@ -53,13 +53,13 @@ pub struct DeadZonePrior {
     pub param_bounds: BTreeMap<String, (f64, f64)>,
 }
 
-/// Stamp a retired trial in `store` AND write `tf:c14:zombie:{canonical_ast_hex}` (`TTL = 15_552_000 s`)
+/// Stamp a retired trial in `store` AND write `tf:registry:zombie:{canonical_ast_hex}` (`TTL = 15_552_000 s`)
 /// into Valkey so any re-submission returns `ClaimOutcome::BlockedZombieRetired`.
 pub async fn stamp_retired_zombie_with_cache(
     store: &dyn RegistryStore,
     cache: Option<&dyn CacheStore>,
     trial_id: Uuid,
-    c18_reason_code: &str,
+    governance_reason_code: &str,
     cooldown_days: i64,
     now: DateTime<Utc>,
 ) -> Result<ZombieCooldownStamp, RegistryError> {
@@ -68,7 +68,7 @@ pub async fn stamp_retired_zombie_with_cache(
         .await?
         .ok_or(RegistryError::NotFound(trial_id))?;
     let cooldown_until = store
-        .stamp_retired_zombie(trial_id, c18_reason_code, cooldown_days, now)
+        .stamp_retired_zombie(trial_id, governance_reason_code, cooldown_days, now)
         .await?;
     let ast_hex = blake3::Hash::from_bytes(row.canonical_ast_hash)
         .to_hex()
@@ -76,7 +76,7 @@ pub async fn stamp_retired_zombie_with_cache(
     let stamp = ZombieCooldownStamp {
         trial_id,
         canonical_ast_hex: ast_hex,
-        reason_code: c18_reason_code.to_string(),
+        reason_code: governance_reason_code.to_string(),
         cooldown_until,
     };
     if let Some(c) = cache {

@@ -4,7 +4,7 @@
 //! Tracks integer `(orders + modifies + cancels) / max(trades, 1)` scaled in basis points
 //! (`1:1 = 100`, `25:1 = 2_500`, `35:1 = 3_500` — or equivalently `otr_ratio_bps` where
 //! `100 bps = 1:1`, matching `NUMERIC(10,2)` two-decimal OTR precision with zero floats):
-//! - `>= 25:1` (`2_500`): emit C12 `P2` warning & disable speculative chase Step 2
+//! - `>= 25:1` (`2_500`): emit Alerting `P2` warning & disable speculative chase Step 2
 //! - `>= 35:1` (`3_500`): hard brake (`Throttled` / `Halted`) blocking all new entries and
 //!   non-essential modifies while preserving `RiskReducing`, `EmergencyFlatten`, and Disaster SL-L cancels.
 //! - Options exemption: orders outside `±40%` of LTP (or outside `±₹20` when `LTP <= ₹50`) are
@@ -47,7 +47,7 @@ pub enum OtrGuardStatus {
     /// Normal (`< 25:1`).
     #[default]
     Normal,
-    /// Warning (`>= 25:1 && < 35:1`): emit C12 `P2` & disable speculative chase Step 2.
+    /// Warning (`>= 25:1 && < 35:1`): emit Alerting `P2` & disable speculative chase Step 2.
     WarnP2,
     /// Hard brake tripped (`>= 35:1`): block new entries & non-essential modifies.
     Halted,
@@ -105,7 +105,7 @@ pub enum OtrDecision {
         /// True when speculative chase Step 2 remains enabled (`< 25:1`).
         allow_chase_step2: bool,
     },
-    /// Action allowed with C12 `P2` warning (`>= 25:1`); speculative chase Step 2 disabled.
+    /// Action allowed with Alerting `P2` warning (`>= 25:1`); speculative chase Step 2 disabled.
     AllowWithP2Warn {
         /// Current effective OTR ×100.
         effective_otr_x100: u64,
@@ -119,7 +119,7 @@ pub enum OtrDecision {
         /// True if counted as an exchange options `±40% / ±₹20` exemption.
         is_options_band_exempt: bool,
     },
-    /// Hard brake (`>= 35:1`) blocks non-exit entries and non-essential modifies (emit C12 `P1`).
+    /// Hard brake (`>= 35:1`) blocks non-exit entries and non-essential modifies (emit Alerting `P1`).
     BlockOtrHardBrake {
         /// Projected or current effective OTR ×100.
         effective_otr_x100: u64,

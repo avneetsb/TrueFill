@@ -1,4 +1,4 @@
-//! Integration tests for C18 Lifecycle & Broker Approval Gates OpenAPI 3.1 endpoints
+//! Integration tests for Lifecycle & Broker Approval Gates OpenAPI 3.1 endpoints
 //! (`tf-p2-f6-t4`): dossier compilation, TOTP-gated margin/OpenBao approval, rejection,
 //! `(Strategy × 3 Brokers)` matrix, and zero-TOTP downward brake revocation.
 #![allow(clippy::expect_used, clippy::unwrap_used)]
@@ -54,7 +54,7 @@ fn sample_dossier_payload(strategy_id: Uuid, broker_account_id: &str) -> serde_j
         "completed_trades": 48,
         "max_drawdown_bps": 650,
         "overfit_audit_passed": true,
-        "c23_readiness_green": true
+        "readiness_green": true
     })
 }
 
@@ -379,4 +379,383 @@ async fn approve_signs_283b_cert_updates_matrix_rejects_and_downward_brake_revok
             "revoked certificate must be blocked immediately in CertCache"
         );
     }
+}
+
+#[tokio::test]
+async fn dossier_has_11_checks_and_get_list_and_detail_work() {
+    let gw = build_phase2_test_gateway().expect("test gateway");
+    let api_key = gw.config.owner_api_key.expose().to_string();
+    let strategy_id = Uuid::now_v7();
+    let dossier_id = create_dossier(&gw.app, &api_key, strategy_id, "DHAN-FNO-01").await;
+
+    let list_resp = gw
+        .app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("GET")
+                .uri("/api/v1/governance/dossiers")
+                .header("x-api-key", &api_key)
+                .body(Body::empty())
+                .expect("req"),
+        )
+        .await
+        .expect("resp");
+    assert_eq!(list_resp.status(), StatusCode::OK);
+    let list_json = read_json(list_resp).await;
+    assert_eq!(list_json.as_array().expect("dossiers array").len(), 1);
+
+    let detail_resp = gw
+        .app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("GET")
+                .uri(format!("/api/v1/governance/dossiers/{dossier_id}"))
+                .header("x-api-key", &api_key)
+                .body(Body::empty())
+                .expect("req"),
+        )
+        .await
+        .expect("resp");
+    assert_eq!(detail_resp.status(), StatusCode::OK);
+    let detail = read_json(detail_resp).await;
+    assert_eq!(detail["checks"].as_array().expect("checks").len(), 11);
+}
+
+#[tokio::test]
+async fn rules_tighten_without_totp_loosen_requires_totp_and_retire_blocks_open_positions() {
+    let gw = build_phase2_test_gateway().expect("test gateway");
+    let api_key = gw.config.owner_api_key.expose().to_string();
+
+    let get_resp = gw
+        .app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("GET")
+                .uri("/api/v1/governance/rules")
+                .header("x-api-key", &api_key)
+                .body(Body::empty())
+                .expect("req"),
+        )
+        .await
+        .expect("resp");
+    assert_eq!(get_resp.status(), StatusCode::OK);
+    let current = read_json(get_resp).await;
+    let base_days = current["min_practice_days"].as_u64().expect("days");
+
+    // Tighten: raise min_practice_days -> 200 OK without TOTP.
+    let mut tightened = current.clone();
+    tightened["min_practice_days"] = serde_json::json!(base_days + 5);
+    let tighten_resp = gw
+        .app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("PUT")
+                .uri("/api/v1/governance/rules")
+                .header("x-api-key", &api_key)
+                .header("content-type", "application/json")
+                .body(Body::from(tightened.to_string()))
+                .expect("req"),
+        )
+        .await
+        .expect("resp");
+    assert_eq!(tighten_resp.status(), StatusCode::OK);
+    let tighten_json = read_json(tighten_resp).await;
+    assert_eq!(tighten_json["loosened"], false);
+    assert_eq!(tighten_json["required_totp"], false);
+
+    // Loosen without TOTP -> 401/403 rejected.
+    let mut loosened = tightened.clone();
+    loosened["min_practice_days"] = serde_json::json!(base_days.saturating_sub(1).max(1));
+    let loosen_denied = gw
+        .app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("PUT")
+                .uri("/api/v1/governance/rules")
+                .header("x-api-key", &api_key)
+                .header("content-type", "application/json")
+                .body(Body::from(loosened.to_string()))
+                .expect("req"),
+        )
+        .await
+        .expect("resp");
+    assert!(
+        loosen_denied.status() == StatusCode::UNAUTHORIZED
+            || loosen_denied.status() == StatusCode::FORBIDDEN,
+        "loosening rules without TOTP must be rejected, got {}",
+        loosen_denied.status()
+    );
+
+    // Loosen with valid TOTP -> 200 OK.
+    let totp = gw.governance.build_operator_totp().expect("totp");
+    let now_sec = u64::try_from(Utc::now().timestamp().max(60)).unwrap_or(60);
+    let code = totp.generate(now_sec).to_string();
+    let loosen_ok = gw
+        .app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("PUT")
+                .uri("/api/v1/governance/rules")
+                .header("x-api-key", &api_key)
+                .header("x-totp-code", &code)
+                .header("content-type", "application/json")
+                .body(Body::from(loosened.to_string()))
+                .expect("req"),
+        )
+        .await
+        .expect("resp");
+    assert_eq!(loosen_ok.status(), StatusCode::OK);
+    assert_eq!(read_json(loosen_ok).await["loosened"], true);
+
+    // Cash recheck, retired list, and history list all return 200 OK.
+    let recheck = gw
+        .app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/governance/cash-recheck")
+                .header("x-api-key", &api_key)
+                .body(Body::empty())
+                .expect("req"),
+        )
+        .await
+        .expect("resp");
+    assert_eq!(recheck.status(), StatusCode::OK);
+    assert!(read_json(recheck).await["broker_slots"].is_array());
+
+    let retired = gw
+        .app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("GET")
+                .uri("/api/v1/governance/retired")
+                .header("x-api-key", &api_key)
+                .body(Body::empty())
+                .expect("req"),
+        )
+        .await
+        .expect("resp");
+    assert_eq!(retired.status(), StatusCode::OK);
+
+    let history = gw
+        .app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("GET")
+                .uri("/api/v1/governance/history")
+                .header("x-api-key", &api_key)
+                .body(Body::empty())
+                .expect("req"),
+        )
+        .await
+        .expect("resp");
+    assert_eq!(history.status(), StatusCode::OK);
+}
+
+#[tokio::test]
+async fn totp_lockout_after_five_failures_and_open_positions_block_retire() {
+    let gw = build_phase2_test_gateway().expect("test gateway");
+    let api_key = gw.config.owner_api_key.expose().to_string();
+    let strategy_id = Uuid::now_v7();
+    let acct = "DHAN-FNO-LOCK";
+    let dossier_id = create_dossier(&gw.app, &api_key, strategy_id, acct).await;
+
+    // 5 bad codes trigger lockout.
+    for _ in 0..5 {
+        let resp = gw
+            .app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri(format!("/api/v1/governance/dossiers/{dossier_id}/approve"))
+                    .header("x-api-key", &api_key)
+                    .header("x-totp-code", "000000")
+                    .header("content-type", "application/json")
+                    .body(Body::from(r#"{"operator_notes":"bad totp"}"#))
+                    .expect("req"),
+            )
+            .await
+            .expect("resp");
+        assert!(
+            resp.status() == StatusCode::UNAUTHORIZED
+                || resp.status() == StatusCode::FORBIDDEN
+                || resp.status() == StatusCode::TOO_MANY_REQUESTS,
+            "expected auth failure or lockout, got {}",
+            resp.status()
+        );
+    }
+
+    // Even a valid code immediately after 5 failures must be locked out.
+    let totp = gw.governance.build_operator_totp().expect("totp");
+    let now_sec = u64::try_from(Utc::now().timestamp().max(60)).unwrap_or(60);
+    let valid_code = totp.generate(now_sec).to_string();
+    let locked_resp = gw
+        .app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri(format!("/api/v1/governance/dossiers/{dossier_id}/approve"))
+                .header("x-api-key", &api_key)
+                .header("x-totp-code", &valid_code)
+                .header("content-type", "application/json")
+                .body(Body::from(r#"{"operator_notes":"should be locked"}"#))
+                .expect("req"),
+        )
+        .await
+        .expect("resp");
+    assert_eq!(locked_resp.status(), StatusCode::TOO_MANY_REQUESTS);
+
+    // Promote on a fresh gateway and confirm open positions block direct RETIRED.
+    let gw2 = build_phase2_test_gateway().expect("test gateway 2");
+    let key2 = gw2.config.owner_api_key.expose().to_string();
+    let s2 = Uuid::now_v7();
+    let a2 = "DHAN-FNO-OPEN";
+    let d2 = create_dossier(&gw2.app, &key2, s2, a2).await;
+    let totp2 = gw2.governance.build_operator_totp().expect("totp2");
+    let code2 = totp2.generate(now_sec).to_string();
+    let app_resp = gw2
+        .app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri(format!("/api/v1/governance/dossiers/{d2}/approve"))
+                .header("x-api-key", &key2)
+                .header("x-totp-code", &code2)
+                .header("content-type", "application/json")
+                .body(Body::from(r#"{"operator_notes":"approve for retire test"}"#))
+                .expect("req"),
+        )
+        .await
+        .expect("resp");
+    assert_eq!(app_resp.status(), StatusCode::OK);
+
+    // Simulate 1 open position on the deployment cell.
+    {
+        let mut cells = gw2.governance.cells.write().expect("cells write");
+        if let Some(cell) = cells.get_mut(&(s2, a2.to_string())) {
+            cell.open_positions_count = 1;
+        }
+    }
+    let retire_blocked = gw2
+        .app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/governance/deployments/transition")
+                .header("x-api-key", &key2)
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    serde_json::json!({
+                        "strategy_id": s2,
+                        "broker_account_id": a2,
+                        "target_stage": "RETIRED",
+                        "reason": "Retire while open"
+                    })
+                    .to_string(),
+                ))
+                .expect("req"),
+        )
+        .await
+        .expect("resp");
+    assert_eq!(retire_blocked.status(), StatusCode::CONFLICT);
+    assert_eq!(
+        read_json(retire_blocked).await["code"],
+        api_gateway::governance::ERR_OPEN_POSITIONS_BLOCK_RETIRE
+    );
+}
+
+#[tokio::test]
+async fn migration_initializes_new_broker_at_zero_headroom_and_lists_migrations() {
+    let gw = build_phase2_test_gateway().expect("test gateway");
+    let api_key = gw.config.owner_api_key.expose().to_string();
+    let strategy_id = Uuid::now_v7();
+    let old_acct = "DHAN-FNO-OLD";
+    let new_acct = "ZERODHA-EQ-NEW";
+    let d_id = create_dossier(&gw.app, &api_key, strategy_id, old_acct).await;
+
+    let totp = gw.governance.build_operator_totp().expect("totp");
+    let now_sec = u64::try_from(Utc::now().timestamp().max(60)).unwrap_or(60);
+    let code_approve = totp.generate(now_sec).to_string();
+    let code_migrate = totp.generate(now_sec + 30).to_string();
+
+    let approve = gw
+        .app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri(format!("/api/v1/governance/dossiers/{d_id}/approve"))
+                .header("x-api-key", &api_key)
+                .header("x-totp-code", &code_approve)
+                .header("content-type", "application/json")
+                .body(Body::from(r#"{"operator_notes":"approve before migration"}"#))
+                .expect("req"),
+        )
+        .await
+        .expect("resp");
+    assert_eq!(approve.status(), StatusCode::OK);
+
+    let mig_resp = gw
+        .app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/governance/migrations")
+                .header("x-api-key", &api_key)
+                .header("x-totp-code", &code_migrate)
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    serde_json::json!({
+                        "strategy_id": strategy_id,
+                        "old_broker_id": 1,
+                        "old_broker_account_id": old_acct,
+                        "new_broker_id": 2,
+                        "new_broker_account_id": new_acct,
+                        "strategy_ir_hash_hex": hex_fill(0x11),
+                        "ml_model_hash_hex": hex_fill(0x22),
+                        "position_mgmt_hash_hex": hex_fill(0x33),
+                        "policy_hash_hex": hex_fill(0x44),
+                        "c_global_paise": 50_000_000_i64,
+                        "initial_old_used_paise": 50_000_000_i64
+                    })
+                    .to_string(),
+                ))
+                .expect("req"),
+        )
+        .await
+        .expect("resp");
+    assert_eq!(mig_resp.status(), StatusCode::OK);
+    let mig_json = read_json(mig_resp).await;
+    assert_eq!(mig_json["new_cap_paise"], 0);
+    assert_eq!(mig_json["old_stage"], "DRAIN_ONLY");
+
+    let list_resp = gw
+        .app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("GET")
+                .uri("/api/v1/governance/migrations")
+                .header("x-api-key", &api_key)
+                .body(Body::empty())
+                .expect("req"),
+        )
+        .await
+        .expect("resp");
+    assert_eq!(list_resp.status(), StatusCode::OK);
+    assert_eq!(read_json(list_resp).await.as_array().expect("migs").len(), 1);
 }

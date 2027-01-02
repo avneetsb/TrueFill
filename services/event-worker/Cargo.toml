@@ -38,6 +38,7 @@ tf-oms = { path = "../../crates/tf-oms" }
 tf-rms = { path = "../../crates/tf-rms" }
 tf-rules = { path = "../../crates/tf-rules" }
 tf-screener = { path = "../../crates/tf-screener" }
+tf-tax = { path = "../../crates/tf-tax" }
 tokio.workspace = true
 tracing.workspace = true
 uuid.workspace = true

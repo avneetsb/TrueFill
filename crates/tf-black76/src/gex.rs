@@ -30,7 +30,7 @@ pub struct StrikeGexPoint {
     pub net_gex: f64,
 }
 
-/// Chain-level Dealer GEX summary consumed by C06 regime engine and UI option-chain overlay.
+/// Chain-level Dealer GEX summary consumed by regime engine and UI option-chain overlay.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ChainGexSummary {
     /// Underlying futures/forward reference price `F`.

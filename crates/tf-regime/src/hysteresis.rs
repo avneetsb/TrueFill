@@ -1,4 +1,4 @@
-//! C06 `0.70/0.45` hysteresis controller (`PRE-C06-05`), `15 min` / `1 d` dwell timers, and
+//! Regime engine `0.70/0.45` hysteresis controller, `15 min` / `1 d` dwell timers, and
 //! asymmetric BOCPD de-risk shock bypass (`tf-p4-f3-t2`, `tf-p4-f3-t3`).
 
 use serde::{Deserialize, Serialize};
@@ -9,7 +9,7 @@ use crate::RegimeError;
 pub const DEFAULT_ENTER_PROB: f64 = 0.70;
 /// Default exit threshold (`0.45`).
 pub const DEFAULT_EXIT_PROB: f64 = 0.45;
-/// `PRE-C06-05` minimum hysteresis deadband (`enter_prob - exit_prob >= 0.15`).
+/// minimum hysteresis deadband (`enter_prob - exit_prob >= 0.15`).
 pub const MIN_HYSTERESIS_DEADBAND: f64 = 0.15;
 /// Default intraday minimum dwell duration (`900 s` = `15 min`).
 pub const INTRADAY_DWELL_SECS: i64 = 900;
@@ -18,7 +18,7 @@ pub const MACRO_DWELL_SECS: i64 = 86_400;
 /// Adams-MacKay BOCPD changepoint threshold bypassing dwell strictly to de-risk (`0.85`).
 pub const BOCPD_SHOCK_BYPASS_THRESHOLD: f64 = 0.85;
 
-/// Validated hysteresis & dwell configuration (`PRE-C06-05`).
+/// Validated hysteresis & dwell configuration.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct HysteresisConfig {
     /// Probability required to confirm transition into a new state (`0.70`).
@@ -32,7 +32,7 @@ pub struct HysteresisConfig {
 }
 
 impl HysteresisConfig {
-    /// Validate `PRE-C06-05` (`enter_prob - exit_prob >= 0.15`).
+    /// Validate (`enter_prob - exit_prob >= 0.15`).
     pub fn new(
         enter_prob: f64,
         exit_prob: f64,
@@ -46,7 +46,7 @@ impl HysteresisConfig {
             || (enter_prob - exit_prob) + 1e-12 < MIN_HYSTERESIS_DEADBAND
         {
             return Err(RegimeError::InvalidHysteresis(
-                "enter_prob - exit_prob must be >= 0.15 (PRE-C06-05)",
+                "enter_prob - exit_prob must be >= 0.15",
             ));
         }
         if min_dwell_secs < 0
@@ -150,7 +150,7 @@ impl<const N: usize> RegimeHysteresisState<N> {
 
     /// Evaluate next posterior probabilities + BOCPD shock probability at causal timestamp `ts_secs`.
     ///
-    /// **Asymmetric Safety Invariant (`FR-C06-03`):**
+    /// **Asymmetric Safety Invariant:**
     /// - `bocpd_shock_prob >= 0.85` AND `is_adverse_shock` bypasses dwell immediately to enter the
     ///   higher-severity shock/de-risk state (`DrainOnly`/`HaltedHedge`).
     /// - Positive upward risk ramps (`severity(candidate) < severity(active)`) NEVER bypass dwell!

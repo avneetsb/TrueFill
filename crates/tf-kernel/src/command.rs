@@ -1,5 +1,5 @@
-//! C09 deterministic `KernelCommand` outputs emitted by `step()` onto outbound SPSC rings
-//! (`tf-p2-f4-t2`, `FR-C09-01`).
+//! Kernel deterministic `KernelCommand` outputs emitted by `step()` onto outbound SPSC rings
+//! (`tf-p2-f4-t2`).
 
 use serde::{Deserialize, Serialize};
 use tf_core::{BrokerId, InstrumentKey, OrderIntent, Paise, Price};
@@ -69,18 +69,18 @@ pub enum KernelCommand {
         /// Rolling BLAKE3 state hash.
         rolling_state_hash: [u8; 32],
     },
-    /// Append C08 decision ledger audit record (`outbound_persist`).
+    /// Append decision ledger audit record (`outbound_persist`).
     PersistDecisionLedger {
         /// Sequence ID at decision time.
         seq_id: u64,
         /// Target instrument key.
         instrument_key: InstrumentKey,
-        /// Decision outcome code (`"ALLOW"`, `"BLOCK_C19"`, `"BLOCK_C16"`, `"BLOCK_C03"`, `"BLOCK_C18"`).
+        /// Decision outcome code (`"ALLOW"`, `"BLOCK_KILL_SWITCH"`, `"BLOCK_POLICY"`, `"BLOCK_RMS"`, `"BLOCK_GOVERNANCE"`).
         verdict: String,
         /// Optional estimated notional in exact paise.
         notional_paise: Paise,
     },
-    /// Emit structured C12 alert (`P0`..`P3`) via `outbound_persist`.
+    /// Emit structured alert (`P0`..`P3`) via `outbound_persist`.
     EmitAlert {
         /// Severity label (`"P0"`, `"P1"`, `"P2"`, `"P3"`).
         severity: String,

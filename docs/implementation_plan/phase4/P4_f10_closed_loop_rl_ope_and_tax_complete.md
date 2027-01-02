@@ -1,6 +1,6 @@
 # TrueFill Implementation Plan — Phase 4 (`tf-p4-f10`): Closed-Loop RL, DR-OPE & Complete Tax
 
-[Home](../../README.md) | [Plan Root](../README.md) | [Phase Index](README.md) | [Bead Ledger](../BEAD_DEPENDENCY_LEDGER.md) | [Architecture](../../ARCHITECTURE.md) | [Libraries Registry](../../pillars/libraries/README.md) | [Solo Runbook](../../pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md)
+[Home](../../README.md) | [Plan Root](../README.md) | [Phase Index](README.md) | [Bead Ledger](../BEAD_DEPENDENCY_LEDGER.md) | [Architecture](../../ARCHITECTURE.md) | [Libraries Registry](../../spec/pillars/libraries/README.md) | [Solo Runbook](../../spec/pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md)
 
 > **Split Module:** Focused recursive slice containing `tf-p4-f10` (C08 Unified Weighted Offline RL Replay Buffer `LIVE=1.0 / PAPER=0.65 / JOURNAL_CF=0.40`, `>= 5%` skipped signals; pure-Rust `CQL` + `IQL` trainer with `-0.30 * cvar_tail_penalty_bps`; pure-Rust Contextual Bandit `LinUCB` + Thompson Sampling; **DR-OPE 95% bootstrap LCB** evaluator + **5-regime anti-catastrophic-forgetting** matrix + `ECE <= 0.04`; weekly `JournalLearningBrief` feeding C04 priors with monotonic C14 `global_n`; `RACE-24` campaign policy-pinning + `20d` Paper probation + instant rollback; 3 closed-loop RL REST endpoints; C21 multi-entity / family PAN partitioning; and C21 automated dividend + AIS/TIS JSON reconciliation + end-to-end closed-loop acceptance test).
 
@@ -54,7 +54,7 @@ Close **Loop 2** (safe, anti-overfitting, pure-Rust offline RL + contextual band
 Consumes `m0023` tables (`rl_replay_manifests`, `rl_ope_evaluations`, `rl_feedback_directives`) alongside C08 counterfactual logs (`tf-p3-f7`), C05 pure-Rust `candle` infra (`tf-p4-f2`), C06 regime engine (`tf-p4-f3`), and C21 Indian ITR tax engine (`tf-p4-f6/f7`). Strictly enforces zero live auto-promotion without passing `DR-OPE` 95% LCB + 5-regime + `ECE <= 0.04` + `20d` Paper probation + C18 human gate. Eliminates the last remaining post-v1 deferrals in TrueFill v1.0.
 
 ##### Context
-Grounded in [C08 Decision Ledger & Post-Exit RL](../../components/C08_decision_ledger_post_exit_rl.md), [C05 Strategy ML](../../components/C05_strategy_ml_runtime_management.md), [C18 Promotion Certs](../../components/C18_lifecycle_broker_approval_gates.md), [C21 Indian ITR Tax](../../components/C21_indian_itr_tax_accounting.md), [P1_f13](../phase1/P1_f13_segregated_ws_lanes_and_storage_v2.md) (`m0023`), [P2_f12](../phase2/P2_f12_execution_hardening_and_chaos_d15_d18.md) (`D18`), and [P3_f9](../phase3/P3_f9_backtest_hardening_and_compute_autotuner.md).
+Grounded in [C08 Decision Ledger & Post-Exit RL](../../spec/components/C08_decision_ledger_post_exit_rl.md), [C05 Strategy ML](../../spec/components/C05_strategy_ml_runtime_management.md), [C18 Promotion Certs](../../spec/components/C18_lifecycle_broker_approval_gates.md), [C21 Indian ITR Tax](../../spec/components/C21_indian_itr_tax_accounting.md), [P1_f13](../phase1/P1_f13_segregated_ws_lanes_and_storage_v2.md) (`m0023`), [P2_f12](../phase2/P2_f12_execution_hardening_and_chaos_d15_d18.md) (`D18`), and [P3_f9](../phase3/P3_f9_backtest_hardening_and_compute_autotuner.md).
 
 ##### Priority
 `P1` (Closes TrueFill's full Loop 1 + Loop 2 learning architecture and removes all v2+ tax deferrals).

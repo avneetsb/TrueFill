@@ -1,12 +1,12 @@
 //! Safe bounds-checked Apple Accelerate AMX BLAS (`cblas_dsyrk`, `cblas_dgemm`) wrapper with
-//! exact pure-Rust `faer` fallback on Linux CI (`tf-p3-f1-t3`, `EC-C15-14`).
+//! exact pure-Rust `faer` fallback on Linux CI (`tf-p3-f1-t3`).
 
 use faer::Mat;
 
 use crate::AppleSysError;
 
 /// Minimum clamped diagonal variance guaranteeing strictly positive-definite covariance matrices
-/// for downstream Cholesky/HMM solvers (`EC-C15-14`).
+/// for downstream Cholesky/HMM solvers.
 pub const MIN_DIAGONAL_VARIANCE: f64 = 1e-12;
 
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
@@ -141,7 +141,7 @@ impl AmxBlas {
             dsyrk_cov_faer(rows, cols, &centered, alpha, out);
         }
 
-        // Mirror upper triangle to lower triangle and enforce EC-C15-14 positive-definite diagonal clamp.
+        // Mirror upper triangle to lower triangle and enforce positive-definite diagonal clamp.
         for i in 0..cols {
             let diag_idx = i * cols + i;
             if !out[diag_idx].is_finite() || out[diag_idx] < MIN_DIAGONAL_VARIANCE {
@@ -255,7 +255,7 @@ mod tests {
         let mut x = vec![0.0_f64; rows * cols];
         for r in 0..rows {
             for c in 0..cols {
-                // Leave column 0 constant to test EC-C15-14 >= 1e-12 diagonal clamp!
+                // Leave column 0 constant to test >= 1e-12 diagonal clamp!
                 x[r * cols + c] = if c == 0 {
                     42.0
                 } else {

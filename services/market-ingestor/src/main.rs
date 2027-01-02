@@ -1,6 +1,6 @@
 //! `tf-market-ingestor` production binary (`tf-p1-f5-t5`, Prod Bin 2/9):
 //! - Enforces `host_session_locks` startup pre-flight fencing (`RACE-19`, `ARCH-13`)
-//! - Loads immutable `Arc<RulesSnapshot>` and C22 `ActiveUniverseSnapshot` subscription sets
+//! - Loads immutable `Arc<RulesSnapshot>` and Screener `ActiveUniverseSnapshot` subscription sets
 //! - Routes broker binary WS frames through isolated 4-lane `rtrb` SPSC rings + L5 aggregator
 //! - Publishes `256 B TickL5` frames to NATS `tf.ticks.l5.*` and broker health to `tf.broker.health.*`
 //! - Exits cleanly with `ExitCode::from(78)` (`EX_CONFIG`) on fatal boot/lock errors without
@@ -51,13 +51,13 @@ pub enum HostLockAcquisition {
 
 #[derive(Debug, FromQueryResult)]
 struct HostLockRow {
-    active_host_id: String,
+    host_fingerprint_hash: String,
     lock_epoch: i64,
 }
 
 /// Verify exclusive single-host ownership in PostgreSQL `host_session_locks` (`RACE-19`, `ARCH-13`).
 ///
-/// Refuses boot into `STANDBY_LOCKED` if another host holds an unexpired lease or stale epoch.
+/// Refuses boot into `STANDBY_LOCKED` if another host holds an unexpired active lease or stale epoch.
 pub async fn acquire_host_session_lock(
     db: &DbPool,
     host_id: &str,
@@ -67,10 +67,11 @@ pub async fn acquire_host_session_lock(
     let stmt = Statement::from_sql_and_values(
         backend,
         r#"
-        SELECT active_host_id, lock_epoch
+        SELECT host_fingerprint_hash, lock_epoch
         FROM host_session_locks
-        WHERE lock_scope = 'LIVE_STACK'
-          AND lease_expires_at > NOW()
+        WHERE lock_id = 1
+          AND lock_state = 'ACTIVE'
+          AND expires_at > NOW()
         LIMIT 1
         "#,
         [],
@@ -79,28 +80,37 @@ pub async fn acquire_host_session_lock(
         .one(db.conn())
         .await
         .map_err(|e| AppError::Database(format!("host_session_locks check failed: {e}")))?
-        && (existing.active_host_id != host_id || existing.lock_epoch > expected_min_epoch)
+        && (existing.host_fingerprint_hash != host_id || existing.lock_epoch > expected_min_epoch)
     {
         return Ok(HostLockAcquisition::StandbyLocked {
-            holder_host_id: existing.active_host_id,
+            holder_host_id: existing.host_fingerprint_hash,
             holder_epoch: existing.lock_epoch,
         });
     }
 
-    let next_epoch = expected_min_epoch.saturating_add(1);
+    let next_epoch = expected_min_epoch.saturating_add(1).max(1);
+    let zero_hash = vec![0u8; 32];
     let upsert = Statement::from_sql_and_values(
         backend,
         r#"
-        INSERT INTO host_session_locks (lock_scope, active_host_id, lock_epoch, heartbeat_at, lease_expires_at)
-        VALUES ('LIVE_STACK', $1, $2, NOW(), NOW() + INTERVAL '60 seconds')
-        ON CONFLICT (lock_scope) DO UPDATE SET
-            active_host_id   = EXCLUDED.active_host_id,
-            lock_epoch       = host_session_locks.lock_epoch + 1,
-            heartbeat_at     = NOW(),
-            lease_expires_at = NOW() + INTERVAL '60 seconds'
-        RETURNING active_host_id, lock_epoch
+        INSERT INTO host_session_locks (
+            lock_id, host_fingerprint_hash, lock_epoch, lock_state,
+            last_wal_seq, last_wal_blake3, acquired_at, heartbeat_at, expires_at
+        )
+        VALUES (1, $1, $2, 'ACTIVE', 0, $3, NOW(), NOW(), NOW() + INTERVAL '60 seconds')
+        ON CONFLICT (lock_id) DO UPDATE SET
+            host_fingerprint_hash = EXCLUDED.host_fingerprint_hash,
+            lock_epoch            = host_session_locks.lock_epoch + 1,
+            lock_state            = 'ACTIVE',
+            heartbeat_at          = NOW(),
+            expires_at            = NOW() + INTERVAL '60 seconds'
+        RETURNING host_fingerprint_hash, lock_epoch
         "#,
-        [host_id.to_string().into(), next_epoch.into()],
+        [
+            host_id.to_string().into(),
+            next_epoch.into(),
+            zero_hash.into(),
+        ],
     );
     let row = HostLockRow::find_by_statement(upsert)
         .one(db.conn())
@@ -109,7 +119,7 @@ pub async fn acquire_host_session_lock(
         .ok_or_else(|| AppError::Database("host_session_locks returned empty row".to_string()))?;
 
     Ok(HostLockAcquisition::Acquired {
-        host_id: row.active_host_id,
+        host_id: row.host_fingerprint_hash,
         lock_epoch: row.lock_epoch,
     })
 }
@@ -137,7 +147,7 @@ pub async fn publish_l5_batch(
         let payload = serde_json::to_vec(tick)
             .map_err(|e| AppError::Internal(format!("tick serialize failed: {e}")))?;
         publisher.publish_raw(&subject, payload).await?;
-        metrics::counter!("tf_c01_ticks_published_total").increment(1);
+        metrics::counter!("tf_broker_ticks_published_total").increment(1);
         published += 1;
     }
     Ok(published)
@@ -159,7 +169,7 @@ async fn run() -> AppResult<()> {
         .await
         .map_err(|e| AppError::Config(e.to_string()))?;
     let service_name = config.service_name.clone();
-    let _log_guard =
+    let mut _log_guard =
         app_telemetry::init(&service_name, &config).map_err(|e| AppError::Config(e.to_string()))?;
     let config = Arc::new(config);
 
@@ -189,15 +199,18 @@ async fn run() -> AppResult<()> {
     }
 
     let rules_snapshot = tf_rules::seeds::build_seeded_2021_2026_snapshot()
-        .map_err(|e| AppError::Config(format!("failed loading C10 rules snapshot: {e}")))?;
+        .map_err(|e| AppError::Config(format!("failed loading rules snapshot: {e}")))?;
     let rules = Arc::new(tf_rules::RulesSnapshotHandle::new(rules_snapshot));
     tracing::info!(
         rules_hash = %rules.load().snapshot_hash_hex(),
-        "loaded immutable C10 RulesSnapshot"
+        "loaded immutable Market Rules RulesSnapshot"
     );
 
     let queue = QueuePool::connect(&config).await?;
-    let publisher = Arc::new(JetStreamPublisher::new(queue));
+    let _log_pub_handle = _log_guard
+        .take_nats_log_rx()
+        .map(|rx| app_telemetry::log_layer::spawn_nats_log_publisher(queue.clone(), rx));
+    let publisher = Arc::new(JetStreamPublisher::new(queue.clone()));
     publisher.ensure_stream(&config.nats_stream_name).await?;
 
     let scheduler = Arc::new(Mutex::new(IngestorLaneScheduler::new()));
@@ -216,11 +229,88 @@ async fn run() -> AppResult<()> {
         tracing::info!(
             universe_version = snap.version,
             assignments = snap.assignments.len(),
-            "applied C22 ActiveUniverseView across 4 isolated WS lanes"
+            "applied Screener ActiveUniverseView across 4 isolated WS lanes"
         );
     }
 
     let (shutdown_tx, mut shutdown_rx) = tokio::sync::watch::channel(false);
+
+    // Wire zero-restart NATS broker token hot-reload & 5-minute SEBI static-IP watchdog
+    let http_pool = app_pools::HttpClientPool::build(&config)?;
+    let fetcher = Arc::new(auth_reload::OpenBaoLiveTokenFetcher::new(
+        http_pool.clone(),
+        config.openbao_addr.clone(),
+        config.openbao_token.clone(),
+        config.openbao_mount_path.clone(),
+    ));
+    let reloader = Arc::new(auth_reload::BrokerAuthReloader::new(fetcher));
+    let openbao_admin = app_secrets::admin_client::OpenBaoAdminClient::new(
+        http_pool.clone(),
+        config.openbao_addr.clone(),
+        config.openbao_token.clone(),
+        config.openbao_mount_path.clone(),
+    )
+    .with_require_tls(config.is_production());
+    let probe_svc = tf_brokers::hub::probe::BrokerProbeService::new(
+        http_pool,
+        openbao_admin,
+        tf_brokers::hub::audit::BrokerAuditLog::default(),
+        config.sebi_static_ipv4.clone(),
+    );
+
+    let sub_client = queue.client().clone();
+    let sub_reloader = Arc::clone(&reloader);
+    let mut sub_shutdown = shutdown_rx.clone();
+    let reload_task = tokio::spawn(async move {
+        use futures::StreamExt as _;
+        let Ok(mut updated_sub) = sub_client.subscribe("tf.broker.auth.updated.*").await else {
+            return;
+        };
+        let Ok(mut wiped_sub) = sub_client.subscribe("tf.broker.auth.wiped.*").await else {
+            return;
+        };
+        loop {
+            tokio::select! {
+                _ = sub_shutdown.changed() => break,
+                maybe_msg = updated_sub.next() => {
+                    if let Some(msg) = maybe_msg
+                        && let Ok(ev) = serde_json::from_slice::<tf_brokers::hub::oauth::BrokerAuthUpdatedEvent>(&msg.payload)
+                    {
+                        let _ = sub_reloader.on_auth_updated(&ev).await;
+                    }
+                }
+                maybe_msg = wiped_sub.next() => {
+                    if let Some(msg) = maybe_msg
+                        && let Ok(ev) = serde_json::from_slice::<tf_brokers::hub::oauth::BrokerAuthWipedEvent>(&msg.payload)
+                    {
+                        let _ = sub_reloader.on_auth_wiped(&ev);
+                    }
+                }
+            }
+        }
+    });
+
+    let mut ip_shutdown = shutdown_rx.clone();
+    let ip_pub = Arc::clone(&publisher);
+    let ip_task = tokio::spawn(async move {
+        let mut ticker = tokio::time::interval(std::time::Duration::from_secs(300));
+        loop {
+            tokio::select! {
+                _ = ip_shutdown.changed() => break,
+                _ = ticker.tick() => {
+                    if let Some(alert_msg) = auth_reload::run_static_ip_watchdog_tick(
+                        &probe_svc,
+                        "https://api.ipify.org",
+                        "https://ifconfig.me/ip",
+                        Utc::now(),
+                    ).await {
+                        let _ = ip_pub.publish_raw("tf.alerts.emit.p1", alert_msg.into_bytes()).await;
+                    }
+                }
+            }
+        }
+    });
+
     let metrics_handle = _log_guard.metrics.clone();
     let ready_db = db.clone();
     let ready_pub = Arc::clone(&publisher);
@@ -273,6 +363,8 @@ async fn run() -> AppResult<()> {
         let _ = publish_l5_batch(publisher.as_ref(), &remaining).await;
     }
     let _ = health_task.await;
+    let _ = reload_task.await;
+    let _ = ip_task.await;
     Ok(())
 }
 

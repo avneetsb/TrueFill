@@ -1,5 +1,5 @@
 //! Stage 3: Walk-Forward Optimization (`WFO`, `180d` train / `60d` OOS test stepped by `60d`,
-//! `WFE = ann_oos / max(ann_is, 1e-6) >= 0.50`, `tf-p3-f4-t5`, `SUB-C04 §4.3`).
+//! `WFE = ann_oos / max(ann_is, 1e-6) >= 0.50`, `tf-p3-f4-t5`).
 
 use serde::{Deserialize, Serialize};
 

@@ -1,4 +1,4 @@
-//! Authenticated UI WebSocket stream proxy (`GET /ws/v1/stream`, `tf-p1-f8-t5`, `ADR-UI-01`):
+//! Authenticated UI WebSocket stream proxy (`GET /ws/v1/stream`, `tf-p1-f8-t5`):
 //! - Authenticates via `HttpOnly` session cookie (or Bearer / `X-API-Key` for CLI tooling)
 //! - Conflates non-safety market/broker/job updates every `150 ms` (configurable `50..=1_000 ms`)
 //!   keyed by `(topic, key)` into a bounded `1_024`-frame drop-oldest outbound queue
@@ -8,17 +8,20 @@
 //!   bursts and triggers snapshot resync.
 
 use crate::AppState;
+use app_auth::session_store::ACCESS_COOKIE_NAME;
 use app_auth::{AuthProvider, SESSION_COOKIE_NAME};
 use app_core::AppError;
-use app_http::ApiError;
+use app_http::{ApiError, ErrorBody};
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
-use axum::extract::{Query, State};
-use axum::http::HeaderMap;
-use axum::response::Response;
+use axum::extract::{Extension, Query, State};
+use axum::http::{HeaderMap, StatusCode};
+use axum::response::{IntoResponse, Response};
+use chrono::Utc;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, VecDeque};
 use std::time::Duration;
 use tokio::sync::{broadcast, mpsc};
+use uuid::Uuid;
 
 /// Default UI stream conflation cadence (`150 ms`).
 pub(crate) const DEFAULT_STREAM_CONFLATION_MS: u64 = 150;
@@ -33,11 +36,74 @@ pub(crate) const MAX_STREAM_QUEUE_FRAMES: usize = 1_024;
 pub(crate) const TOPIC_KILL_LATCH: &str = "tf.kill.latch";
 /// Alert acknowledgement topic bypassing `150 ms` conflation (`0 ms` immediate dispatch).
 pub(crate) const TOPIC_ALERTS_ACK: &str = "tf.alerts.ack";
+/// Periodic heartbeat interval keeping the browser's `3,000 ms` stale watchdog green (`1,000 ms`).
+pub(crate) const STREAM_HEARTBEAT_MS: u64 = 1_000;
+/// Maximum subscribed topics allowed per WebSocket client (`WS_ERR_TOPIC_LIMIT`).
+pub(crate) const MAX_TOPICS_PER_CLIENT: usize = 500;
+/// Error code emitted on invalid inbound topic syntax.
+pub(crate) const WS_ERR_BAD_TOPIC: &str = "WS_ERR_BAD_TOPIC";
+
+/// Validates inbound topic strings (`1..=128` safe ASCII chars, no whitespace/control chars).
+#[must_use]
+pub(crate) fn is_valid_topic(topic: &str) -> bool {
+    let len = topic.len();
+    len >= 1
+        && len <= 128
+        && topic
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-' | b'*' | b':'))
+}
+
+/// Returns `true` if `topic` passes the client's subscription filter.
+/// Safety topics (`tf.kill.latch`, `tf.alerts.ack`, `tf.certs.updated`) ALWAYS pass.
+#[must_use]
+pub(crate) fn topic_matches_filter(
+    filters: &std::collections::BTreeSet<String>,
+    topic: &str,
+) -> bool {
+    if is_priority_safety_topic(topic) || filters.is_empty() {
+        return true;
+    }
+    filters.iter().any(|pat| {
+        if let Some(prefix) = pat.strip_suffix(".*") {
+            topic == prefix || topic.starts_with(&format!("{prefix}."))
+        } else if let Some(prefix) = pat.strip_suffix('*') {
+            topic.starts_with(prefix)
+        } else {
+            topic == pat
+        }
+    })
+}
+
+/// Inbound WebSocket command frame accepted from the browser cockpit.
+#[derive(Debug, Deserialize)]
+#[serde(tag = "type")]
+pub(crate) enum WsClientCommand {
+    Subscribe {
+        topics: Vec<String>,
+        #[allow(dead_code)]
+        conflation_ms: Option<u64>,
+    },
+    Unsubscribe {
+        topics: Vec<String>,
+    },
+    Ping {
+        #[allow(dead_code)]
+        client_ts_ms: Option<i64>,
+    },
+}
+/// P0 critical alert emission topic bypassing `150 ms` conflation (`0 ms` immediate dispatch).
+pub(crate) const TOPIC_ALERTS_P0: &str = "tf.alerts.emit.p0";
+/// certificate issuance/revocation topic bypassing `150 ms` conflation (`0 ms` immediate dispatch).
+pub(crate) const TOPIC_CERTS_UPDATED: &str = "tf.certs.updated";
 
 /// Returns `true` for priority safety topics that MUST bypass the `150 ms` conflation bucket.
 #[must_use]
 pub(crate) fn is_priority_safety_topic(topic: &str) -> bool {
-    topic == TOPIC_KILL_LATCH || topic == TOPIC_ALERTS_ACK
+    topic == TOPIC_KILL_LATCH
+        || topic == TOPIC_ALERTS_ACK
+        || topic == TOPIC_ALERTS_P0
+        || topic == TOPIC_CERTS_UPDATED
 }
 
 /// Optional query parameters on `GET /ws/v1/stream`.
@@ -197,12 +263,12 @@ impl StreamConflationQueue {
     }
 }
 
-fn extract_cookie_token(headers: &HeaderMap) -> Option<String> {
+fn extract_named_cookie(headers: &HeaderMap, name: &str) -> Option<String> {
     let raw = headers.get("cookie")?.to_str().ok()?;
     for pair in raw.split(';') {
         let trimmed = pair.trim();
         if let Some((k, v)) = trimmed.split_once('=')
-            && k.trim() == SESSION_COOKIE_NAME
+            && k.trim() == name
         {
             return Some(v.trim().to_string());
         }
@@ -210,44 +276,161 @@ fn extract_cookie_token(headers: &HeaderMap) -> Option<String> {
     None
 }
 
-fn authenticate_stream_headers(state: &AppState, headers: &HeaderMap) -> Result<(), ApiError> {
-    if let Some(cookie) = extract_cookie_token(headers) {
-        state.auth.verify_session(&cookie)?;
-        return Ok(());
+async fn authenticate_stream_request(
+    state: &AppState,
+    headers: &HeaderMap,
+    ext_op: Option<&api_gateway::zero_trust::AuthenticatedOperator>,
+) -> Result<(Option<Uuid>, Option<Uuid>), Response> {
+    if !state.auth_gateway.verify_ws_origin(headers) {
+        return Err(ErrorBody::new(
+            StatusCode::FORBIDDEN,
+            "ERR_CSWSH_ORIGIN",
+            "Cross-origin WebSocket upgrade rejected.",
+            None,
+        )
+        .into_response());
+    }
+    if let Some(op) = ext_op {
+        if op.is_locked {
+            return Err(ErrorBody::new(
+                StatusCode::LOCKED,
+                "ERR_SESSION_LOCKED",
+                "Session is idle-locked; unlock before connecting stream.",
+                None,
+            )
+            .into_response());
+        }
+        return Ok((op.session_id, op.family_id));
+    }
+    if let Some(access_tok) = extract_named_cookie(headers, ACCESS_COOKIE_NAME) {
+        match state
+            .auth_gateway
+            .sessions
+            .verify_access(&access_tok, Utc::now())
+            .await
+        {
+            Ok((claims, is_locked)) => {
+                if is_locked {
+                    return Err(ErrorBody::new(
+                        StatusCode::LOCKED,
+                        "ERR_SESSION_LOCKED",
+                        "Session is idle-locked; unlock before connecting stream.",
+                        None,
+                    )
+                    .into_response());
+                }
+                return Ok((Some(claims.session_id), Some(claims.family_id)));
+            }
+            Err(_) => {
+                return Err(ErrorBody::new(
+                    StatusCode::UNAUTHORIZED,
+                    "ERR_UNAUTHORIZED",
+                    "invalid or revoked session for /ws/v1/stream",
+                    None,
+                )
+                .into_response());
+            }
+        }
+    }
+    if let Some(cookie) = extract_named_cookie(headers, SESSION_COOKIE_NAME) {
+        state
+            .auth
+            .verify_session(&cookie)
+            .map_err(|e| ApiError::new(e).into_response())?;
+        return Ok((None, None));
     }
     if let Some(key) = headers.get("x-api-key").and_then(|v| v.to_str().ok()) {
-        state.auth.verify_api_key(key)?;
-        return Ok(());
+        if key.starts_with("tf_ak_") {
+            state
+                .auth_gateway
+                .api_keys
+                .verify_bearer_key(
+                    key,
+                    app_auth::api_keys::ApiKeyScope::ReadOverview,
+                    Utc::now(),
+                )
+                .map_err(|e| {
+                    ErrorBody::new(StatusCode::UNAUTHORIZED, "ERR_API_KEY", e.to_string(), None)
+                        .into_response()
+                })?;
+            return Ok((None, None));
+        }
+        state
+            .auth
+            .verify_api_key(key)
+            .map_err(|e| ApiError::new(e).into_response())?;
+        return Ok((None, None));
     }
     if let Some(authz) = headers.get("authorization").and_then(|v| v.to_str().ok()) {
         if let Some(bearer) = authz.strip_prefix("Bearer ") {
-            state.auth.verify_session(bearer)?;
-            return Ok(());
+            if bearer.starts_with("tf_ak_") {
+                state
+                    .auth_gateway
+                    .api_keys
+                    .verify_bearer_key(
+                        bearer,
+                        app_auth::api_keys::ApiKeyScope::ReadOverview,
+                        Utc::now(),
+                    )
+                    .map_err(|e| {
+                        ErrorBody::new(StatusCode::UNAUTHORIZED, "ERR_API_KEY", e.to_string(), None)
+                            .into_response()
+                    })?;
+                return Ok((None, None));
+            }
+            if state.auth.verify_session(bearer).is_ok() {
+                return Ok((None, None));
+            }
+            if let Ok((claims, is_locked)) = state
+                .auth_gateway
+                .sessions
+                .verify_access(bearer, Utc::now())
+                .await
+            {
+                if is_locked {
+                    return Err(ErrorBody::new(
+                        StatusCode::LOCKED,
+                        "ERR_SESSION_LOCKED",
+                        "Session is idle-locked.",
+                        None,
+                    )
+                    .into_response());
+                }
+                return Ok((Some(claims.session_id), Some(claims.family_id)));
+            }
         }
         if let Some(key) = authz.strip_prefix("ApiKey ") {
-            state.auth.verify_api_key(key)?;
-            return Ok(());
+            state
+                .auth
+                .verify_api_key(key)
+                .map_err(|e| ApiError::new(e).into_response())?;
+            return Ok((None, None));
         }
     }
     Err(ApiError::new(AppError::Unauthorized(
         "missing credentials for /ws/v1/stream".to_string(),
-    )))
+    ))
+    .into_response())
 }
 
 /// Axum upgrade handler for `GET /ws/v1/stream`.
 pub(crate) async fn ui_stream_ws_handler(
     State(state): State<AppState>,
+    ext_op: Option<Extension<api_gateway::zero_trust::AuthenticatedOperator>>,
     headers: HeaderMap,
     Query(query): Query<StreamQuery>,
     ws: Result<WebSocketUpgrade, axum::extract::ws::rejection::WebSocketUpgradeRejection>,
-) -> Result<Response, ApiError> {
-    authenticate_stream_headers(&state, &headers)?;
+) -> Result<Response, Response> {
+    let (session_id, family_id) =
+        authenticate_stream_request(&state, &headers, ext_op.as_ref().map(|e| &e.0)).await?;
     let conflation_ms = query
         .conflation_ms
         .unwrap_or(DEFAULT_STREAM_CONFLATION_MS)
         .clamp(MIN_STREAM_CONFLATION_MS, MAX_STREAM_CONFLATION_MS);
-    let ws = ws.map_err(|e| ApiError::new(AppError::Validation(e.to_string())))?;
-    Ok(ws.on_upgrade(move |socket| serve_ui_stream_socket(state, socket, conflation_ms)))
+    let ws = ws.map_err(|e| ApiError::new(AppError::Validation(e.to_string())).into_response())?;
+    Ok(ws.on_upgrade(move |socket| {
+        serve_ui_stream_socket(state, socket, conflation_ms, session_id, family_id)
+    }))
 }
 
 /// Pump priority (`0 ms`) and conflated (`conflation_ms`) events into an outbound channel.
@@ -306,8 +489,15 @@ pub(crate) async fn pump_stream_events(
     }
 }
 
-async fn serve_ui_stream_socket(state: AppState, mut socket: WebSocket, conflation_ms: u64) {
+async fn serve_ui_stream_socket(
+    state: AppState,
+    mut socket: WebSocket,
+    conflation_ms: u64,
+    session_id: Option<Uuid>,
+    family_id: Option<Uuid>,
+) {
     let (priority_rx, normal_rx) = state.ui_stream_hub.subscribe();
+    let mut auth_ev_rx = state.auth_gateway.subscribe_session_events();
     let (out_tx, mut out_rx) = mpsc::channel::<StreamFrame>(MAX_STREAM_QUEUE_FRAMES);
 
     let pump = tokio::spawn(pump_stream_events(
@@ -317,10 +507,55 @@ async fn serve_ui_stream_socket(state: AppState, mut socket: WebSocket, conflati
         out_tx,
     ));
 
+    // Send immediate initial Snapshot so SafetyHeader & Home hydrate in zero wait ticks.
+    let initial_snapshot = state.home.build_header_snapshot();
+    if let Ok(text) = serde_json::to_string(&serde_json::json!({
+        "type": "Snapshot",
+        "seq": 0,
+        "priority": true,
+        "topic": "sys.header_snapshot",
+        "key": "global",
+        "payload": initial_snapshot,
+        "ts_ms": Utc::now().timestamp_millis(),
+    })) {
+        let _ = socket.send(Message::Text(text.into())).await;
+    }
+
+    let mut heartbeat = tokio::time::interval(Duration::from_millis(STREAM_HEARTBEAT_MS));
+    heartbeat.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+    let _ = heartbeat.tick().await;
+    let mut subscribed: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
+
     loop {
         tokio::select! {
+            _ = heartbeat.tick() => {
+                if let Ok(text) = serde_json::to_string(&serde_json::json!({
+                    "type": "Heartbeat",
+                    "server_ts_ms": Utc::now().timestamp_millis(),
+                    "active_topics": subscribed.len(),
+                })) && socket.send(Message::Text(text.into())).await.is_err() {
+                    break;
+                }
+            }
+            ev_res = auth_ev_rx.recv() => {
+                if let Ok(ev) = ev_res {
+                    let revoked_self = match ev.event_type.as_str() {
+                        "SESSION_REVOKED" => session_id.is_some() && ev.session_id == session_id,
+                        "FAMILY_REVOKED" => family_id.is_some() && ev.family_id == family_id,
+                        "SESSIONS_REVOKED_OTHERS" => session_id.is_some() && ev.session_id != session_id,
+                        _ => false,
+                    };
+                    if revoked_self {
+                        let _ = socket.send(Message::Close(None)).await;
+                        break;
+                    }
+                }
+            }
             maybe_frame = out_rx.recv() => {
                 let Some(frame) = maybe_frame else { break; };
+                if !topic_matches_filter(&subscribed, &frame.topic) {
+                    continue;
+                }
                 if let Ok(text) = serde_json::to_string(&frame)
                     && socket.send(Message::Text(text.into())).await.is_err()
                 {
@@ -329,6 +564,52 @@ async fn serve_ui_stream_socket(state: AppState, mut socket: WebSocket, conflati
             }
             maybe_msg = socket.recv() => {
                 match maybe_msg {
+                    Some(Ok(Message::Text(raw))) => {
+                        if let Ok(cmd) = serde_json::from_str::<WsClientCommand>(&raw) {
+                            match cmd {
+                                WsClientCommand::Subscribe { topics, .. } => {
+                                    if let Some(bad) = topics.iter().find(|t| !is_valid_topic(t)) {
+                                        if let Ok(err_txt) = serde_json::to_string(&serde_json::json!({
+                                            "type": "Error",
+                                            "code": WS_ERR_BAD_TOPIC,
+                                            "message": format!("Invalid topic pattern '{bad}'."),
+                                        })) {
+                                            let _ = socket.send(Message::Text(err_txt.into())).await;
+                                        }
+                                    } else if subscribed.len().saturating_add(topics.len()) > MAX_TOPICS_PER_CLIENT {
+                                        if let Ok(err_txt) = serde_json::to_string(&serde_json::json!({
+                                            "type": "Error",
+                                            "code": "WS_ERR_TOPIC_LIMIT",
+                                            "message": "Maximum 500 topics per WebSocket client exceeded.",
+                                        })) {
+                                            let _ = socket.send(Message::Text(err_txt.into())).await;
+                                        }
+                                    } else {
+                                        for t in topics {
+                                            subscribed.insert(t);
+                                        }
+                                    }
+                                }
+                                WsClientCommand::Unsubscribe { topics } => {
+                                    for t in topics {
+                                        subscribed.remove(&t);
+                                    }
+                                }
+                                WsClientCommand::Ping { .. } => {
+                                    if let Ok(hb) = serde_json::to_string(&serde_json::json!({
+                                        "type": "Heartbeat",
+                                        "server_ts_ms": Utc::now().timestamp_millis(),
+                                        "active_topics": subscribed.len(),
+                                    })) {
+                                        let _ = socket.send(Message::Text(hb.into())).await;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Some(Ok(Message::Ping(payload))) => {
+                        let _ = socket.send(Message::Pong(payload)).await;
+                    }
                     Some(Ok(Message::Close(_))) | None | Some(Err(_)) => break,
                     _ => {}
                 }
@@ -422,5 +703,21 @@ mod tests {
             .await
             .expect("resp");
         assert_eq!(unauth.status(), StatusCode::UNAUTHORIZED);
+    }
+
+    #[test]
+    fn topic_validation_prefix_filter_and_safety_bypass() {
+        let mut filters = std::collections::BTreeSet::new();
+        assert!(topic_matches_filter(&filters, "tf.ticks.l5.NIFTY"));
+        assert!(!is_valid_topic("bad topic!"));
+        assert!(!is_valid_topic(""));
+        assert!(is_valid_topic("tf.ticks.l5.*"));
+
+        filters.insert("tf.ticks.l5.*".to_string());
+        assert!(topic_matches_filter(&filters, "tf.ticks.l5.NIFTY"));
+        assert!(!topic_matches_filter(&filters, "tf.jobs.events"));
+        assert!(topic_matches_filter(&filters, TOPIC_KILL_LATCH));
+        assert!(topic_matches_filter(&filters, TOPIC_ALERTS_ACK));
+        assert!(topic_matches_filter(&filters, TOPIC_CERTS_UPDATED));
     }
 }

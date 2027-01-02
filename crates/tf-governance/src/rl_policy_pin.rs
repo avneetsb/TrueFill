@@ -10,18 +10,18 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 use uuid::Uuid;
 
-/// Mandatory C10 trading days of zero-P0 Paper probation prior to C18 human Gate-1 promotion.
+/// Mandatory market rules trading days of zero-P0 Paper probation prior to human Gate-1 promotion.
 pub const REQUIRED_PAPER_PROBATION_TRADING_DAYS: u16 = 20;
 
 /// Errors raised by `RACE-24` policy pinning, probation validation, or rollback transitions.
 #[derive(Debug, Error, PartialEq, Eq)]
 pub enum RlPolicyPinError {
-    /// Policy failed mandatory `20`-trading-day zero-P0 Paper probation before C18 promotion.
+    /// Policy failed mandatory `20`-trading-day zero-P0 Paper probation before promotion.
     #[error(
-        "paper probation incomplete: {completed_days}/{required_days} clean C10 trading days (p0_incidents={p0_incidents})"
+        "paper probation incomplete: {completed_days}/{required_days} clean market rules trading days (p0_incidents={p0_incidents})"
     )]
     ProbationIncomplete {
-        /// Completed clean C10 trading days.
+        /// Completed clean market rules trading days.
         completed_days: u16,
         /// Required floor (`20`).
         required_days: u16,
@@ -57,17 +57,17 @@ pub struct CertifiedRlPolicy {
     pub label: String,
     /// True if this policy is a verified rule-only / prior certified safe baseline.
     pub is_safe_baseline: bool,
-    /// Completed clean C10 trading days in Paper probation (`>= 20` required for live promotion).
+    /// Completed clean market rules trading days in Paper probation (`>= 20` required for live promotion).
     pub paper_probation_trading_days: u16,
     /// Number of P0 incidents observed during probation (`0` required for live promotion).
     pub probation_p0_incidents: u32,
 }
 
 impl CertifiedRlPolicy {
-    /// Returns `true` iff this policy satisfies the `>= 20` C10 trading days + `0` P0 incidents
-    /// Paper probation gate required before enabling the C18 Gate-1 promotion button.
+    /// Returns `true` iff this policy satisfies the `>= 20` market rules trading days + `0` P0 incidents
+    /// Paper probation gate required before enabling the Gate-1 promotion button.
     #[must_use]
-    pub const fn is_eligible_for_c18_live_promotion(&self) -> bool {
+    pub const fn is_eligible_for_governance_live_promotion(&self) -> bool {
         self.paper_probation_trading_days >= REQUIRED_PAPER_PROBATION_TRADING_DAYS
             && self.probation_p0_incidents == 0
     }
@@ -99,8 +99,8 @@ pub struct PolicyRollbackReceipt {
     pub draining_open_campaigns: usize,
     /// Monotonic switch timestamp (UTC ns).
     pub switched_at_ns: u64,
-    /// Alert code emitted to C12 (`"C05_RL_POLICY_ROLLBACK"`).
-    pub c12_p1_alert_code: String,
+    /// Alert code emitted to alerting (`"ML_RL_POLICY_ROLLBACK"`).
+    pub emitted_p1_alert_code: String,
 }
 
 /// Deterministic `RACE-24` policy router & probation ledger (`ARCH-01` pure).
@@ -130,7 +130,7 @@ impl RlPolicyRouter {
         self.registry.insert(policy.policy_id, policy);
     }
 
-    /// Records one completed C10 trading day of Paper probation for `policy_id`.
+    /// Records one completed market rules trading day of Paper probation for `policy_id`.
     /// Any P0 incident (`had_p0_incident == true`) resets the clean probation streak.
     ///
     /// # Errors
@@ -154,7 +154,7 @@ impl RlPolicyRouter {
         Ok(entry.paper_probation_trading_days)
     }
 
-    /// Promotes a policy to active new-entry routing ONLY after `>= 20` clean C10 trading days
+    /// Promotes a policy to active new-entry routing ONLY after `>= 20` clean market rules trading days
     /// (`0` P0 incidents). Existing open campaigns remain pinned to their opening policy (`RACE-24`).
     ///
     /// # Errors
@@ -164,7 +164,7 @@ impl RlPolicyRouter {
             .registry
             .get(&policy_id)
             .ok_or(RlPolicyPinError::UnknownPolicy(policy_id))?;
-        if !policy.is_eligible_for_c18_live_promotion() {
+        if !policy.is_eligible_for_governance_live_promotion() {
             return Err(RlPolicyPinError::ProbationIncomplete {
                 completed_days: policy.paper_probation_trading_days,
                 required_days: REQUIRED_PAPER_PROBATION_TRADING_DAYS,
@@ -251,7 +251,7 @@ impl RlPolicyRouter {
             to_policy_hash: target.policy_hash,
             draining_open_campaigns: draining,
             switched_at_ns,
-            c12_p1_alert_code: "C05_RL_POLICY_ROLLBACK".to_owned(),
+            emitted_p1_alert_code: "ML_RL_POLICY_ROLLBACK".to_owned(),
         })
     }
 
@@ -298,7 +298,7 @@ mod tests {
             probation_p0_incidents: 0,
         });
 
-        // 19 clean days -> MUST STILL BLOCK C18 promotion!
+        // 19 clean days -> MUST STILL BLOCK promotion!
         for _ in 0..19 {
             router.record_probation_trading_day(cand_id, false).unwrap();
         }
@@ -311,7 +311,7 @@ mod tests {
             })
         ));
 
-        // 20th clean C10 trading day -> unlocks promotion!
+        // 20th clean market rules trading day -> unlocks promotion!
         router.record_probation_trading_day(cand_id, false).unwrap();
         router.activate_after_probation(cand_id).unwrap();
         assert_eq!(router.active_policy().unwrap().policy_id, cand_id);
@@ -333,7 +333,7 @@ mod tests {
         assert_eq!(receipt.from_policy_id, cand_id);
         assert_eq!(receipt.to_policy_id, baseline_id);
         assert_eq!(receipt.draining_open_campaigns, 1);
-        assert_eq!(receipt.c12_p1_alert_code, "C05_RL_POLICY_ROLLBACK");
+        assert_eq!(receipt.emitted_p1_alert_code, "ML_RL_POLICY_ROLLBACK");
 
         assert_eq!(
             router

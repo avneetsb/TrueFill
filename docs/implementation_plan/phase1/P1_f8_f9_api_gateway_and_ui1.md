@@ -1,6 +1,6 @@
 # TrueFill Implementation Plan — Phase 1 (`tf-p1-f8`, `tf-p1-f9`): API Gateway Hardening & UI v1 Views
 
-[Home](../../README.md) | [Plan Root](../README.md) | [Phase Index](README.md) | [Bead Ledger](../BEAD_DEPENDENCY_LEDGER.md) | [Architecture](../../ARCHITECTURE.md) | [Libraries Registry](../../pillars/libraries/README.md) | [Solo Runbook](../../pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md)
+[Home](../../README.md) | [Plan Root](../README.md) | [Phase Index](README.md) | [Bead Ledger](../BEAD_DEPENDENCY_LEDGER.md) | [Architecture](../../ARCHITECTURE.md) | [Libraries Registry](../../spec/pillars/libraries/README.md) | [Solo Runbook](../../spec/pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md)
 
 > **Split Module:** Focused recursive slice containing `tf-p1-f8, tf-p1-f9` extracted cleanly from the original phase document to keep every file concise and reviewable.
 
@@ -37,7 +37,7 @@ Implement unified RFC 7807 `ErrorBody` + `2 MiB` global body limit (`S4`), `Sing
 Hardens every HTTP, auth, caching, telemetry, and WebSocket seam in `services/api-gateway` and companion `app-*` crates before mounting Phase 1 UI views and Phase 2 safety routes.
 
 ##### Context
-Grounded in [`API_DESIGN_AND_CONTRACTS.md`](../../pillars/API_DESIGN_AND_CONTRACTS.md) §2 and [`SCAFFOLD_INTEGRATION_GUIDE.md`](../../pillars/SCAFFOLD_INTEGRATION_GUIDE.md).
+Grounded in [`API_DESIGN_AND_CONTRACTS.md`](../../spec/pillars/API_DESIGN_AND_CONTRACTS.md) §2 and [`SCAFFOLD_INTEGRATION_GUIDE.md`](../../spec/pillars/SCAFFOLD_INTEGRATION_GUIDE.md).
 
 ##### Priority
 `P0` (Required by `tf-p1-f1-t5`, `tf-p1-f5-t6`, `tf-p1-f9`, and `ARCH-06`).
@@ -393,7 +393,7 @@ Build UI v1 typed API client (`ui/src/lib/api.ts`) plus plain-English, non-techn
 Delivers the read-focused solo-operator visibility layer for Phase 1's 5 live capture sessions (`EG-P1-1`) with zero Black-76/SPAN/tax arithmetic in TypeScript (`FR-UI-03`), strict `tsc --noEmit`, and `NetworkOnly` PWA service-worker isolation.
 
 ##### Context
-Grounded in [`UI_operator_command_center.md`](../../components/UI_operator_command_center.md) and [`API_DESIGN_AND_CONTRACTS.md`](../../pillars/API_DESIGN_AND_CONTRACTS.md).
+Grounded in [`UI_operator_command_center.md`](../../spec/components/UI_operator_command_center.md) and [`API_DESIGN_AND_CONTRACTS.md`](../../spec/pillars/API_DESIGN_AND_CONTRACTS.md).
 
 ##### Priority
 `P1` (Required for operator oversight during Phase 1 live market sessions).
@@ -592,7 +592,7 @@ Canonical View 2 from `UI_operator_command_center.md` L386.
 Build **Daily Tasks & Storage** (`JobsPipeline.tsx`, `/jobs`, plain-English labels with zero `C01..C23` codes in UI copy, `design/paper/` tokens per `ADR-UI-04`/`ADR-UI-05`) combining the `T-7d/T-3d/T-1d` Circular Radar panel, daily pre-market readiness task graph, DLQ replay action, and single-host `host_probe` disk free-space gauge.
 
 ##### Description
-Fetch upcoming circulars from `GET /api/v1/rules/upcoming?horizon_days=30` (flagging `requires_c18_regate` rows in amber) and active/recent job runs + DLQ items from C11 endpoints, updating live via `/ws/v1/stream` `tf.jobs.events`. Show Lane 1–3 badges, `HARD_BLOCK` vs `DEGRADED_CONTINUE` node edges, `checkpoint_json` progress bars (`progress_pct`), NVMe free percentage (`< 20%` amber, `< 15%` crimson matching C11 pause guard), and operator DLQ replay button (`POST /api/v1/jobs/dlq/{dlq_id}/replay`).
+Fetch upcoming circulars from `GET /api/v1/rules/upcoming?horizon_days=30` (flagging `requires_governance_regate` rows in amber) and active/recent job runs + DLQ items from C11 endpoints, updating live via `/ws/v1/stream` `tf.jobs.events`. Show Lane 1–3 badges, `HARD_BLOCK` vs `DEGRADED_CONTINUE` node edges, `checkpoint_json` progress bars (`progress_pct`), NVMe free percentage (`< 20%` amber, `< 15%` crimson matching C11 pause guard), and operator DLQ replay button (`POST /api/v1/jobs/dlq/{dlq_id}/replay`).
 
 ##### Context
 Canonical View 5 from `UI_operator_command_center.md` L389 and C10 Circular Radar surface.
@@ -634,4 +634,4 @@ Canonical View 5 from `UI_operator_command_center.md` L389 and C10 Circular Rada
 
 - **Phase Index:** [README.md](README.md) | **Master Ledger:** [BEAD_DEPENDENCY_LEDGER.md](../BEAD_DEPENDENCY_LEDGER.md)
 - **Sibling Slice(s):** [P1_f4_f5_c01_brokers_and_black76](P1_f4_f5_c01_brokers_and_black76.md) | [P1_f6_f7_c13_lakehouse_and_updaters](P1_f6_f7_c13_lakehouse_and_updaters.md)
-- **Engineering Deep-Dives:** [Libraries Registry](../../pillars/libraries/README.md) | [Scaffold Guide](../../pillars/SCAFFOLD_INTEGRATION_GUIDE.md) | [Solo Runbook](../../pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md)
+- **Engineering Deep-Dives:** [Libraries Registry](../../spec/pillars/libraries/README.md) | [Scaffold Guide](../../spec/pillars/SCAFFOLD_INTEGRATION_GUIDE.md) | [Solo Runbook](../../spec/pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md)

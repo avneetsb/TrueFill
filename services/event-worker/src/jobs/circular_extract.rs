@@ -1,19 +1,19 @@
-//! C11 Lane 2 job extracting structured `DRAFT_REVIEW` rule diffs from exchange/SEBI circular
-//! PDFs (`tf-p1-f13-t7`, former `RFC-C10-02`) without mutating live bi-temporal ledgers.
+//! Lane 2 job extracting structured `DRAFT_REVIEW` rule diffs from exchange/SEBI circular
+//! PDFs (`tf-p1-f13-t7`,) without mutating live bi-temporal ledgers.
 
 use app_core::{AppError, AppResult};
 use app_jobs::{JobContext, JobHandler};
 use async_trait::async_trait;
 use tf_rules::circular_pdf::extract_circular_pdf_drafts;
 
-/// Pure-Rust PDF draft extraction C11 job handler (`c10.circular_pdf_extract`).
+/// Pure-Rust PDF draft extraction job handler (`rules.circular_pdf_extract`).
 #[derive(Default)]
 pub struct CircularExtractJobHandler;
 
 #[async_trait]
 impl JobHandler for CircularExtractJobHandler {
     fn kind(&self) -> &str {
-        "c10.circular_pdf_extract"
+        "rules.circular_pdf_extract"
     }
 
     async fn execute(

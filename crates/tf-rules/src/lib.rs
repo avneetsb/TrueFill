@@ -1,5 +1,5 @@
 #![forbid(unsafe_code)]
-//! TrueFill C10 bi-temporal Indian market calendar, contract specifications, statutory fees,
+//! TrueFill bi-temporal Indian market calendar, contract specifications, statutory fees,
 //! tax rules, corporate action adjustments, surveillance exclusions, 2021–2026 historical
 //! rules corpus, contiguous safe MIS windows, and immutable `< 100 ns` `Arc<RulesSnapshot>`.
 //!
@@ -27,9 +27,9 @@ pub mod seeds;
 pub mod snapshot;
 
 pub use calendar::{
-    ActiveSessionState, AmoEligibility, AmoRejectReason, BrokerSessionWindow, C10Calendar,
-    HolidaySessionType, MarketCalendar, MarketHoliday, MarketTriggerSpec, SessionPhase,
-    SessionSlot, verify_us_dst_mcx_2020_2030,
+    ActiveSessionState, AmoEligibility, AmoRejectReason, BrokerSessionWindow, HolidaySessionType,
+    MarketCalendar, MarketHoliday, MarketTriggerSpec, RulesCalendar, SessionPhase, SessionSlot,
+    verify_us_dst_mcx_2020_2030,
 };
 pub use contiguous_windows::{
     ContiguousTradingWindow, WindowDiscontinuity, verify_contiguous_windows,
@@ -50,7 +50,7 @@ pub use snapshot::{
     RulesSnapshotHandle,
 };
 
-/// Canonical exchange identifier for C10 rules ledgers (`m0007` / `m0024`).
+/// Canonical exchange identifier for rules ledgers (`m0007` / `m0024`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum RulesExchange {
@@ -110,7 +110,7 @@ impl MarketSegment {
         }
     }
 
-    /// Maps a Layer-0 [`tf_core::Segment`] onto a C10 [`MarketSegment`].
+    /// Maps a Layer-0 [`tf_core::Segment`] onto a Market Rules [`MarketSegment`].
     #[must_use]
     pub const fn from_core(seg: tf_core::Segment) -> Self {
         match seg {
@@ -121,7 +121,7 @@ impl MarketSegment {
     }
 }
 
-/// Typed errors emitted by C10 bi-temporal rules validation, lookups, and snapshot compilation.
+/// Typed errors emitted by bi-temporal rules validation, lookups, and snapshot compilation.
 #[derive(Clone, Debug, PartialEq, Eq, Error)]
 pub enum RulesError {
     /// Invalid half-open interval (`end <= start`).
@@ -135,12 +135,12 @@ pub enum RulesError {
     /// Conflicting overlapping bi-temporal rule rejected (mirrors PostgreSQL `SQLSTATE 23P01`).
     #[error("bi-temporal overlap rejected in {table}: {detail}")]
     OverlapRejected {
-        /// Owning C10 rule table or domain.
+        /// Owning rule table or domain.
         table: &'static str,
         /// Key and conflicting interval explanation.
         detail: String,
     },
-    /// Missing statutory fee schedule coverage for requested segment/timestamp (`PRE-C10-05`).
+    /// Missing statutory fee schedule coverage for requested segment/timestamp.
     #[error("missing statutory fee schedule for {exchange:?}:{segment:?} at {ts_ns}")]
     MissingFeeSchedule {
         /// Exchange queried.
@@ -150,13 +150,13 @@ pub enum RulesError {
         /// Effective timestamp (UTC ns).
         ts_ns: i64,
     },
-    /// Missing income tax rule window for requested date or FY (`PRE-C10-05` / `PRE-C21-01`).
+    /// Missing income tax rule window for requested date or FY.
     #[error("missing income tax rule window: {0}")]
     MissingTaxRuleWindow(String),
-    /// Calendar horizon coverage gap (`PRE-C10-04`).
+    /// Calendar horizon coverage gap.
     #[error("calendar coverage gap: {0}")]
     CalendarCoverageGap(String),
-    /// US-DST MCX boot self-test failure (`PRE-C10-02`).
+    /// US-DST MCX boot self-test failure.
     #[error("US-DST MCX timezone self-test failed: {0}")]
     TimezoneSelfTestFailed(String),
     /// Invalid corporate action ratio or demerger cost split basis points.

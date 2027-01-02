@@ -1,5 +1,5 @@
 //! RFC 6238 SHA-1 TOTP generator (`totp-rs 6.0.0`) with `< 3 s` step-boundary sleep guard
-//! (`TF_C01_TOTP_MIN_REMAINING_SEC`) and `SecretString` (`ZeroizeOnDrop`) wrapping.
+//! (`TF_BROKER_TOTP_MIN_REMAINING_SEC`) and `SecretString` (`ZeroizeOnDrop`) wrapping.
 
 use app_core::SecretString;
 use async_trait::async_trait;

@@ -1,7 +1,7 @@
 //! Stage 4: Exact Bailey–López de Prado Deflated Sharpe Ratio (`DSR(global_n) >= 0.95`)
-//! and Probability of Backtest Overfitting (`PBO <= 0.10` / `< 0.20`) (`tf-p3-f4-t5`, `SUB-C04 §4.4`).
+//! and Probability of Backtest Overfitting (`PBO <= 0.10` / `< 0.20`) (`tf-p3-f4-t5`).
 //!
-//! Enforces `PRE-C04-02`: fails closed with [`DiscoveryError::C14Unavailable`] if C14's
+//! Enforces: fails closed with [`DiscoveryError::RegistryUnavailable`] if search registry's
 //! monotonic `cumulative_unique_trials_n` is unavailable or zero.
 
 use serde::{Deserialize, Serialize};
@@ -12,7 +12,7 @@ use crate::features::DiscoveryError;
 /// Euler-Mascheroni constant `gamma` used in extreme-value expected max Sharpe `SR_0`.
 #[allow(clippy::approx_constant)]
 pub const EULER_MASCHERONI: f64 = 0.577_215_664_901_532_9;
-/// Minimum required Stage-4 DSR (`>= 0.95`, matches C18 `tf.c18.dsr_min`).
+/// Minimum required Stage-4 DSR (`>= 0.95`, matches `tf.governance.dsr_min`).
 pub const STAGE4_DSR_MIN: f64 = 0.95;
 /// Maximum allowed Stage-4 PBO (`<= 0.10`, i.e. `<= 1/15` negative CSCV logits).
 pub const STAGE4_PBO_MAX: f64 = 0.10;
@@ -32,25 +32,25 @@ pub struct DsrPboResult {
     pub passed: bool,
 }
 
-/// Compute exact Bailey–López de Prado Deflated Sharpe Ratio (`SUB-C04 §4.4`).
+/// Compute exact Bailey–López de Prado Deflated Sharpe Ratio.
 ///
 /// - `sr_ann`: Annualized observed Sharpe (`daily SR_hat = sr_ann / sqrt(252)`).
 /// - `num_obs_t`: Number of return observations `T` (`>= 2`).
 /// - `skew`: Sample skewness `gamma_3`.
 /// - `kurt`: Raw sample kurtosis `gamma_4` (normal = `3.0`).
 /// - `std_trials_ann`: Cross-trial annualized Sharpe standard deviation (`Var_trials = std^2 / 252`).
-/// - `c14_global_n`: Strictly monotonic `cumulative_unique_trials_n` from C14 (`PRE-C04-02`: `None` or `0` fails closed!).
+/// - `registry_global_n`: Strictly monotonic `cumulative_unique_trials_n` from search registry (`None` or `0` fails closed!).
 pub fn compute_deflated_sharpe_ratio(
     sr_ann: f64,
     num_obs_t: usize,
     skew: f64,
     kurt: f64,
     std_trials_ann: f64,
-    c14_global_n: Option<u64>,
+    registry_global_n: Option<u64>,
 ) -> Result<(f64, f64), DiscoveryError> {
-    let n_trials = match c14_global_n {
+    let n_trials = match registry_global_n {
         Some(n) if n >= 1 => n,
-        _ => return Err(DiscoveryError::C14Unavailable),
+        _ => return Err(DiscoveryError::RegistryUnavailable),
     };
     if num_obs_t < 2 || !sr_ann.is_finite() {
         return Ok((0.0, 0.0));
@@ -130,7 +130,7 @@ pub fn sample_skew_kurtosis(returns: &[f64]) -> (f64, f64) {
     (skew.clamp(-10.0, 10.0), kurt.clamp(1.0, 50.0))
 }
 
-/// Evaluate Stage-4 DSR(`global_n`) and PBO together, enforcing `PRE-C04-02` fail-closed.
+/// Evaluate Stage-4 DSR(`global_n`) and PBO together, fail-closed.
 #[allow(clippy::too_many_arguments)]
 pub fn evaluate_dsr_and_pbo(
     sr_ann: f64,
@@ -138,11 +138,17 @@ pub fn evaluate_dsr_and_pbo(
     skew: f64,
     kurt: f64,
     std_trials_ann: f64,
-    c14_global_n: Option<u64>,
+    registry_global_n: Option<u64>,
     oos_relative_ranks: &[f64],
 ) -> Result<DsrPboResult, DiscoveryError> {
-    let (sr0_daily, dsr) =
-        compute_deflated_sharpe_ratio(sr_ann, num_obs_t, skew, kurt, std_trials_ann, c14_global_n)?;
+    let (sr0_daily, dsr) = compute_deflated_sharpe_ratio(
+        sr_ann,
+        num_obs_t,
+        skew,
+        kurt,
+        std_trials_ann,
+        registry_global_n,
+    )?;
     let (pbo, neg) = compute_pbo_from_ranks(oos_relative_ranks);
     let passed = dsr >= STAGE4_DSR_MIN && pbo <= STAGE4_PBO_MAX;
     Ok(DsrPboResult {
@@ -159,18 +165,18 @@ mod tests {
     use super::*;
 
     #[test]
-    fn worked_subspec_dsr_and_pbo_numbers_match_within_1e3_and_fail_closed_without_c14() {
-        // PRE-C04-02 fail-closed when C14 is unavailable or N == 0
+    fn worked_subspec_dsr_and_pbo_numbers_match_within_1e3_and_fail_closed_without_registry() {
+        // fail-closed when search registry is unavailable or N == 0
         assert_eq!(
             compute_deflated_sharpe_ratio(2.5, 756, 0.0, 3.0, 0.40, None),
-            Err(DiscoveryError::C14Unavailable)
+            Err(DiscoveryError::RegistryUnavailable)
         );
         assert_eq!(
             compute_deflated_sharpe_ratio(2.5, 756, 0.0, 3.0, 0.40, Some(0)),
-            Err(DiscoveryError::C14Unavailable)
+            Err(DiscoveryError::RegistryUnavailable)
         );
 
-        // Worked table from SUB-C04 §4.4: T = 756, std_trials_ann = 0.40
+        // Worked table: T = 756, std_trials_ann = 0.40
         // 1. Naive N=50 bug: SR=1.95, skew=-0.60, kurt=6.0 -> DSR ~= 0.9574 (false pass!)
         let (_, dsr_naive) = compute_deflated_sharpe_ratio(1.95, 756, -0.60, 6.0, 0.40, Some(50))
             .unwrap_or((0.0, 0.0));
@@ -179,7 +185,7 @@ mod tests {
             "expected ~0.9574, got {dsr_naive}"
         );
 
-        // 2. Honest C14 N=25_000: SR=1.95, skew=-0.60, kurt=6.0 -> DSR ~= 0.7010 (REJECTED!)
+        // 2. Honest Search Registry N=25_000: SR=1.95, skew=-0.60, kurt=6.0 -> DSR ~= 0.7010 (REJECTED!)
         let (_, dsr_honest_fail) =
             compute_deflated_sharpe_ratio(1.95, 756, -0.60, 6.0, 0.40, Some(25_000))
                 .unwrap_or((0.0, 0.0));

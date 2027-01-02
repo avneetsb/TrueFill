@@ -1,4 +1,4 @@
-//! `RFC-C02-02` Self-Trade Prevention (STP) Cancel-Before-Net protocol (`RACE-03`, `tf-p2-f1-t4`).
+//! Self-Trade Prevention (STP) Cancel-Before-Net protocol (`RACE-03`, `tf-p2-f1-t4`).
 //!
 //! Strictly waits for broker `CancelAck` / `ModifyAck` confirming `q_freed` BEFORE committing
 //! any double-entry internal virtual netting fill (`is_virtual_netting = true`), conserving:
@@ -129,7 +129,7 @@ pub struct VirtualNettingTransfer {
     pub buyer_strategy_id: u32,
     /// Seller strategy ID (`-net_qty`, `+transfer_paise`).
     pub seller_strategy_id: u32,
-    /// Always `true` (enforces ₹0 brokerage/STT/GST and C21 live-tax exclusion).
+    /// Always `true` (enforces ₹0 brokerage/STT/GST and live-tax exclusion).
     pub is_virtual_netting: bool,
     /// Residual quantity that still must go to the exchange if broker filled resting before cancel.
     pub residual_exchange_qty: u32,
@@ -257,7 +257,7 @@ pub fn evaluate_stp(
     }
 }
 
-/// Complete Phase 2 of `RFC-C02-02` strictly AFTER broker `CancelAck`/`ModifyAck` reports `q_freed`.
+/// Complete Phase 2 of strictly AFTER broker `CancelAck`/`ModifyAck` reports `q_freed`.
 ///
 /// Computes `P_xfer = clamp(R.limit_price, bid0, ask0)` and
 /// `transfer_paise = (net_qty * P_xfer + 50) / 100` (converting `1e-4` INR -> exact paise).

@@ -1,4 +1,4 @@
-//! Deterministic bit-exact replay proof (`tf-p2-f4-t7`, `RFC-C09-02`):
+//! Deterministic bit-exact replay proof (`tf-p2-f4-t7`):
 //! - Default fast run: `100_000` events across Backtest, Paper, and WAL Replay -> identical
 //!   BLAKE3 `full_state_hash`, identical `rolling_hash`, and `0 paise` P&L diff, plus `O(log N)`
 //!   `bisect_first_divergence` locating a single injected 1-bp divergence.

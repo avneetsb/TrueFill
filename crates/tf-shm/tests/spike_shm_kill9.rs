@@ -11,7 +11,7 @@ use std::process::Command;
 use std::time::{Duration, Instant};
 
 use tf_shm::{
-    BIT_C17_AUTONOMY_HALTED, BIT_WATCHDOG_TRIPPED, ENGINE_STATE_SHUTDOWN_CLEAN, SHM_ABI_VERSION,
+    BIT_AUTONOMY_HALTED, BIT_WATCHDOG_TRIPPED, ENGINE_STATE_SHUTDOWN_CLEAN, SHM_ABI_VERSION,
     SHM_MAGIC, ShmKillLatch, WatchdogShmRegion, monotonic_now_ns, process_is_alive,
 };
 
@@ -94,7 +94,7 @@ fn phase0_spike_shm_kill9() {
         let dead = state != ENGINE_STATE_SHUTDOWN_CLEAN
             && (!process_is_alive(epid) || stall_ns > 500_000_000);
         if dead {
-            let next = latch.trip_bits(BIT_WATCHDOG_TRIPPED | BIT_C17_AUTONOMY_HALTED | 0b10);
+            let next = latch.trip_bits(BIT_WATCHDOG_TRIPPED | BIT_AUTONOMY_HALTED | 0b10);
             assert_ne!(next & BIT_WATCHDOG_TRIPPED, 0);
             detected_ms = Some(kill_start.elapsed().as_secs_f64() * 1_000.0);
             break;

@@ -1,6 +1,6 @@
 # Phase 2 — Deterministic Core, Safe Execution, Governance & 20-Drill Chaos Exam (`tf-p2`)
 
-[Plan Index](../README.md) | [Dependency Ledger](../BEAD_DEPENDENCY_LEDGER.md) | [Repository Root](../../README.md) | [Development Lifecycle](../../DEVELOPMENT_LIFECYCLE.md)
+[Plan Index](../README.md) | [Dependency Ledger](../BEAD_DEPENDENCY_LEDGER.md) | [Repository Root](../../README.md) | [Development Lifecycle](../../lifecycle/DEVELOPMENT_LIFECYCLE.md)
 
 **Child Implementation Plan Files:**
 1. [P2_f1_c02_oms_and_l5_sim.md](P2_f1_c02_oms_and_l5_sim.md) — `tf-p2-f1` (C02 OMS & L5 Sim)
@@ -18,7 +18,7 @@
 
 ```mermaid
 flowchart TB
-  P1["tf-p1 (Phase 1 Exit)\nC10 Rules, C11 Jobs, C12 Alerts,\nC01 Dhan+Zerodha, C13 Lakehouse"]
+  P1["tf-p1 (Phase 1 Exit)\nRules Rules, C11 Jobs, C12 Alerts,\nBroker Dhan+Zerodha, C13 Lakehouse"]
 
   subgraph T2A["Track 2A: Risk & Policy (m0012)"]
     F2["tf-p2-f2: C03 RMS & SPAN\n(6 tasks: m0012, quick-xml .spn,\n16-scen SPAN, 50:50, 7x3, i128)"]
@@ -87,7 +87,7 @@ Zero real-money orders are permitted outside `tf-p2-f11-d1` (`HG-04`, 1-lot manu
 | Gate ID | Exit Requirement | Exact Target Threshold | Primary Verification Command |
 |---|---|---|---|
 | **P2-G1** | Bit-Exact Determinism Proof | `Backtest == Paper == WAL Replay` on `5_000_000`-event fixture: identical BLAKE3 `state_hash`, `0 paise` PnL delta across `10` replays | `cargo test -p tf-kernel --test determinism_5m -- --ignored` |
-| **P2-G2** | Hot-Path Latency Budget (Cluster 2B) | `< 36.21 µs` p99 total signal-to-dispatch (`C19 < 10 ns`, `C09+C02 < 10 µs`, `C16 < 5 µs`, `C03 < 20 µs`, `C18 < 200 ns`, `C08 SPSC < 1 µs`); `0` heap allocs/`TickL5` | `cargo bench -p tf-kernel -- c09_full_dispatch` |
+| **P2-G2** | Hot-Path Latency Budget (Cluster 2B) | `< 36.21 µs` p99 total signal-to-dispatch (`C19 < 10 ns`, `C09+C02 < 10 µs`, `C16 < 5 µs`, `C03 < 20 µs`, `C18 < 200 ns`, `C08 SPSC < 1 µs`); `0` heap allocs/`TickL5` | `cargo bench -p tf-kernel -- kernel_full_dispatch` |
 | **P2-G3** | L5 Simulator Throughput | `>= 1,500,000 ticks/sec` single Apple Silicon P-core on 5M-tick Gold dataset | `cargo bench -p tf-oms -- l5_sim_throughput_5m` |
 | **P2-G4** | Statutory Cost & SPAN Parity | C03 `i128 -> Paise` charges match 3-broker (`Dhan`, `Zerodha`, `Fyers`) contract notes within `±₹0.05` (`±5 paise`); local SPAN within `±5.0%` median vs live broker margin | `cargo test -p tf-rms --test charges_golden_3brokers` |
 | **P2-G5** | **20/20 Nightmare Chaos Exam (`C20`)** | All **`20/20`** drills PASS (`ci_exit_code == 0`, `< 240 s` runtime, `0` duplicate orders, `0` unhedged shorts, `tf-watchdog` cancels `< 5 s`, WAL recovers `< 3 s`, fail-closed reboot, `D13` `RACE-19` host-lock conflict + `> 30 s` `StaleBrokerCapital` fail-closed, `D14` `RACE-20` `256 GB` `<= 125 GB` cap prune + pinned guard, `D15..D18` blackout/SL-L/chase/OTR/MPP/WS-failover/bad-RL-reject, `D19..D20` `RACE-25/26` stale `08:45 IST` / Top-20 / expiry `+2%` ELM / CAS lockout / `15:05/15:00/22:55 IST` auto-flat / `80%` 3-strike `<10/s`); Drill 12 validates `oms_fills.is_virtual_netting` contract (full `m0019` `SQLSTATE 23514` re-executes in `tf-p4-f9`) | `make chaos` (`tf-chaos-runner --all-drills --seed 20261229`) |
@@ -135,8 +135,8 @@ Deliver TrueFill's deterministic pure-Rust execution kernel, Indian RMS/SPAN/sho
 Phase 2 builds all live-capital safety prerequisites on top of Phase 1 (`tf-p1`): `m0011` (`tf-oms`), `m0012` (`tf-rms`, `tf-constraints`), `m0013` (`tf-kernel`, `tf-shm`, `tf-governance` kill latch, `bins/tf-watchdog`), `m0018` (`tf-governance` C18 Ed25519 certs), Fyers MCX (`broker-fyers`, `BrokerId=3`) + `LiveBrokerAccountState` + `BrokerSymbolLockGuard` + SEBI pre-trade compliance (`tf-p2-f7`), `m0020` (`tf-chaos`, `bins/tf-chaos-runner`), 14 isolated chaos drills (`tf-p2-f9-t01..t13`), UI v2 safety views (`ui/`), and human sign-off gates (`HG-04`, `HG-05`). No real-money strategy allocation is permitted until `tf-p2-f11-d2` closes `approved`.
 
 ##### Context
-- Master Phase 2 lifecycle gates: [DEVELOPMENT_LIFECYCLE.md](../../DEVELOPMENT_LIFECYCLE.md) (Phase 2).
-- Database migrations: [DATABASE_AND_SCHEMA_DESIGN.md](../../pillars/DATABASE_AND_SCHEMA_DESIGN.md) (`m0011`, `m0012`, `m0013`, `m0018`, `m0020`).
+- Master Phase 2 lifecycle gates: [DEVELOPMENT_LIFECYCLE.md](../../lifecycle/DEVELOPMENT_LIFECYCLE.md) (Phase 2).
+- Database migrations: [DATABASE_AND_SCHEMA_DESIGN.md](../../spec/pillars/DATABASE_AND_SCHEMA_DESIGN.md) (`m0011`, `m0012`, `m0013`, `m0018`, `m0020`).
 - Latency budget sum: `C19 (< 10 ns) + C09/C02 (< 10 µs) + C16 (< 5 µs) + C03 (< 20 µs) + C18 (< 200 ns) + C08 SPSC (< 1 µs) = < 36.21 µs` p99.
 
 ##### Priority
@@ -157,7 +157,7 @@ Phase 2 builds all live-capital safety prerequisites on top of Phase 1 (`tf-p1`)
 `open`
 
 ##### Definition of Done
-- [ ] Code/spec/migration matches exact component contracts (zero drift against `components/` & `pillars/`)
+- [ ] Code/spec/migration matches exact component contracts (zero drift against `spec/components/` & `spec/pillars/`)
 - [ ] Zero workspace `unsafe` violations (`crates/arch-tests` `ARCH-01..ARCH-14` pass; `unsafe` quarantined to `tf-sys-apple` & `tf-shm`)
 - [ ] Unit, property, golden, or integration tests pass cleanly with zero warnings (`-D warnings`)
 - [ ] Zero placeholder stubs, zero hardcoded secrets, zero silent fallbacks (`unwrap`/`expect`/`panic` denied)

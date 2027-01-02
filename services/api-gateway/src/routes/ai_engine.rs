@@ -1,5 +1,5 @@
 //! Host-Native Local AI Engine (`Splash` & `oMLX`) Read, SSRF-Safe Probe & Audited Config
-//! OpenAPI 3.1 routes (`tf-p3-f10-t3`, `ADR-C15-05`):
+//! OpenAPI 3.1 routes (`tf-p3-f10-t3`):
 //! - `GET /api/v1/system/ai-engine`
 //! - `POST /api/v1/system/ai-engine/probe`
 //! - `PUT /api/v1/system/ai-engine`
@@ -13,6 +13,7 @@ use std::time::Duration;
 
 use app_audit::{AuditStore, NewAuditEntry};
 use app_config::AppConfig;
+use app_core::SecretString;
 use app_http::ErrorBody;
 use app_llm::{
     DEFAULT_HOST_MLX_MODEL, DEFAULT_HOST_OPENAI_BASE_URL, DEFAULT_SPLASH_DRAFTER_MODEL,
@@ -184,7 +185,7 @@ pub fn validate_local_ai_base_url(
     Ok(ValidatedLocalAiTarget { host, port, prefix })
 }
 
-/// Hardware-tiered shared MLX checkpoint recommendation row (`ADR-C15-05`).
+/// Hardware-tiered shared MLX checkpoint recommendation row.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct RecommendedMlxTierDto {
     /// Host RAM tier label (`>= 64 GB`, `36-63 GB`, `16-35 GB`).
@@ -225,6 +226,36 @@ pub struct LocalAiEngineConfigDto {
     pub pure_rust_fallback_active: bool,
     /// Always `false` — LLM endpoints NEVER place orders or read live broker credentials.
     pub live_order_access: bool,
+    /// Rewritten container-reachable URL (`host.docker.internal`) when called from Docker.
+    #[serde(default)]
+    pub effective_container_url: String,
+    /// Recommended shared MLX checkpoint for this host's detected memory tier.
+    #[serde(default)]
+    pub recommended_model: String,
+    /// Configured client request ceiling per minute.
+    #[serde(default)]
+    pub rate_limit_rpm: u32,
+    /// Configured request timeout in seconds.
+    #[serde(default)]
+    pub timeout_secs: u32,
+    /// True when an optional local bearer key is configured (key value is never returned).
+    #[serde(default)]
+    pub has_local_api_key: bool,
+    /// True when local AI jobs automatically pause while running on battery.
+    #[serde(default)]
+    pub ac_only_guardrail: bool,
+    /// Timestamp of last reachability probe (RFC-3339), if any.
+    #[serde(default)]
+    pub last_probe_at: Option<String>,
+    /// Result of the most recent reachability probe.
+    #[serde(default)]
+    pub last_probe_reachable: Option<bool>,
+    /// Latency of the most recent probe in milliseconds.
+    #[serde(default)]
+    pub last_probe_latency_ms: Option<u32>,
+    /// Models discovered during the most recent successful probe.
+    #[serde(default)]
+    pub discovered_models: Vec<String>,
     /// Hardware-tiered shared MLX checkpoint recommendations.
     pub recommended_tiers: Vec<RecommendedMlxTierDto>,
     /// Off-market guardrailed jobs consuming optional local AI.
@@ -258,7 +289,7 @@ pub struct ProbeAiEngineRespDto {
 }
 
 /// Request payload for `PUT /api/v1/system/ai-engine`.
-#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+#[derive(Debug, Clone, Deserialize, ToSchema)]
 pub struct UpdateAiEngineReqDto {
     /// Engine preset (`splash`, `omlx`, `openai_compatible`, `ollama`, `disabled`).
     pub preset: String,
@@ -274,11 +305,26 @@ pub struct UpdateAiEngineReqDto {
     /// Require strict JSON Schema outputs.
     #[serde(default = "default_true")]
     pub strict_json_schema: bool,
+    /// Optional local engine bearer API key (stored in memory as `SecretString`, never echoed).
+    #[serde(default)]
+    #[schema(value_type = Option<String>)]
+    pub optional_api_key: Option<SecretString>,
+    /// Optional request rate limit per minute (`1..=600`).
+    #[serde(default)]
+    pub rate_limit_rpm: Option<u32>,
+    /// Optional request timeout in seconds (`1..=120`).
+    #[serde(default)]
+    pub timeout_secs: Option<u32>,
+    /// Pause optional local AI jobs while on battery power.
+    #[serde(default)]
+    pub ac_only_guardrail: Option<bool>,
 }
 
 const fn default_true() -> bool {
     true
 }
+
+const MAX_PROBE_BODY_BYTES: usize = 256 * 1024;
 
 #[derive(Clone)]
 struct RuntimeAiEngineConfig {
@@ -287,6 +333,15 @@ struct RuntimeAiEngineConfig {
     model: String,
     strip_thinking: bool,
     strict_json_schema: bool,
+    rate_limit_rpm: u32,
+    timeout_secs: u32,
+    has_local_api_key: bool,
+    local_api_key: Option<SecretString>,
+    ac_only_guardrail: bool,
+    last_probe_at: Option<String>,
+    last_probe_reachable: Option<bool>,
+    last_probe_latency_ms: Option<u32>,
+    discovered_models: Vec<String>,
 }
 
 /// Shared state backing `/api/v1/system/ai-engine*` OpenAPI endpoints.
@@ -322,7 +377,33 @@ impl AiEngineGatewayState {
                 model,
                 strip_thinking: config.llm_strip_thinking,
                 strict_json_schema: config.llm_strict_json_schema,
+                rate_limit_rpm: 60,
+                timeout_secs: 30,
+                has_local_api_key: false,
+                local_api_key: None,
+                ac_only_guardrail: true,
+                last_probe_at: None,
+                last_probe_reachable: None,
+                last_probe_latency_ms: None,
+                discovered_models: Vec::new(),
             })),
+        }
+    }
+
+    fn effective_container_url(base_url: &str) -> String {
+        base_url
+            .replace("://127.0.0.1:", "://host.docker.internal:")
+            .replace("://localhost:", "://host.docker.internal:")
+    }
+
+    fn recommended_model_for_host() -> String {
+        let hw = tf_lakehouse::host_probe::probe_local_host();
+        if hw.total_ram_gb >= 64 {
+            DEFAULT_HOST_MLX_MODEL.to_string()
+        } else if hw.total_ram_gb >= 36 {
+            "mlx-community/Qwen3.6-35B-A3B-4bit".to_string()
+        } else {
+            "mlx-community/Qwen3.5-9B-Instruct-4bit".to_string()
         }
     }
 
@@ -335,6 +416,16 @@ impl AiEngineGatewayState {
             strict_json_schema: cfg.strict_json_schema,
             pure_rust_fallback_active: true,
             live_order_access: false,
+            effective_container_url: Self::effective_container_url(&cfg.base_url),
+            recommended_model: Self::recommended_model_for_host(),
+            rate_limit_rpm: cfg.rate_limit_rpm,
+            timeout_secs: cfg.timeout_secs,
+            has_local_api_key: cfg.has_local_api_key,
+            ac_only_guardrail: cfg.ac_only_guardrail,
+            last_probe_at: cfg.last_probe_at.clone(),
+            last_probe_reachable: cfg.last_probe_reachable,
+            last_probe_latency_ms: cfg.last_probe_latency_ms,
+            discovered_models: cfg.discovered_models.clone(),
             recommended_tiers: vec![
                 RecommendedMlxTierDto {
                     ram_tier: "64 GB+ Unified Memory".to_string(),
@@ -501,30 +592,42 @@ pub async fn post_probe_ai_engine(
         .send()
         .await;
     let latency_ms = u32::try_from(started.elapsed().as_millis()).unwrap_or(u32::MAX);
+    let probed_at = chrono::Utc::now().to_rfc3339();
 
     match resp {
         Ok(r) if r.status().is_success() => {
-            let loaded_models = match r.json::<serde_json::Value>().await {
-                Ok(val) => {
-                    if target.prefix == AllowedAiPathPrefix::OllamaApi {
-                        val.get("models")
-                            .and_then(serde_json::Value::as_array)
-                            .map(|arr| {
-                                arr.iter()
-                                    .filter_map(|m| {
-                                        m.get("name")
-                                            .and_then(serde_json::Value::as_str)
-                                            .map(ToString::to_string)
+            let loaded_models = match r.bytes().await {
+                Ok(raw_bytes) if raw_bytes.len() <= MAX_PROBE_BODY_BYTES => {
+                    match serde_json::from_slice::<serde_json::Value>(&raw_bytes) {
+                        Ok(val) => {
+                            if target.prefix == AllowedAiPathPrefix::OllamaApi {
+                                val.get("models")
+                                    .and_then(serde_json::Value::as_array)
+                                    .map(|arr| {
+                                        arr.iter()
+                                            .filter_map(|m| {
+                                                m.get("name")
+                                                    .and_then(serde_json::Value::as_str)
+                                                    .map(ToString::to_string)
+                                            })
+                                            .collect()
                                     })
-                                    .collect()
-                            })
-                            .unwrap_or_default()
-                    } else {
-                        parse_openai_models_list(&val).unwrap_or_default()
+                                    .unwrap_or_default()
+                            } else {
+                                parse_openai_models_list(&val).unwrap_or_default()
+                            }
+                        }
+                        Err(_) => Vec::new(),
                     }
                 }
-                Err(_) => Vec::new(),
+                _ => Vec::new(),
             };
+            if let Ok(mut guard) = state.runtime.write() {
+                guard.last_probe_at = Some(probed_at);
+                guard.last_probe_reachable = Some(true);
+                guard.last_probe_latency_ms = Some(latency_ms);
+                guard.discovered_models.clone_from(&loaded_models);
+            }
             (
                 StatusCode::OK,
                 Json(ProbeAiEngineRespDto {
@@ -538,33 +641,50 @@ pub async fn post_probe_ai_engine(
             )
                 .into_response()
         }
-        Ok(r) => (
-            StatusCode::OK,
-            Json(ProbeAiEngineRespDto {
-                reachable: false,
-                probed_url: probe_url,
-                latency_ms,
-                loaded_models: Vec::new(),
-                detail: format!(
-                    "Host engine returned HTTP {} — pure-Rust fallback stays active.",
-                    r.status()
-                ),
-                pure_rust_fallback_ready: true,
-            }),
-        )
-            .into_response(),
-        Err(_) => (
-            StatusCode::OK,
-            Json(ProbeAiEngineRespDto {
-                reachable: false,
-                probed_url: probe_url,
-                latency_ms,
-                loaded_models: Vec::new(),
-                detail: "Host engine not running — pure-Rust fallback stays active.".to_string(),
-                pure_rust_fallback_ready: true,
-            }),
-        )
-            .into_response(),
+        Ok(r) => {
+            if let Ok(mut guard) = state.runtime.write() {
+                guard.last_probe_at = Some(probed_at);
+                guard.last_probe_reachable = Some(false);
+                guard.last_probe_latency_ms = Some(latency_ms);
+                guard.discovered_models.clear();
+            }
+            (
+                StatusCode::OK,
+                Json(ProbeAiEngineRespDto {
+                    reachable: false,
+                    probed_url: probe_url,
+                    latency_ms,
+                    loaded_models: Vec::new(),
+                    detail: format!(
+                        "Host engine returned HTTP {} — pure-Rust fallback stays active.",
+                        r.status()
+                    ),
+                    pure_rust_fallback_ready: true,
+                }),
+            )
+                .into_response()
+        }
+        Err(_) => {
+            if let Ok(mut guard) = state.runtime.write() {
+                guard.last_probe_at = Some(probed_at);
+                guard.last_probe_reachable = Some(false);
+                guard.last_probe_latency_ms = Some(latency_ms);
+                guard.discovered_models.clear();
+            }
+            (
+                StatusCode::OK,
+                Json(ProbeAiEngineRespDto {
+                    reachable: false,
+                    probed_url: probe_url,
+                    latency_ms,
+                    loaded_models: Vec::new(),
+                    detail: "Host engine not running — pure-Rust fallback stays active."
+                        .to_string(),
+                    pure_rust_fallback_ready: true,
+                }),
+            )
+                .into_response()
+        }
     }
 }
 
@@ -627,17 +747,46 @@ pub async fn put_ai_engine_config(
         req.model.trim().to_string()
     };
 
-    let updated = RuntimeAiEngineConfig {
-        preset,
-        base_url: normalized_url.clone(),
-        model: normalized_model.clone(),
-        strip_thinking: req.strip_thinking,
-        strict_json_schema: req.strict_json_schema,
+    let updated = match state.runtime.write() {
+        Ok(mut guard) => {
+            guard.preset = preset;
+            guard.base_url = normalized_url.clone();
+            guard.model = normalized_model.clone();
+            guard.strip_thinking = req.strip_thinking;
+            guard.strict_json_schema = req.strict_json_schema;
+            if let Some(rpm) = req.rate_limit_rpm {
+                guard.rate_limit_rpm = rpm.clamp(1, 600);
+            }
+            if let Some(timeout) = req.timeout_secs {
+                guard.timeout_secs = timeout.clamp(1, 120);
+            }
+            if let Some(ac_only) = req.ac_only_guardrail {
+                guard.ac_only_guardrail = ac_only;
+            }
+            if let Some(ref key) = req.optional_api_key {
+                if key.expose().trim().is_empty() {
+                    guard.local_api_key = None;
+                    guard.has_local_api_key = false;
+                } else {
+                    guard.local_api_key = Some(key.clone());
+                    guard.has_local_api_key = true;
+                }
+            }
+            guard.clone()
+        }
+        Err(_) => {
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(ErrorBody::new(
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    "ai-engine config lock poisoned",
+                    "AI_ENGINE_LOCK_POISONED",
+                    None,
+                )),
+            )
+                .into_response();
+        }
     };
-
-    if let Ok(mut guard) = state.runtime.write() {
-        *guard = updated.clone();
-    }
 
     let _ = state
         .audit

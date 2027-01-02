@@ -1,4 +1,4 @@
-//! C11 lane-aware `FOR UPDATE SKIP LOCKED` worker claiming filtered strictly by
+//! lane-aware `FOR UPDATE SKIP LOCKED` worker claiming filtered strictly by
 //! `&JobRegistry::kinds()` (Scaffold Seam `S7`).
 
 use crate::JobRegistry;
@@ -47,7 +47,7 @@ impl PriorityLane {
 /// Lifecycle state stored in `m0010` `jobs.state`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
-pub enum C11JobState {
+pub enum WorkflowJobState {
     /// Ready for claim once `run_after <= NOW()`.
     Queued,
     /// Blocked on upstream DAG parent jobs.
@@ -68,7 +68,7 @@ pub enum C11JobState {
     SkippedHoliday,
 }
 
-impl C11JobState {
+impl WorkflowJobState {
     /// Exact SQL `CHECK` constraint token.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
@@ -141,9 +141,9 @@ impl CatchUpPolicy {
     }
 }
 
-/// Full C11 job record mapping `m0010` `jobs`.
+/// Full job record mapping `m0010` `jobs`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct C11JobRecord {
+pub struct WorkflowJobRecord {
     /// Primary UUIDv7 identifier.
     pub job_id: Uuid,
     /// Registered handler kind string.
@@ -151,7 +151,7 @@ pub struct C11JobRecord {
     /// Priority execution lane (`1`, `2`, or `3`).
     pub lane: PriorityLane,
     /// Current lifecycle state.
-    pub state: C11JobState,
+    pub state: WorkflowJobState,
     /// Optional parent DAG run UUID.
     pub dag_run_id: Option<Uuid>,
     /// Optional node key inside the DAG.
@@ -164,7 +164,7 @@ pub struct C11JobRecord {
     pub checkpoint_json: Option<serde_json::Value>,
     /// Progress in hundredths of a percent (`0..=10_000`, corresponding to `0.00..=100.00`).
     pub progress_bps: u16,
-    /// Optional C10 Market-Calendar Cron DSL expression.
+    /// Optional Market-Calendar Cron DSL expression.
     pub market_trigger_spec: Option<String>,
     /// Missed-schedule catch-up behavior.
     pub catch_up_policy: CatchUpPolicy,
@@ -200,15 +200,15 @@ pub struct C11JobRecord {
     pub updated_at: DateTime<Utc>,
 }
 
-/// Specification for inserting a new C11 job into `jobs`.
+/// Specification for inserting a new job into `jobs`.
 #[derive(Debug, Clone)]
-pub struct NewC11JobSpec {
+pub struct NewWorkflowJobSpec {
     /// Handler kind string.
     pub job_kind: String,
     /// Execution priority lane.
     pub lane: PriorityLane,
-    /// Optional initial state (defaults to [`C11JobState::Queued`]).
-    pub initial_state: C11JobState,
+    /// Optional initial state (defaults to [`WorkflowJobState::Queued`]).
+    pub initial_state: WorkflowJobState,
     /// Optional DAG run ID.
     pub dag_run_id: Option<Uuid>,
     /// Optional DAG node key.
@@ -231,7 +231,7 @@ pub struct NewC11JobSpec {
 
 /// Parameters controlling a single `FOR UPDATE SKIP LOCKED` claim poll.
 #[derive(Debug, Clone)]
-pub struct C11ClaimRequest {
+pub struct WorkflowClaimRequest {
     /// Lanes serviced by this worker binary.
     pub lanes: Vec<PriorityLane>,
     /// Unique worker instance identifier.
@@ -242,24 +242,24 @@ pub struct C11ClaimRequest {
     pub nvme_low_space_guard_active: bool,
 }
 
-/// Store port for C11 `m0010` lane-aware job claiming and enqueueing.
+/// Store port for `m0010` lane-aware job claiming and enqueueing.
 #[async_trait]
-pub trait C11JobStore: Send + Sync {
-    /// Insert a new C11 job row (enforcing unique `idempotency_key`).
-    async fn enqueue_c11(&self, spec: NewC11JobSpec) -> AppResult<C11JobRecord>;
+pub trait WorkflowJobStore: Send + Sync {
+    /// Insert a new job row (enforcing unique `idempotency_key`).
+    async fn enqueue_workflow(&self, spec: NewWorkflowJobSpec) -> AppResult<WorkflowJobRecord>;
 
-    /// Fetch a C11 job by ID.
-    async fn get_c11(&self, job_id: Uuid) -> AppResult<Option<C11JobRecord>>;
+    /// Fetch a job by ID.
+    async fn get_workflow(&self, job_id: Uuid) -> AppResult<Option<WorkflowJobRecord>>;
 
     /// Atomically claim the highest-priority eligible job matching `kinds` (`Seam S7`).
     ///
     /// MUST return `Ok(None)` immediately with zero DB mutation when `kinds.is_empty()`.
-    async fn claim_next_c11(
+    async fn claim_next_workflow(
         &self,
-        req: &C11ClaimRequest,
+        req: &WorkflowClaimRequest,
         kinds: &[String],
         now: DateTime<Utc>,
-    ) -> AppResult<Option<C11JobRecord>>;
+    ) -> AppResult<Option<WorkflowJobRecord>>;
 
     /// Mark `pause_requested = true` on all active/queued jobs in `lane`.
     async fn request_pause_lane(&self, lane: PriorityLane) -> AppResult<u64>;
@@ -267,12 +267,12 @@ pub trait C11JobStore: Send + Sync {
 
 /// PostgreSQL adapter operating on `m0010` `jobs`, `job_dlq`, and `job_dag_*` tables.
 #[derive(Clone)]
-pub struct SeaOrmC11JobStore {
+pub struct SeaOrmWorkflowJobStore {
     pub(crate) db: DbPool,
 }
 
-impl SeaOrmC11JobStore {
-    /// Create a PostgreSQL-backed C11 job store over the centralized [`DbPool`].
+impl SeaOrmWorkflowJobStore {
+    /// Create a PostgreSQL-backed job store over the centralized [`DbPool`].
     #[must_use]
     pub fn new(db: DbPool) -> Self {
         Self { db }
@@ -280,7 +280,7 @@ impl SeaOrmC11JobStore {
 }
 
 #[derive(Debug, FromQueryResult)]
-struct C11JobDbRow {
+struct WorkflowJobDbRow {
     job_id: Uuid,
     job_kind: String,
     lane: i16,
@@ -309,13 +309,13 @@ struct C11JobDbRow {
     updated_at: DateTime<Utc>,
 }
 
-impl From<C11JobDbRow> for C11JobRecord {
-    fn from(r: C11JobDbRow) -> Self {
+impl From<WorkflowJobDbRow> for WorkflowJobRecord {
+    fn from(r: WorkflowJobDbRow) -> Self {
         Self {
             job_id: r.job_id,
             job_kind: r.job_kind,
             lane: PriorityLane::from_i16(r.lane).unwrap_or(PriorityLane::MarketLifecycle),
-            state: C11JobState::parse(&r.state),
+            state: WorkflowJobState::parse(&r.state),
             dag_run_id: r.dag_run_id,
             node_key: r.node_key,
             idempotency_key: r.idempotency_key,
@@ -344,7 +344,7 @@ impl From<C11JobDbRow> for C11JobRecord {
 }
 
 /// Canonical `FOR UPDATE SKIP LOCKED` claim SQL filtered by `job_kind = ANY($5::TEXT[])`.
-pub const C11_CLAIM_NEXT_SQL: &str = r#"
+pub const WORKFLOW_CLAIM_NEXT_SQL: &str = r#"
 WITH candidate AS (
     SELECT job_id
     FROM jobs
@@ -399,8 +399,8 @@ RETURNING
 "#;
 
 #[async_trait]
-impl C11JobStore for SeaOrmC11JobStore {
-    async fn enqueue_c11(&self, spec: NewC11JobSpec) -> AppResult<C11JobRecord> {
+impl WorkflowJobStore for SeaOrmWorkflowJobStore {
+    async fn enqueue_workflow(&self, spec: NewWorkflowJobSpec) -> AppResult<WorkflowJobRecord> {
         let job_id = Uuid::now_v7();
         let max_attempts = spec.max_attempts.clamp(1, 10);
         let backend = self.db.conn().get_database_backend();
@@ -436,15 +436,15 @@ impl C11JobStore for SeaOrmC11JobStore {
                 spec.run_after.into(),
             ],
         );
-        let row = C11JobDbRow::find_by_statement(stmt)
+        let row = WorkflowJobDbRow::find_by_statement(stmt)
             .one(self.db.conn())
             .await
-            .map_err(|e| AppError::Database(format!("enqueue C11 job failed: {e}")))?
-            .ok_or_else(|| AppError::Database("enqueue C11 job returned empty row".to_string()))?;
+            .map_err(|e| AppError::Database(format!("enqueue job failed: {e}")))?
+            .ok_or_else(|| AppError::Database("enqueue job returned empty row".to_string()))?;
         Ok(row.into())
     }
 
-    async fn get_c11(&self, job_id: Uuid) -> AppResult<Option<C11JobRecord>> {
+    async fn get_workflow(&self, job_id: Uuid) -> AppResult<Option<WorkflowJobRecord>> {
         let backend = self.db.conn().get_database_backend();
         let stmt = Statement::from_sql_and_values(
             backend,
@@ -460,19 +460,19 @@ impl C11JobStore for SeaOrmC11JobStore {
             "#,
             [job_id.into()],
         );
-        let row = C11JobDbRow::find_by_statement(stmt)
+        let row = WorkflowJobDbRow::find_by_statement(stmt)
             .one(self.db.conn())
             .await
-            .map_err(|e| AppError::Database(format!("get C11 job failed: {e}")))?;
+            .map_err(|e| AppError::Database(format!("get job failed: {e}")))?;
         Ok(row.map(Into::into))
     }
 
-    async fn claim_next_c11(
+    async fn claim_next_workflow(
         &self,
-        req: &C11ClaimRequest,
+        req: &WorkflowClaimRequest,
         kinds: &[String],
         now: DateTime<Utc>,
-    ) -> AppResult<Option<C11JobRecord>> {
+    ) -> AppResult<Option<WorkflowJobRecord>> {
         if kinds.is_empty() || req.lanes.is_empty() {
             return Ok(None);
         }
@@ -481,7 +481,7 @@ impl C11JobStore for SeaOrmC11JobStore {
         let backend = self.db.conn().get_database_backend();
         let stmt = Statement::from_sql_and_values(
             backend,
-            C11_CLAIM_NEXT_SQL,
+            WORKFLOW_CLAIM_NEXT_SQL,
             [
                 lane_ids.into(),
                 req.nvme_low_space_guard_active.into(),
@@ -491,10 +491,10 @@ impl C11JobStore for SeaOrmC11JobStore {
                 now.into(),
             ],
         );
-        let row = C11JobDbRow::find_by_statement(stmt)
+        let row = WorkflowJobDbRow::find_by_statement(stmt)
             .one(self.db.conn())
             .await
-            .map_err(|e| AppError::Database(format!("claim C11 job failed: {e}")))?;
+            .map_err(|e| AppError::Database(format!("claim job failed: {e}")))?;
         Ok(row.map(Into::into))
     }
 
@@ -521,14 +521,14 @@ impl C11JobStore for SeaOrmC11JobStore {
     }
 }
 
-/// Deterministic in-memory C11 store mirroring exact `m0010` SQL semantics for unit tests.
+/// Deterministic in-memory job engine store mirroring exact `m0010` SQL semantics for unit tests.
 #[derive(Default, Clone)]
-pub struct InMemoryC11JobStore {
-    pub(crate) jobs: Arc<RwLock<HashMap<Uuid, C11JobRecord>>>,
+pub struct InMemoryWorkflowJobStore {
+    pub(crate) jobs: Arc<RwLock<HashMap<Uuid, WorkflowJobRecord>>>,
     pub(crate) dlq: Arc<RwLock<Vec<crate::reaper::DlqRecord>>>,
 }
 
-impl InMemoryC11JobStore {
+impl InMemoryWorkflowJobStore {
     /// Force-expire a running job's lease timestamp in unit tests.
     pub async fn set_lease_expires_at(&self, job_id: Uuid, expires_at: DateTime<Utc>) {
         let mut map = self.jobs.write().await;
@@ -541,7 +541,7 @@ impl InMemoryC11JobStore {
     pub async fn mark_paused(&self, job_id: Uuid) {
         let mut map = self.jobs.write().await;
         if let Some(job) = map.get_mut(&job_id) {
-            job.state = C11JobState::Paused;
+            job.state = WorkflowJobState::Paused;
             job.updated_at = Utc::now();
         }
     }
@@ -551,7 +551,7 @@ impl InMemoryC11JobStore {
         let mut map = self.jobs.write().await;
         let job = map.get_mut(&job_id)?;
         job.lease_token += 1;
-        job.state = C11JobState::Paused;
+        job.state = WorkflowJobState::Paused;
         job.worker_id = None;
         job.lease_expires_at = None;
         job.updated_at = Utc::now();
@@ -560,8 +560,8 @@ impl InMemoryC11JobStore {
 }
 
 #[async_trait]
-impl C11JobStore for InMemoryC11JobStore {
-    async fn enqueue_c11(&self, spec: NewC11JobSpec) -> AppResult<C11JobRecord> {
+impl WorkflowJobStore for InMemoryWorkflowJobStore {
+    async fn enqueue_workflow(&self, spec: NewWorkflowJobSpec) -> AppResult<WorkflowJobRecord> {
         let mut map = self.jobs.write().await;
         if map
             .values()
@@ -573,7 +573,7 @@ impl C11JobStore for InMemoryC11JobStore {
             )));
         }
         let now = Utc::now();
-        let rec = C11JobRecord {
+        let rec = WorkflowJobRecord {
             job_id: Uuid::now_v7(),
             job_kind: spec.job_kind,
             lane: spec.lane,
@@ -606,16 +606,16 @@ impl C11JobStore for InMemoryC11JobStore {
         Ok(rec)
     }
 
-    async fn get_c11(&self, job_id: Uuid) -> AppResult<Option<C11JobRecord>> {
+    async fn get_workflow(&self, job_id: Uuid) -> AppResult<Option<WorkflowJobRecord>> {
         Ok(self.jobs.read().await.get(&job_id).cloned())
     }
 
-    async fn claim_next_c11(
+    async fn claim_next_workflow(
         &self,
-        req: &C11ClaimRequest,
+        req: &WorkflowClaimRequest,
         kinds: &[String],
         now: DateTime<Utc>,
-    ) -> AppResult<Option<C11JobRecord>> {
+    ) -> AppResult<Option<WorkflowJobRecord>> {
         if kinds.is_empty() || req.lanes.is_empty() {
             return Ok(None);
         }
@@ -624,7 +624,10 @@ impl C11JobStore for InMemoryC11JobStore {
             .values()
             .filter(|j| {
                 req.lanes.contains(&j.lane)
-                    && matches!(j.state, C11JobState::Queued | C11JobState::Retrying)
+                    && matches!(
+                        j.state,
+                        WorkflowJobState::Queued | WorkflowJobState::Retrying
+                    )
                     && !j.pause_requested
                     && !j.cancel_requested
                     && kinds.iter().any(|k| k == &j.job_kind)
@@ -641,7 +644,7 @@ impl C11JobStore for InMemoryC11JobStore {
             return Ok(None);
         };
         let ttl = i64::from(req.lease_secs.max(1));
-        job.state = C11JobState::Running;
+        job.state = WorkflowJobState::Running;
         job.attempt += 1;
         job.worker_id = Some(req.worker_id.clone());
         job.lease_token += 1;
@@ -659,7 +662,9 @@ impl C11JobStore for InMemoryC11JobStore {
             if job.lane == lane
                 && matches!(
                     job.state,
-                    C11JobState::Queued | C11JobState::Retrying | C11JobState::Running
+                    WorkflowJobState::Queued
+                        | WorkflowJobState::Retrying
+                        | WorkflowJobState::Running
                 )
                 && !job.pause_requested
             {
@@ -672,12 +677,12 @@ impl C11JobStore for InMemoryC11JobStore {
     }
 }
 
-/// Worker claim helper binding [`C11JobStore`] to a service's [`JobRegistry`].
-pub struct C11Worker<S> {
+/// Worker claim helper binding [`WorkflowJobStore`] to a service's [`JobRegistry`].
+pub struct WorkflowWorker<S> {
     store: Arc<S>,
 }
 
-impl<S: C11JobStore> C11Worker<S> {
+impl<S: WorkflowJobStore> WorkflowWorker<S> {
     /// Construct a new worker over `store`.
     #[must_use]
     pub fn new(store: Arc<S>) -> Self {
@@ -688,14 +693,14 @@ impl<S: C11JobStore> C11Worker<S> {
     pub async fn claim_next(
         &self,
         registry: &JobRegistry,
-        req: &C11ClaimRequest,
+        req: &WorkflowClaimRequest,
         now: DateTime<Utc>,
-    ) -> AppResult<Option<C11JobRecord>> {
+    ) -> AppResult<Option<WorkflowJobRecord>> {
         let kinds = registry.kinds();
         if kinds.is_empty() {
             return Ok(None);
         }
-        self.store.claim_next_c11(req, &kinds, now).await
+        self.store.claim_next_workflow(req, &kinds, now).await
     }
 }
 
@@ -721,11 +726,11 @@ mod tests {
         }
     }
 
-    fn base_spec(kind: &str, key: &str, lane: PriorityLane, nvme: bool) -> NewC11JobSpec {
-        NewC11JobSpec {
+    fn base_spec(kind: &str, key: &str, lane: PriorityLane, nvme: bool) -> NewWorkflowJobSpec {
+        NewWorkflowJobSpec {
             job_kind: kind.to_string(),
             lane,
-            initial_state: C11JobState::Queued,
+            initial_state: WorkflowJobState::Queued,
             dag_run_id: None,
             node_key: None,
             idempotency_key: key.to_string(),
@@ -740,12 +745,12 @@ mod tests {
 
     #[tokio::test]
     async fn claims_only_registered_kinds() {
-        let store = Arc::new(InMemoryC11JobStore::default());
-        let worker = C11Worker::new(Arc::clone(&store));
+        let store = Arc::new(InMemoryWorkflowJobStore::default());
+        let worker = WorkflowWorker::new(Arc::clone(&store));
         let now = Utc::now();
 
         let unknown = store
-            .enqueue_c11(base_spec(
+            .enqueue_workflow(base_spec(
                 "research.gpu_train",
                 "k-unknown",
                 PriorityLane::CriticalOps,
@@ -754,8 +759,8 @@ mod tests {
             .await
             .expect("enqueue unknown");
         let known = store
-            .enqueue_c11(base_spec(
-                "c13.compact_silver",
+            .enqueue_workflow(base_spec(
+                "lakehouse.compact_silver",
                 "k-known",
                 PriorityLane::MarketLifecycle,
                 false,
@@ -763,8 +768,8 @@ mod tests {
             .await
             .expect("enqueue known");
         let nvme_heavy = store
-            .enqueue_c11(base_spec(
-                "c13.compact_silver",
+            .enqueue_workflow(base_spec(
+                "lakehouse.compact_silver",
                 "k-nvme",
                 PriorityLane::CriticalOps,
                 true,
@@ -774,7 +779,7 @@ mod tests {
 
         // Empty registry returns None immediately without mutating rows.
         let empty_registry = JobRegistry::new();
-        let req = C11ClaimRequest {
+        let req = WorkflowClaimRequest {
             lanes: vec![PriorityLane::CriticalOps, PriorityLane::MarketLifecycle],
             worker_id: "event-worker-1".to_string(),
             lease_secs: 90,
@@ -789,7 +794,7 @@ mod tests {
         );
 
         let mut registry = JobRegistry::new();
-        registry.register(Arc::new(DummyHandler("c13.compact_silver")));
+        registry.register(Arc::new(DummyHandler("lakehouse.compact_silver")));
 
         // With NVMe guard active, unknown kind (Lane 1) and nvme_heavy (Lane 1) are both skipped;
         // only the registered non-NVMe job is claimed.
@@ -799,32 +804,32 @@ mod tests {
             .expect("claim ok")
             .expect("claimed known job");
         assert_eq!(claimed.job_id, known.job_id);
-        assert_eq!(claimed.job_kind, "c13.compact_silver");
+        assert_eq!(claimed.job_kind, "lakehouse.compact_silver");
         assert_eq!(claimed.attempt, 1);
         assert_eq!(claimed.lease_token, 1);
-        assert_eq!(claimed.state, C11JobState::Running);
+        assert_eq!(claimed.state, WorkflowJobState::Running);
 
         // Unknown job was never touched and still has attempt == 0, lease_token == 0.
         let untouched = store
-            .get_c11(unknown.job_id)
+            .get_workflow(unknown.job_id)
             .await
             .expect("get unknown")
             .expect("exists");
-        assert_eq!(untouched.state, C11JobState::Queued);
+        assert_eq!(untouched.state, WorkflowJobState::Queued);
         assert_eq!(untouched.attempt, 0);
         assert_eq!(untouched.lease_token, 0);
 
         // NVMe-guarded job remains queued until guard clears.
         let nvme_still_queued = store
-            .get_c11(nvme_heavy.job_id)
+            .get_workflow(nvme_heavy.job_id)
             .await
             .expect("get nvme")
             .expect("exists");
-        assert_eq!(nvme_still_queued.state, C11JobState::Queued);
+        assert_eq!(nvme_still_queued.state, WorkflowJobState::Queued);
         assert_eq!(nvme_still_queued.attempt, 0);
 
         // Verify SQL query contains the required Seam S7 kind filter.
-        assert!(C11_CLAIM_NEXT_SQL.contains("job_kind = ANY($5::TEXT[])"));
-        assert!(C11_CLAIM_NEXT_SQL.contains("FOR UPDATE SKIP LOCKED"));
+        assert!(WORKFLOW_CLAIM_NEXT_SQL.contains("job_kind = ANY($5::TEXT[])"));
+        assert!(WORKFLOW_CLAIM_NEXT_SQL.contains("FOR UPDATE SKIP LOCKED"));
     }
 }

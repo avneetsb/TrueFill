@@ -1,5 +1,5 @@
 //! Pregenerated `prost 0.14.6` wire definitions compiled from `proto/fyers_tbt.proto`
-//! (`tf-p2-f7-t1`, C01 Sub-Spec §1.5; zero `protoc` required in CI).
+//! (`tf-p2-f7-t1`, Broker Gateway Sub-Spec §1.5; zero `protoc` required in CI).
 
 /// Single price level in a Fyers v3 50-level TBT order book message.
 #[derive(Clone, PartialEq, Eq, ::prost::Message)]

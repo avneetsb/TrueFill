@@ -1,12 +1,14 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-//! HTTP integration tests for C16 Policy Engine dry-run, runtime-state, TOTP-verified activation,
-//! Anti-Tilt `409`/`202`, `250 ms` fail-closed C10 session probe, Postgres `503` fail-closed,
+//! HTTP integration tests for Policy Engine dry-run, runtime-state, TOTP-verified activation,
+//! Anti-Tilt `409`/`202`, `250 ms` fail-closed market rules session probe, Postgres `503` fail-closed,
 //! and immediate NATS `tf.policy.updated` tightening broadcast (`tf-p2-f3-t5`).
 
 use std::sync::Arc;
 
 use api_gateway::build_phase2_test_gateway;
-use api_gateway::policies::{ERR_C16_ANTI_TILT_ACTIVE, SUBJECT_POLICY_UPDATED, SessionProbeMode};
+use api_gateway::policies::{
+    ERR_POLICY_ANTI_TILT_ACTIVE, SUBJECT_POLICY_UPDATED, SessionProbeMode,
+};
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode};
 use chrono::Utc;
@@ -75,7 +77,7 @@ async fn policies_active_runtime_state_and_dry_run_exact_paise_diff() {
     assert_eq!(rt_json["lock_state"], "Active");
     assert_eq!(rt_json["entries_today"], 0);
 
-    // 3. Seed historical C08 decisions and run POST /api/v1/policies/dry-run.
+    // 3. Seed historical decision ledger decisions and run POST /api/v1/policies/dry-run.
     gw.policies
         .set_decision_source(Arc::new(InMemoryDecisionRecordSource {
             rows: vec![
@@ -206,7 +208,7 @@ async fn policy_activate_enforces_totp_anti_tilt_timeout_503_and_nats_tightening
         .expect("resp");
     assert_eq!(no_totp.status(), StatusCode::UNAUTHORIZED);
 
-    // 2. Simulated C10 timeout (> 250 ms) fails closed to OPEN -> HTTP 409 ERR_C16_ANTI_TILT_ACTIVE!
+    // 2. Simulated market rules timeout (> 250 ms) fails closed to OPEN -> HTTP 409 ERR_POLICY_ANTI_TILT_ACTIVE!
     gw.policies
         .set_session_probe_mode(SessionProbeMode::SimulatedDelayMs(350));
     let totp_0 = fresh_totp_code(&gw, 0);
@@ -223,7 +225,7 @@ async fn policy_activate_enforces_totp_anti_tilt_timeout_503_and_nats_tightening
                 .body(Body::from(
                     serde_json::json!({
                         "candidate": looser,
-                        "reason": "raise daily cap while c10 slow",
+                        "reason": "raise daily cap while rules slow",
                         "schedule_if_anti_tilt": false
                     })
                     .to_string(),
@@ -235,7 +237,7 @@ async fn policy_activate_enforces_totp_anti_tilt_timeout_503_and_nats_tightening
     assert_eq!(timeout_resp.status(), StatusCode::CONFLICT);
     assert_eq!(
         read_json(timeout_resp).await["code"],
-        ERR_C16_ANTI_TILT_ACTIVE
+        ERR_POLICY_ANTI_TILT_ACTIVE
     );
 
     // 3. Mid-session loosening with `schedule_if_anti_tilt = true` -> HTTP 202 SCHEDULED (no NATS emit).

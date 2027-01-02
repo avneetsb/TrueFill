@@ -3,23 +3,28 @@
 //! strictly float-free via `write_string` for `ARCH-09` compliance) (`tf-p4-f7-t3`).
 
 use std::collections::BTreeMap;
-use std::io::{Cursor, Write};
+use std::io::{Cursor, Read, Write};
 
-use ed25519_dalek::{Signer, SigningKey};
+use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
 use rust_xlsxwriter::Workbook;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use thiserror::Error;
 use uuid::Uuid;
 use zip::CompressionMethod;
+use zip::ZipArchive;
 use zip::ZipWriter;
 use zip::write::SimpleFileOptions;
 
 use crate::advance_tax::AdvanceTaxEstimate;
-use crate::business::{BusinessExpense, BusinessHead, BusinessIncomeSummary, BusinessTradeRow};
-use crate::fifo::GainClass;
+use crate::ais_tis_recon::AisTisReconReport;
+use crate::business::{
+    BusinessExpense, BusinessHead, BusinessIncomeSummary, BusinessTradeRow,
+    SEC_44AB_DIGITAL_LIMIT_PAISE,
+};
+use crate::fifo::{FifoLot, GainClass};
 use crate::grandfather_112a::FyCapitalGainsSummary;
-use crate::math::format_paise_inr;
+use crate::math::{format_paise_inr, sanitize_csv_text_cell, sanitize_xlsx_text_cell};
 use crate::reconcile::{DIFF_THRESHOLD_PAISE, ReconDiffKind, TaxReconDiff};
 use crate::setoff::SetOffResult;
 
@@ -71,8 +76,8 @@ pub struct CaExportPackInput {
     pub fy_label: String,
     /// Monotonic lock version (`>= 1`).
     pub version_num: u32,
-    /// Hex digest of the active C10 bi-temporal rules snapshot used for this FY.
-    pub c10_rules_hash_hex: String,
+    /// Hex digest of the active bi-temporal rules snapshot used for this FY.
+    pub rules_hash_hex: String,
     /// Schedule CG & 112A summary.
     pub capital_gains: FyCapitalGainsSummary,
     /// Closed business-income trade rows.
@@ -89,9 +94,78 @@ pub struct CaExportPackInput {
     pub recon_diffs: Vec<TaxReconDiff>,
 }
 
+/// Optional extended metadata sealed into File `07` (Excel) and File `08` (JSON manifest).
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct CaPackExtendedMeta {
+    /// Open equity delivery FIFO lots carried forward on `31 Mar 23:59:59 IST`.
+    pub open_lots: Vec<FifoLot>,
+    /// Optional offline AIS/TIS JSON reconciliation report.
+    pub ais_tis_report: Option<AisTisReconReport>,
+    /// Optional ITR-3 filing acknowledgement number.
+    pub itr_ack_number: Option<String>,
+    /// Snapshot state (`PREVIEW`, `LOCKED`, `SUPERSEDED_BY_AMENDMENT`).
+    pub snapshot_state: String,
+    /// UTC timestamp when snapshot was locked.
+    pub locked_at_utc: Option<String>,
+    /// Audit ID of the TOTP verification event that sealed this snapshot.
+    pub locked_by_totp_audit_id: Option<Uuid>,
+}
+
+/// Cryptographic integrity assertions embedded inside File `08` manifest.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CaPackIntegrityAssertions {
+    /// Always `0` (enforced by `LiveFillOnly` + SQL `CHECK (mode = 'LIVE')`).
+    pub non_live_fills_count: usize,
+    /// Always `0` (enforced by `LiveFillOnly` + SQL `CHECK (is_virtual_netting = FALSE)`).
+    pub virtual_netting_fills_count: usize,
+    /// Count of unresolved `MISSING_OPENING_LOT` diffs.
+    pub missing_opening_lot_count: usize,
+    /// Count of unresolved `abs(delta_paise) > 100` (`> ₹1.00`) diffs.
+    pub unresolved_diffs_gt_100_paise: usize,
+    /// FIFO rational cost-conservation drift (always `0` paise).
+    pub fifo_cost_conservation_drift_paise: i64,
+}
+
+/// Section 44AB snapshot embedded inside File `08` manifest.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CaPackSec44abAssessment {
+    /// Active digital threshold in paise (`₹10 Cr`).
+    pub active_threshold_paise: i64,
+    /// Combined ICAI business turnover in paise.
+    pub total_bp_icai_turnover_paise: i64,
+    /// Threshold utilization in bps (`10_000 = 100%`).
+    pub utilization_bps: i64,
+    /// True iff statutory CA Tax Audit is required.
+    pub audit_required: bool,
+}
+
+/// Verification report returned by [`verify_ca_zip_pack`].
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CaPackVerificationReport {
+    /// Archive filename declared in File `08`.
+    pub archive_filename: String,
+    /// Financial year label declared in File `08`.
+    pub fy_label: String,
+    /// Snapshot version number.
+    pub version_num: u32,
+    /// Snapshot state (`LOCKED`, `PREVIEW`, ...).
+    pub snapshot_state: String,
+    /// Computed overall manifest SHA-256 hex.
+    pub pack_digest_sha256_hex: String,
+    /// True iff all 8 files are present and every SHA-256 digest matches.
+    pub all_digests_valid: bool,
+    /// Optional Ed25519 signature check outcome (`None` if no verifying key supplied).
+    pub ed25519_valid: Option<bool>,
+    /// Number of verified entries inside the ZIP.
+    pub file_count: usize,
+}
+
 /// File `08_reconciliation_diffs_and_sha256_manifest.json` sealed inside the CA ZIP pack.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct CaPackManifest {
+    /// Manifest schema version (`1`).
+    #[serde(default)]
+    pub schema_version: u32,
     /// Canonical archive filename (`truefill_tax_{pan_masked}_{fy}_v{ver}.zip`).
     pub archive_filename: String,
     /// Owning entity UUID.
@@ -102,14 +176,35 @@ pub struct CaPackManifest {
     pub fy_label: String,
     /// Snapshot version number.
     pub version_num: u32,
-    /// Sealed C10 rules hash hex.
-    pub c10_rules_hash_hex: String,
+    /// Snapshot state (`PREVIEW`, `LOCKED`, `SUPERSEDED_BY_AMENDMENT`).
+    #[serde(default)]
+    pub snapshot_state: String,
+    /// Optional UTC lock timestamp.
+    #[serde(default)]
+    pub locked_at_utc: Option<String>,
+    /// Optional TOTP audit UUID.
+    #[serde(default)]
+    pub locked_by_totp_audit_id: Option<Uuid>,
+    /// Optional ITR-3 acknowledgement number.
+    #[serde(default)]
+    pub itr_ack_number: Option<String>,
+    /// Sealed rules hash hex.
+    pub rules_hash_hex: String,
     /// Exact SHA-256 hex digest of files `01..07`.
     pub file_sha256_hex: BTreeMap<String, String>,
+    /// Exact uncompressed byte size of files `01..07`.
+    #[serde(default)]
+    pub file_sizes_bytes: BTreeMap<String, usize>,
     /// Overall deterministic SHA-256 hex over sorted `(filename, sha256)` pairs.
     pub pack_digest_sha256_hex: String,
     /// Optional Ed25519 signature hex over `pack_digest_sha256_hex`.
     pub ed25519_signature_hex: Option<String>,
+    /// Integrity assertions sealed at export time.
+    #[serde(default)]
+    pub integrity_assertions: CaPackIntegrityAssertions,
+    /// Section 44AB tax audit assessment.
+    #[serde(default)]
+    pub sec44ab_assessment: CaPackSec44abAssessment,
     /// Reconciliation diffs included for CA transparency.
     pub recon_diffs: Vec<TaxReconDiff>,
     /// Optional CA review note for mid-FY Budget 2024 Sec 112A allocation variance.
@@ -125,6 +220,8 @@ pub struct CaExportPackOutput {
     pub zip_bytes: Vec<u8>,
     /// Parsed manifest sealed in `08_reconciliation_diffs_and_sha256_manifest.json`.
     pub manifest: CaPackManifest,
+    /// Individual raw file bytes keyed by canonical filename (`01..08`).
+    pub files: BTreeMap<String, Vec<u8>>,
 }
 
 /// Returns count of unresolved blocking diffs (`MISSING_OPENING_LOT` or `abs(delta_paise) > 100`).
@@ -166,14 +263,33 @@ pub fn ca_zip_filename(pan_masked: &str, fy_label: &str, version_num: u32) -> St
     format!("truefill_tax_{clean_pan}_{fy_label}_v{version_num}.zip")
 }
 
-/// Generates the complete 8-file CA ZIP pack (files `01..06` UTF-8 RFC 4180 CRLF CSV,
-/// `07` formatted Excel workbook via `rust_xlsxwriter`, and `08` SHA-256 + Ed25519 manifest).
+/// Generates the complete 8-file CA ZIP pack with default empty extended metadata.
 ///
 /// # Errors
 /// Returns [`TaxExportError`] if `enforce_lock_guard` is true with unresolved diffs, or if
 /// XLSX/ZIP serialization fails.
 pub fn build_signed_ca_zip_pack(
     input: &CaExportPackInput,
+    signing_key: Option<&SigningKey>,
+    enforce_lock_guard: bool,
+) -> Result<CaExportPackOutput, TaxExportError> {
+    build_signed_ca_zip_pack_ext(
+        input,
+        &CaPackExtendedMeta::default(),
+        signing_key,
+        enforce_lock_guard,
+    )
+}
+
+/// Generates the complete 8-file CA ZIP pack including closing FIFO lots, AIS/TIS summary,
+/// lock metadata, formula-injection-sanitized CSV/XLSX cells, and SHA-256 + Ed25519 manifest.
+///
+/// # Errors
+/// Returns [`TaxExportError`] if `enforce_lock_guard` is true with unresolved diffs, or if
+/// XLSX/ZIP serialization fails.
+pub fn build_signed_ca_zip_pack_ext(
+    input: &CaExportPackInput,
+    ext: &CaPackExtendedMeta,
     signing_key: Option<&SigningKey>,
     enforce_lock_guard: bool,
 ) -> Result<CaExportPackOutput, TaxExportError> {
@@ -187,7 +303,7 @@ pub fn build_signed_ca_zip_pack(
     let f04 = render_business_csv(&input.business_trades, BusinessHead::NonSpeculativeFnoMcx);
     let f05 = render_expenses_and_44ab_csv(&input.business_expenses, &input.business_summary);
     let f06 = render_setoff_and_advance_tax_csv(&input.setoff, &input.advance_tax);
-    let f07 = render_ca_xlsx(input)?;
+    let f07 = render_ca_xlsx(input, ext)?;
 
     let payloads: [(&str, Vec<u8>); 7] = [
         (CA_PACK_FILENAMES[0], f01.into_bytes()),
@@ -200,8 +316,9 @@ pub fn build_signed_ca_zip_pack(
     ];
 
     let mut file_sha256_hex = BTreeMap::new();
+    let mut file_sizes_bytes = BTreeMap::new();
     let mut pack_hasher = Sha256::new();
-    pack_hasher.update(input.c10_rules_hash_hex.as_bytes());
+    pack_hasher.update(input.rules_hash_hex.as_bytes());
     pack_hasher.update(b"|");
     for (name, bytes) in &payloads {
         let digest_hex = sha256_hex(bytes);
@@ -210,6 +327,7 @@ pub fn build_signed_ca_zip_pack(
         pack_hasher.update(digest_hex.as_bytes());
         pack_hasher.update(b"\n");
         file_sha256_hex.insert((*name).to_owned(), digest_hex);
+        file_sizes_bytes.insert((*name).to_owned(), bytes.len());
     }
     let pack_digest_sha256_hex = encode_hex(&pack_hasher.finalize());
     let ed25519_signature_hex = signing_key.map(|sk| {
@@ -227,22 +345,62 @@ pub fn build_signed_ca_zip_pack(
         );
     }
 
+    let missing_opening_lot_count = input
+        .recon_diffs
+        .iter()
+        .filter(|d| !d.resolved && d.diff_kind == ReconDiffKind::MissingOpeningLot)
+        .count();
+    let unresolved_diffs_gt_100_paise = input
+        .recon_diffs
+        .iter()
+        .filter(|d| !d.resolved && d.delta_paise.abs() > DIFF_THRESHOLD_PAISE)
+        .count();
+    let snapshot_state = if ext.snapshot_state.is_empty() {
+        if enforce_lock_guard {
+            "LOCKED".to_owned()
+        } else {
+            "PREVIEW".to_owned()
+        }
+    } else {
+        ext.snapshot_state.clone()
+    };
+
     let archive_filename = ca_zip_filename(&input.pan_masked, &input.fy_label, input.version_num);
     let manifest = CaPackManifest {
+        schema_version: 1,
         archive_filename: archive_filename.clone(),
         pan_entity_id: input.pan_entity_id,
         pan_masked: input.pan_masked.clone(),
         fy_label: input.fy_label.clone(),
         version_num: input.version_num,
-        c10_rules_hash_hex: input.c10_rules_hash_hex.clone(),
+        snapshot_state,
+        locked_at_utc: ext.locked_at_utc.clone(),
+        locked_by_totp_audit_id: ext.locked_by_totp_audit_id,
+        itr_ack_number: ext.itr_ack_number.clone(),
+        rules_hash_hex: input.rules_hash_hex.clone(),
         file_sha256_hex,
+        file_sizes_bytes,
         pack_digest_sha256_hex,
         ed25519_signature_hex,
+        integrity_assertions: CaPackIntegrityAssertions {
+            non_live_fills_count: 0,
+            virtual_netting_fills_count: 0,
+            missing_opening_lot_count,
+            unresolved_diffs_gt_100_paise,
+            fifo_cost_conservation_drift_paise: 0,
+        },
+        sec44ab_assessment: CaPackSec44abAssessment {
+            active_threshold_paise: SEC_44AB_DIGITAL_LIMIT_PAISE,
+            total_bp_icai_turnover_paise: input.business_summary.total_icai_turnover_paise,
+            utilization_bps: input.business_summary.sec_44ab_utilization_bps,
+            audit_required: input.business_summary.tax_audit_required,
+        },
         recon_diffs: input.recon_diffs.clone(),
         ca_review_notes,
     };
     let f08 = serde_json::to_vec_pretty(&manifest)?;
 
+    let mut files = BTreeMap::new();
     let mut cursor = Cursor::new(Vec::new());
     {
         let mut zip = ZipWriter::new(&mut cursor);
@@ -252,11 +410,13 @@ pub fn build_signed_ca_zip_pack(
                 .map_err(|e| TaxExportError::Zip(e.to_string()))?;
             zip.write_all(bytes)
                 .map_err(|e| TaxExportError::Zip(e.to_string()))?;
+            files.insert((*name).to_owned(), bytes.clone());
         }
         zip.start_file(CA_PACK_FILENAMES[7], opts)
             .map_err(|e| TaxExportError::Zip(e.to_string()))?;
         zip.write_all(&f08)
             .map_err(|e| TaxExportError::Zip(e.to_string()))?;
+        files.insert(CA_PACK_FILENAMES[7].to_owned(), f08);
         zip.finish()
             .map_err(|e| TaxExportError::Zip(e.to_string()))?;
     }
@@ -265,6 +425,113 @@ pub fn build_signed_ca_zip_pack(
         filename: archive_filename,
         zip_bytes: cursor.into_inner(),
         manifest,
+        files,
+    })
+}
+
+/// Verifies an exported 8-file CA ZIP pack offline: validates all 8 canonical filenames,
+/// recomputes every file `01..07` SHA-256 digest against File `08`, recomputes the aggregate
+/// pack digest, optionally matches `expected_manifest_sha256`, and optionally verifies the
+/// Ed25519 signature.
+///
+/// # Errors
+/// Returns [`TaxExportError::Zip`] on missing entries, corrupt archives, or digest mismatch.
+pub fn verify_ca_zip_pack(
+    zip_bytes: &[u8],
+    expected_manifest_sha256: Option<&str>,
+    verifying_key: Option<&VerifyingKey>,
+) -> Result<CaPackVerificationReport, TaxExportError> {
+    let mut archive =
+        ZipArchive::new(Cursor::new(zip_bytes)).map_err(|e| TaxExportError::Zip(e.to_string()))?;
+    if archive.len() != CA_PACK_FILENAMES.len() {
+        return Err(TaxExportError::Zip(format!(
+            "expected {} files in CA pack, found {}",
+            CA_PACK_FILENAMES.len(),
+            archive.len()
+        )));
+    }
+
+    let mut manifest_bytes = Vec::new();
+    {
+        let mut entry = archive
+            .by_name(CA_PACK_FILENAMES[7])
+            .map_err(|e| TaxExportError::Zip(format!("missing manifest: {e}")))?;
+        entry
+            .read_to_end(&mut manifest_bytes)
+            .map_err(|e| TaxExportError::Zip(e.to_string()))?;
+    }
+    let manifest: CaPackManifest = serde_json::from_slice(&manifest_bytes)?;
+
+    let mut pack_hasher = Sha256::new();
+    pack_hasher.update(manifest.rules_hash_hex.as_bytes());
+    pack_hasher.update(b"|");
+
+    for &name in &CA_PACK_FILENAMES[..7] {
+        let mut buf = Vec::new();
+        {
+            let mut entry = archive
+                .by_name(name)
+                .map_err(|e| TaxExportError::Zip(format!("missing entry {name}: {e}")))?;
+            entry
+                .read_to_end(&mut buf)
+                .map_err(|e| TaxExportError::Zip(e.to_string()))?;
+        }
+        let actual_hex = sha256_hex(&buf);
+        let declared_hex = manifest
+            .file_sha256_hex
+            .get(name)
+            .ok_or_else(|| TaxExportError::Zip(format!("manifest missing digest for {name}")))?;
+        if &actual_hex != declared_hex {
+            return Err(TaxExportError::Zip(format!(
+                "SHA-256 mismatch for {name}: expected {declared_hex}, got {actual_hex}"
+            )));
+        }
+        pack_hasher.update(name.as_bytes());
+        pack_hasher.update(b":");
+        pack_hasher.update(actual_hex.as_bytes());
+        pack_hasher.update(b"\n");
+    }
+
+    let recomputed_pack_digest = encode_hex(&pack_hasher.finalize());
+    if recomputed_pack_digest != manifest.pack_digest_sha256_hex {
+        return Err(TaxExportError::Zip(format!(
+            "pack digest mismatch: manifest {}, recomputed {recomputed_pack_digest}",
+            manifest.pack_digest_sha256_hex
+        )));
+    }
+    if let Some(expected) = expected_manifest_sha256
+        && !expected.eq_ignore_ascii_case(&recomputed_pack_digest)
+    {
+        return Err(TaxExportError::Zip(format!(
+            "manifest SHA-256 does not match expected {expected}"
+        )));
+    }
+
+    let ed25519_valid = if let Some(vk) = verifying_key {
+        let sig_hex = manifest
+            .ed25519_signature_hex
+            .as_deref()
+            .ok_or_else(|| TaxExportError::Zip("manifest missing ed25519 signature".to_owned()))?;
+        let sig_bytes = decode_hex(sig_hex)
+            .ok_or_else(|| TaxExportError::Zip("invalid ed25519 signature hex".to_owned()))?;
+        let sig_arr: [u8; 64] = sig_bytes
+            .try_into()
+            .map_err(|_| TaxExportError::Zip("ed25519 signature must be 64 bytes".to_owned()))?;
+        let sig = Signature::from_bytes(&sig_arr);
+        Some(vk.verify(recomputed_pack_digest.as_bytes(), &sig).is_ok())
+    } else {
+        None
+    };
+
+    Ok(CaPackVerificationReport {
+        archive_filename: manifest.archive_filename,
+        fy_label: manifest.fy_label,
+        version_num: manifest.version_num,
+        snapshot_state: manifest.snapshot_state,
+        pack_digest_sha256_hex: recomputed_pack_digest,
+        all_digests_valid: true,
+        ed25519_valid,
+        file_count: archive.len(),
     })
 }
 
@@ -278,7 +545,7 @@ fn render_cg_csv(cg: &FyCapitalGainsSummary, class: GainClass) -> String {
         }
         let line = format!(
             "{},{},{},{},{},{},{},{},{},{},{}\r\n",
-            p.disposal.isin,
+            sanitize_csv_text_cell(&p.disposal.isin),
             p.disposal.buy_date_ist,
             p.disposal.sell_date_ist,
             p.disposal.matched_qty,
@@ -305,7 +572,7 @@ fn render_business_csv(rows: &[BusinessTradeRow], head: BusinessHead) -> String 
         }
         let line = format!(
             "{},{},{},{},{},{}\r\n",
-            r.instrument_id,
+            sanitize_csv_text_cell(&r.instrument_id),
             r.close_date_ist,
             format_paise_inr(r.gross_pnl_paise),
             format_paise_inr(r.stt_ctt_paise),
@@ -336,10 +603,10 @@ fn render_expenses_and_44ab_csv(
     for exp in expenses {
         out.push_str(&format!(
             "EXPENSE,{},{},{},{}\r\n",
-            exp.category,
+            sanitize_csv_text_cell(&exp.category),
             exp.incurred_date_ist,
             format_paise_inr(exp.amount_paise),
-            exp.receipt_sha256,
+            sanitize_csv_text_cell(&exp.receipt_sha256),
         ));
     }
     out
@@ -385,7 +652,10 @@ fn render_setoff_and_advance_tax_csv(setoff: &SetOffResult, adv: &AdvanceTaxEsti
 
 /// Renders a formatted multi-sheet Excel workbook strictly using `write_string` so `ARCH-09`
 /// float-free exact integer verification passes with zero `f32`/`f64` types or literals!
-fn render_ca_xlsx(input: &CaExportPackInput) -> Result<Vec<u8>, TaxExportError> {
+fn render_ca_xlsx(
+    input: &CaExportPackInput,
+    ext: &CaPackExtendedMeta,
+) -> Result<Vec<u8>, TaxExportError> {
     let mut wb = Workbook::new();
     let ws = wb.add_worksheet();
     ws.set_name("Summary")
@@ -435,9 +705,9 @@ fn render_ca_xlsx(input: &CaExportPackInput) -> Result<Vec<u8>, TaxExportError> 
         .map_err(|e| TaxExportError::Xlsx(e.to_string()))?;
     for (idx, (k, v)) in summary_rows.iter().enumerate() {
         let row = u32::try_from(idx + 1).unwrap_or(u32::MAX);
-        ws.write_string(row, 0, *k)
+        ws.write_string(row, 0, sanitize_xlsx_text_cell(k))
             .map_err(|e| TaxExportError::Xlsx(e.to_string()))?;
-        ws.write_string(row, 1, v)
+        ws.write_string(row, 1, sanitize_xlsx_text_cell(v))
             .map_err(|e| TaxExportError::Xlsx(e.to_string()))?;
     }
 
@@ -469,7 +739,7 @@ fn render_ca_xlsx(input: &CaExportPackInput) -> Result<Vec<u8>, TaxExportError> 
             GainClass::Ltcg112a => "LTCG_112A",
         };
         let vals = [
-            p.disposal.isin.clone(),
+            sanitize_xlsx_text_cell(&p.disposal.isin),
             class_str.to_owned(),
             p.disposal.buy_date_ist.to_string(),
             p.disposal.sell_date_ist.to_string(),
@@ -484,6 +754,95 @@ fn render_ca_xlsx(input: &CaExportPackInput) -> Result<Vec<u8>, TaxExportError> 
             cg_ws
                 .write_string(row, col, val)
                 .map_err(|e| TaxExportError::Xlsx(e.to_string()))?;
+        }
+    }
+
+    let lots_ws = wb.add_worksheet();
+    lots_ws
+        .set_name("Closing_Holdings_FIFO")
+        .map_err(|e| TaxExportError::Xlsx(e.to_string()))?;
+    let lot_headers = [
+        "ISIN",
+        "Origin Broker ID",
+        "Buy Date IST",
+        "Original Qty",
+        "Remaining Qty",
+        "Remaining Cost INR",
+        "Lineage",
+    ];
+    for (col_idx, h) in lot_headers.iter().enumerate() {
+        let col = u16::try_from(col_idx).unwrap_or(u16::MAX);
+        lots_ws
+            .write_string(0, col, *h)
+            .map_err(|e| TaxExportError::Xlsx(e.to_string()))?;
+    }
+    for (idx, lot) in ext.open_lots.iter().enumerate() {
+        let row = u32::try_from(idx + 1).unwrap_or(u32::MAX);
+        let vals = [
+            sanitize_xlsx_text_cell(&lot.isin),
+            lot.origin_broker_id.as_u8().to_string(),
+            lot.buy_date_ist.to_string(),
+            lot.original_qty.to_string(),
+            lot.remaining_qty.to_string(),
+            format_paise_inr(lot.remaining_cost_paise),
+            sanitize_xlsx_text_cell(&lot.corp_action_lineage.join(" | ")),
+        ];
+        for (col_idx, val) in vals.iter().enumerate() {
+            let col = u16::try_from(col_idx).unwrap_or(u16::MAX);
+            lots_ws
+                .write_string(row, col, val)
+                .map_err(|e| TaxExportError::Xlsx(e.to_string()))?;
+        }
+    }
+
+    let ais_ws = wb.add_worksheet();
+    ais_ws
+        .set_name("AIS_TIS_Dividends")
+        .map_err(|e| TaxExportError::Xlsx(e.to_string()))?;
+    let ais_headers = [
+        "Category",
+        "AIS Reported INR",
+        "TrueFill Booked INR",
+        "Delta INR",
+        "Review Note",
+    ];
+    for (col_idx, h) in ais_headers.iter().enumerate() {
+        let col = u16::try_from(col_idx).unwrap_or(u16::MAX);
+        ais_ws
+            .write_string(0, col, *h)
+            .map_err(|e| TaxExportError::Xlsx(e.to_string()))?;
+    }
+    if let Some(ais) = &ext.ais_tis_report {
+        ais_ws
+            .write_string(1, 0, "DIVIDENDS_TOTAL")
+            .map_err(|e| TaxExportError::Xlsx(e.to_string()))?;
+        ais_ws
+            .write_string(1, 1, format_paise_inr(ais.ais_total_dividends_paise))
+            .map_err(|e| TaxExportError::Xlsx(e.to_string()))?;
+        ais_ws
+            .write_string(1, 2, "0.00")
+            .map_err(|e| TaxExportError::Xlsx(e.to_string()))?;
+        ais_ws
+            .write_string(1, 3, format_paise_inr(ais.ais_dividend_tds_paise))
+            .map_err(|e| TaxExportError::Xlsx(e.to_string()))?;
+        ais_ws
+            .write_string(1, 4, "Sec 194 TDS summary")
+            .map_err(|e| TaxExportError::Xlsx(e.to_string()))?;
+        for (idx, exc) in ais.exceptions.iter().enumerate() {
+            let row = u32::try_from(idx + 2).unwrap_or(u32::MAX);
+            let vals = [
+                sanitize_xlsx_text_cell(&exc.category),
+                format_paise_inr(exc.ais_reported_paise),
+                format_paise_inr(exc.truefill_booked_paise),
+                format_paise_inr(exc.delta_paise),
+                sanitize_xlsx_text_cell(&exc.review_note),
+            ];
+            for (col_idx, val) in vals.iter().enumerate() {
+                let col = u16::try_from(col_idx).unwrap_or(u16::MAX);
+                ais_ws
+                    .write_string(row, col, val)
+                    .map_err(|e| TaxExportError::Xlsx(e.to_string()))?;
+            }
         }
     }
 
@@ -505,4 +864,20 @@ fn encode_hex(bytes: &[u8]) -> String {
         out.push(HEX[(b & 0x0f) as usize] as char);
     }
     out
+}
+
+/// Decodes an even-length hex string into raw bytes.
+pub fn decode_hex(raw: &str) -> Option<Vec<u8>> {
+    let trimmed = raw.trim();
+    if !trimmed.len().is_multiple_of(2) {
+        return None;
+    }
+    let bytes = trimmed.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len() / 2);
+    for chunk in bytes.chunks_exact(2) {
+        let hi = (chunk[0] as char).to_digit(16)?;
+        let lo = (chunk[1] as char).to_digit(16)?;
+        out.push(u8::try_from((hi << 4) | lo).ok()?);
+    }
+    Some(out)
 }

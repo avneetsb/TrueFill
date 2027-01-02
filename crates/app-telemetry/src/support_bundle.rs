@@ -55,18 +55,31 @@ pub struct StorageBudgetDto {
 pub struct StorageCapAuditor;
 
 impl StorageCapAuditor {
-    /// Sum file sizes recursively inside `dir` (returns `0` if directory does not exist yet).
+    /// Sum regular file sizes recursively inside `dir` without following symlinks
+    /// (returns `0` if directory does not exist yet).
     #[must_use]
     pub fn dir_size_bytes(dir: &Path) -> u64 {
+        let Ok(root_meta) = fs::symlink_metadata(dir) else {
+            return 0;
+        };
+        if root_meta.file_type().is_symlink() || !root_meta.is_dir() {
+            return 0;
+        }
         let Ok(rd) = fs::read_dir(dir) else {
             return 0;
         };
         let mut total = 0_u64;
         for entry in rd.flatten() {
             let path = entry.path();
-            if path.is_dir() {
+            let Ok(meta) = fs::symlink_metadata(&path) else {
+                continue;
+            };
+            if meta.file_type().is_symlink() {
+                continue;
+            }
+            if meta.is_dir() {
                 total = total.saturating_add(Self::dir_size_bytes(&path));
-            } else if let Ok(meta) = entry.metadata() {
+            } else if meta.is_file() {
                 total = total.saturating_add(meta.len());
             }
         }
@@ -114,15 +127,24 @@ pub struct ExportedSupportBundle {
     pub included_logs: usize,
 }
 
-/// Service health entry embedded inside a diagnostic support bundle.
+/// Service health entry embedded inside a diagnostic support bundle and `/api/v1/monitor/health`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ServiceHealthSummary {
-    /// Service name.
+    /// Service identifier.
     pub service: String,
-    /// Status (`HEALTHY`, `DEGRADED`, `OFFLINE`).
+    /// Status (`HEALTHY`, `ARMED`, `IP OK`, `DEGRADED`, `PAUSED`, `STANDBY`, `OFFLINE`).
     pub status: String,
     /// Last check latency in ms.
     pub latency_ms: u32,
+    /// Plain-English display name shown in the UI fleet grid.
+    #[serde(default)]
+    pub display_name: String,
+    /// Service tier (`core`, `trading`, `infra`, `observability`).
+    #[serde(default)]
+    pub tier: String,
+    /// Concise plain-English telemetry detail.
+    #[serde(default)]
+    pub detail: String,
 }
 
 /// Dual-scrubbed `<= 10 MiB` support bundle exporter (`POST /api/v1/monitor/export-bundle`).
@@ -137,10 +159,34 @@ impl SupportBundleExporter {
     pub fn export_bundle(
         window_mins: u32,
         services: Vec<ServiceHealthSummary>,
+        logs: Vec<LogEntry>,
+        storage: StorageBudgetDto,
+        alerts: Vec<ActiveAlertDto>,
+        recent_trace_ids: Vec<String>,
+        now: DateTime<Utc>,
+    ) -> AppResult<ExportedSupportBundle> {
+        Self::export_bundle_with_metrics(
+            window_mins,
+            services,
+            logs,
+            storage,
+            alerts,
+            recent_trace_ids,
+            serde_json::json!({}),
+            now,
+        )
+    }
+
+    /// Variant of [`Self::export_bundle`] embedding a live metrics summary snapshot.
+    #[allow(clippy::too_many_arguments)]
+    pub fn export_bundle_with_metrics(
+        window_mins: u32,
+        services: Vec<ServiceHealthSummary>,
         mut logs: Vec<LogEntry>,
         storage: StorageBudgetDto,
         alerts: Vec<ActiveAlertDto>,
         recent_trace_ids: Vec<String>,
+        metrics_snapshot: serde_json::Value,
         now: DateTime<Utc>,
     ) -> AppResult<ExportedSupportBundle> {
         let clamped_mins = window_mins.clamp(5, 180);
@@ -159,13 +205,14 @@ impl SupportBundleExporter {
                 "window_mins": clamped_mins,
                 "services": &services,
                 "storage": &storage,
+                "metrics_snapshot": &metrics_snapshot,
                 "active_alerts": &alerts,
                 "recent_trace_ids": &recent_trace_ids,
                 "logs": &logs,
             });
             let serialized = serde_json::to_string(&payload)
                 .map_err(|e| AppError::Internal(format!("bundle serialize failed: {e}")))?;
-            // Pass 2: full-string redaction guarantees 0/12 canary survival
+            // Pass 2: full-string redaction guarantees 0/14 canary survival
             let double_scrubbed = SecretScrubber::scrub(&serialized).to_string();
             let bytes = double_scrubbed.into_bytes();
             if bytes.len() <= SUPPORT_BUNDLE_MAX_BYTES || logs.is_empty() {
@@ -256,6 +303,9 @@ pub mod tests {
                 service: "api-gateway".to_string(),
                 status: "HEALTHY".to_string(),
                 latency_ms: 4,
+                display_name: "API Gateway".to_string(),
+                tier: "core".to_string(),
+                detail: "HTTP/WS proxy".to_string(),
             }],
             logs,
             budget,

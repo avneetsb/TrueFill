@@ -20,8 +20,12 @@ pub const PROM_CACHE_TTL_SECS: u64 = 300;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PromQueryId {
-    /// Order execution p95 latency (ms).
+    /// Order/API execution p50 latency (ms).
+    OrderLatencyP50,
+    /// Order/API execution p95 latency (ms).
     OrderLatencyP95,
+    /// Order/API execution p99 latency (ms).
+    OrderLatencyP99,
     /// Broker WebSocket tick lag (ms).
     BrokerWsLagMs,
     /// Process/host CPU usage (%).
@@ -43,10 +47,12 @@ pub enum PromQueryId {
 }
 
 impl PromQueryId {
-    /// Parse a query ID string strictly from the 10 allowlisted variants.
+    /// Parse a query ID string strictly from the 12 allowlisted variants.
     pub fn parse_strict(raw: &str) -> AppResult<Self> {
         match raw.trim() {
+            "order_latency_p50" | "OrderLatencyP50" => Ok(Self::OrderLatencyP50),
             "order_latency_p95" | "OrderLatencyP95" => Ok(Self::OrderLatencyP95),
+            "order_latency_p99" | "OrderLatencyP99" => Ok(Self::OrderLatencyP99),
             "broker_ws_lag_ms" | "BrokerWsLagMs" => Ok(Self::BrokerWsLagMs),
             "cpu_usage_pct" | "CpuUsagePct" => Ok(Self::CpuUsagePct),
             "memory_rss_mb" | "MemoryRssMb" => Ok(Self::MemoryRssMb),
@@ -66,7 +72,9 @@ impl PromQueryId {
     #[must_use]
     pub const fn as_key(self) -> &'static str {
         match self {
+            Self::OrderLatencyP50 => "order_latency_p50",
             Self::OrderLatencyP95 => "order_latency_p95",
+            Self::OrderLatencyP99 => "order_latency_p99",
             Self::BrokerWsLagMs => "broker_ws_lag_ms",
             Self::CpuUsagePct => "cpu_usage_pct",
             Self::MemoryRssMb => "memory_rss_mb",
@@ -83,12 +91,20 @@ impl PromQueryId {
     #[must_use]
     pub const fn promql_template(self) -> &'static str {
         match self {
+            Self::OrderLatencyP50 => {
+                "histogram_quantile(0.50, sum(rate(http_request_duration_seconds_bucket[5m])) by (le)) * 1000"
+            }
             Self::OrderLatencyP95 => {
                 "histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket[5m])) by (le)) * 1000"
             }
-            Self::BrokerWsLagMs => "max(tf_c01_ws_lag_ms) or vector(0)",
-            Self::CpuUsagePct => "rate(process_cpu_seconds_total[1m]) * 100",
-            Self::MemoryRssMb => "process_resident_memory_bytes / 1048576",
+            Self::OrderLatencyP99 => {
+                "histogram_quantile(0.99, sum(rate(http_request_duration_seconds_bucket[5m])) by (le)) * 1000"
+            }
+            Self::BrokerWsLagMs => "max(tf_broker_ws_lag_ms) or vector(0)",
+            Self::CpuUsagePct => {
+                "sum(rate(process_cpu_seconds_total[1m])) * 100 or max(tf_process_cpu_pct) or vector(0)"
+            }
+            Self::MemoryRssMb => "sum(process_resident_memory_bytes) / 1048576 or vector(0)",
             Self::NatsStreamDepth => "sum(nats_stream_messages) or vector(0)",
             Self::ApiErrorRate5m => {
                 "sum(rate(http_requests_total{status=~\"5..\"}[5m])) or vector(0)"
@@ -281,6 +297,56 @@ impl PromQlProxy {
             fetched_at: now,
         })
     }
+
+    /// Probe Prometheus `/-/ready`, returning `(reachable, latency_ms)`.
+    pub async fn check_ready(&self) -> (bool, u32) {
+        let url = format!("{}/-/ready", self.prometheus_base_url);
+        let t0 = std::time::Instant::now();
+        let ok = self
+            .http
+            .client()
+            .get(&url)
+            .timeout(std::time::Duration::from_millis(1_500))
+            .send()
+            .await
+            .is_ok_and(|r| r.status().is_success());
+        let ms = u32::try_from(t0.elapsed().as_millis()).unwrap_or(u32::MAX);
+        (ok, ms)
+    }
+
+    /// Query actual Prometheus TSDB disk bytes (blocks + head chunks), returning `None` if stopped.
+    pub async fn query_tsdb_storage_bytes(&self) -> Option<u64> {
+        let url = format!("{}/api/v1/query", self.prometheus_base_url);
+        let req_url = app_pools::reqwest::Url::parse_with_params(
+            &url,
+            &[(
+                "query",
+                "sum(prometheus_tsdb_storage_blocks_bytes) + sum(prometheus_tsdb_head_chunks_storage_size_bytes)",
+            )],
+        )
+        .ok()?;
+        let resp = self
+            .http
+            .client()
+            .get(req_url)
+            .timeout(std::time::Duration::from_millis(1_500))
+            .send()
+            .await
+            .ok()?;
+        if !resp.status().is_success() {
+            return None;
+        }
+        let body = resp.json::<serde_json::Value>().await.ok()?;
+        let val_str = body
+            .pointer("/data/result/0/value/1")
+            .and_then(|v| v.as_str())?;
+        let parsed = val_str.parse::<f64>().ok()?;
+        if parsed.is_finite() && parsed >= 0.0 {
+            Some(parsed as u64)
+        } else {
+            None
+        }
+    }
 }
 
 fn parse_prometheus_values(body: &serde_json::Value) -> Vec<MetricPoint> {
@@ -385,5 +451,24 @@ pub mod tests {
         assert!(fallback.degraded);
         assert_eq!(fallback.source, "valkey_cache");
         assert_eq!(fallback.points.len(), live.points.len());
+
+        // 3. p50 & p99 variants accepted + TSDB storage query parsed
+        assert_eq!(
+            PromQueryId::parse_strict("order_latency_p50").unwrap(),
+            PromQueryId::OrderLatencyP50
+        );
+        assert_eq!(
+            PromQueryId::parse_strict("order_latency_p99").unwrap(),
+            PromQueryId::OrderLatencyP99
+        );
+        Mock::given(method("GET"))
+            .and(path("/api/v1/query"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                "status": "success",
+                "data": { "resultType": "vector", "result": [{ "metric": {}, "value": [1_735_000_000, "184549376"] }] }
+            })))
+            .mount(&server)
+            .await;
+        assert_eq!(proxy.query_tsdb_storage_bytes().await, Some(184_549_376));
     }
 }

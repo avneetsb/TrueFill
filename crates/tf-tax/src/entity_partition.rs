@@ -1,4 +1,4 @@
-//! C21 Multi-Entity / Family PAN Partitioning (`tf-p4-f10-t8`, former `RFC-C21-01`).
+//! Tax Engine Multi-Entity / Family PAN Partitioning (`tf-p4-f10-t8`,).
 //!
 //! Stores strictly masked PAN labels + SHA-256 hashes + OpenBao secret-ref keys (never raw PANs
 //! in logs, structs, or unencrypted exports; `SCRUB-08`). Default single-operator installations
@@ -38,8 +38,8 @@ pub enum EntityPartitionError {
     /// Unknown entity partition requested.
     #[error("unknown tax entity partition '{0}'")]
     UnknownEntity(String),
-    /// OpenBao secret reference must be scoped under `secret/truefill/c21/`.
-    #[error("invalid OpenBao secret ref '{0}'; must start with 'secret/truefill/c21/'")]
+    /// OpenBao secret reference must be scoped under `secret/truefill/tax/`.
+    #[error("invalid OpenBao secret ref '{0}'; must start with 'secret/truefill/tax/'")]
     InvalidOpenBaoRef(String),
 }
 
@@ -84,7 +84,7 @@ impl TaxEntityProfile {
             return Err(EntityPartitionError::InvalidPanFormat);
         }
         let secret_ref = openbao_secret_ref.into();
-        if !secret_ref.starts_with("secret/truefill/c21/") {
+        if !secret_ref.starts_with("secret/truefill/tax/") {
             return Err(EntityPartitionError::InvalidOpenBaoRef(secret_ref));
         }
         let mut hasher = Sha256::new();
@@ -113,7 +113,7 @@ impl TaxEntityProfile {
             DEFAULT_ENTITY_CODE,
             "Primary Individual",
             raw_pan,
-            "secret/truefill/c21/primary_pan",
+            "secret/truefill/tax/primary_pan",
             EntityType::Individual,
             TaxRegime::New115bac,
         )
@@ -224,7 +224,7 @@ mod tests {
             "HUF_FAMILY",
             "Family HUF",
             raw_pan_b,
-            "secret/truefill/c21/huf_pan",
+            "secret/truefill/tax/huf_pan",
             EntityType::Huf,
             TaxRegime::Old,
         )
@@ -234,7 +234,7 @@ mod tests {
         let serialized = serde_json::to_string(&primary).unwrap();
         assert!(!serialized.contains(raw_pan_a));
         assert!(serialized.contains("ABCDE****F"));
-        assert!(serialized.contains("secret/truefill/c21/primary_pan"));
+        assert!(serialized.contains("secret/truefill/tax/primary_pan"));
         assert_eq!(primary.entity_code, DEFAULT_ENTITY_CODE);
 
         reg.register(primary.clone()).unwrap();

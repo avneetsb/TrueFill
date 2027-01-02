@@ -1,7 +1,7 @@
 //! Per-broker contiguous safe intraday MIS trading windows (`contiguous_trading_windows`, `m0024`)
 //! with Pre-Open CAS (`09:00–09:15 IST`) and Closing CAS (`15:30–15:45 IST`) hard lockouts,
 //! expiry-day early auto-flat (`15:00 IST`), and US-DST MCX `22:55 IST` auto-flat verification
-//! (`tf-p1-f14-t6`, `SUB-C10-HIST-2021-2026` §3).
+//! (`tf-p1-f14-t6`).
 
 use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};

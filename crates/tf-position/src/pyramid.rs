@@ -1,5 +1,5 @@
 //! Exact integer-paise (`i128 -> Paise(i64)`) House-Money pyramiding guard & hard default
-//! anti-martingale lockout (`tf-p3-f5-t2`, `ADR-C07-01`, `ADR-C07-03`, `PRE-C07-06`).
+//! anti-martingale lockout (`tf-p3-f5-t2`).
 
 use serde::{Deserialize, Serialize};
 use tf_core::{OrderIntent, Paise, Price};
@@ -35,14 +35,14 @@ pub enum GuardError {
     /// Dual-opted-in bounded grid exceeded `levels <= 3`, `w_{k+1} <= w_k`, or `max_loss <= 1.5R`.
     #[error("bounded averaging-down grid invariant violated: {0}")]
     GridLimitBreached(&'static str),
-    /// `PRE-C07-06`: Exchange stop-lock not yet confirmed before releasing `AddTranche`.
-    #[error("PRE-C07-06: combined stop update must be confirmed before AddTranche")]
+    /// Exchange stop-lock not yet confirmed before releasing `AddTranche`.
+    #[error("combined stop update must be confirmed before AddTranche")]
     StopLockUnconfirmed,
-    /// C06 regime directive (`DrainOnly` or `HaltedHedge`) freezes all `ScaleIn` adds.
-    #[error("C06 regime directive {0:?} freezes all ScaleIn additions")]
+    /// regime directive (`DrainOnly` or `HaltedHedge`) freezes all `ScaleIn` adds.
+    #[error("regime directive {0:?} freezes all ScaleIn additions")]
     RegimeAddFrozen(RegimeDirective),
-    /// C10 MWPL F&O ban prohibits adding risk on this symbol.
-    #[error("C10 MWPL ban blocks AddTranche on banned symbol")]
+    /// Market Rules MWPL F&O ban prohibits adding risk on this symbol.
+    #[error("Market Rules MWPL ban blocks AddTranche on banned symbol")]
     MwplBanBlocked,
     /// Position already at `max_tranches` (`<= 5`).
     #[error("max tranche limit ({0}) reached")]
@@ -97,7 +97,7 @@ pub fn verify_house_money_lock(
             .ok_or(GuardError::InvalidParams("i128 overflow summing stop P&L"))?;
     }
 
-    // Subtract conservative exit slippage + C03 statutory fees
+    // Subtract conservative exit slippage + RMS statutory fees
     let net_worst_pnl_paise = stop_pnl_paise
         .checked_sub(i128::from(est_exit_costs_paise.0))
         .ok_or(GuardError::InvalidParams(
@@ -120,10 +120,10 @@ pub fn verify_house_money_lock(
 }
 
 /// Evaluate a candidate pyramid `AddTranche` (`OrderIntent::ScaleIn`) enforcing:
-/// - C06 regime freeze (`DrainOnly`/`HaltedHedge`)
-/// - C10 MWPL ban lockout
-/// - `PRE-C07-06` `stop_lock_confirmed == true`
-/// - Hard anti-martingale lockout (`100%` of losing adds blocked unless dual C07+C16 opt-in enables
+/// - regime freeze (`DrainOnly`/`HaltedHedge`)
+/// - Market Rules MWPL ban lockout
+/// - `stop_lock_confirmed == true`
+/// - Hard anti-martingale lockout (`100%` of losing adds blocked unless dual position manager+policy engine opt-in enables
 ///   bounded grid `levels <= 3`, `w_{k+1} <= w_k`, `max_loss <= 1.5R`)
 /// - Exact `i128 -> Paise(i64)` House-Money risk lock (`locked_risk_paise <= 1.0R`).
 #[allow(clippy::too_many_arguments)]
@@ -135,7 +135,7 @@ pub fn evaluate_pyramid_add(
     sl_new: Price,
     est_exit_costs_paise: Paise,
     regime: RegimeDirective,
-    c16_allow_averaging_down: bool,
+    policy_allow_averaging_down: bool,
     mwpl_banned: bool,
 ) -> Result<TaggedAdjustment, GuardError> {
     if regime != RegimeDirective::Normal {
@@ -163,8 +163,8 @@ pub fn evaluate_pyramid_add(
 
     let unrealized = pos.unrealized_pnl_paise(mark_price);
     let locked_risk = if unrealized.0 <= 0 {
-        // Losing position add: hard-blocked unless BOTH C07 spec AND C16 policy opt in!
-        if !(spec.allow_averaging_down && c16_allow_averaging_down) {
+        // Losing position add: hard-blocked unless BOTH position manager spec AND policy opt in!
+        if !(spec.allow_averaging_down && policy_allow_averaging_down) {
             return Err(GuardError::AntiMartingaleBlocked {
                 unrealized_pnl_paise: unrealized.0,
             });
@@ -192,8 +192,8 @@ pub fn evaluate_pyramid_add(
         new_combined_stop: Some(sl_new),
         est_cost_paise: est_exit_costs_paise,
         reject_reason: None,
-        c08_payload: serde_json::json!({
-            "c07_action": "ADD_TRANCHE",
+        ledger_payload: serde_json::json!({
+            "position_action": "ADD_TRANCHE",
             "pyramid_style": spec.pyramid_style,
             "locked_risk_paise": locked_risk.0,
             "initial_1r_paise": pos.initial_1r_paise.0,
@@ -286,7 +286,7 @@ mod tests {
         );
         assert!(ok.is_ok());
 
-        // 3. Unconfirmed stop lock (`PRE-C07-06`) rejected!
+        // 3. Unconfirmed stop lock rejected!
         let mut unconf = pos.clone();
         unconf.stop_lock_confirmed = false;
         assert_eq!(

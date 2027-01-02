@@ -3,10 +3,14 @@
 //! (plus legacy option-sale toggle), and Section 44AB audit threshold alerting (`tf-p4-f7-t2`,
 //! `ARCH-09` 100% float-free).
 
+use std::collections::{BTreeMap, VecDeque};
+
 use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
+use uuid::Uuid;
 
-use crate::math::TaxMathError;
+use crate::fifo::{BrokerSegment, LiveFillOnly, TaxBrokerId, TaxSide};
+use crate::math::{TaxMathError, consume_fifo_tranche, value_paise_from_price_1e4};
 
 /// Section 44AB digital (`>= 95%` digital receipts/payments) audit threshold: `₹10 Crore`.
 pub const SEC_44AB_DIGITAL_LIMIT_PAISE: i64 = 10_000_000_000;
@@ -63,7 +67,7 @@ pub struct BusinessExpense {
     pub notes: String,
 }
 
-/// Section 44AB audit threshold alert tier (`80%`, `95%`, `100%` -> C12 P1 alert).
+/// Section 44AB audit threshold alert tier (`80%`, `95%`, `100%` -> P1 alert).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum Sec44abAlertLevel {
@@ -108,8 +112,8 @@ pub struct BusinessIncomeSummary {
     pub sec_44ab_alert: Sec44abAlertLevel,
     /// True if statutory Section 44AB CA Tax Audit is required.
     pub tax_audit_required: bool,
-    /// Optional C12 P1 alert code emitted at `80%`, `95%`, or `100%`.
-    pub c12_p1_alert_code: Option<String>,
+    /// Optional P1 alert code emitted at `80%`, `95%`, or `100%`.
+    pub emitted_p1_alert_code: Option<String>,
 }
 
 /// Computes exact integer FY business P&L, Sec 36(1)(xv) STT deductions, ICAI turnover
@@ -213,20 +217,20 @@ pub fn compute_business_income(
         && below_6pct_profit_flag;
     let tax_audit_required = audit_by_turnover || audit_by_44ad_opt_out;
 
-    let (sec_44ab_alert, c12_p1_alert_code) = if tax_audit_required || util_bps >= 10_000 {
+    let (sec_44ab_alert, emitted_p1_alert_code) = if tax_audit_required || util_bps >= 10_000 {
         (
             Sec44abAlertLevel::MandatoryAudit100Pct,
-            Some("C21_SEC_44AB_AUDIT_100PCT".to_owned()),
+            Some("TAX_SEC_44AB_AUDIT_100PCT".to_owned()),
         )
     } else if util_bps >= 9_500 {
         (
             Sec44abAlertLevel::Warn95Pct,
-            Some("C21_SEC_44AB_THRESHOLD_95PCT".to_owned()),
+            Some("TAX_SEC_44AB_THRESHOLD_95PCT".to_owned()),
         )
     } else if util_bps >= 8_000 {
         (
             Sec44abAlertLevel::Warn80Pct,
-            Some("C21_SEC_44AB_THRESHOLD_80PCT".to_owned()),
+            Some("TAX_SEC_44AB_THRESHOLD_80PCT".to_owned()),
         )
     } else {
         (Sec44abAlertLevel::Clear, None)
@@ -247,6 +251,187 @@ pub fn compute_business_income(
         below_6pct_profit_flag,
         sec_44ab_alert,
         tax_audit_required,
-        c12_p1_alert_code,
+        emitted_p1_alert_code,
     })
+}
+
+/// Per-broker turnover, P&L, and charge breakdown for Paper `11.1` / `11.5`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BusinessBrokerBreakdown {
+    /// Broker identifier (`Dhan=1`, `Zerodha=2`, `Fyers=3`).
+    pub broker_id: TaxBrokerId,
+    /// Closed trade rows attributed to this broker.
+    pub closed_trades: usize,
+    /// Total ICAI turnover (paise).
+    pub icai_turnover_paise: i64,
+    /// Gross P&L (paise).
+    pub gross_pnl_paise: i64,
+    /// Total STT/CTT deducted (paise).
+    pub stt_ctt_paise: i64,
+    /// Other statutory charges & brokerage (paise).
+    pub other_charges_paise: i64,
+    /// Net P&L after charges (paise).
+    pub net_pnl_paise: i64,
+}
+
+#[derive(Clone, Debug)]
+struct OpenBusinessLeg {
+    side: TaxSide,
+    remaining_qty: i64,
+    remaining_value_paise: i64,
+    remaining_stt_paise: i64,
+    remaining_other_charges_paise: i64,
+}
+
+/// Pairs non-`EQ_DELIVERY` validated live fills (`EqIntraday`, `FoFut`, `FoOpt`, `McxFut`, `McxOpt`)
+/// per `(pan_entity_id, broker_id, segment, instrument_id)` using exact integer FIFO matching into
+/// [`BusinessTradeRow`]s plus per-broker breakdowns.
+///
+/// # Errors
+/// Returns [`TaxMathError::Overflow`] on integer overflow.
+pub fn pair_business_fills_to_rows(
+    fills: &[LiveFillOnly],
+) -> Result<(Vec<BusinessTradeRow>, Vec<BusinessBrokerBreakdown>), TaxMathError> {
+    let mut indices: Vec<usize> = (0..fills.len()).collect();
+    indices.sort_by_key(|&i| {
+        (
+            fills[i].inner().trade_ts_utc_secs,
+            fills[i].inner().fill_seq,
+        )
+    });
+
+    let mut open_legs: BTreeMap<
+        (Uuid, TaxBrokerId, BrokerSegment, String),
+        VecDeque<OpenBusinessLeg>,
+    > = BTreeMap::new();
+    let mut rows = Vec::new();
+    let mut by_broker: BTreeMap<TaxBrokerId, BusinessBrokerBreakdown> = BTreeMap::new();
+
+    for idx in indices {
+        let f = fills[idx].inner();
+        let business_head = match f.segment {
+            BrokerSegment::EqDelivery => continue,
+            BrokerSegment::EqIntraday => BusinessHead::SpeculativeIntraday,
+            BrokerSegment::FoFut
+            | BrokerSegment::FoOpt
+            | BrokerSegment::McxFut
+            | BrokerSegment::McxOpt => BusinessHead::NonSpeculativeFnoMcx,
+        };
+
+        let key = (
+            f.pan_entity_id,
+            f.broker_id,
+            f.segment,
+            f.instrument_id.clone(),
+        );
+        let queue = open_legs.entry(key).or_default();
+
+        let mut rem_qty = f.qty;
+        let mut rem_val = value_paise_from_price_1e4(f.qty, f.price_1e4)?;
+        let mut rem_stt = f.stt_paise;
+        let mut rem_other = f.transfer_exp_excl_stt_paise;
+        let is_opt = matches!(f.segment, BrokerSegment::FoOpt | BrokerSegment::McxOpt);
+
+        while rem_qty > 0 {
+            let Some(front) = queue.front_mut() else {
+                break;
+            };
+            if front.side == f.side {
+                break;
+            }
+            let matched = rem_qty.min(front.remaining_qty);
+            let (open_val, open_val_left) =
+                consume_fifo_tranche(front.remaining_value_paise, front.remaining_qty, matched)?;
+            let (open_stt, open_stt_left) =
+                consume_fifo_tranche(front.remaining_stt_paise, front.remaining_qty, matched)?;
+            let (open_oth, open_oth_left) = consume_fifo_tranche(
+                front.remaining_other_charges_paise,
+                front.remaining_qty,
+                matched,
+            )?;
+
+            let (close_val, close_val_left) = consume_fifo_tranche(rem_val, rem_qty, matched)?;
+            let (close_stt, close_stt_left) = consume_fifo_tranche(rem_stt, rem_qty, matched)?;
+            let (close_oth, close_oth_left) = consume_fifo_tranche(rem_other, rem_qty, matched)?;
+
+            let (gross_pnl, opt_sale_prem) = match front.side {
+                TaxSide::Buy => (
+                    close_val
+                        .checked_sub(open_val)
+                        .ok_or(TaxMathError::Overflow)?,
+                    if is_opt { close_val } else { 0 },
+                ),
+                TaxSide::Sell => (
+                    open_val
+                        .checked_sub(close_val)
+                        .ok_or(TaxMathError::Overflow)?,
+                    if is_opt { open_val } else { 0 },
+                ),
+            };
+            let tot_stt = open_stt
+                .checked_add(close_stt)
+                .ok_or(TaxMathError::Overflow)?;
+            let tot_oth = open_oth
+                .checked_add(close_oth)
+                .ok_or(TaxMathError::Overflow)?;
+            let net_pnl = gross_pnl
+                .checked_sub(tot_stt)
+                .and_then(|v| v.checked_sub(tot_oth))
+                .ok_or(TaxMathError::Overflow)?;
+
+            rows.push(BusinessTradeRow {
+                business_head,
+                instrument_id: f.instrument_id.clone(),
+                close_date_ist: f.trade_date_ist,
+                gross_pnl_paise: gross_pnl,
+                option_sale_premium_paise: opt_sale_prem,
+                stt_ctt_paise: tot_stt,
+                other_charges_paise: tot_oth,
+                is_itm_physical_delivery: false,
+            });
+
+            let entry = by_broker
+                .entry(f.broker_id)
+                .or_insert(BusinessBrokerBreakdown {
+                    broker_id: f.broker_id,
+                    closed_trades: 0,
+                    icai_turnover_paise: 0,
+                    gross_pnl_paise: 0,
+                    stt_ctt_paise: 0,
+                    other_charges_paise: 0,
+                    net_pnl_paise: 0,
+                });
+            entry.closed_trades = entry.closed_trades.saturating_add(1);
+            entry.icai_turnover_paise = entry.icai_turnover_paise.saturating_add(gross_pnl.abs());
+            entry.gross_pnl_paise = entry.gross_pnl_paise.saturating_add(gross_pnl);
+            entry.stt_ctt_paise = entry.stt_ctt_paise.saturating_add(tot_stt);
+            entry.other_charges_paise = entry.other_charges_paise.saturating_add(tot_oth);
+            entry.net_pnl_paise = entry.net_pnl_paise.saturating_add(net_pnl);
+
+            front.remaining_qty -= matched;
+            front.remaining_value_paise = open_val_left;
+            front.remaining_stt_paise = open_stt_left;
+            front.remaining_other_charges_paise = open_oth_left;
+            if front.remaining_qty == 0 {
+                queue.pop_front();
+            }
+
+            rem_qty -= matched;
+            rem_val = close_val_left;
+            rem_stt = close_stt_left;
+            rem_other = close_oth_left;
+        }
+
+        if rem_qty > 0 {
+            queue.push_back(OpenBusinessLeg {
+                side: f.side,
+                remaining_qty: rem_qty,
+                remaining_value_paise: rem_val,
+                remaining_stt_paise: rem_stt,
+                remaining_other_charges_paise: rem_other,
+            });
+        }
+    }
+
+    Ok((rows, by_broker.into_values().collect()))
 }

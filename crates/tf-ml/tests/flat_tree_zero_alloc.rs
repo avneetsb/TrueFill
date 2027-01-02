@@ -1,5 +1,5 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-//! `tf-p4-f1-t3`: Verify `16 B FlatTreeNode` layout, `PRE-C05-02`/`03` BLAKE3 manifest checks,
+//! `tf-p4-f1-t3`: Verify `16 B FlatTreeNode` layout /`03` BLAKE3 manifest checks,
 //! and strict `0` heap allocations during hot-path `eval_row` via `dhat`.
 
 use std::hint::black_box;
@@ -20,14 +20,14 @@ fn flat_tree_zero_alloc_and_manifest_integrity() {
     let schema_hash = [0x42_u8; 32];
     let manifest = build_manifest(&ensemble, schema_hash);
 
-    // PRE-C05-03: schema mismatch rejected
+    // schema mismatch rejected
     let wrong_schema = [0x99_u8; 32];
     assert!(matches!(
         load_verified_ensemble(ensemble.clone(), &manifest, &wrong_schema),
         Err(MlError::FeatureSchemaMismatch)
     ));
 
-    // PRE-C05-02: single-byte tamper rejected
+    // single-byte tamper rejected
     let mut tampered = ensemble.clone();
     tampered.nodes[0].split_value += 0.001;
     assert!(matches!(

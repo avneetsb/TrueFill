@@ -1,22 +1,25 @@
 //! Progressive brute-force lockout governor (`tf-p5-f1-t06`):
 //! - `5` consecutive failures -> `15 min` (`900 s`) lockout (`429 Too Many Requests` + `Retry-After`)
-//! - `10` consecutive failures -> `1 h` (`3600 s`) lockout + `C12` `P0` alert hook
+//! - `10` consecutive failures -> `1 h` (`3600 s`) lockout + `P0` alert hook
 //! Backed by both Valkey counters (`auth:fail:ip:{ip}`) and durable account `locked_until` so a
 //! Valkey restart can never bypass an active lockout.
 
 use std::collections::HashMap;
 use std::sync::{Arc, RwLock};
 
+use crate::pg_store::AuthPgRepository;
 use app_cache::CacheStore;
 use app_core::{AppError, AppResult};
+use app_pools::DbPool;
 use chrono::{DateTime, Duration, Utc};
 use serde::{Deserialize, Serialize};
+use uuid::Uuid;
 
 /// First progressive lockout threshold (`5` failures -> `900 s`).
 pub const LOCKOUT_TIER1_ATTEMPTS: u32 = 5;
 /// First progressive lockout duration (`15 min`).
 pub const LOCKOUT_TIER1_SECS: i64 = 900;
-/// Second progressive lockout threshold (`10` failures -> `3600 s` + `C12` `P0`).
+/// Second progressive lockout threshold (`10` failures -> `3600 s` + Alerting `P0`).
 pub const LOCKOUT_TIER2_ATTEMPTS: u32 = 10;
 /// Second progressive lockout duration (`1 h`).
 pub const LOCKOUT_TIER2_SECS: i64 = 3_600;
@@ -45,13 +48,15 @@ struct DurableAccountLockState {
     per_ip_fails: HashMap<String, u32>,
 }
 
-/// Callback invoked on `C12` `P0` brute-force lockout alerts.
+/// Callback invoked on Alerting `P0` brute-force lockout alerts.
 pub type LockoutAlertHook = Arc<dyn Fn(&str) + Send + Sync>;
 
 /// Progressive brute-force lockout governor combining Valkey + durable account state.
 #[derive(Clone)]
 pub struct LockoutGovernor {
     cache: Option<Arc<dyn CacheStore>>,
+    db: Option<AuthPgRepository>,
+    operator_id: Arc<RwLock<Option<Uuid>>>,
     durable: Arc<RwLock<DurableAccountLockState>>,
     p0_alert_hook: Option<LockoutAlertHook>,
 }
@@ -62,19 +67,44 @@ impl LockoutGovernor {
     pub fn new(cache: Option<Arc<dyn CacheStore>>) -> Self {
         Self {
             cache,
+            db: None,
+            operator_id: Arc::new(RwLock::new(None)),
             durable: Arc::new(RwLock::new(DurableAccountLockState::default())),
             p0_alert_hook: None,
         }
     }
 
-    /// Attach a `C12` `P0` alert callback fired when failures reach `>= 10`.
+    /// Attach durable PostgreSQL persistence (`operator_accounts.failed_login_count`, `locked_until`).
+    #[must_use]
+    pub fn with_db(mut self, db: DbPool) -> Self {
+        self.db = Some(AuthPgRepository::new(db));
+        self
+    }
+
+    /// Bind the singleton `operator_id` and hydrate persisted lockout state from PostgreSQL.
+    pub fn hydrate_account_state(
+        &self,
+        operator_id: Uuid,
+        failed_login_count: u32,
+        locked_until: Option<DateTime<Utc>>,
+    ) {
+        if let Ok(mut oid) = self.operator_id.write() {
+            *oid = Some(operator_id);
+        }
+        if let Ok(mut guard) = self.durable.write() {
+            guard.failed_attempts = failed_login_count;
+            guard.locked_until = locked_until;
+        }
+    }
+
+    /// Attach a `P0` alert callback fired when failures reach `>= 10`.
     #[must_use]
     pub fn with_p0_alert_hook(mut self, hook: LockoutAlertHook) -> Self {
         self.p0_alert_hook = Some(hook);
         self
     }
 
-    /// Check whether a login/unlock/TOTP attempt from `ip` is currently locked.
+    /// Check whether a login/unlock/TOTP attempt from `ip` is currently locked (in-memory view).
     pub fn check(&self, ip: &str, now: DateTime<Utc>) -> AppResult<LockoutDecision> {
         let guard = self
             .durable
@@ -95,9 +125,48 @@ impl LockoutGovernor {
         })
     }
 
+    /// Check lockout across in-memory state, Valkey (`auth:lockout:ip:{ip}`), and PostgreSQL.
+    pub async fn check_async(&self, ip: &str, now: DateTime<Utc>) -> AppResult<LockoutDecision> {
+        if let LockoutDecision::Locked {
+            retry_after_secs,
+            failed_attempts,
+        } = self.check(ip, now)?
+        {
+            return Ok(LockoutDecision::Locked {
+                retry_after_secs,
+                failed_attempts,
+            });
+        }
+        if let Some(cache) = &self.cache
+            && let Ok(Some(raw_until)) = cache.get_raw(&format!("auth:lockout:ip:{ip}")).await
+            && let Ok(ts) = raw_until.parse::<i64>()
+            && let Some(until) = DateTime::<Utc>::from_timestamp(ts, 0)
+            && now < until
+        {
+            let secs = (until - now).num_seconds().max(1) as u64;
+            return Ok(LockoutDecision::Locked {
+                retry_after_secs: secs,
+                failed_attempts: LOCKOUT_TIER1_ATTEMPTS,
+            });
+        }
+        if let Some(db) = &self.db
+            && let Ok(Some(acct)) = db.load_owner().await
+            && let Some(until) = acct.locked_until
+            && now < until
+        {
+            let secs = (until - now).num_seconds().max(1) as u64;
+            self.hydrate_account_state(acct.operator_id, acct.failed_login_count, Some(until));
+            return Ok(LockoutDecision::Locked {
+                retry_after_secs: secs,
+                failed_attempts: acct.failed_login_count,
+            });
+        }
+        self.check(ip, now)
+    }
+
     /// Record a failed login/unlock/TOTP attempt and return the updated lockout decision.
     pub async fn record_failure(&self, ip: &str, now: DateTime<Utc>) -> AppResult<LockoutDecision> {
-        let (attempts, decision, trigger_p0) = {
+        let (attempts, locked_until, decision, trigger_p0) = {
             let mut guard = self
                 .durable
                 .write()
@@ -109,9 +178,11 @@ impl LockoutGovernor {
             let attempts = guard.failed_attempts.max(ip_attempts);
 
             if attempts >= LOCKOUT_TIER2_ATTEMPTS {
-                guard.locked_until = Some(now + Duration::seconds(LOCKOUT_TIER2_SECS));
+                let until = now + Duration::seconds(LOCKOUT_TIER2_SECS);
+                guard.locked_until = Some(until);
                 (
                     attempts,
+                    Some(until),
                     LockoutDecision::Locked {
                         retry_after_secs: LOCKOUT_TIER2_SECS as u64,
                         failed_attempts: attempts,
@@ -119,9 +190,11 @@ impl LockoutGovernor {
                     attempts == LOCKOUT_TIER2_ATTEMPTS,
                 )
             } else if attempts >= LOCKOUT_TIER1_ATTEMPTS {
-                guard.locked_until = Some(now + Duration::seconds(LOCKOUT_TIER1_SECS));
+                let until = now + Duration::seconds(LOCKOUT_TIER1_SECS);
+                guard.locked_until = Some(until);
                 (
                     attempts,
+                    Some(until),
                     LockoutDecision::Locked {
                         retry_after_secs: LOCKOUT_TIER1_SECS as u64,
                         failed_attempts: attempts,
@@ -131,6 +204,7 @@ impl LockoutGovernor {
             } else {
                 (
                     attempts,
+                    guard.locked_until,
                     LockoutDecision::Allowed {
                         failed_attempts: attempts,
                     },
@@ -139,6 +213,15 @@ impl LockoutGovernor {
             }
         };
 
+        if let Some(db) = &self.db {
+            let oid = self.operator_id.read().ok().and_then(|g| *g);
+            if let Some(operator_id) = oid {
+                let _ = db
+                    .update_lockout_state(operator_id, attempts, locked_until)
+                    .await;
+            }
+        }
+
         if let Some(cache) = &self.cache {
             let key = format!("auth:fail:ip:{ip}");
             let ttl = if attempts >= LOCKOUT_TIER2_ATTEMPTS {
@@ -146,7 +229,16 @@ impl LockoutGovernor {
             } else {
                 LOCKOUT_TIER1_SECS as u64
             };
-            cache.set_raw(&key, &attempts.to_string(), ttl).await?;
+            let _ = cache.set_raw(&key, &attempts.to_string(), ttl).await;
+            if let Some(until) = locked_until {
+                let _ = cache
+                    .set_raw(
+                        &format!("auth:lockout:ip:{ip}"),
+                        &until.timestamp().to_string(),
+                        ttl,
+                    )
+                    .await;
+            }
         }
 
         if trigger_p0 && let Some(hook) = &self.p0_alert_hook {
@@ -173,8 +265,15 @@ impl LockoutGovernor {
                 guard.per_ip_fails.clear();
             }
         }
+        if let Some(db) = &self.db {
+            let oid = self.operator_id.read().ok().and_then(|g| *g);
+            if let Some(operator_id) = oid {
+                let _ = db.update_lockout_state(operator_id, 0, None).await;
+            }
+        }
         if let (Some(cache), Some(ip_str)) = (&self.cache, ip) {
-            cache.del(&format!("auth:fail:ip:{ip_str}")).await?;
+            let _ = cache.del(&format!("auth:fail:ip:{ip_str}")).await;
+            let _ = cache.del(&format!("auth:lockout:ip:{ip_str}")).await;
         }
         Ok(())
     }

@@ -75,6 +75,13 @@ impl ClientOrderId {
     }
 }
 
+impl Default for ClientOrderId {
+    /// Zeroed placeholder identifier (`TF-L-00000-00-00000000`) for non-order contexts.
+    fn default() -> Self {
+        Self(*b"TF-L-00000-00-00000000")
+    }
+}
+
 impl fmt::Display for ClientOrderId {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.as_str())

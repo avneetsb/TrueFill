@@ -10,67 +10,61 @@ use std::collections::BTreeSet;
 const MIGRATION_SOURCES: &[(&str, &str)] = &[
     (
         "m0007",
-        include_str!("../src/m0007_tf_extensions_and_c10_bitemporal_rules.rs"),
+        include_str!("../src/m0007_tf_extensions_and_bitemporal_rules.rs"),
     ),
     (
         "m0008",
-        include_str!("../src/m0008_tf_c01_brokers_and_instruments.rs"),
+        include_str!("../src/m0008_tf_brokers_and_instruments.rs"),
     ),
     (
         "m0009",
-        include_str!("../src/m0009_tf_c13_lakehouse_catalog.rs"),
+        include_str!("../src/m0009_tf_lakehouse_catalog.rs"),
     ),
     (
         "m0010",
-        include_str!("../src/m0010_tf_c11_jobs_and_c12_alerts.rs"),
+        include_str!("../src/m0010_tf_workflow_jobs_and_alerts.rs"),
     ),
-    (
-        "m0011",
-        include_str!("../src/m0011_tf_c02_oms_and_l5_sim.rs"),
-    ),
+    ("m0011", include_str!("../src/m0011_tf_oms_and_l5_sim.rs")),
     (
         "m0012",
-        include_str!("../src/m0012_tf_c03_rms_and_c16_constraints.rs"),
+        include_str!("../src/m0012_tf_rms_and_policy_constraints.rs"),
     ),
     (
         "m0013",
-        include_str!("../src/m0013_tf_c09_kernel_and_c19_kill_switch.rs"),
+        include_str!("../src/m0013_tf_kernel_and_kill_switch.rs"),
     ),
     (
         "m0014",
-        include_str!("../src/m0014_tf_c04_strategy_and_c05_ml.rs"),
+        include_str!("../src/m0014_tf_discovery_strategy_and_ml.rs"),
     ),
     (
         "m0015",
-        include_str!("../src/m0015_tf_c06_regime_and_c07_position_mgmt.rs"),
+        include_str!("../src/m0015_tf_regime_and_position_mgmt.rs"),
     ),
     (
         "m0016",
-        include_str!("../src/m0016_tf_c08_decision_ledger_pgvector.rs"),
+        include_str!("../src/m0016_tf_decision_ledger_pgvector.rs"),
     ),
     (
         "m0017",
-        include_str!("../src/m0017_tf_c14_registry_and_c15_compute.rs"),
+        include_str!("../src/m0017_tf_registry_and_compute.rs"),
     ),
     (
         "m0018",
-        include_str!("../src/m0018_tf_c18_governance_and_c17_autofactory.rs"),
+        include_str!("../src/m0018_tf_governance_and_autofactory.rs"),
     ),
-    (
-        "m0019",
-        include_str!("../src/m0019_tf_c21_indian_itr_tax.rs"),
-    ),
+    ("m0019", include_str!("../src/m0019_tf_indian_itr_tax.rs")),
     (
         "m0020",
-        include_str!("../src/m0020_tf_c20_chaos_ui_and_sql_roles.rs"),
+        include_str!("../src/m0020_tf_chaos_ui_and_sql_roles.rs"),
     ),
     (
         "m0021",
-        include_str!("../src/m0021_tf_c22_screener_and_host_runtime.rs"),
+        include_str!("../src/m0021_tf_screener_and_host_runtime.rs"),
     ),
     (
         "m0022",
-        include_str!("../src/m0022_tf_c23_data_analytics_and_journal_rollups.rs"),
+        include_str!("../src/m0022_tf_data_analytics_and_journal_rollups.rs"),
     ),
     (
         "m0023",
@@ -82,19 +76,45 @@ const MIGRATION_SOURCES: &[(&str, &str)] = &[
     ),
     (
         "m0025",
-        include_str!("../src/m0025_tf_c24_broker_integration_hub.rs"),
+        include_str!("../src/m0025_tf_broker_integration_hub.rs"),
     ),
-    (
-        "m0026",
-        include_str!("../src/m0026_tf_c25_vault_manager.rs"),
-    ),
+    ("m0026", include_str!("../src/m0026_tf_vault_manager.rs")),
     (
         "m0027",
-        include_str!("../src/m0027_tf_c26_observability_console.rs"),
+        include_str!("../src/m0027_tf_observability_console.rs"),
     ),
     (
         "m0028",
-        include_str!("../src/m0028_tf_c27_global_auth_sessions.rs"),
+        include_str!("../src/m0028_tf_global_auth_sessions.rs"),
+    ),
+    ("m0029", include_str!("../src/m0029_tf_auth_hardening.rs")),
+    (
+        "m0030",
+        include_str!("../src/m0030_tf_approvals_alerts_hardening.rs"),
+    ),
+    (
+        "m0031",
+        include_str!("../src/m0031_tf_governance_promotions_hardening.rs"),
+    ),
+    (
+        "m0032",
+        include_str!("../src/m0032_tf_journal_hardening.rs"),
+    ),
+    (
+        "m0033",
+        include_str!("../src/m0033_tf_broker_hub_hardening.rs"),
+    ),
+    (
+        "m0034",
+        include_str!("../src/m0034_tf_vault_hardening.rs"),
+    ),
+    (
+        "m0039",
+        include_str!("../src/m0039_tf_screener_hardening.rs"),
+    ),
+    (
+        "m0040",
+        include_str!("../src/m0040_tf_tax_hardening.rs"),
     ),
 ];
 
@@ -126,16 +146,16 @@ fn extract_created_non_partition_tables(up_sql: &str) -> BTreeSet<String> {
 
 #[test]
 fn full_m0007_m0028_inventory_136_tables_reversibility_rbac_and_8_5mb_budget() {
-    // 1. Migrator registers exact 28 migrations (6 scaffold + 22 TrueFill domain migrations)
+    // 1. Migrator registers exact 36 migrations (6 scaffold + 30 TrueFill domain migrations)
     let all = Migrator::migrations();
     assert_eq!(
         all.len(),
-        28,
-        "expected 6 scaffold + 22 TrueFill migrations"
+        36,
+        "expected 6 scaffold + 30 TrueFill migrations"
     );
-    assert_eq!(MIGRATION_SOURCES.len(), 22);
+    assert_eq!(MIGRATION_SOURCES.len(), 30);
 
-    // 2. Verify exact 136 unique TrueFill domain tables (120 baseline + 16 Phase 5)
+    // 2. Verify exact 148 unique TrueFill domain tables (120 baseline + 16 Phase 5 + 3 m0030 + 2 m0031 + 3 m0032 + 4 m0040)
     let mut unique_tables = BTreeSet::new();
     let mut phase5_tables = Vec::new();
     for (label, src) in MIGRATION_SOURCES {
@@ -177,8 +197,8 @@ fn full_m0007_m0028_inventory_136_tables_reversibility_rbac_and_8_5mb_budget() {
     );
     assert_eq!(
         unique_tables.len(),
-        136,
-        "expected exactly 136 unique TrueFill domain tables across m0007..m0028, got {}",
+        148,
+        "expected exactly 148 unique TrueFill domain tables across m0007..m0040, got {}",
         unique_tables.len()
     );
 
@@ -222,8 +242,8 @@ async fn live_m0007_m0028_up_down_up_and_rbac_roundtrip() {
         .expect("row");
     let tbl_cnt: i64 = tbl_row.try_get("", "cnt").expect("cnt");
     assert!(
-        tbl_cnt >= 142,
-        "expected >= 142 public tables (6 scaffold + 136 TrueFill domain), got {tbl_cnt}"
+        tbl_cnt >= 154,
+        "expected >= 154 public tables (6 scaffold + 148 TrueFill domain), got {tbl_cnt}"
     );
 
     // Check tf_autofactory_ro has ZERO SELECT privilege on all 16 m0025..m0028 tables
@@ -266,10 +286,10 @@ async fn live_m0007_m0028_up_down_up_and_rbac_roundtrip() {
         "m0025..m0028 relation size {total_bytes} B exceeded 8.5 MB"
     );
 
-    // Full down(22) -> up roundtrip
-    Migrator::down(conn, Some(22))
+    // Full down(30) -> up roundtrip
+    Migrator::down(conn, Some(30))
         .await
-        .expect("Migrator::down(Some(22)) failed");
+        .expect("Migrator::down(Some(30)) failed");
     Migrator::up(conn, None)
         .await
         .expect("second Migrator::up failed");

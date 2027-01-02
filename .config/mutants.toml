@@ -1,4 +1,4 @@
-# TrueFill safety-critical mutation testing configuration (`tf-p2-f12-t11`, `RFC-C20-02`).
+# TrueFill safety-critical mutation testing configuration (`tf-p2-f12-t11`).
 # Target >= 85% mutation score with zero unreviewed survivors across safety-critical invariant modules.
 
 examine_globs = [

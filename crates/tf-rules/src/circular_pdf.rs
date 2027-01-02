@@ -1,4 +1,4 @@
-//! Pure-Rust automated exchange circular PDF draft extractor (`tf-p1-f13-t7`, former `RFC-C10-02`).
+//! Pure-Rust automated exchange circular PDF draft extractor (`tf-p1-f13-t7`,).
 //!
 //! Parses downloaded NSE/NFO/BSE/MCX PDF circulars offline within hard safety bounds
 //! (`<= 25 MiB` file size, `<= 100` pages, zero arbitrary execution, zero external AI required).

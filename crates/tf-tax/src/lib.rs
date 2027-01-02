@@ -1,5 +1,5 @@
 #![forbid(unsafe_code)]
-//! TrueFill C21 Indian ITR FIFO, Section 112A, ICAI turnover, Advance Tax, Multi-Entity PAN,
+//! TrueFill Indian ITR FIFO, Section 112A, ICAI turnover, Advance Tax, Multi-Entity PAN,
 //! offline AIS/TIS JSON reconciliation, and signed 8-file CA export pack (`ARCH-09` float-free).
 
 use blake3 as _;
@@ -22,6 +22,8 @@ pub mod fifo;
 pub mod grandfather_112a;
 /// Exact `i128` banker's rounding, tranche conservation, and `Asia/Kolkata` FY boundary arithmetic (`tf-p4-f6-t4`).
 pub mod math;
+/// Parameterized PostgreSQL 17 repository backing tax tables (`m0019` + hardening).
+pub mod pg_store;
 /// Normalized broker tradebook CSV importer (`<= 50 MiB`), SHA-256 dedup & `> ₹1.00` diff detection (`tf-p4-f6-t5`).
 pub mod reconcile;
 /// Statutory 4-yr/8-yr loss set-off & carry-forward matrix with `Sec 139(1)` guard (`tf-p4-f7-t2`).

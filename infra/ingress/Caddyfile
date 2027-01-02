@@ -1,4 +1,4 @@
-# Dedicated Ingress Proxy (Caddy 2.11.9-alpine, Apache-2.0) — C27 Zero-Trust Perimeter (ARCH-15)
+# Dedicated Ingress Proxy (Caddy 2.11.9-alpine, Apache-2.0) — Zero-Trust Perimeter (ARCH-15)
 :80 {
 	encode gzip zstd
 
@@ -7,8 +7,24 @@
 		X-Content-Type-Options "nosniff"
 		X-Frame-Options "DENY"
 		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+		Cross-Origin-Opener-Policy "same-origin"
 		Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
 		-Server
+	}
+
+	# Strip untrusted client identity headers before routing or forward_auth (spoof defense)
+	request_header -X-TrueFill-Operator
+	request_header -X-TrueFill-Session-Id
+
+	# Block external access to internal Caddy forward_auth endpoint
+	handle /api/v1/auth/verify-forward {
+		respond "Forbidden" 403
+	}
+
+	# Block external access to internal Alertmanager/service endpoints
+	handle /internal/* {
+		respond "Forbidden" 403
 	}
 
 	# Priority 1: Zero-rate-limit Out-of-Band Kill Switch route (HMAC/session-lock bypass < 100ms)
@@ -34,7 +50,7 @@
 		}
 	}
 
-	# Minimal explicit public auth/health/callback allowlist (ARCH-15)
+	# Minimal explicit public auth/health/callback/webhook allowlist (ARCH-15)
 	handle /healthz {
 		reverse_proxy truefill-api-gateway:3000
 	}
@@ -44,6 +60,11 @@
 	}
 
 	handle /api/v1/auth/bootstrap-state {
+		header Cache-Control "no-store"
+		reverse_proxy truefill-api-gateway:3000
+	}
+
+	handle /api/v1/auth/setup/init {
 		header Cache-Control "no-store"
 		reverse_proxy truefill-api-gateway:3000
 	}
@@ -68,7 +89,7 @@
 		reverse_proxy truefill-api-gateway:3000
 	}
 
-	handle /api/v1/auth/passkey/* {
+	handle /api/v1/auth/passkey/login/* {
 		header Cache-Control "no-store"
 		reverse_proxy truefill-api-gateway:3000
 	}
@@ -78,12 +99,22 @@
 		reverse_proxy truefill-api-gateway:3000
 	}
 
+	handle /api/v1/webhooks/telegram {
+		header Cache-Control "no-store"
+		reverse_proxy truefill-api-gateway:3000
+	}
+
+	handle /api/v1/webhooks/oms/* {
+		header Cache-Control "no-store"
+		reverse_proxy truefill-api-gateway:3000
+	}
+
 	handle /webhooks/v1/* {
 		header Cache-Control "no-store"
 		reverse_proxy truefill-api-gateway:3000
 	}
 
-	# Priority 2: Server-conflated WebSocket streams (C27 forward_auth gated)
+	# Priority 2: Server-conflated WebSocket streams (forward_auth gated)
 	handle /ws/v1/* {
 		forward_auth truefill-api-gateway:3000 {
 			uri /api/v1/auth/verify-forward
@@ -95,7 +126,23 @@
 		}
 	}
 
-	# Priority 3: Core OpenAPI REST, ML Service & Studio (ALL C27 forward_auth gated)
+	# Priority 3a: Tax & ITR 50 MiB upload routes (S4 override, strictly forward_auth gated)
+	@tax_uploads {
+		path /api/v1/tax/fy/*/import-csv /api/v1/tax/fy/*/ais-tis-reconcile
+	}
+	handle @tax_uploads {
+		forward_auth truefill-api-gateway:3000 {
+			uri /api/v1/auth/verify-forward
+			copy_headers X-TrueFill-Operator X-TrueFill-Session-Id
+		}
+		request_body {
+			max_size 52MB
+		}
+		header Cache-Control "no-store"
+		reverse_proxy truefill-api-gateway:3000
+	}
+
+	# Priority 3: Core OpenAPI REST, ML Service & Studio (ALL forward_auth gated)
 	handle /api/* {
 		forward_auth truefill-api-gateway:3000 {
 			uri /api/v1/auth/verify-forward
@@ -152,7 +199,7 @@
 
 	# FACTORY_ANCHOR:caddy_routes
 
-	# Observability UIs & metrics (ALL C27 forward_auth gated + Grafana auth-proxy header forwarding)
+	# Observability UIs & metrics (ALL forward_auth gated + Grafana auth-proxy header forwarding)
 	handle /grafana* {
 		forward_auth truefill-api-gateway:3000 {
 			uri /api/v1/auth/verify-forward

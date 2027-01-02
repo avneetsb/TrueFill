@@ -77,6 +77,29 @@ export function GlobalCommandPalette17({
           </button>
         </div>
 
+        <div className="mb-3 flex flex-wrap gap-2" data-testid="palette-safety-actions">
+          <button
+            type="button"
+            onClick={() => {
+              onClose();
+              window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", shiftKey: true }));
+            }}
+            className="min-h-[44px] rounded-lg border border-rose-500/60 bg-rose-950/40 px-3 text-xs font-semibold text-rose-100"
+          >
+            Emergency stop…
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              onSelectView("approvals");
+              onClose();
+            }}
+            className="min-h-[44px] rounded-lg border border-[#323846] px-3 text-xs text-[#F3F5F8]"
+          >
+            Review pending approvals
+          </button>
+        </div>
+
         <div className="mb-3 flex items-center justify-between rounded-lg border border-[#232730] bg-[#0E1014] px-3 py-2 text-xs">
           <span>Accessibility Palette (Okabe-Ito Blue / Vermilion)</span>
           <button

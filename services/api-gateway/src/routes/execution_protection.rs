@@ -1,17 +1,17 @@
-//! C02/C12 Execution-Protection Read-Only APIs & P0–P2 Alert Mapping (`tf-p2-f12-t8`, `ARCH-06`):
+//! OMS/Alerting Execution-Protection Read-Only APIs & P0–P2 Alert Mapping (`tf-p2-f12-t8`, `ARCH-06`):
 //! - `GET /api/v1/oms/execution-protection`
 //! - `GET /api/v1/oms/incidents`
 //!
 //! Strictly read-only HTTP surface so emergency actions remain routed exclusively through
 //! authenticated kill/approval endpoints. Maps execution-protection anomalies cleanly into
-//! C12 alerts:
+//! alerts:
 //! - `P0`: Disaster SL-L failure / orphan hedge timeout / external cloud dead-man warning
 //! - `P1`: `OTR 35:1` hard trip / slippage circuit breaker / consecutive rejects / `NTP > 1_000 ms`
 //! - `P2`: `OTR 25:1` warning / `NTP > 250 ms` / chase Step 2 escalation.
 
 use std::sync::{Arc, RwLock};
 
-use app_notify::dispatcher::{C12Dispatcher, C12Severity, ScrubbedAlert};
+use app_notify::dispatcher::{AlertDispatcher, AlertSeverity, ScrubbedAlert};
 use app_notify::scrubber::SecretScrubber;
 use axum::{
     Json,
@@ -31,7 +31,7 @@ use tf_oms::slippage_breaker::{
 use utoipa::{IntoParams, ToSchema};
 use utoipa_axum::{router::OpenApiRouter, routes};
 
-/// Canonical execution-protection trigger mapped onto C12 `P0..=P2` alerts (`tf-p2-f12-t8`).
+/// Canonical execution-protection trigger mapped onto `P0..=P2` alerts (`tf-p2-f12-t8`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum ProtectionAlertEvent {
@@ -55,29 +55,29 @@ pub enum ProtectionAlertEvent {
     ChaseStep2Escalation,
 }
 
-/// Deterministic C12 severity mapping (`P0`, `P1`, `P2`) for every execution-protection event.
+/// Deterministic alerting severity mapping (`P0`, `P1`, `P2`) for every execution-protection event.
 #[must_use]
-pub const fn map_protection_event_severity(event: ProtectionAlertEvent) -> C12Severity {
+pub const fn map_protection_event_severity(event: ProtectionAlertEvent) -> AlertSeverity {
     match event {
         ProtectionAlertEvent::DisasterSlFailure
         | ProtectionAlertEvent::OrphanHedgeTimeout
-        | ProtectionAlertEvent::ExternalDeadmanBlackout => C12Severity::P0,
+        | ProtectionAlertEvent::ExternalDeadmanBlackout => AlertSeverity::P0,
         ProtectionAlertEvent::Otr35HardTrip
         | ProtectionAlertEvent::SlippageBreakerTrip
-        | ProtectionAlertEvent::NtpSkewBlock1000Ms => C12Severity::P1,
+        | ProtectionAlertEvent::NtpSkewBlock1000Ms => AlertSeverity::P1,
         ProtectionAlertEvent::Otr25Warning
         | ProtectionAlertEvent::NtpSkewWarn250Ms
-        | ProtectionAlertEvent::ChaseStep2Escalation => C12Severity::P2,
+        | ProtectionAlertEvent::ChaseStep2Escalation => AlertSeverity::P2,
     }
 }
 
-/// Convert C12 severity to matching `oms_execution_incident_log` severity.
+/// Convert alerting severity to matching `oms_execution_incident_log` severity.
 #[must_use]
-pub const fn to_incident_severity(sev: C12Severity) -> IncidentSeverity {
+pub const fn to_incident_severity(sev: AlertSeverity) -> IncidentSeverity {
     match sev {
-        C12Severity::P0 => IncidentSeverity::P0,
-        C12Severity::P1 => IncidentSeverity::P1,
-        C12Severity::P2 | C12Severity::P3 => IncidentSeverity::P2,
+        AlertSeverity::P0 => IncidentSeverity::P0,
+        AlertSeverity::P1 => IncidentSeverity::P1,
+        AlertSeverity::P2 | AlertSeverity::P3 => IncidentSeverity::P2,
     }
 }
 
@@ -85,8 +85,8 @@ pub const fn to_incident_severity(sev: C12Severity) -> IncidentSeverity {
 /// and `GET /api/v1/oms/incidents`.
 #[derive(Clone)]
 pub struct ExecutionProtectionGatewayState {
-    /// C12 alert dispatcher receiving mapped `P0`–`P2` alerts.
-    pub c12_dispatcher: Arc<C12Dispatcher>,
+    /// alert dispatcher receiving mapped `P0`–`P2` alerts.
+    pub alert_dispatcher: Arc<AlertDispatcher>,
     /// Active exchange-resident Disaster SL-L registry.
     pub disaster_sl: Arc<RwLock<DisasterSlRegistry>>,
     /// SEBI `OTR 35:1` hard brake & options exemption tracker.
@@ -106,10 +106,10 @@ pub struct ExecutionProtectionGatewayState {
 impl ExecutionProtectionGatewayState {
     /// Initialize healthy default execution-protection gateway state.
     #[must_use]
-    pub fn new(c12_dispatcher: Arc<C12Dispatcher>) -> Self {
+    pub fn new(alert_dispatcher: Arc<AlertDispatcher>) -> Self {
         let now_ns = chrono::Utc::now().timestamp_nanos_opt().unwrap_or(0);
         Self {
-            c12_dispatcher,
+            alert_dispatcher,
             disaster_sl: Arc::new(RwLock::new(DisasterSlRegistry::default())),
             otr_brake: Arc::new(RwLock::new(OtrBrake::new())),
             slippage_breaker: Arc::new(RwLock::new(SlippageCircuitBreaker::default())),
@@ -123,14 +123,14 @@ impl ExecutionProtectionGatewayState {
         }
     }
 
-    /// Record a scrubbed execution-protection incident and dispatch the mapped C12 `P0`–`P2` alert.
+    /// Record a scrubbed execution-protection incident and dispatch the mapped `P0`–`P2` alert.
     pub async fn record_protection_alert(
         &self,
         event: ProtectionAlertEvent,
         kind: ExecutionIncidentKind,
         broker_id: Option<BrokerId>,
         raw_detail: &str,
-    ) -> C12Severity {
+    ) -> AlertSeverity {
         let severity = map_protection_event_severity(event);
         let scrubbed = SecretScrubber::scrub(raw_detail);
         let now_ns = chrono::Utc::now().timestamp_nanos_opt().unwrap_or(0);
@@ -147,15 +147,15 @@ impl ExecutionProtectionGatewayState {
         }
 
         let alert = ScrubbedAlert::from_raw(
-            format!("C02_EXEC_{event:?}").to_ascii_uppercase(),
-            "C02",
+            format!("OMS_EXEC_{event:?}").to_ascii_uppercase(),
+            "OMS",
             severity,
-            Some(format!("c02:exec:{event:?}")),
-            severity == C12Severity::P0,
+            Some(format!("oms:exec:{event:?}")),
+            severity == AlertSeverity::P0,
             &format!("Execution protection {:?} ({})", event, severity.as_label()),
             scrubbed.as_str(),
         );
-        let _ = self.c12_dispatcher.dispatch(alert, false).await;
+        let _ = self.alert_dispatcher.dispatch(alert, false).await;
         severity
     }
 }

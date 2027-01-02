@@ -1,4 +1,4 @@
-//! m0024: C10 2021-2026 historical rules & auto-updaters, C03/C16 08:45 IST risk plans, Top-20 rankings, short margins, and unified rate-limit audit (8 tables, 120 total).
+//! m0024: 2021-2026 historical rules & auto-updaters /policy engine 08:45 IST risk plans, Top-20 rankings, short margins, and unified rate-limit audit (8 tables, 120 total).
 
 use sea_orm_migration::prelude::*;
 

@@ -77,6 +77,56 @@
       "targets": [
         { "expr": "app_async_pool_available", "legendFormat": "{{service}}", "refId": "A" }
       ]
+    },
+    {
+      "id": 9,
+      "type": "gauge",
+      "title": "Observability Storage Budget (% of 1.28 GB Cap)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 20 },
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "targets": [
+        { "expr": "tf_observability_storage_utilization_pct or vector(0)", "legendFormat": "utilization %", "refId": "A" }
+      ]
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "Non-Blocking Log Drops (5m)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 20 },
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "targets": [
+        { "expr": "increase(tf_logs_dropped_total[5m]) or vector(0)", "legendFormat": "dropped_logs", "refId": "A" }
+      ]
+    },
+    {
+      "id": 9,
+      "type": "stat",
+      "title": "Data Analytics 4-Stage Readiness",
+      "gridPos": { "h": 4, "w": 8, "x": 0, "y": 20 },
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "targets": [
+        { "expr": "sum(tf_readiness_stage_status == 1) or vector(0)", "refId": "A" }
+      ]
+    },
+    {
+      "id": 10,
+      "type": "stat",
+      "title": "Open Data Gaps (P0/P1/P2)",
+      "gridPos": { "h": 4, "w": 8, "x": 8, "y": 20 },
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "targets": [
+        { "expr": "sum(tf_analytics_open_gaps_total) or vector(0)", "refId": "A" }
+      ]
+    },
+    {
+      "id": 11,
+      "type": "stat",
+      "title": "Overall Coverage (bps)",
+      "gridPos": { "h": 4, "w": 8, "x": 16, "y": 20 },
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "targets": [
+        { "expr": "tf_analytics_coverage_overall_bps or vector(0)", "refId": "A" }
+      ]
     }
   ]
 }

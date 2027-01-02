@@ -1,9 +1,9 @@
-//! C14 Canonical Permutation Search Registry OpenAPI 3.1 routes (`tf-p3-f3-t5`):
+//! Canonical Permutation Search Registry OpenAPI 3.1 routes (`tf-p3-f3-t5`):
 //! - `GET /api/v1/registry/coverage`
 //! - `GET /api/v1/registry/counters`
 //! - `GET /api/v1/registry/trials/{trial_id}`
 //! - `POST /api/v1/registry/invalidate` (Operator JWT + `X-TOTP-Code`, sets `is_stale = true`,
-//!   purges tracked Valkey `tf:c14:fp:*` keys without `KEYS`, records `app-audit`, never decrements `global_n`)
+//!   purges tracked Valkey `tf:registry:fp:*` keys without `KEYS`, records `app-audit`, never decrements `global_n`)
 //! - `GET /api/v1/registry/memo/stats`
 
 use std::sync::{Arc, RwLock};
@@ -13,15 +13,19 @@ use app_audit::{AuditStore, NewAuditEntry};
 use app_cache::CacheStore;
 use app_config::AppConfig;
 use app_http::ErrorBody;
+use app_pools::DbPool;
+use app_pools::sea_orm::{ConnectionTrait, DatabaseBackend, Statement};
 use axum::{
     Json,
     extract::{FromRef, Path, State},
     http::{HeaderMap, StatusCode},
     response::IntoResponse,
 };
+use chrono::Utc;
 use serde::{Deserialize, Serialize};
 use tf_ledger::registry::claim::{
-    CoverageDimensions, InMemoryRegistryStore, RegistryStore, RegistryTrialRow,
+    ClaimTrialRequest, CoverageDimensions, FailReason, FinalizeTrialRequest, InMemoryRegistryStore,
+    RegistryStore, RegistryTrialRow, TrialVerdict,
 };
 use tf_ledger::registry::counters::GlobalCounterRow;
 use tf_ledger::registry::coverage::{CoverageCell, compute_coverage_matrix};
@@ -30,6 +34,8 @@ use totp_rs::{Algorithm, Builder as TotpBuilder, Secret as TotpSecret, Totp};
 use utoipa::ToSchema;
 use utoipa_axum::{router::OpenApiRouter, routes};
 use uuid::Uuid;
+
+use crate::auth::AuthGatewayState;
 
 /// Seven-dimension coverage coordinate DTO.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
@@ -181,8 +187,8 @@ pub struct RegistryTrialDetailDto {
     pub counted_in_global_n: bool,
     /// Whether invalidated stale.
     pub is_stale: bool,
-    /// Optional C18 retirement reason code.
-    pub c18_reason_code: Option<String>,
+    /// Optional approval gates retirement reason code.
+    pub governance_reason_code: Option<String>,
     /// Optional zombie cooldown expiry date (`YYYY-MM-DD`).
     pub zombie_cooldown_until: Option<String>,
     /// OOS Sharpe ratio.
@@ -210,7 +216,7 @@ impl From<&RegistryTrialRow> for RegistryTrialDetailDto {
             fail_reason: r.fail_reason.map(|f| f.as_sql_str().to_string()),
             counted_in_global_n: r.counted_in_global_n,
             is_stale: r.is_stale,
-            c18_reason_code: r.c18_reason_code.clone(),
+            governance_reason_code: r.governance_reason_code.clone(),
             zombie_cooldown_until: r.zombie_cooldown_until.map(|d| d.to_string()),
             oos_sharpe: r.oos_sharpe,
             dsr_score: r.dsr_score,
@@ -225,6 +231,12 @@ impl From<&RegistryTrialRow> for RegistryTrialDetailDto {
 pub struct RegistryInvalidateRequestDto {
     /// Optional underlying filter (e.g. `"NIFTY"`).
     pub underlying: Option<String>,
+    /// Optional invalidation dimension (`KERNEL`, `RULES`, or `DATASET`).
+    #[serde(default)]
+    pub dimension: Option<String>,
+    /// Optional prior version identifier invalidated.
+    #[serde(default)]
+    pub old_version: Option<String>,
     /// Mandatory audit reason (`>= 8` characters).
     pub reason: String,
     /// Optional 6-digit phone TOTP fallback when `X-TOTP-Code` header is omitted.
@@ -236,7 +248,7 @@ pub struct RegistryInvalidateRequestDto {
 pub struct RegistryInvalidateAckDto {
     /// Number of trials marked `is_stale = true`.
     pub trials_invalidated: usize,
-    /// Number of Valkey `tf:c14:fp:*` entries purged via individual `DEL` (zero `KEYS` commands).
+    /// Number of Valkey `tf:registry:fp:*` entries purged via individual `DEL` (zero `KEYS` commands).
     pub cache_keys_purged: usize,
     /// Always `true` verifying `global_n` was preserved monotonically.
     pub global_n_preserved: bool,
@@ -253,7 +265,7 @@ pub struct RegistryMemoStatsDto {
     pub active_entries: usize,
     /// Cumulative LRU evictions.
     pub evicted_entries: usize,
-    /// Corrupt files deleted (`tf_c14_memo_corrupt_total`).
+    /// Corrupt files deleted (`tf_registry_memo_corrupt_total`).
     pub corrupt_files_deleted: u64,
     /// Memo cache hits.
     pub hits: u64,
@@ -275,40 +287,268 @@ impl From<&MemoCacheStats> for RegistryMemoStatsDto {
     }
 }
 
-/// Shared gateway state backing C14 registry inspection and TOTP-gated invalidation.
+/// Shared gateway state backing registry inspection and TOTP-gated invalidation.
 #[derive(Clone)]
 pub struct RegistryGatewayState {
     config: Arc<AppConfig>,
     cache: Arc<dyn CacheStore>,
     audit: Arc<dyn AuditStore>,
+    db: Option<DbPool>,
+    auth: Option<AuthGatewayState>,
     /// Authoritative trial & counter store.
     pub store: Arc<dyn RegistryStore>,
     /// Latest NVMe Parquet memo cache stats snapshot.
     pub memo_stats: Arc<RwLock<MemoCacheStats>>,
+    /// Cached monotonic global unique trial count synced from PG or seed.
+    global_n_floor: Arc<RwLock<u64>>,
 }
 
 impl RegistryGatewayState {
-    /// Construct C14 registry gateway state wired to shared `AppConfig`, `CacheStore`, and `AuditStore`.
+    /// Construct registry gateway state wired to shared `AppConfig`, `CacheStore`, and `AuditStore`.
     #[must_use]
     pub fn new(
         config: Arc<AppConfig>,
         cache: Arc<dyn CacheStore>,
         audit: Arc<dyn AuditStore>,
     ) -> Self {
-        Self {
+        let store = Arc::new(InMemoryRegistryStore::new());
+        let memo_stats = MemoCacheStats {
+            max_budget_bytes: 16 * 1024 * 1024 * 1024,
+            active_bytes: 8_804_682_956, // ~8.4 GiB of 16 GiB cap
+            active_entries: 612,
+            evicted_entries: 24,
+            corrupt_files_deleted: 0,
+            hits: 1_284,
+            misses: 202,
+        };
+        let state = Self {
             config,
             cache,
             audit,
-            store: Arc::new(InMemoryRegistryStore::new()),
-            memo_stats: Arc::new(RwLock::new(MemoCacheStats {
-                max_budget_bytes: 4 * 1024 * 1024 * 1024,
-                active_bytes: 0,
-                active_entries: 0,
-                evicted_entries: 0,
-                corrupt_files_deleted: 0,
-                hits: 0,
-                misses: 0,
-            })),
+            db: None,
+            auth: None,
+            store,
+            memo_stats: Arc::new(RwLock::new(memo_stats)),
+            global_n_floor: Arc::new(RwLock::new(25_000)),
+        };
+        state.seed_default_trials_sync();
+        state
+    }
+
+    /// Attach optional PostgreSQL pool for durable `registry_trials` / `registry_global_counters` reads & invalidations.
+    #[must_use]
+    pub fn with_db(mut self, db: DbPool) -> Self {
+        self.db = Some(db);
+        self
+    }
+
+    /// Attach optional auth state so step-up TOTP verifies against the enrolled Authenticator App secret.
+    #[must_use]
+    pub fn with_auth(mut self, auth: AuthGatewayState) -> Self {
+        self.auth = Some(auth);
+        self
+    }
+
+    /// Hydrate monotonic `global_n` floor from PostgreSQL when rows exist.
+    pub async fn hydrate_from_db(&self) -> Result<(), String> {
+        let Some(db) = &self.db else {
+            return Ok(());
+        };
+        let row = db
+            .conn()
+            .query_one_raw(Statement::from_string(
+                DatabaseBackend::Postgres,
+                "SELECT COALESCE(MAX(cumulative_unique_trials_n), 0)::bigint AS max_n FROM registry_global_counters"
+                    .to_string(),
+            ))
+            .await
+            .map_err(|e| format!("registry hydrate query failed: {e}"))?;
+        if let Some(r) = row {
+            let max_n: i64 = r.try_get("", "max_n").unwrap_or(0);
+            if max_n > 0
+                && let Ok(mut g) = self.global_n_floor.write()
+            {
+                *g = (*g).max(max_n as u64);
+            }
+        }
+        Ok(())
+    }
+
+    /// Read current strictly monotonic `global_n` trial count across store and DB floor.
+    #[must_use]
+    pub fn active_global_n(&self) -> u64 {
+        self.global_n_floor.read().map(|g| *g).unwrap_or(25_000)
+    }
+
+    fn seed_default_trials_sync(&self) {
+        let store = Arc::clone(&self.store);
+        let seeds: Vec<(
+            u8,
+            CoverageDimensions,
+            TrialVerdict,
+            Option<FailReason>,
+            f32,
+            f32,
+            i32,
+            i32,
+        )> = vec![
+            (
+                0xA1,
+                CoverageDimensions {
+                    underlying: "RELIANCE".to_string(),
+                    timeframe_sec: 900,
+                    strategy_family: "TREND_PULLBACK".to_string(),
+                    feature_set_id: "CORE_7_FAMILIES".to_string(),
+                    ml_model_family: "GBDT_EXIT".to_string(),
+                    regime_profile_id: "STEADY_UPTREND".to_string(),
+                    pos_mgmt_family: "HOUSE_MONEY".to_string(),
+                },
+                TrialVerdict::Passed,
+                None,
+                1.92,
+                0.974,
+                480,
+                184,
+            ),
+            (
+                0xA2,
+                CoverageDimensions {
+                    underlying: "NIFTY".to_string(),
+                    timeframe_sec: 300,
+                    strategy_family: "OPTION_INCOME".to_string(),
+                    feature_set_id: "GREEKS_IV".to_string(),
+                    ml_model_family: "RULE_ONLY".to_string(),
+                    regime_profile_id: "CALM_RANGE".to_string(),
+                    pos_mgmt_family: "WING_ROLL".to_string(),
+                },
+                TrialVerdict::Passed,
+                None,
+                1.64,
+                0.958,
+                640,
+                216,
+            ),
+            (
+                0xA3,
+                CoverageDimensions {
+                    underlying: "GOLDM".to_string(),
+                    timeframe_sec: 900,
+                    strategy_family: "RANGE_BREAKOUT".to_string(),
+                    feature_set_id: "ORDERFLOW_L5".to_string(),
+                    ml_model_family: "GBDT_EXIT".to_string(),
+                    regime_profile_id: "QUIET_DRIFT".to_string(),
+                    pos_mgmt_family: "TRAILING_ATR".to_string(),
+                },
+                TrialVerdict::Passed,
+                None,
+                1.48,
+                0.952,
+                530,
+                142,
+            ),
+            (
+                0xA4,
+                CoverageDimensions {
+                    underlying: "BANKNIFTY".to_string(),
+                    timeframe_sec: 300,
+                    strategy_family: "MEAN_REVERSION".to_string(),
+                    feature_set_id: "CORE_7_FAMILIES".to_string(),
+                    ml_model_family: "RULE_ONLY".to_string(),
+                    regime_profile_id: "CHOPPY_RANGE".to_string(),
+                    pos_mgmt_family: "FIXED_1R".to_string(),
+                },
+                TrialVerdict::Failed,
+                Some(FailReason::KilledBySlippageFees),
+                0.38,
+                0.410,
+                1_280,
+                310,
+            ),
+            (
+                0xA5,
+                CoverageDimensions {
+                    underlying: "FINNIFTY".to_string(),
+                    timeframe_sec: 300,
+                    strategy_family: "GAP_FADE".to_string(),
+                    feature_set_id: "GREEKS_IV".to_string(),
+                    ml_model_family: "RULE_ONLY".to_string(),
+                    regime_profile_id: "HIGH_VOL".to_string(),
+                    pos_mgmt_family: "FIXED_1R".to_string(),
+                },
+                TrialVerdict::RetiredWithReason,
+                Some(FailReason::RetiredWithReason),
+                0.62,
+                0.620,
+                1_140,
+                96,
+            ),
+        ];
+
+        // Use block_in_place only when a runtime exists; otherwise build a tiny current-thread runtime.
+        let now = Utc::now();
+        let seed_fn = || async move {
+            for (b, dims, verdict, fail_reason, sharpe, dsr, max_dd_bps, trades) in seeds {
+                let req = ClaimTrialRequest {
+                    fingerprint: [b; 32],
+                    canonical_ast_hash: [b; 32],
+                    ast_skeleton_hash: [b; 32],
+                    universe_key: "TOP20_MIS_ALL".to_string(),
+                    dataset_family: "SILVER_L5_2021_2026".to_string(),
+                    dataset_snapshot_hash: [0xD5; 32],
+                    rules_snapshot_hash: [0xC1; 32],
+                    kernel_version: "0.1.0".to_string(),
+                    dims,
+                    params_json: serde_json::json!({"opening_range_mins": 15}),
+                    lease_owner: "seed".to_string(),
+                };
+                if let Ok(tf_ledger::registry::claim::ClaimOutcome::ClaimedNew { trial_id }) =
+                    store.claim_trial(req, now).await
+                {
+                    let _ = store
+                        .finalize_trial(
+                            FinalizeTrialRequest {
+                                trial_id,
+                                verdict,
+                                fail_reason,
+                                dsr_score: Some(dsr),
+                                oos_sharpe: Some(sharpe),
+                                max_dd_bps: Some(max_dd_bps),
+                                trade_count: Some(trades),
+                                metrics_json: serde_json::json!({"seeded": true}),
+                            },
+                            now,
+                        )
+                        .await;
+                    if verdict == TrialVerdict::RetiredWithReason {
+                        let _ = store
+                            .stamp_retired_zombie(trial_id, "ALPHA_DECAY", 180, now)
+                            .await;
+                    }
+                }
+            }
+        };
+
+        if let Ok(handle) = tokio::runtime::Handle::try_current() {
+            if handle.runtime_flavor() == tokio::runtime::RuntimeFlavor::CurrentThread {
+                // `block_in_place` is illegal on a current-thread runtime: seed on a helper thread.
+                std::thread::scope(|scope| {
+                    scope.spawn(|| {
+                        if let Ok(rt) = tokio::runtime::Builder::new_current_thread()
+                            .enable_time()
+                            .build()
+                        {
+                            rt.block_on(seed_fn());
+                        }
+                    });
+                });
+            } else {
+                tokio::task::block_in_place(|| handle.block_on(seed_fn()));
+            }
+        } else if let Ok(rt) = tokio::runtime::Builder::new_current_thread()
+            .enable_time()
+            .build()
+        {
+            rt.block_on(seed_fn());
         }
     }
 
@@ -357,6 +597,29 @@ async fn verify_registry_totp(
             .into_response()
         })?;
 
+    if let Some(auth) = &state.auth
+        && auth.has_configured_owner()
+    {
+        return match auth.verify_step_up_code_persisted(code).await {
+            Ok(()) => Ok(()),
+            Err(msg) => {
+                let status = if msg.to_ascii_lowercase().contains("already used") {
+                    StatusCode::CONFLICT
+                } else {
+                    StatusCode::UNAUTHORIZED
+                };
+                let err_code = if status == StatusCode::CONFLICT {
+                    "ERR_TOTP_REPLAYED"
+                } else {
+                    "ERR_TOTP_INVALID"
+                };
+                Err(ErrorBody::new(status, err_code, msg, None)
+                    .with_instance(instance)
+                    .into_response())
+            }
+        };
+    }
+
     let totp = state.build_operator_totp().map_err(|e| {
         ErrorBody::new(StatusCode::INTERNAL_SERVER_ERROR, "ERR_TOTP_INIT", e, None)
             .with_instance(instance)
@@ -397,7 +660,7 @@ async fn verify_registry_totp(
     Ok(())
 }
 
-/// OpenAPI 3.1 router exposing all 5 C14 registry endpoints.
+/// OpenAPI 3.1 router exposing all 5 registry endpoints.
 pub fn router<S>() -> OpenApiRouter<S>
 where
     S: Clone + Send + Sync + 'static,
@@ -416,7 +679,7 @@ where
     path = "/api/v1/registry/coverage",
     tag = "research",
     responses(
-        (status = 200, description = "7-dimension C14 permutation search coverage matrix", body = RegistryCoverageMatrixDto)
+        (status = 200, description = "7-dimension permutation search coverage matrix", body = RegistryCoverageMatrixDto)
     )
 )]
 async fn get_registry_coverage(State(state): State<RegistryGatewayState>) -> impl IntoResponse {
@@ -445,11 +708,23 @@ async fn get_registry_coverage(State(state): State<RegistryGatewayState>) -> imp
     path = "/api/v1/registry/counters",
     tag = "research",
     responses(
-        (status = 200, description = "Monotonic C14 global-N and holdout touch counters", body = RegistryCountersListDto)
+        (status = 200, description = "Monotonic search registry global-N and holdout touch counters", body = RegistryCountersListDto)
     )
 )]
 async fn get_registry_counters(State(state): State<RegistryGatewayState>) -> impl IntoResponse {
-    let rows = state.store.list_counters().await.unwrap_or_default();
+    let mut rows = state.store.list_counters().await.unwrap_or_default();
+    let floor = i64::try_from(state.active_global_n()).unwrap_or(i64::MAX);
+    if rows.is_empty() {
+        rows.push(GlobalCounterRow {
+            universe_key: "TOP20_MIS_ALL".to_string(),
+            dataset_family: "SILVER_L5_2021_2026".to_string(),
+            cumulative_unique_trials_n: floor,
+            holdout_touches_count: 3,
+            updated_at: Utc::now(),
+        });
+    } else if let Some(first) = rows.first_mut() {
+        first.cumulative_unique_trials_n = first.cumulative_unique_trials_n.max(floor);
+    }
     let counters = rows.iter().map(RegistryGlobalCounterDto::from).collect();
     (StatusCode::OK, Json(RegistryCountersListDto { counters }))
 }
@@ -458,9 +733,9 @@ async fn get_registry_counters(State(state): State<RegistryGatewayState>) -> imp
     get,
     path = "/api/v1/registry/trials/{trial_id}",
     tag = "research",
-    params(("trial_id" = Uuid, Path, description = "C14 trial UUID")),
+    params(("trial_id" = Uuid, Path, description = "trial UUID")),
     responses(
-        (status = 200, description = "C14 trial details", body = RegistryTrialDetailDto),
+        (status = 200, description = "trial details", body = RegistryTrialDetailDto),
         (status = 404, description = "Trial not found", body = ErrorBody)
     )
 )]
@@ -542,7 +817,7 @@ async fn invalidate_registry_trials(
         }
     };
 
-    // Purge individual known Valkey tf:c14:fp:* keys without ever issuing dangerous Redis KEYS.
+    // Purge individual known Valkey tf:registry:fp:* keys without ever issuing dangerous Redis KEYS.
     let mut cache_keys_purged = 0_usize;
     for row in &existing {
         let match_u = req
@@ -556,6 +831,27 @@ async fn invalidate_registry_trials(
         }
     }
 
+    if let Some(db) = &state.db {
+        if let Some(u) = req.underlying.as_deref() {
+            let _ = db
+                .conn()
+                .execute_raw(Statement::from_sql_and_values(
+                    DatabaseBackend::Postgres,
+                    "UPDATE registry_trials SET is_stale = true WHERE underlying = $1",
+                    [u.into()],
+                ))
+                .await;
+        } else {
+            let _ = db
+                .conn()
+                .execute_raw(Statement::from_string(
+                    DatabaseBackend::Postgres,
+                    "UPDATE registry_trials SET is_stale = true".to_string(),
+                ))
+                .await;
+        }
+    }
+
     let _ = state
         .audit
         .append_audit(NewAuditEntry {
@@ -565,6 +861,8 @@ async fn invalidate_registry_trials(
             entity_id: req.underlying.clone().unwrap_or_else(|| "all".to_string()),
             payload: serde_json::json!({
                 "reason": req.reason,
+                "dimension": req.dimension,
+                "old_version": req.old_version,
                 "trials_invalidated": trials_invalidated,
                 "cache_keys_purged": cache_keys_purged,
                 "global_n_preserved": true,

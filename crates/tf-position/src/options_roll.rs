@@ -1,7 +1,7 @@
 //! Indian F&O Options Rolls (`untested |Delta| <= 0.10`, `tested |Delta| >= 0.45`,
 //! `T-4 14:00 IST` stock F&O & `T-1 14:00 IST` index F&O expiry rolls) via `HedgeFirstBasket`
 //! (`Tier-1 RiskReducing` -> `Tier-2 Opening`), plus exact 1-paise Free-Trade spread conversion
-//! (`tf-p3-f5-t4`, `PRE-C07-02`, `PRE-C07-03`).
+//! (`tf-p3-f5-t4`).
 
 use serde::{Deserialize, Serialize};
 use smallvec::SmallVec;
@@ -14,7 +14,7 @@ use uuid::Uuid;
 use crate::spec::PositionMgmtSpec;
 use crate::state::{AdjustmentActionType, AdjustmentOutcome, TaggedAdjustment};
 
-/// Maximum age of Black-76 Greeks before non-urgent rolls are skipped (`5 s = 5_000 ms`, `PRE-C07-02`).
+/// Maximum age of Black-76 Greeks before non-urgent rolls are skipped (`5 s = 5_000 ms`).
 pub const MAX_GREEKS_AGE_MS: u64 = 5_000;
 /// `14:00:00 IST` in seconds since IST midnight (`14 * 3600 = 50_400`).
 pub const IST_1400_SEC: u32 = 14 * 3600;
@@ -53,7 +53,7 @@ pub enum RollBasketTier {
     Tier2OpeningShort = 2,
 }
 
-/// Single leg inside a C07 hedge-first roll basket (`SmallVec<[RollLegSpec; 4]>`).
+/// Single leg inside a position manager hedge-first roll basket (`SmallVec<[RollLegSpec; 4]>`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RollLegSpec {
     /// Execution priority tier.
@@ -68,7 +68,7 @@ pub struct RollLegSpec {
     pub dte: u16,
     /// Integer lots (`>= 1`).
     pub lots: u32,
-    /// Mandatory C03/C19 order intent (`RiskReducing` for Tier 1, `Opening` for Tier 2).
+    /// Mandatory RMS/kill switch order intent (`RiskReducing` for Tier 1, `Opening` for Tier 2).
     pub intent: OrderIntent,
 }
 
@@ -112,27 +112,27 @@ pub struct OptionRollContext {
     pub sigma: f64,
     /// Risk-free rate.
     pub rate: f64,
-    /// Age of Greeks snapshot in milliseconds (`> 5_000` skips non-urgent rolls per `PRE-C07-02`).
+    /// Age of Greeks snapshot in milliseconds (`> 5_000` skips non-urgent rolls).
     pub greeks_age_ms: u64,
     /// Open integer lots.
     pub lots: u32,
     /// Rolls already executed in this lifecycle (`<= max_rolls_per_cycle = 3`).
     pub roll_count: u8,
-    /// True if C10 marks the underlying under MWPL F&O ban (`PRE-C07-03`).
+    /// True if market rules marks the underlying under MWPL F&O ban.
     pub mwpl_banned: bool,
 }
 
 /// Typed guard error returned by [`plan_options_roll`] and [`evaluate_free_trade_conversion`].
 #[derive(Clone, Debug, PartialEq, Eq, Error)]
 pub enum RollError {
-    /// `PRE-C07-02`: Non-urgent roll skipped because Greeks are older than `5 s`.
-    #[error("PRE-C07-02: Greeks snapshot stale ({age_ms}ms > {MAX_GREEKS_AGE_MS}ms)")]
+    /// Non-urgent roll skipped because Greeks are older than `5 s`.
+    #[error("Greeks snapshot stale ({age_ms}ms > {MAX_GREEKS_AGE_MS}ms)")]
     StaleGreeks {
         /// Observed Greeks age in ms.
         age_ms: u64,
     },
-    /// `PRE-C07-03`: Underlying is under C10 MWPL ban; opening a new short leg is forbidden.
-    #[error("PRE-C07-03: MWPL ban forbids opening new short roll leg")]
+    /// Underlying is under Market Rules MWPL ban; opening a new short leg is forbidden.
+    #[error("MWPL ban forbids opening new short roll leg")]
     MwplBanBlocked,
     /// Maximum rolls per cycle (`3`) already reached.
     #[error("roll limit exceeded: roll_count {0} >= max_rolls_per_cycle")]
@@ -292,7 +292,7 @@ pub fn resolve_partial_roll_execution(
     }
 }
 
-/// Exact 1-paise Free-Trade spread converter (`ADR-C07-03`, checked `i128` paise).
+/// Exact 1-paise Free-Trade spread converter (checked `i128` paise).
 ///
 /// Fires EXCLUSIVELY when `credit_collected_paise >= initial_debit_paise + roundtrip_costs_paise`!
 pub fn evaluate_free_trade_conversion(
@@ -324,8 +324,8 @@ pub fn evaluate_free_trade_conversion(
         new_combined_stop: None,
         est_cost_paise: roundtrip_costs_paise,
         reject_reason: None,
-        c08_payload: serde_json::json!({
-            "c07_action": "CONVERT_FREE_SPREAD",
+        ledger_payload: serde_json::json!({
+            "position_action": "CONVERT_FREE_SPREAD",
             "credit_collected_paise": credit_collected_paise.0,
             "initial_debit_paise": initial_debit_paise.0,
             "roundtrip_costs_paise": roundtrip_costs_paise.0,

@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { StrategyDiscoveryPage } from "@/pages/strategy/StrategyDiscoveryPage";
 import { formatPaiseInr } from "@/lib/api";
 
 export interface StrategyIrSummary {
@@ -43,6 +44,8 @@ export interface PositionAttributionItem {
 }
 
 export interface StrategyLabProps {
+  liveMode?: boolean;
+  colorblindPalette?: boolean;
   initialIr?: StrategyIrSummary;
   initialGauntlet?: StrategyGauntletSummary;
   initialAttribution?: PositionAttributionItem[];
@@ -151,6 +154,8 @@ function GatePill({ label, value, passed }: { label: string; value: string; pass
 }
 
 export function StrategyLab({
+  liveMode = false,
+  colorblindPalette = false,
   initialIr = DEFAULT_IR,
   initialGauntlet = DEFAULT_GAUNTLET,
   initialAttribution = DEFAULT_ATTRIBUTION,
@@ -191,6 +196,18 @@ export function StrategyLab({
       setSubmitting(false);
     }
   };
+
+  if (liveMode) {
+    return (
+      <StrategyDiscoveryPage
+        liveMode={true}
+        colorblindPalette={colorblindPalette}
+        initialCoverageCells={initialCoverageCells}
+        initialMemoStats={initialMemoStats}
+        onNotify={onNotify}
+      />
+    );
+  }
 
   return (
     <div className="space-y-6">

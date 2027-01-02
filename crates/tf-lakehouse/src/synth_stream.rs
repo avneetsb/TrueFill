@@ -17,7 +17,7 @@ pub struct SynthGapDescriptor {
     pub descriptor_id: u64,
     /// Sealing dataset snapshot hash (`32 B`) for cross-host reproducibility.
     pub dataset_snapshot_hash: [u8; 32],
-    /// C10 rules snapshot hash (`32 B`) active over this interval.
+    /// rules snapshot hash (`32 B`) active over this interval.
     pub rules_snapshot_hash: [u8; 32],
     /// Target instrument key.
     pub instrument_key: InstrumentKey,

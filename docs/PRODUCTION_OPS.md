@@ -1,6 +1,6 @@
 # TrueFill Production Single-Owner Operations
 
-TrueFill runs hardened, zero-overhead production operations designed for a single operator maintaining autonomous trading and research infrastructure on one host (`<= 15 min/day` weekday ops, `<= 60 min/week` governance). For daily Indian market trading checklists, manual OAuth fallback (`< 30 s`), `tf-watchdog` fire drills, portable USB-C machine switches (`tf-cli portable export/import`), and FY ITR lock procedures, see [pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md](pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md).
+TrueFill runs hardened, zero-overhead production operations designed for a single operator maintaining autonomous trading and research infrastructure on one host (`<= 15 min/day` weekday ops, `<= 60 min/week` governance). For daily Indian market trading checklists, manual OAuth fallback (`< 30 s`), `tf-watchdog` fire drills, portable USB-C machine switches (`tf-cli portable export/import`), and FY ITR lock procedures, see [spec/pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md](spec/pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md).
 
 ## Production Architecture Overview
 

@@ -8,11 +8,18 @@ publish = false
 
 [dependencies]
 anyhow.workspace = true
+app-auth = { path = "../../crates/app-auth" }
+app-cache = { path = "../../crates/app-cache" }
+app-config = { path = "../../crates/app-config" }
 app-core = { path = "../../crates/app-core" }
 app-notify = { path = "../../crates/app-notify" }
+app-pools = { path = "../../crates/app-pools" }
+app-secrets = { path = "../../crates/app-secrets" }
 blake3.workspace = true
 chrono.workspace = true
-clap.workspace = true
+clap = { workspace = true, features = ["env"] }
+ed25519-dalek.workspace = true
+futures.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tf-analytics = { path = "../../crates/tf-analytics" }
@@ -25,7 +32,13 @@ tf-lakehouse = { path = "../../crates/tf-lakehouse" }
 tf-oms = { path = "../../crates/tf-oms" }
 tf-screener = { path = "../../crates/tf-screener" }
 tf-shm = { path = "../../crates/tf-shm" }
+tf-tax = { path = "../../crates/tf-tax" }
+tokio.workspace = true
+tokio-tungstenite.workspace = true
 uuid.workspace = true
+
+[dev-dependencies]
+wiremock.workspace = true
 
 [lints]
 workspace = true

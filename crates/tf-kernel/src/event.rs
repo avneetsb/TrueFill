@@ -1,5 +1,5 @@
-//! C09 canonical `KernelEvent` variants & exact total-order `EventSortKey(ts_ns, priority, seq_id)`
-//! (`tf-p2-f4-t2`, `FR-C09-01`, `FR-C09-02`).
+//! Kernel canonical `KernelEvent` variants & exact total-order `EventSortKey(ts_ns, priority, seq_id)`
+//! (`tf-p2-f4-t2`).
 
 use serde::{Deserialize, Serialize};
 use tf_core::{BrokerId, InstrumentKey, OrderIntent, Paise, Price, Segment, TickL5};
@@ -7,17 +7,17 @@ use tf_governance::kill_switch::KillMode;
 use tf_oms::fsm::Side;
 use uuid::Uuid;
 
-/// Exact C09 priority constants (`0..=7`, lower runs first at equal `ts_ns`).
+/// Exact kernel priority constants (`0..=7`, lower runs first at equal `ts_ns`).
 pub mod event_priority {
-    /// Priority 0: C19 emergency kill latch update (highest priority).
+    /// Priority 0: emergency kill latch update (highest priority).
     pub const KILL_LATCH: u8 = 0;
     /// Priority 1: Broker or simulator trade fill confirmation.
     pub const FILL: u8 = 1;
     /// Priority 2: Broker order ack, cancel ack, or rejection.
     pub const ORDER_ACK_REJECT: u8 = 2;
-    /// Priority 3: C18 certificate / C16 policy / Top-20 conviction rank update.
+    /// Priority 3: certificate / policy / Top-20 conviction rank update.
     pub const CERT_POLICY_UPDATE: u8 = 3;
-    /// Priority 4: C10 rules / C03 SPAN / `08:45 IST` pre-market risk plan update.
+    /// Priority 4: rules / SPAN / `08:45 IST` pre-market risk plan update.
     pub const RULES_SPAN_UPDATE: u8 = 4;
     /// Priority 5: Deterministic kernel timer / rate-limit audit tick.
     pub const TIMER: u8 = 5;
@@ -27,7 +27,7 @@ pub mod event_priority {
     pub const BAR_CLOSE: u8 = 7;
 }
 
-/// Exact C09 total-ordering comparator key `(ts_ns, priority, seq_id)`.
+/// Exact kernel total-ordering comparator key `(ts_ns, priority, seq_id)`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct EventSortKey {
     /// Monotonic effective UTC timestamp in nanoseconds.
@@ -79,10 +79,10 @@ pub struct ConvictionRankEvent {
     pub conviction_bps: u16,
 }
 
-/// Canonical C09 `KernelEvent` processed uniformly across Backtest, Paper, WAL Replay, and Live.
+/// Canonical Kernel `KernelEvent` processed uniformly across Backtest, Paper, WAL Replay, and Live.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum KernelEvent {
-    /// Priority 0: C19 kill switch mode change.
+    /// Priority 0: kill switch mode change.
     KillLatch {
         /// Event timestamp (UTC ns).
         ts_ns: i64,
@@ -133,13 +133,13 @@ pub enum KernelEvent {
         /// Optional rejection reason code.
         reason_code: Option<String>,
     },
-    /// Priority 3: C18 certificate / C16 policy / revocation epoch update.
+    /// Priority 3: certificate / policy / revocation epoch update.
     CertPolicyUpdate {
         /// Event timestamp (UTC ns).
         ts_ns: i64,
         /// Monotonic shard sequence ID.
         seq_id: u64,
-        /// Updated C18 revocation epoch.
+        /// Updated approval gates revocation epoch.
         rev_epoch: u64,
         /// Active policy BLAKE3 hash.
         policy_hash: [u8; 32],
@@ -153,7 +153,7 @@ pub enum KernelEvent {
         /// Conviction snapshot payload.
         snapshot: ConvictionRankEvent,
     },
-    /// Priority 4: C10 rules or C03 SPAN snapshot reload.
+    /// Priority 4: rules or SPAN snapshot reload.
     RulesSpanUpdate {
         /// Event timestamp (UTC ns).
         ts_ns: i64,
@@ -188,7 +188,7 @@ pub enum KernelEvent {
         ts_ns: i64,
         /// Monotonic shard sequence ID.
         seq_id: u64,
-        /// Target segment for C10 session & CAS validation.
+        /// Target segment for market rules session & CAS validation.
         segment: Segment,
         /// Compact `256 B` market data tick (stored boxed to keep enum compact).
         tick: Box<TickL5>,
@@ -231,7 +231,7 @@ pub enum KernelEvent {
 }
 
 impl KernelEvent {
-    /// Return exact C09 priority rank `0..=7`.
+    /// Return exact kernel priority rank `0..=7`.
     #[inline]
     #[must_use]
     pub const fn priority(&self) -> u8 {
@@ -293,7 +293,7 @@ impl KernelEvent {
         }
     }
 
-    /// Construct the exact C09 total-ordering sort key `(ts_ns, priority, seq_id)`.
+    /// Construct the exact kernel total-ordering sort key `(ts_ns, priority, seq_id)`.
     #[inline]
     #[must_use]
     pub const fn sort_key(&self) -> EventSortKey {

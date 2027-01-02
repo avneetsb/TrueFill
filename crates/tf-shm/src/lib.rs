@@ -1,6 +1,6 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(clippy::undocumented_unsafe_blocks)]
-//! Quarantined POSIX shared-memory FFI leaf for C19 `384 B` `WatchdogShmRegion`.
+//! Quarantined POSIX shared-memory FFI leaf for kill switch `384 B` `WatchdogShmRegion`.
 //!
 //! Zero `pub unsafe fn` items cross this crate boundary; all callers interact
 //! with safe RAII `ShmKillLatch` handles backed by `Acquire`/`Release` atomics.
@@ -12,7 +12,7 @@ use std::ffi::CString;
 
 use thiserror::Error;
 
-/// Magic constant `"TFKILLV1"` frozen in C18/C19 Sub-Spec §4.1.
+/// Magic constant `"TFKILLV1"` frozen in approval gates/Kill Switch Sub-Spec §4.1.
 pub const SHM_MAGIC: u64 = 0x5446_4B49_4C4C_5631;
 
 /// Shared-memory binary layout version.
@@ -27,8 +27,8 @@ pub const FAST_CLEAR_MASK: u64 = 0x0000_FFFF_FFFF_FFFF;
 /// Bit 47 set by `tf-watchdog` on heartbeat stall or `ESRCH`.
 pub const BIT_WATCHDOG_TRIPPED: u64 = 1u64 << 47;
 
-/// Bit 45 set on global trip to suspend C17 AutoFactory.
-pub const BIT_C17_AUTONOMY_HALTED: u64 = 1u64 << 45;
+/// Bit 45 set on global trip to suspend AutoFactory.
+pub const BIT_AUTONOMY_HALTED: u64 = 1u64 << 45;
 
 /// Clean shutdown sentinel written by `trading-engine` post-close.
 pub const ENGINE_STATE_SHUTDOWN_CLEAN: u32 = 3;

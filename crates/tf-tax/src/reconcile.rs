@@ -73,6 +73,58 @@ pub struct TaxReconDiff {
     pub resolved: bool,
 }
 
+/// Full integer-paise charge breakdown captured during broker CSV import for side-by-side diffs.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ChargeBreakdownSnapshot {
+    /// Brokerage fee (paise).
+    pub brokerage_paise: i64,
+    /// STT or CTT paid (paise).
+    pub stt_ctt_paise: i64,
+    /// Exchange transaction charges (paise).
+    pub exchange_txn_paise: i64,
+    /// SEBI turnover fee (paise).
+    pub sebi_fee_paise: i64,
+    /// Stamp duty (paise).
+    pub stamp_duty_paise: i64,
+    /// Investor Protection Fund Trust levy (paise).
+    pub ipft_paise: i64,
+    /// Depository participant charges (paise).
+    pub dp_charges_paise: i64,
+    /// GST on brokerage/exchange/SEBI charges (paise).
+    pub gst_paise: i64,
+}
+
+impl ChargeBreakdownSnapshot {
+    /// Sum of deductible Schedule CG transfer charges (strictly excludes STT/CTT).
+    #[must_use]
+    pub const fn total_excl_stt_paise(&self) -> i64 {
+        self.brokerage_paise
+            .saturating_add(self.exchange_txn_paise)
+            .saturating_add(self.sebi_fee_paise)
+            .saturating_add(self.stamp_duty_paise)
+            .saturating_add(self.ipft_paise)
+            .saturating_add(self.dp_charges_paise)
+            .saturating_add(self.gst_paise)
+    }
+}
+
+/// Preview statistics returned by [`preview_broker_csv`] without mutating ledger state.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CsvPreviewReport {
+    /// Total valid trade rows parsed.
+    pub fills_found: usize,
+    /// Total brokerage across parsed rows (paise).
+    pub brokerage_paise: i64,
+    /// Total STT/CTT across parsed rows (paise).
+    pub stt_paise: i64,
+    /// Count of rows matching an existing `dedup_sha256`.
+    pub duplicates: usize,
+    /// Count of invalid/malformed rows encountered.
+    pub invalid_rows: usize,
+    /// First error reason if any row failed validation.
+    pub first_error: Option<String>,
+}
+
 /// Normalized imported row with deterministic `dedup_sha256` digest.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ImportedTradeRow {
@@ -88,6 +140,9 @@ pub struct ImportedTradeRow {
     pub dedup_sha256: [u8; 32],
     /// Gross execution value in paise (`qty * price_1e4 / 100`).
     pub gross_value_paise: i64,
+    /// Full parsed charge component snapshot (exact integer paise).
+    #[serde(default)]
+    pub charges: ChargeBreakdownSnapshot,
 }
 
 /// Result summary returned by `import_broker_csv` and `POST /api/v1/tax/fy/{fy_label}/import-csv`.
@@ -161,6 +216,95 @@ pub fn compute_trade_dedup_sha256(
     h.update(price_1e4.to_le_bytes());
     h.update(trade_date_ist.to_string().as_bytes());
     h.finalize().into()
+}
+
+/// Derives a collision-resistant deterministic UUID from the first 16 bytes of a SHA-256 digest.
+#[must_use]
+pub fn deterministic_uuid_from_sha256(digest: &[u8; 32]) -> Uuid {
+    let mut b = [0_u8; 16];
+    b.copy_from_slice(&digest[..16]);
+    b[6] = (b[6] & 0x0f) | 0x40;
+    b[8] = (b[8] & 0x3f) | 0x80;
+    Uuid::from_bytes(b)
+}
+
+/// Derives a deterministic reconciliation diff UUID keyed on `(pan_entity_id, fy_label, key, kind)`.
+#[must_use]
+pub fn deterministic_diff_uuid(
+    pan_entity_id: Uuid,
+    fy_label: &str,
+    trade_or_isin_key: &str,
+    diff_kind: ReconDiffKind,
+) -> Uuid {
+    let mut h = Sha256::new();
+    h.update(b"TF_TAX_DIFF_ID_V1|");
+    h.update(pan_entity_id.as_bytes());
+    h.update(b"|");
+    h.update(fy_label.as_bytes());
+    h.update(b"|");
+    h.update(trade_or_isin_key.as_bytes());
+    h.update(b"|");
+    h.update(format!("{diff_kind:?}").as_bytes());
+    let digest: [u8; 32] = h.finalize().into();
+    deterministic_uuid_from_sha256(&digest)
+}
+
+/// Parses and previews a broker tradebook CSV without mutating existing hashes or state.
+///
+/// # Errors
+/// Returns [`CsvImportError::PayloadTooLarge`] or [`CsvImportError::Csv`] if the header/body
+/// cannot be read.
+pub fn preview_broker_csv(
+    csv_bytes: &[u8],
+    format: BrokerCsvFormat,
+    pan_entity_id: Uuid,
+    target_fy_label: &str,
+    existing_dedup_hashes: &BTreeSet<[u8; 32]>,
+) -> Result<CsvPreviewReport, CsvImportError> {
+    if csv_bytes.len() > MAX_CSV_IMPORT_BYTES {
+        return Err(CsvImportError::PayloadTooLarge {
+            size: csv_bytes.len(),
+            limit: MAX_CSV_IMPORT_BYTES,
+        });
+    }
+    let mut temp_hashes = existing_dedup_hashes.clone();
+    let empty_gross = BTreeMap::new();
+    match import_broker_csv(
+        csv_bytes,
+        format,
+        pan_entity_id,
+        target_fy_label,
+        &mut temp_hashes,
+        &empty_gross,
+    ) {
+        Ok(report) => {
+            let mut brokerage_paise = 0_i64;
+            let mut stt_paise = 0_i64;
+            for r in &report.imported_rows {
+                brokerage_paise = brokerage_paise.saturating_add(r.charges.brokerage_paise);
+                stt_paise = stt_paise.saturating_add(r.charges.stt_ctt_paise);
+            }
+            Ok(CsvPreviewReport {
+                fills_found: report.inserted,
+                brokerage_paise,
+                stt_paise,
+                duplicates: report.skipped_duplicates,
+                invalid_rows: 0,
+                first_error: None,
+            })
+        }
+        Err(CsvImportError::PayloadTooLarge { size, limit }) => {
+            Err(CsvImportError::PayloadTooLarge { size, limit })
+        }
+        Err(e) => Ok(CsvPreviewReport {
+            fills_found: 0,
+            brokerage_paise: 0,
+            stt_paise: 0,
+            duplicates: 0,
+            invalid_rows: 1,
+            first_error: Some(e.to_string()),
+        }),
+    }
 }
 
 /// Parses a broker tradebook CSV payload (`<= 50 MiB`), deduplicates by `dedup_sha256`, validates
@@ -314,7 +458,35 @@ pub fn import_broker_csv(
         let order_id =
             get(&["order_id", "exchange_order_id"]).unwrap_or_else(|| format!("ORD-{row_num}"));
 
-        let transfer_exp_excl_stt_paise = match get(&["charges_excl_stt", "brokerage"]) {
+        let brokerage_paise = match get(&["brokerage"]) {
+            Some(v) => parse_inr_to_paise(&v)?,
+            None => 0,
+        };
+        let explicit_charges_excl_stt = match get(&["charges_excl_stt"]) {
+            Some(v) => Some(parse_inr_to_paise(&v)?),
+            None => None,
+        };
+        let exchange_txn_paise = match get(&["exchange_txn", "exchange_charges"]) {
+            Some(v) => parse_inr_to_paise(&v)?,
+            None => 0,
+        };
+        let sebi_fee_paise = match get(&["sebi_fee", "sebi_charges"]) {
+            Some(v) => parse_inr_to_paise(&v)?,
+            None => 0,
+        };
+        let stamp_duty_paise = match get(&["stamp_duty"]) {
+            Some(v) => parse_inr_to_paise(&v)?,
+            None => 0,
+        };
+        let ipft_paise = match get(&["ipft"]) {
+            Some(v) => parse_inr_to_paise(&v)?,
+            None => 0,
+        };
+        let dp_charges_paise = match get(&["dp_charges"]) {
+            Some(v) => parse_inr_to_paise(&v)?,
+            None => 0,
+        };
+        let gst_paise = match get(&["gst"]) {
             Some(v) => parse_inr_to_paise(&v)?,
             None => 0,
         };
@@ -322,6 +494,22 @@ pub fn import_broker_csv(
             Some(v) => parse_inr_to_paise(&v)?,
             None => 0,
         };
+        let fmv_2018_01_31_1e4 = match get(&["fmv_2018_01_31", "fmv_31jan2018"]) {
+            Some(v) => Some(parse_inr_to_1e4(&v)?),
+            None => None,
+        };
+        let charges = ChargeBreakdownSnapshot {
+            brokerage_paise,
+            stt_ctt_paise: stt_paise,
+            exchange_txn_paise,
+            sebi_fee_paise,
+            stamp_duty_paise,
+            ipft_paise,
+            dp_charges_paise,
+            gst_paise,
+        };
+        let transfer_exp_excl_stt_paise =
+            explicit_charges_excl_stt.unwrap_or_else(|| charges.total_excl_stt_paise());
 
         let dedup_sha256 = compute_trade_dedup_sha256(
             pan_entity_id,
@@ -343,8 +531,9 @@ pub fn import_broker_csv(
             .and_hms_opt(6, 0, 0)
             .map_or(0, |dt| dt.and_utc().timestamp());
 
+        let tax_fill_id = deterministic_uuid_from_sha256(&dedup_sha256);
         let fill = LiveFillOnly::try_new(LiveFillInput {
-            tax_fill_id: Uuid::from_u128(0x0195_C500_0000_7000_8000_0000_0000_0000 | (seq as u128)),
+            tax_fill_id,
             fill_seq: seq,
             pan_entity_id,
             mode: "LIVE".to_owned(),
@@ -360,7 +549,7 @@ pub fn import_broker_csv(
             stt_paise,
             trade_date_ist,
             trade_ts_utc_secs,
-            fmv_2018_01_31_1e4: None,
+            fmv_2018_01_31_1e4,
         })
         .map_err(|e| CsvImportError::InvalidRow {
             row_num,
@@ -373,16 +562,20 @@ pub fn import_broker_csv(
             let delta = gross_value_paise.saturating_sub(tf_gross);
             if delta.abs() > DIFF_THRESHOLD_PAISE {
                 report.new_diffs += 1;
+                let eff_fy = if target_fy_label.is_empty() {
+                    fy_label.clone()
+                } else {
+                    target_fy_label.to_owned()
+                };
                 report.diffs.push(TaxReconDiff {
-                    diff_id: Uuid::from_u128(
-                        0x0195_D1FF_0000_7000_8000_0000_0000_0000 | (report.new_diffs as u128),
+                    diff_id: deterministic_diff_uuid(
+                        pan_entity_id,
+                        &eff_fy,
+                        &exchange_trade_id,
+                        ReconDiffKind::AmountDiffGt1Inr,
                     ),
                     pan_entity_id,
-                    fy_label: if target_fy_label.is_empty() {
-                        fy_label.clone()
-                    } else {
-                        target_fy_label.to_owned()
-                    },
+                    fy_label: eff_fy,
                     broker_id,
                     diff_kind: ReconDiffKind::AmountDiffGt1Inr,
                     delta_paise: delta,
@@ -392,6 +585,16 @@ pub fn import_broker_csv(
                         "broker_gross_paise": gross_value_paise,
                         "truefill_gross_paise": tf_gross,
                         "delta_paise": delta,
+                        "broker_charges": {
+                            "brokerage_paise": charges.brokerage_paise,
+                            "stt_ctt_paise": charges.stt_ctt_paise,
+                            "exchange_txn_paise": charges.exchange_txn_paise,
+                            "sebi_fee_paise": charges.sebi_fee_paise,
+                            "stamp_duty_paise": charges.stamp_duty_paise,
+                            "ipft_paise": charges.ipft_paise,
+                            "dp_charges_paise": charges.dp_charges_paise,
+                            "gst_paise": charges.gst_paise
+                        }
                     }),
                     resolved: false,
                 });
@@ -406,6 +609,7 @@ pub fn import_broker_csv(
             fy_label,
             dedup_sha256,
             gross_value_paise,
+            charges,
         });
     }
 

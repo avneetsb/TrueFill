@@ -91,10 +91,13 @@ services:
     volumes:
       - openbao_data:/openbao/data
       - ./infra/openbao/prod-config.hcl:/openbao/prod-config.hcl:ro
+      - ./infra/openbao/policies:/openbao/policies:ro
       - ./infra/openbao/certs/server:/openbao/certs:ro
       - ./infra/openbao/certs/ca:/openbao/ca:ro
+    # Accept exit code 0 (unsealed) OR 2 (sealed) so api-gateway can boot and serve
+    # Vault-independent login + Vault Unseal UI instead of deadlocking after a reboot.
     healthcheck:
-      test: ["CMD", "bao", "status"]
+      test: ["CMD-SHELL", "bao status >/dev/null 2>&1; rc=$$?; [ \"$$rc\" -eq 0 ] || [ \"$$rc\" -eq 2 ]"]
       interval: 10s
       timeout: 3s
       retries: 10
@@ -108,6 +111,8 @@ services:
   migrator:
     environment:
       APP_ENV: production
+      TRUST_PROXY_HEADERS: "true"
+      AUTH_RP_ID: ${AUTH_RP_ID:-${PUBLIC_DOMAIN:-app.truefill.local}}
       OPENBAO_ADDR: https://openbao:8200
       OPENBAO_CA_CERT_PATH: ${OPENBAO_CA_CERT_PATH:-/openbao/ca/ca.crt}
     volumes:
@@ -121,10 +126,31 @@ services:
       - /tmp
     environment:
       APP_ENV: production
+      TRUST_PROXY_HEADERS: "true"
+      AUTH_RP_ID: ${AUTH_RP_ID:-${PUBLIC_DOMAIN:-app.truefill.local}}
       OPENBAO_ADDR: https://openbao:8200
       OPENBAO_CA_CERT_PATH: ${OPENBAO_CA_CERT_PATH:-/openbao/ca/ca.crt}
+      OPENBAO_CERT_SIGNER_KEY: ${OPENBAO_CERT_SIGNER_KEY:-truefill-cert-signer}
+      GOVERNANCE_REQUIRE_OPENBAO_SIGNER: "true"
+      VAULT_SNAPSHOT_DIR: ${VAULT_SNAPSHOT_DIR:-/data/blobs/vault-snapshots}
+      VAULT_USB_MOUNT_DIR: ${VAULT_USB_MOUNT_DIR:-/data/blobs/usb_vault}
+      TF_LAKEHOUSE_ROOT: ${TF_LAKEHOUSE_ROOT:-/var/lib/truefill/lakehouse}
+      TF_LAKEHOUSE_DIR: ${TF_LAKEHOUSE_DIR:-/var/lib/truefill/lakehouse}
+      READINESS_CACHE_TTL_SECS: ${READINESS_CACHE_TTL_SECS:-120}
+      TF_LOG_ARCHIVE_DIR: ${TF_LOG_ARCHIVE_DIR:-/data/log-archive}
+      TF_USB_VAULT_DIR: ${TF_USB_VAULT_DIR:-/data/usb_vault}
+      TF_BACKUP_DIR: ${TF_BACKUP_DIR:-/data/backups}
+      TF_HOST_ENV_AUTO_PATH: ${TF_HOST_ENV_AUTO_PATH:-infra/.env.host-auto}
+      TF_GDRIVE_REMOTE_ENABLED: ${TF_GDRIVE_REMOTE_ENABLED:-false}
+      TF_TEMPO_DATA_DIR: /var/tempo
+      SEBI_STATIC_IPV4: ${SEBI_STATIC_IPV4:-}
     volumes:
       - blobs_data:/data/blobs
+      - backups_data:/data/backups
+      - usb_vault_data:/data/usb_vault
+      - lakehouse_data:/var/lib/truefill/lakehouse:ro
+      - log_archive_data:/data/log-archive
+      - tempo_data:/var/tempo:ro
       - ./infra/openbao/certs/ca:/openbao/ca:ro
     deploy:
       resources:
@@ -140,9 +166,32 @@ services:
       - /tmp
     environment:
       APP_ENV: production
+      TRUST_PROXY_HEADERS: "true"
+      AUTH_RP_ID: ${AUTH_RP_ID:-${PUBLIC_DOMAIN:-app.truefill.local}}
       OPENBAO_ADDR: https://openbao:8200
       OPENBAO_CA_CERT_PATH: ${OPENBAO_CA_CERT_PATH:-/openbao/ca/ca.crt}
+      EGRESS_PROXY_URL: ${EGRESS_PROXY_URL:-http://egress:3128}
+      VAULT_SNAPSHOT_DIR: ${VAULT_SNAPSHOT_DIR:-/data/blobs/vault-snapshots}
+      VAULT_USB_MOUNT_DIR: ${VAULT_USB_MOUNT_DIR:-/data/blobs/usb_vault}
+      TF_LAKEHOUSE_ROOT: ${TF_LAKEHOUSE_ROOT:-/var/lib/truefill/lakehouse}
+      TF_LAKEHOUSE_DIR: ${TF_LAKEHOUSE_DIR:-/var/lib/truefill/lakehouse}
+      READINESS_CACHE_TTL_SECS: ${READINESS_CACHE_TTL_SECS:-120}
+      TF_LOG_ARCHIVE_DIR: ${TF_LOG_ARCHIVE_DIR:-/data/log-archive}
+      TF_USB_VAULT_DIR: ${TF_USB_VAULT_DIR:-/data/usb_vault}
+      TF_BACKUP_DIR: ${TF_BACKUP_DIR:-/data/backups}
+      TF_HOST_ENV_AUTO_PATH: ${TF_HOST_ENV_AUTO_PATH:-infra/.env.host-auto}
+      TF_GDRIVE_REMOTE_ENABLED: ${TF_GDRIVE_REMOTE_ENABLED:-false}
+      TF_TEMPO_DATA_DIR: /var/tempo
+      SEBI_STATIC_IPV4: ${SEBI_STATIC_IPV4:-}
+      C08_SPILL_WAL_DIR: /data/worker/c08-wal
+      C08_RL_EXPORT_DIR: /data/worker/rl-exports
     volumes:
+      - blobs_data:/data/blobs
+      - backups_data:/data/backups
+      - usb_vault_data:/data/usb_vault
+      - lakehouse_data:/var/lib/truefill/lakehouse
+      - log_archive_data:/data/log-archive
+      - tempo_data:/var/tempo:ro
       - ./infra/openbao/certs/ca:/openbao/ca:ro
     deploy:
       resources:
@@ -158,6 +207,8 @@ services:
       - /tmp
     environment:
       APP_ENV: production
+      TRUST_PROXY_HEADERS: "true"
+      AUTH_RP_ID: ${AUTH_RP_ID:-${PUBLIC_DOMAIN:-app.truefill.local}}
       OPENBAO_ADDR: https://openbao:8200
       OPENBAO_CA_CERT_PATH: ${OPENBAO_CA_CERT_PATH:-/openbao/ca/ca.crt}
     volumes:
@@ -167,6 +218,27 @@ services:
         limits:
           cpus: "2.0"
           memory: 1G
+    logging: *prod-logging
+
+  research-worker:
+    restart: always
+    read_only: true
+    profiles: ["research"]
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    environment:
+      APP_ENV: production
+      # Triple-Wall ARCH-04: zero live vault token inside isolated research-worker
+      OPENBAO_TOKEN: ""
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 2G
     logging: *prod-logging
 
   ui:

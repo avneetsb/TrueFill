@@ -1,7 +1,7 @@
-//! Sequential fail-fast 6-stage Anti-Overfitting Gauntlet Runner (`tf-p3-f4-t5`, `SUB-C04 §4`).
+//! Sequential fail-fast 6-stage Anti-Overfitting Gauntlet Runner (`tf-p3-f4-t5`).
 //!
-//! Aborts immediately on the first failed stage, mapping verbatim onto C14's 9-variant
-//! [`FailReason`], enforcing `PRE-C04-01` PIT checks, `PRE-C04-02` C14 `global_n`, and
+//! Aborts immediately on the first failed stage, mapping verbatim onto search registry's 9-variant
+//! [`FailReason`], PIT checks, search registry `global_n`, and
 //! single-shot holdout token consumption.
 
 use serde::{Deserialize, Serialize};
@@ -20,7 +20,7 @@ use crate::gauntlet::stress::{
 use crate::gauntlet::wfo::evaluate_wfo;
 use crate::payoff::DiscoveryCapitalSpec;
 
-/// Minimum OOS trade count required in Stage 1 (`c04.gauntlet.min_oos_trades`).
+/// Minimum OOS trade count required in Stage 1 (`discovery.gauntlet.min_oos_trades`).
 pub const MIN_OOS_TRADES: usize = 100;
 
 /// Verdict matching `m0014` `gauntlet_reports.verdict`.
@@ -29,7 +29,7 @@ pub const MIN_OOS_TRADES: usize = 100;
 pub enum GauntletVerdict {
     /// Cleared all 6 gauntlet stages + single-shot holdout -> emit `tf.strategy.candidate.passed`.
     Pass,
-    /// Rejected at one of Stages 1–6 with an exact C14 [`FailReason`].
+    /// Rejected at one of Stages 1–6 with an exact Search Registry [`FailReason`].
     Fail,
 }
 
@@ -38,10 +38,10 @@ pub enum GauntletVerdict {
 pub struct GauntletEvalInput<'a> {
     /// Candidate strategy UUID.
     pub strategy_id: Uuid,
-    /// Canonical `32 B` C13 dataset snapshot hash.
+    /// Canonical `32 B` data pipeline dataset snapshot hash.
     pub dataset_snapshot_hash: [u8; 32],
-    /// Monotonic C14 `cumulative_unique_trials_n` (`None` fails closed per `PRE-C04-02`).
-    pub c14_global_n: Option<u64>,
+    /// Monotonic `cumulative_unique_trials_n` (`None` fails closed).
+    pub registry_global_n: Option<u64>,
     /// Cross-trial annualized Sharpe standard deviation for DSR (default `0.40`).
     pub std_trials_ann: f64,
     /// Chronological development trades (first `80%` window).
@@ -62,8 +62,8 @@ pub struct GauntletEvalInput<'a> {
     pub extra_2x_cost_return: f64,
     /// Simulated order-to-trade ratio (`<= 35.0`).
     pub simulated_otr: f64,
-    /// C16 maximum allowed drawdown fraction (e.g. `0.12`).
-    pub c16_max_dd: f64,
+    /// Policy engine maximum allowed drawdown fraction (e.g. `0.12`).
+    pub policy_max_dd: f64,
     /// Tail exposure fraction fed into Stage-6b `100` Black-76 shock paths.
     pub tail_exposure_ratio: f64,
     /// True if payoff is defined-risk / wing-hedged.
@@ -87,7 +87,7 @@ pub struct GauntletReport {
     pub strategy_id: Uuid,
     /// Dataset snapshot hash (`32 B`).
     pub dataset_snapshot_hash: [u8; 32],
-    /// C14 monotonic `cumulative_unique_trials_n` used in DSR.
+    /// Search registry monotonic `cumulative_unique_trials_n` used in DSR.
     pub cumulative_unique_trials_n: u64,
     /// Development OOS trade count.
     pub oos_trade_count: usize,
@@ -115,7 +115,7 @@ pub struct GauntletReport {
     pub capital_spec: Option<DiscoveryCapitalSpec>,
     /// Final pass/fail verdict.
     pub verdict: GauntletVerdict,
-    /// Exact C14 9-variant fail reason (`None` iff `Pass`).
+    /// Exact search registry 9-variant fail reason (`None` iff `Pass`).
     pub fail_reason: Option<FailReason>,
     /// Detailed failure sub-code (e.g. `SYNTHETIC_BIAS_DETECTED`, `SHOCK_TAIL_BREACH`, `WFO_EFFICIENCY_LOW`).
     pub fail_detail: Option<String>,
@@ -133,7 +133,7 @@ where
     P: FnMut(&[f64]) -> f64,
     H: FnOnce() -> Result<(), DiscoveryError>,
 {
-    // PRE-C04-01 PIT verification across every input trade before any statistics!
+    // PIT verification across every input trade before any statistics!
     for t in input.dev_trades.iter().chain(input.holdout_trades.iter()) {
         if t.as_of_ts_ns > t.decision_ts_ns {
             return Err(DiscoveryError::PitViolation {
@@ -143,10 +143,10 @@ where
         }
     }
 
-    // PRE-C04-02 fail-closed check for C14 global_n
-    let global_n = match input.c14_global_n {
+    // fail-closed check for search registry global_n
+    let global_n = match input.registry_global_n {
         Some(n) if n >= 1 => n,
-        _ => return Err(DiscoveryError::C14Unavailable),
+        _ => return Err(DiscoveryError::RegistryUnavailable),
     };
 
     let id_bytes: [u8; 16] = blake3::hash(input.strategy_id.as_bytes()).as_bytes()[..16]
@@ -176,7 +176,7 @@ where
         emitted_event_subject: None,
     };
 
-    // Stage 1: Fast Filter & C16 Feasibility (min_oos_trades >= 100, raw expectancy > 0, max_dd <= c16)
+    // Stage 1: Fast Filter & Policy Engine Feasibility (min_oos_trades >= 100, raw expectancy > 0, max_dd <= policy)
     if input.dev_trades.len() < MIN_OOS_TRADES {
         report.fail_reason = Some(FailReason::LowTradeCount);
         report.fail_detail = Some(format!(
@@ -193,9 +193,9 @@ where
         return Ok(report);
     }
     let dev_dd = max_drawdown_from_returns(&dev_returns);
-    if dev_dd > input.c16_max_dd {
+    if dev_dd > input.policy_max_dd {
         report.fail_reason = Some(FailReason::ExcessDrawdown);
-        report.fail_detail = Some(format!("DEV_MAX_DD_EXCEEDS_C16:{dev_dd:.4}"));
+        report.fail_detail = Some(format!("DEV_MAX_DD_EXCEEDS_POLICY:{dev_dd:.4}"));
         return Ok(report);
     }
 
@@ -226,7 +226,7 @@ where
         return Ok(report);
     }
 
-    // Stage 4: Multiple-Testing Correction (DSR(C14 N) >= 0.95 & PBO <= 0.10)
+    // Stage 4: Multiple-Testing Correction (DSR(N) >= 0.95 & PBO <= 0.10)
     let overall_sr = annualized_sharpe(&dev_returns);
     let (skew, kurt) = sample_skew_kurtosis(&dev_returns);
     let dsr_pbo = evaluate_dsr_and_pbo(
@@ -294,7 +294,7 @@ where
     let shocks = evaluate_black76_shocks(
         input.tail_exposure_ratio,
         input.is_hedged_defined_risk,
-        input.c16_max_dd,
+        input.policy_max_dd,
         input.seed,
     );
     report.synth_shock_max_dd = shocks.worst_shock_dd;
@@ -310,7 +310,7 @@ where
     // Stage 6c: Atomic Single-Shot Holdout Evaluation + StrategyCapitalSpec
     let holdout = evaluate_single_shot_holdout(
         input.holdout_trades,
-        input.c16_max_dd,
+        input.policy_max_dd,
         input.broker_id,
         input.min_lot_margin_paise,
         input.max_dd_1_lot_paise,
@@ -318,7 +318,7 @@ where
     )?;
     report.holdout_sharpe = Some(holdout.holdout_sharpe);
     if !holdout.passed {
-        if holdout.holdout_max_dd > input.c16_max_dd {
+        if holdout.holdout_max_dd > input.policy_max_dd {
             report.fail_reason = Some(FailReason::ExcessDrawdown);
             report.fail_detail = Some(format!("HOLDOUT_DD_BREACH:{:.4}", holdout.holdout_max_dd));
         } else {
@@ -376,7 +376,7 @@ mod tests {
         let inp = GauntletEvalInput {
             strategy_id: Uuid::from_bytes([0x44; 16]),
             dataset_snapshot_hash: [0x22; 32],
-            c14_global_n: Some(1_000),
+            registry_global_n: Some(1_000),
             std_trials_ann: 0.40,
             dev_trades: &dev,
             holdout_trades: &hold,
@@ -387,7 +387,7 @@ mod tests {
             base_params: &params,
             extra_2x_cost_return: 0.0002,
             simulated_otr: 12.0,
-            c16_max_dd: 0.12,
+            policy_max_dd: 0.12,
             tail_exposure_ratio: 0.10,
             is_hedged_defined_risk: true,
             broker_id: BrokerId::Dhan,

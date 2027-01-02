@@ -88,7 +88,7 @@ impl BiTemporalRange {
     }
 }
 
-/// MCX deliverable commodity progressive tender-period margin schedule (`FR-C10-03`).
+/// MCX deliverable commodity progressive tender-period margin schedule.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct McxTenderSchedule {
     /// Progressive margin ramp in basis points (`[T-5: 2500, T-4: 5000, T-3: 7500, T-2: 10000]`).
@@ -313,7 +313,7 @@ pub struct TaxRuleEntry {
     pub source_ref: String,
 }
 
-/// Resolved Indian Income Tax rule set at a transfer date (`FR-C10-04` / C21).
+/// Resolved Indian Income Tax rule set at a transfer date (tax engine).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TaxRuleSet {
     /// Listed equity STCG rate (bps).
@@ -415,7 +415,7 @@ pub struct GrandfatheredFmv {
     pub source_ref: String,
 }
 
-/// Verifies gapless effective-range coverage for a fee key across `[start_ns, end_ns)` (`PRE-C10-05`).
+/// Verifies gapless effective-range coverage for a fee key across `[start_ns, end_ns)`.
 ///
 /// # Errors
 /// Returns [`RulesError::MissingFeeSchedule`] if any gap exists in `[start_ns, end_ns)`.
@@ -470,7 +470,7 @@ pub fn verify_fee_schedule_continuity(
 }
 
 /// Verifies gapless coverage across all 9 statutory Indian income-tax rule kinds across
-/// `[fy_start, fy_end]` (`PRE-C10-05` / `PRE-C21-01`).
+/// `[fy_start, fy_end]`.
 ///
 /// # Errors
 /// Returns [`RulesError::MissingTaxRuleWindow`] if any required tax rule has a gap in the FY.

@@ -1,6 +1,6 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-//! Property tests proving C02 11-state FSM monotonicity, fill dedup under shuffled permutations,
-//! bijective `broker_tag` round-trips, `RFC-C02-02` STP conservation, and `HedgeFirstBasket`
+//! Property tests proving OMS 11-state FSM monotonicity, fill dedup under shuffled permutations,
+//! bijective `broker_tag` round-trips, STP conservation, and `HedgeFirstBasket`
 //! integer-floor bounds (`tf-p2-f1-t7`).
 
 use proptest::prelude::*;

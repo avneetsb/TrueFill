@@ -2,7 +2,6 @@
 //! - `GET /api/v1/brokers/health`
 //! - `GET /api/v1/brokers/reconciliation/diffs`
 //! - `POST /api/v1/brokers/{id}/manual-auth` (guarded by single-use `TotpGuard`)
-//! - `GET /api/v1/instruments/chain` (backend-computed Black-76 Greeks + 5-level L5 depth)
 //! - `GET /api/v1/jobs/dlq` and `POST /api/v1/jobs/dlq/{dlq_id}/replay`
 //! - `GET /api/v1/system/host-storage`
 
@@ -11,32 +10,29 @@ use app_auth::AuthPrincipal;
 use app_http::{ERR_NOT_FOUND, ERR_VALIDATION_FAILED, ErrorBody};
 use axum::{
     Extension, Json,
-    extract::{Path, Query, State},
+    extract::{Path, State},
     http::{HeaderMap, StatusCode},
     response::{IntoResponse, Response},
 };
 use chrono::Utc;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
-use tf_black76::pricing::black76_greeks;
 use tokio::sync::RwLock;
-use utoipa::{IntoParams, ToSchema};
+use utoipa::ToSchema;
 use utoipa_axum::{router::OpenApiRouter, routes};
 use uuid::Uuid;
 
 use crate::AppState;
 use crate::middleware::auth::TotpGuard;
 
-/// Sub-router exposing Phase 1 broker health, option chain, DLQ, and host storage routes.
+/// Sub-router exposing Phase 1 broker health and reconciliation routes.
 pub(crate) fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
         .routes(routes!(get_brokers_health))
         .routes(routes!(get_reconciliation_diffs))
+        .routes(routes!(resolve_reconciliation_diff))
         .routes(routes!(complete_broker_manual_auth))
-        .routes(routes!(get_instruments_chain))
-        .routes(routes!(list_jobs_dlq))
-        .routes(routes!(replay_job_dlq))
-        .routes(routes!(get_host_storage))
+        .routes(routes!(complete_broker_manual_login_alias))
 }
 
 /// Live broker connectivity and cash/collateral snapshot (`i64` exact paise, zero secrets).
@@ -86,105 +82,9 @@ pub(crate) struct ManualAuthAckDto {
     pub verified_at: String,
 }
 
-/// Query parameters for `GET /api/v1/instruments/chain`.
-#[derive(Debug, Deserialize, IntoParams)]
-pub(crate) struct OptionChainQuery {
-    /// Exchange (`NSE`, `BSE`, `MCX`; defaults to `NSE`).
-    pub exchange: Option<String>,
-    /// Underlying symbol (defaults to `NIFTY`).
-    pub underlying: Option<String>,
-    /// Expiry date `YYYY-MM-DD` (defaults to `2026-12-31`).
-    pub expiry: Option<String>,
-    /// Strikes above and below ATM (`1..=120`, defaults to `10`).
-    pub strikes_around_atm: Option<u16>,
-}
-
-/// Single L5 orderbook level (`Price(i64)` in `1e-4` INR).
-#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
-pub(crate) struct ChainDepthLevelDto {
-    pub price_1e4: i64,
-    pub qty: u32,
-    pub orders: u16,
-}
-
-/// Single option side (Call or Put) with backend-computed Black-76 Greeks and L5 depth.
-#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
-pub(crate) struct OptionLegDto {
-    pub ltp_1e4: i64,
-    pub bid_1e4: i64,
-    pub ask_1e4: i64,
-    pub oi: u64,
-    pub volume: u64,
-    pub iv_bps: i32,
-    pub delta_1e4: i32,
-    pub gamma_1e6: i32,
-    pub theta_1e4: i32,
-    pub vega_1e4: i32,
-    pub gex_paise: i64,
-    pub provenance: String,
-    pub crossed_book: bool,
-    pub bids: Vec<ChainDepthLevelDto>,
-    pub asks: Vec<ChainDepthLevelDto>,
-}
-
-/// One strike row containing both CE and PE option legs.
-#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
-pub(crate) struct OptionChainRowDto {
-    pub strike_1e4: i64,
-    pub is_atm: bool,
-    pub call: OptionLegDto,
-    pub put: OptionLegDto,
-}
-
-/// Full option chain snapshot (`GET /api/v1/instruments/chain`).
-#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
-pub(crate) struct OptionChainResponseDto {
-    pub exchange: String,
-    pub underlying: String,
-    pub expiry: String,
-    pub spot_1e4: i64,
-    pub atm_strike_1e4: i64,
-    pub updated_at: String,
-    pub rows: Vec<OptionChainRowDto>,
-}
-
-/// Dead-letter queue entry for operator inspection and replay (`GET /api/v1/jobs/dlq`).
-#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
-pub(crate) struct JobDlqItemDto {
-    pub dlq_id: Uuid,
-    pub job_name: String,
-    pub lane: u8,
-    pub edge_policy: String,
-    pub error_summary: String,
-    pub progress_pct: u8,
-    pub failed_at: String,
-    pub replayed: bool,
-}
-
-/// DLQ replay response (`POST /api/v1/jobs/dlq/{dlq_id}/replay`).
-#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
-pub(crate) struct JobDlqReplayAckDto {
-    pub dlq_id: Uuid,
-    pub new_run_id: Uuid,
-    pub status: String,
-}
-
-/// Single-host NVMe free-space gauge (`GET /api/v1/system/host-storage`).
-#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
-pub(crate) struct HostStorageStatusDto {
-    pub host_profile: String,
-    pub nvme_total_bytes: u64,
-    pub nvme_free_bytes: u64,
-    pub nvme_free_pct_bps: u16,
-    pub amber_threshold_pct_bps: u16,
-    pub crimson_threshold_pct_bps: u16,
-    pub status: String,
-}
-
 struct BrokersPhase1Inner {
     brokers: Vec<BrokerHealthDto>,
     diffs: Vec<ReconciliationDiffDto>,
-    dlq: Vec<JobDlqItemDto>,
 }
 
 /// Thread-safe Phase 1 broker/DLQ state attached to `AppState`.
@@ -256,25 +156,8 @@ impl Default for BrokersPhase1State {
             detected_at: now.clone(),
         }];
 
-        let dlq = vec![JobDlqItemDto {
-            dlq_id: Uuid::parse_str("01960000-0000-7000-8000-000000000201")
-                .unwrap_or_else(|_| Uuid::now_v7()),
-            job_name: "Historical MCX Gap Refill".to_string(),
-            lane: 2,
-            edge_policy: "DEGRADED_CONTINUE".to_string(),
-            error_summary: "Broker session required manual sign-in before historical download"
-                .to_string(),
-            progress_pct: 65,
-            failed_at: now,
-            replayed: false,
-        }];
-
         Self {
-            inner: Arc::new(RwLock::new(BrokersPhase1Inner {
-                brokers,
-                diffs,
-                dlq,
-            })),
+            inner: Arc::new(RwLock::new(BrokersPhase1Inner { brokers, diffs })),
         }
     }
 }
@@ -299,6 +182,118 @@ async fn get_reconciliation_diffs(
 ) -> Json<Vec<ReconciliationDiffDto>> {
     let guard = state.brokers_phase1.inner.read().await;
     Json(guard.diffs.clone())
+}
+
+/// Request body to resolve a broker reconciliation discrepancy (`POST /api/v1/brokers/reconciliation/diffs/{diff_id}/resolve`).
+#[derive(Debug, Clone, Deserialize, ToSchema)]
+pub(crate) struct ResolveReconDiffRequest {
+    /// Resolution action (`ACCEPT_BROKER`, `KEEP_LOCAL`, `MARK_RESOLVED`).
+    pub action: String,
+    /// Operator audit note explaining the resolution.
+    #[serde(default)]
+    pub resolution_note: String,
+}
+
+/// Response returned after resolving a reconciliation discrepancy.
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub(crate) struct ResolveReconDiffAckDto {
+    pub diff_id: Uuid,
+    pub broker_name: String,
+    pub symbol: String,
+    pub status: String,
+    pub action: String,
+    pub resolved_at: String,
+}
+
+#[utoipa::path(
+    post,
+    path = "/api/v1/brokers/reconciliation/diffs/{diff_id}/resolve",
+    params(("diff_id" = Uuid, Path, description = "Reconciliation diff UUID")),
+    request_body = ResolveReconDiffRequest,
+    responses(
+        (status = 200, description = "Discrepancy resolved and audited", body = ResolveReconDiffAckDto),
+        (status = 400, description = "Invalid resolution action", body = ErrorBody),
+        (status = 404, description = "Reconciliation diff not found", body = ErrorBody)
+    )
+)]
+async fn resolve_reconciliation_diff(
+    State(state): State<AppState>,
+    Extension(principal): Extension<AuthPrincipal>,
+    Path(diff_id): Path<Uuid>,
+    Json(req): Json<ResolveReconDiffRequest>,
+) -> Response {
+    let instance = format!("/api/v1/brokers/reconciliation/diffs/{diff_id}/resolve");
+    let norm_action = req.action.trim().to_ascii_uppercase();
+    if !matches!(
+        norm_action.as_str(),
+        "ACCEPT_BROKER" | "KEEP_LOCAL" | "MARK_RESOLVED"
+    ) {
+        return ErrorBody::new(
+            StatusCode::BAD_REQUEST,
+            ERR_VALIDATION_FAILED,
+            format!(
+                "invalid action '{}'; expected ACCEPT_BROKER, KEEP_LOCAL, or MARK_RESOLVED",
+                req.action
+            ),
+            None,
+        )
+        .with_instance(instance)
+        .into_response();
+    }
+
+    let now = Utc::now().to_rfc3339();
+    let updated = {
+        let mut guard = state.brokers_phase1.inner.write().await;
+        let Some(diff) = guard.diffs.iter_mut().find(|d| d.diff_id == diff_id) else {
+            return ErrorBody::new(
+                StatusCode::NOT_FOUND,
+                ERR_NOT_FOUND,
+                format!("reconciliation diff '{diff_id}' not found"),
+                None,
+            )
+            .with_instance(instance)
+            .into_response();
+        };
+        diff.status = "RESOLVED".to_string();
+        (diff.broker_name.clone(), diff.symbol.clone())
+    };
+
+    let _ = state
+        .audit
+        .append_audit(NewAuditEntry {
+            actor: principal.subject,
+            action: "brokers.reconciliation.resolved".to_string(),
+            entity_type: "reconciliation_diff".to_string(),
+            entity_id: diff_id.to_string(),
+            payload: serde_json::json!({
+                "action": norm_action,
+                "broker_name": updated.0,
+                "symbol": updated.1,
+                "note": app_notify::scrubber::SecretScrubber::scrub(&req.resolution_note).as_str(),
+            }),
+        })
+        .await;
+
+    state.ui_stream_hub.publish(crate::ws::stream::StreamEvent {
+        topic: "tf.oms.events.recon".to_string(),
+        key: diff_id.to_string(),
+        payload: serde_json::json!({
+            "diff_id": diff_id,
+            "status": "RESOLVED",
+            "action": norm_action,
+        }),
+        ts_ms: Utc::now().timestamp_millis(),
+    });
+
+    Json(ResolveReconDiffAckDto {
+        diff_id,
+        broker_name: updated.0,
+        symbol: updated.1,
+        status: "RESOLVED".to_string(),
+        action: norm_action,
+        resolved_at: now,
+    })
+    .into_response()
 }
 
 #[utoipa::path(
@@ -392,228 +387,29 @@ async fn complete_broker_manual_auth(
     .into_response()
 }
 
-#[allow(clippy::too_many_arguments)]
-fn build_leg(
-    forward: f64,
-    strike: f64,
-    is_call: bool,
-    sigma: f64,
-    provenance: &str,
-    crossed_book: bool,
-    strike_offset: i32,
-) -> OptionLegDto {
-    let dt_sec = 7.0 * 86_400.0;
-    let rate = 0.065;
-    let g = black76_greeks(forward, strike, dt_sec, rate, sigma, is_call).unwrap_or(
-        tf_black76::pricing::Black76Greeks {
-            price: 1.0,
-            delta: 0.0,
-            gamma: 0.0,
-            vega: 0.0,
-            theta_per_day: 0.0,
-            vanna: 0.0,
-            charm_per_day: 0.0,
-        },
-    );
-    let ltp_1e4 = ((g.price.max(0.05) * 10_000.0).round() as i64).max(500);
-    let spread_1e4 = 1_500_i64;
-    let bid_1e4 = if crossed_book {
-        ltp_1e4 + spread_1e4
-    } else {
-        (ltp_1e4 - spread_1e4).max(500)
-    };
-    let ask_1e4 = if crossed_book {
-        (ltp_1e4 - 500).max(500)
-    } else {
-        ltp_1e4 + spread_1e4
-    };
-    let mut bids = Vec::with_capacity(5);
-    let mut asks = Vec::with_capacity(5);
-    for lvl in 0..5_i64 {
-        let step = lvl * 500;
-        let qty = 75_u32.saturating_mul((lvl as u32) + 2);
-        bids.push(ChainDepthLevelDto {
-            price_1e4: (bid_1e4 - step).max(500),
-            qty,
-            orders: (lvl as u16) + 3,
-        });
-        asks.push(ChainDepthLevelDto {
-            price_1e4: ask_1e4 + step,
-            qty: qty + 75,
-            orders: (lvl as u16) + 4,
-        });
-    }
-    let oi =
-        250_000_u64.saturating_sub((strike_offset.unsigned_abs() as u64).saturating_mul(8_000));
-    let volume = oi.saturating_mul(3) / 2;
-    let gex_paise = (g.gamma * (oi as f64) * forward * forward * 0.01 * 100.0).round() as i64;
-    OptionLegDto {
-        ltp_1e4,
-        bid_1e4,
-        ask_1e4,
-        oi,
-        volume,
-        iv_bps: (sigma * 10_000.0).round() as i32,
-        delta_1e4: (g.delta * 10_000.0).round() as i32,
-        gamma_1e6: (g.gamma * 1_000_000.0).round() as i32,
-        theta_1e4: (g.theta_per_day * 10_000.0).round() as i32,
-        vega_1e4: ((g.vega / 100.0) * 10_000.0).round() as i32,
-        gex_paise,
-        provenance: provenance.to_string(),
-        crossed_book,
-        bids,
-        asks,
-    }
-}
-
-#[utoipa::path(
-    get,
-    path = "/api/v1/instruments/chain",
-    params(OptionChainQuery),
-    responses((status = 200, description = "L5 option chain with backend-computed Black-76 Greeks and provenance", body = OptionChainResponseDto))
-)]
-async fn get_instruments_chain(
-    Query(query): Query<OptionChainQuery>,
-) -> Json<OptionChainResponseDto> {
-    let exchange = query.exchange.unwrap_or_else(|| "NSE".to_string());
-    let underlying = query.underlying.unwrap_or_else(|| "NIFTY".to_string());
-    let expiry = query.expiry.unwrap_or_else(|| "2026-12-31".to_string());
-    let requested = query.strikes_around_atm.unwrap_or(10);
-    let count: i32 = if requested == 0 {
-        1
-    } else if requested > 120 {
-        120
-    } else {
-        i32::from(requested)
-    };
-
-    let (spot_rupees, step_rupees) = match underlying.to_ascii_uppercase().as_str() {
-        "BANKNIFTY" => (51_200_i64, 100_i64),
-        "FINNIFTY" => (23_850_i64, 50_i64),
-        "CRUDEOIL" => (6_150_i64, 50_i64),
-        _ => (24_500_i64, 50_i64),
-    };
-    let forward = spot_rupees as f64;
-    let mut rows = Vec::new();
-    for off in -count..=count {
-        if rows.len() >= 241 {
-            break;
-        }
-        let strike_rupees = spot_rupees + i64::from(off) * step_rupees;
-        let strike_f = strike_rupees as f64;
-        let smile = 0.145 + (f64::from(off.abs()) * 0.004);
-        let provenance = if off.abs() >= count.saturating_sub(1) && count >= 10 {
-            "BACKFILL_SYNTH"
-        } else if off.abs() > 6 {
-            "HIST_REAL"
-        } else {
-            "LIVE_REAL"
-        };
-        let crossed = off == count && count >= 10;
-        rows.push(OptionChainRowDto {
-            strike_1e4: strike_rupees * 10_000,
-            is_atm: off == 0,
-            call: build_leg(forward, strike_f, true, smile, provenance, crossed, off),
-            put: build_leg(
-                forward,
-                strike_f,
-                false,
-                smile + 0.008,
-                provenance,
-                false,
-                off,
-            ),
-        });
-    }
-
-    Json(OptionChainResponseDto {
-        exchange,
-        underlying,
-        expiry,
-        spot_1e4: spot_rupees * 10_000,
-        atm_strike_1e4: spot_rupees * 10_000,
-        updated_at: Utc::now().to_rfc3339(),
-        rows,
-    })
-}
-
-#[utoipa::path(
-    get,
-    path = "/api/v1/jobs/dlq",
-    responses((status = 200, description = "Dead-letter queue items eligible for operator replay", body = Vec<JobDlqItemDto>))
-)]
-async fn list_jobs_dlq(State(state): State<AppState>) -> Json<Vec<JobDlqItemDto>> {
-    let guard = state.brokers_phase1.inner.read().await;
-    Json(guard.dlq.clone())
-}
-
+/// Alias of `POST /api/v1/brokers/{id}/manual-auth` used by the Home broker card "Log in again" button
+/// (`02.3`, plain-English manual login). Identical 6-digit phone code step-up and validation.
 #[utoipa::path(
     post,
-    path = "/api/v1/jobs/dlq/{dlq_id}/replay",
-    params(("dlq_id" = Uuid, Path, description = "DLQ item UUID to replay")),
+    path = "/api/v1/brokers/{id}/manual-login",
+    params(("id" = u8, Path, description = "Broker ID (1=Dhan, 2=Zerodha, 3=Fyers)")),
+    request_body = ManualAuthRequest,
     responses(
-        (status = 200, description = "DLQ task re-enqueued", body = JobDlqReplayAckDto),
-        (status = 404, description = "DLQ item not found", body = ErrorBody)
+        (status = 200, description = "Manual login accepted", body = ManualAuthAckDto),
+        (status = 400, description = "Empty request token", body = ErrorBody),
+        (status = 401, description = "Missing 6-digit phone code", body = ErrorBody),
+        (status = 403, description = "Invalid or replayed 6-digit phone code", body = ErrorBody),
+        (status = 404, description = "Unknown broker ID", body = ErrorBody)
     )
 )]
-async fn replay_job_dlq(
-    State(state): State<AppState>,
-    Extension(principal): Extension<AuthPrincipal>,
-    Path(dlq_id): Path<Uuid>,
+async fn complete_broker_manual_login_alias(
+    state: State<AppState>,
+    principal: Extension<AuthPrincipal>,
+    headers: HeaderMap,
+    path: Path<u8>,
+    req: Json<ManualAuthRequest>,
 ) -> Response {
-    let job_name = {
-        let mut guard = state.brokers_phase1.inner.write().await;
-        let Some(item) = guard.dlq.iter_mut().find(|d| d.dlq_id == dlq_id) else {
-            return ErrorBody::new(
-                StatusCode::NOT_FOUND,
-                ERR_NOT_FOUND,
-                format!("DLQ item '{dlq_id}' not found"),
-                None,
-            )
-            .into_response();
-        };
-        item.replayed = true;
-        item.job_name.clone()
-    };
-
-    let new_run_id = Uuid::now_v7();
-    let _ = state
-        .audit
-        .append_audit(NewAuditEntry {
-            actor: principal.subject,
-            action: "jobs.dlq.replayed".to_string(),
-            entity_type: "job_dlq".to_string(),
-            entity_id: dlq_id.to_string(),
-            payload: serde_json::json!({
-                "job_name": job_name,
-                "new_run_id": new_run_id,
-            }),
-        })
-        .await;
-
-    Json(JobDlqReplayAckDto {
-        dlq_id,
-        new_run_id,
-        status: "REPLAY_QUEUED".to_string(),
-    })
-    .into_response()
-}
-
-#[utoipa::path(
-    get,
-    path = "/api/v1/system/host-storage",
-    responses((status = 200, description = "Single-host disk free-space telemetry and guard thresholds", body = HostStorageStatusDto))
-)]
-async fn get_host_storage() -> Json<HostStorageStatusDto> {
-    Json(HostStorageStatusDto {
-        host_profile: "Single Host (Apple Silicon / Hybrid)".to_string(),
-        nvme_total_bytes: 512_000_000_000,
-        nvme_free_bytes: 328_704_000_000,
-        nvme_free_pct_bps: 6_420,
-        amber_threshold_pct_bps: 2_000,
-        crimson_threshold_pct_bps: 1_500,
-        status: "HEALTHY".to_string(),
-    })
+    complete_broker_manual_auth(state, principal, headers, path, req).await
 }
 
 #[cfg(test)]

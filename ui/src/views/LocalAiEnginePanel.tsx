@@ -82,10 +82,16 @@ export function ActiveLocalAiCallout({
   preset,
   model,
   reachable,
+  baseUrl,
+  ramGb,
+  onConfigure,
 }: {
   preset: LocalAiPreset;
   model: string;
   reachable: boolean;
+  baseUrl?: string;
+  ramGb?: number;
+  onConfigure?: () => void;
 }) {
   const label =
     preset === "splash"
@@ -102,16 +108,29 @@ export function ActiveLocalAiCallout({
       aria-label="Active Local AI Engine Callout"
       className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/30 px-4 py-3 text-sm"
     >
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <Cpu className="h-4 w-4 text-primary" />
         <span className="font-medium">Local AI Engine: {label}</span>
+        {baseUrl && <span className="font-mono text-xs text-muted-foreground">{baseUrl}</span>}
         {preset !== "disabled" && <code className="font-mono text-xs">{model}</code>}
+        {typeof ramGb === "number" && ramGb > 0 && (
+          <Badge variant="outline">{ramGb} GB RAM</Badge>
+        )}
       </div>
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <Badge variant={reachable && preset !== "disabled" ? "success" : "secondary"}>
           {reachable && preset !== "disabled" ? "Connected on Host" : "Pure-Rust Fallback Ready"}
         </Badge>
         <Badge variant="outline">Off-Market Only · Zero Live Order Access</Badge>
+        {onConfigure && (
+          <button
+            type="button"
+            onClick={onConfigure}
+            className="text-xs font-medium text-primary underline-offset-4 hover:underline"
+          >
+            Configure in This Machine →
+          </button>
+        )}
       </div>
     </div>
   );

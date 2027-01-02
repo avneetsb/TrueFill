@@ -1,4 +1,4 @@
-//! C20 Nightmare Chaos Drills `D08` through `D14` (`tf-p2-f9-t08..t13`).
+//! Nightmare Chaos Drills `D08` through `D14` (`tf-p2-f9-t08..t13`).
 
 use std::sync::Mutex;
 use std::time::Instant;
@@ -15,7 +15,7 @@ use tf_governance::kill_switch::KillMode;
 use tf_governance::quorum::{BootQuorumVerdict, StoreKillState, evaluate_boot_quorum};
 use tf_lakehouse::host_probe::{ColdOffloadCandidate, filter_cold_offload_candidates};
 use tf_lakehouse::tiering_v2::{
-    PartitionTieringInput, TieringAction, is_c21_tax_protected, plan_partition_tiering,
+    PartitionTieringInput, TieringAction, is_tax_protected, plan_partition_tiering,
 };
 use tf_rms::charges::{
     ChargeBreakdown, ChargeRequest, ChargeSegment, ChargeSide, compute_statutory_charges,
@@ -33,7 +33,7 @@ use crate::fault_script::FaultScript;
 use crate::mock_broker::LoopbackMockBroker;
 use crate::scorecard::DrillOutcome;
 
-/// Drill 08 (`seed 1008`): Simultaneous 3-broker WS silence (`20 s > 15 s`) auto-trips C19 + `P0`,
+/// Drill 08 (`seed 1008`): Simultaneous 3-broker WS silence (`20 s > 15 s`) auto-trips kill switch + `P0`,
 /// sends `0` orders during blackout, and tags recovered gap ticks strictly `Provenance::BackfillSynth`.
 pub async fn run_d08_three_broker_blackout(seed: u64) -> DrillOutcome {
     let t0 = Instant::now();
@@ -91,7 +91,7 @@ pub async fn run_d08_three_broker_blackout(seed: u64) -> DrillOutcome {
         seed,
         passed,
         duration_ms: t0.elapsed().as_millis() as u64,
-        summary: "3/3 brokers stale 20s -> auto-tripped C19 HaltNewEntries + P0, 0 blackout orders, gap tagged BackfillSynth".to_string(),
+        summary: "3/3 brokers stale 20s -> auto-tripped Kill Switch HaltNewEntries + P0, 0 blackout orders, gap tagged BackfillSynth".to_string(),
         assertions: json!({
             "stale_brokers": stale.len(),
             "p0_all_feeds_down": p0_all_feeds_down,
@@ -103,7 +103,7 @@ pub async fn run_d08_three_broker_blackout(seed: u64) -> DrillOutcome {
 }
 
 /// Drill 09 (`seed 1009`): Expiry `T-1` ITM stock-option physical delivery cutoff and `T-0 15:00 IST`
-/// long ITM index-option STT trap trigger C03 blocks, `P0` alert, and exact golden `stt_ctt_paise`.
+/// long ITM index-option STT trap trigger RMS blocks, `P0` alert, and exact golden `stt_ctt_paise`.
 pub async fn run_d09_expiry_itm_stt_trap(seed: u64) -> DrillOutcome {
     let t0 = Instant::now();
     // 1. T-1 ITM stock option physical delivery margin ramp -> 70% notional margin required!
@@ -290,7 +290,7 @@ pub async fn run_d11_partial_broker_auth(seed: u64) -> DrillOutcome {
 
 /// Drill 12 (`seed 1012` / `tf-p4-f7-t4`): Concurrent `LIVE`, `500 PAPER`, `Sim=255`, and `25`
 /// STP `is_virtual_netting = true` fills prove `₹0` statutory charges on virtual netting, `100%`
-/// rejection via `tf_tax::fifo::LiveFillOnly` (0 leaked rows + `C21_PAPER_CONTAMINATION_ATTEMPT`),
+/// rejection via `tf_tax::fifo::LiveFillOnly` (0 leaked rows + `TAX_PAPER_CONTAMINATION_ATTEMPT`),
 /// and exact cross-broker FIFO walkthrough (`Zerodha=2 buy 100 @ ₹1,400 -> 2:1 split -> Dhan=1 sell
 /// 120 @ ₹900 => ₹24,000.00 STCG @ 20% = ₹4,800.00, 80 shares remaining @ ₹700, 0 Paise diff`).
 pub async fn run_d12_fifo_tax_paper_guard(seed: u64) -> DrillOutcome {
@@ -359,7 +359,7 @@ pub async fn run_d12_fifo_tax_paper_guard(seed: u64) -> DrillOutcome {
         match res {
             Ok(_) => tax_eligible_rows += 1,
             Err(err) => {
-                if err.to_string().contains("C21_PAPER_CONTAMINATION_ATTEMPT") {
+                if err.to_string().contains("TAX_PAPER_CONTAMINATION_ATTEMPT") {
                     contamination_alerts += 1;
                 }
                 if mode != "LIVE" {
@@ -467,7 +467,7 @@ pub async fn run_d12_fifo_tax_paper_guard(seed: u64) -> DrillOutcome {
         passed,
         duration_ms: t0.elapsed().as_millis() as u64,
         summary: format!(
-            "0 paper/Sim=255/virtual leaks ({contamination_alerts} C21_PAPER_CONTAMINATION_ATTEMPT blocks); cross-broker 2:1 split FIFO STCG=₹24,000.00 @20% (rem {rem_qty} sh @ ₹700, 0 Paise diff)"
+            "0 paper/Sim=255/virtual leaks ({contamination_alerts} TAX_PAPER_CONTAMINATION_ATTEMPT blocks); cross-broker 2:1 split FIFO STCG=₹24,000.00 @20% (rem {rem_qty} sh @ ₹700, 0 Paise diff)"
         ),
         assertions: json!({
             "phase2_contract": "PASS",
@@ -561,11 +561,11 @@ pub async fn run_d13_host_lock_and_stale_capital(seed: u64) -> DrillOutcome {
 }
 
 /// Drill 14 (`seed 1014`): `RACE-20` `256 GB` host `<= 125 GB` emergency prune sheds ONLY verified
-/// non-C21 cold Bronze bytes (`0` C21 tax rows deleted) while C22 preserves `100%` of pinned
+/// non-tax engine cold Bronze bytes (`0` tax rows deleted) while screener preserves `100%` of pinned
 /// `OPEN_POS`/`LIVE_CERT`/`SHADOW_SLOT` symbols in `TIER_A_FULL_L5` (`0` pinned demotions).
 pub async fn run_d14_cap_prune_and_pinned_guard(seed: u64) -> DrillOutcome {
     let t0 = Instant::now();
-    // 1. Storage v2 cap prune: 136 GB total (11 GB C21 tax immune + 125 GB verified cold bronze) -> <= 125 GB!
+    // 1. Storage v2 cap prune: 136 GB total (11 GB tax immune + 125 GB verified cold bronze) -> <= 125 GB!
     let datasets = [
         ("tax_fifo_lots", 10_000_000_000_u64, 400_u32),
         ("grandfathered_fmv_20180131", 1_000_000_000_u64, 400_u32),
@@ -581,9 +581,9 @@ pub async fn run_d14_cap_prune_and_pinned_guard(seed: u64) -> DrillOutcome {
         })
         .collect();
     let prunable = filter_cold_offload_candidates(&offload_candidates, 30);
-    let c21_tax_deleted = prunable
+    let tax_deleted = prunable
         .iter()
-        .filter(|name| is_c21_tax_protected(name))
+        .filter(|name| is_tax_protected(name))
         .count();
     let tax_tier_protected = plan_partition_tiering(&PartitionTieringInput {
         dataset_name: "tax_fifo_lots".to_string(),
@@ -603,7 +603,7 @@ pub async fn run_d14_cap_prune_and_pinned_guard(seed: u64) -> DrillOutcome {
         }
     }
 
-    // 2. C22 Screener RACE-20: collapsed score (100 bps) on OPEN_POS/LIVE_CERT/SHADOW_SLOT pinned symbols
+    // 2. Screener RACE-20: collapsed score (100 bps) on OPEN_POS/LIVE_CERT/SHADOW_SLOT pinned symbols
     //    MUST preserve every pinned symbol in TierAFullL5 with 0 pinned demotions!
     let mut incumbents = Vec::new();
     let mut ranked = Vec::new();
@@ -653,7 +653,7 @@ pub async fn run_d14_cap_prune_and_pinned_guard(seed: u64) -> DrillOutcome {
         .count();
 
     let passed = remaining_bytes <= 125_000_000_000
-        && c21_tax_deleted == 0
+        && tax_deleted == 0
         && tax_tier_protected
         && pinned_in_tier_a == 3;
 
@@ -664,11 +664,11 @@ pub async fn run_d14_cap_prune_and_pinned_guard(seed: u64) -> DrillOutcome {
         passed,
         duration_ms: t0.elapsed().as_millis() as u64,
         summary: format!(
-            "Emergency prune reduced storage to {remaining_bytes} B <= 125 GB (0 C21 tax deleted); 3/3 pinned symbols preserved in TIER_A_FULL_L5"
+            "Emergency prune reduced storage to {remaining_bytes} B <= 125 GB (0 tax deleted); 3/3 pinned symbols preserved in TIER_A_FULL_L5"
         ),
         assertions: json!({
             "remaining_bytes": remaining_bytes,
-            "c21_tax_deleted": c21_tax_deleted,
+            "tax_deleted": tax_deleted,
             "pinned_in_tier_a": pinned_in_tier_a,
             "pinned_demotions": 3 - pinned_in_tier_a
         }),

@@ -3,6 +3,9 @@
 
 use axum::Json;
 use serde::{Deserialize, Serialize};
+use tf_analytics::storage_health::{
+    ANALYTICS_PG_CAP_BYTES, TARGET_LIVE_ANNUAL_BYTES, TOTAL_PG_CAP_BYTES,
+};
 use tf_lakehouse::tiering_v2::{
     DEEP_COLD_ZSTD19_DAYS, OUTER_WING_AGING_DAYS, RETAINED_L5_ATM_OFFSET,
 };
@@ -23,7 +26,7 @@ pub(crate) struct StorageTierBucketDto {
     pub compression: String,
     pub retention_policy: String,
     pub bytes_used: u64,
-    pub c21_tax_protected: bool,
+    pub tax_protected: bool,
 }
 
 /// Complete Storage v2 tiering breakdown (`GET /api/v1/storage/tiering-breakdown`).
@@ -36,6 +39,10 @@ pub(crate) struct StorageTieringBreakdownDto {
     pub target_annual_bytes: u64,
     pub pg_metadata_bytes: u64,
     pub pg_metadata_target_bytes: u64,
+    #[serde(default)]
+    pub c23_pg_metadata_bytes: u64,
+    #[serde(default)]
+    pub c23_pg_metadata_target_bytes: u64,
     pub buckets: Vec<StorageTierBucketDto>,
 }
 
@@ -51,7 +58,7 @@ async fn get_storage_tiering_breakdown() -> Json<StorageTieringBreakdownDto> {
             compression: "ZSTD(9) + DeltaTickDedup".to_string(),
             retention_policy: format!("<= {OUTER_WING_AGING_DAYS}d full ATM +- 10 L5"),
             bytes_used: 5_400_000_000,
-            c21_tax_protected: false,
+            tax_protected: false,
         },
         StorageTierBucketDto {
             tier_name: "Warm Silver (> 90d ATM +- 6 + Outer L1)".to_string(),
@@ -60,35 +67,35 @@ async fn get_storage_tiering_breakdown() -> Json<StorageTieringBreakdownDto> {
                 ">{OUTER_WING_AGING_DAYS}d keep ATM +- {RETAINED_L5_ATM_OFFSET} L5, outer wings L1"
             ),
             bytes_used: 2_850_000_000,
-            c21_tax_protected: false,
+            tax_protected: false,
         },
         StorageTierBucketDto {
             tier_name: "Deep Cold Silver (> 180d)".to_string(),
             compression: "ZSTD(19) + DELTA_BINARY_PACKED".to_string(),
             retention_policy: format!(">{DEEP_COLD_ZSTD19_DAYS}d deep cold compaction"),
             bytes_used: 1_600_000_000,
-            c21_tax_protected: false,
+            tax_protected: false,
         },
         StorageTierBucketDto {
             tier_name: "Bronze Raw Replay Ring".to_string(),
             compression: "ZSTD(3) rolling WAL".to_string(),
             retention_policy: "7d local NVMe rolling".to_string(),
             bytes_used: 1_940_000_000,
-            c21_tax_protected: false,
+            tax_protected: false,
         },
         StorageTierBucketDto {
             tier_name: "Gold 15m Bars & Lazy Greeks".to_string(),
             compression: "ZSTD(9) Parquet".to_string(),
             retention_policy: "5y continuous local".to_string(),
             bytes_used: 1_620_000_000,
-            c21_tax_protected: false,
+            tax_protected: false,
         },
         StorageTierBucketDto {
             tier_name: "PostgreSQL Metadata & Statutory Tax Ledger".to_string(),
             compression: "PostgreSQL 17 TOAST".to_string(),
             retention_policy: "Permanent statutory tax immunity".to_string(),
             bytes_used: 48_000_000,
-            c21_tax_protected: true,
+            tax_protected: true,
         },
     ];
     let total: u64 = buckets.iter().map(|b| b.bytes_used).sum();
@@ -97,9 +104,11 @@ async fn get_storage_tiering_breakdown() -> Json<StorageTieringBreakdownDto> {
         retained_l5_atm_offset: RETAINED_L5_ATM_OFFSET,
         deep_cold_zstd19_days: DEEP_COLD_ZSTD19_DAYS,
         total_annual_projected_bytes: total,
-        target_annual_bytes: 14_500_000_000,
+        target_annual_bytes: TARGET_LIVE_ANNUAL_BYTES,
         pg_metadata_bytes: 48_000_000,
-        pg_metadata_target_bytes: 100_000_000,
+        pg_metadata_target_bytes: TOTAL_PG_CAP_BYTES,
+        c23_pg_metadata_bytes: 10_800_000,
+        c23_pg_metadata_target_bytes: ANALYTICS_PG_CAP_BYTES,
         buckets,
     })
 }

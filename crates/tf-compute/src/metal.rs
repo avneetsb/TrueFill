@@ -55,7 +55,7 @@ impl MetalBackend {
         self.fallback_count.fetch_add(1, Ordering::Relaxed);
     }
 
-    /// Count of zero-copy alignment violations (`tf_c15_unaligned_copy_total`, must stay `0`).
+    /// Count of zero-copy alignment violations (`tf_compute_unaligned_copy_total`, must stay `0`).
     #[must_use]
     pub fn unaligned_copy_total(&self) -> u64 {
         self.unaligned_copy_total.load(Ordering::Acquire)

@@ -1,6 +1,5 @@
-//! C18 `< 200 ns` zero-allocation in-memory `CertCache` with `verify_strict()` on load/reload
-//! and monotonic `tf:c18:rev_epoch` revocation synchronization (`tf-p2-f6-t3`, `PRE-C18-02`,
-//! `PRE-C18-03`, `NFR-C18-01`).
+//! Approval gates `< 200 ns` zero-allocation in-memory `CertCache` with `verify_strict()` on load/reload
+//! and monotonic `tf:governance:rev_epoch` revocation synchronization (`tf-p2-f6-t3`).
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -20,20 +19,20 @@ use crate::lifecycle::DeploymentStage;
 pub struct CertLoadOutcome {
     /// True if certificate passed `verify_strict()` and was admitted into the cache.
     pub admitted: bool,
-    /// True if signature or structural verification failed (must emit C12 `P0` tamper alert).
+    /// True if signature or structural verification failed (must emit `P0` tamper alert).
     pub emit_p0_tamper: bool,
     /// Optional rejection error.
     pub error: Option<CertError>,
 }
 
-/// Reason a live `Opening` or `ScaleIn` order was denied at C09 Stage 10a (`CertCache::authorize`).
+/// Reason a live `Opening` or `ScaleIn` order was denied at Kernel Stage 10a (`CertCache::authorize`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum CertDenyReason {
     /// No verified certificate exists for `(strategy_id, broker_account_hash)`.
     MissingCertificate,
     /// Certificate was explicitly revoked (`cert_id` in revocation set).
     RevokedCertificate,
-    /// Local `CertCache` revocation epoch lags behind Valkey `tf:c18:rev_epoch`.
+    /// Local `CertCache` revocation epoch lags behind Valkey `tf:governance:rev_epoch`.
     StaleRevocationEpoch,
     /// Certificate expired (`expires_at_ns <= now_ns`).
     CertificateExpired,
@@ -45,6 +44,8 @@ pub enum CertDenyReason {
     CapitalCapExceeded,
     /// Requested lots exceed certificate's `max_lots`.
     MaxLotsExceeded,
+    /// Dynamic migration headroom (`dynamic_capital_cap_paise`) is zero (`Broker_New` awaiting `Broker_Old` release).
+    MigrationHeadroomZero,
 }
 
 /// Zero-allocation authorization decision returned by [`CertCache::authorize`] in `< 200 ns`.
@@ -69,6 +70,7 @@ pub enum CertAuthDecision {
 struct VerifiedCertEntry {
     key: (Uuid, [u8; 32]),
     cert: PromotionCert,
+    dynamic_capital_cap_paise: Paise,
 }
 
 /// Pre-verified `< 200 ns` zero-alloc Ed25519 certificate cache pinned to OpenBao verifying keys.
@@ -144,9 +146,20 @@ impl CertCache {
         }
 
         let key = (cert.strategy_id, cert.broker_account_hash);
+        let default_dynamic_cap = cert.capital_cap_paise;
         match self.entries.binary_search_by_key(&key, |e| e.key) {
-            Ok(idx) => self.entries[idx].cert = cert,
-            Err(idx) => self.entries.insert(idx, VerifiedCertEntry { key, cert }),
+            Ok(idx) => {
+                self.entries[idx].cert = cert;
+                self.entries[idx].dynamic_capital_cap_paise = default_dynamic_cap;
+            }
+            Err(idx) => self.entries.insert(
+                idx,
+                VerifiedCertEntry {
+                    key,
+                    cert,
+                    dynamic_capital_cap_paise: default_dynamic_cap,
+                },
+            ),
         }
 
         CertLoadOutcome {
@@ -156,7 +169,7 @@ impl CertCache {
         }
     }
 
-    /// Record a certificate revocation and advance `local_rev_epoch` (`tf:c18:rev_epoch`).
+    /// Record a certificate revocation and advance `local_rev_epoch` (`tf:governance:rev_epoch`).
     pub fn apply_revocation(&mut self, cert_id: Uuid, new_rev_epoch: u64) {
         self.revoked_cert_ids.insert(cert_id);
         self.entries.retain(|e| e.cert.cert_id != cert_id);
@@ -164,7 +177,7 @@ impl CertCache {
         self.observed_cluster_rev_epoch = self.observed_cluster_rev_epoch.max(new_rev_epoch);
     }
 
-    /// Observe latest cluster `tf:c18:rev_epoch` from Valkey (`< 100 ms` propagation check).
+    /// Observe latest cluster `tf:governance:rev_epoch` from Valkey (`< 100 ms` propagation check).
     /// If `cluster_epoch > local_rev_epoch`, all `Opening`/`ScaleIn` calls fail closed until sync.
     pub fn observe_cluster_rev_epoch(&mut self, cluster_epoch: u64) {
         self.observed_cluster_rev_epoch = self.observed_cluster_rev_epoch.max(cluster_epoch);
@@ -176,7 +189,24 @@ impl CertCache {
         self.observed_cluster_rev_epoch = self.observed_cluster_rev_epoch.max(epoch);
     }
 
-    /// Hot-path `< 200 ns` zero-allocation certificate authorization gate (C09 Stage 10a).
+    /// Update dynamic migration headroom cap (`used(Old) + cap(New) <= C_global`) for a loaded cert.
+    /// Returns `true` if a matching verified entry was updated.
+    pub fn set_dynamic_capital_cap(
+        &mut self,
+        strategy_id: Uuid,
+        broker_account_hash: &[u8; 32],
+        dynamic_cap: Paise,
+    ) -> bool {
+        let key = (strategy_id, *broker_account_hash);
+        if let Ok(idx) = self.entries.binary_search_by_key(&key, |e| e.key) {
+            self.entries[idx].dynamic_capital_cap_paise = Paise(dynamic_cap.0.max(0));
+            true
+        } else {
+            false
+        }
+    }
+
+    /// Hot-path `< 200 ns` zero-allocation certificate authorization gate (Kernel Stage 10a).
     #[inline]
     #[must_use]
     #[allow(clippy::too_many_arguments)]
@@ -203,7 +233,8 @@ impl CertCache {
         let Ok(idx) = self.entries.binary_search_by_key(&key, |e| e.key) else {
             return CertAuthDecision::Deny(CertDenyReason::MissingCertificate);
         };
-        let cert = &self.entries[idx].cert;
+        let entry = &self.entries[idx];
+        let cert = &entry.cert;
 
         if self.revoked_cert_ids.contains(&cert.cert_id) {
             return CertAuthDecision::Deny(CertDenyReason::RevokedCertificate);
@@ -217,10 +248,23 @@ impl CertCache {
         if &cert.artifacts != runtime_hashes {
             return CertAuthDecision::Deny(CertDenyReason::ArtifactHashDrift);
         }
-        if requested_capital_paise > cert.capital_cap_paise {
+        // Probation clamps capital & lots to 50%; zero-overlap migration caps via dynamic_capital_cap_paise.
+        let (stage_cap, stage_lots) = if cert.stage == DeploymentStage::Probation {
+            (
+                Paise(cert.capital_cap_paise.0 / 2),
+                (cert.max_lots / 2).max(1),
+            )
+        } else {
+            (cert.capital_cap_paise, cert.max_lots)
+        };
+        let eff_cap = Paise(stage_cap.0.min(entry.dynamic_capital_cap_paise.0));
+        if eff_cap.0 <= 0 {
+            return CertAuthDecision::Deny(CertDenyReason::MigrationHeadroomZero);
+        }
+        if requested_capital_paise > eff_cap {
             return CertAuthDecision::Deny(CertDenyReason::CapitalCapExceeded);
         }
-        if requested_lots > cert.max_lots {
+        if requested_lots > stage_lots {
             return CertAuthDecision::Deny(CertDenyReason::MaxLotsExceeded);
         }
 
@@ -367,6 +411,113 @@ mod tests {
                 issued + 1_000,
             ),
             CertAuthDecision::Deny(CertDenyReason::MissingCertificate)
+        );
+    }
+
+    #[test]
+    fn cert_cache_enforces_probation_50pct_clamp_and_migration_headroom_zero() {
+        let sk = test_signing_key();
+        let vk = sk.verifying_key();
+        let mut keys = BTreeMap::new();
+        keys.insert(1_u32, vk);
+        let mut cache = CertCache::new(keys);
+
+        let strat = Uuid::from_u128(0x0194_2001_0002_7003_8004_0005_0006_0008);
+        let acct_hash = hash_broker_account_id("zerodha-eq-01");
+        let artifacts = ArtifactHashes {
+            strategy_ir_hash: [0x11; 32],
+            ml_model_hash: [0x22; 32],
+            position_mgmt_hash: [0x33; 32],
+            kernel_version_hash: [0x44; 32],
+        };
+        let issued = 1_798_600_000_000_000_000_i64;
+        let expires = issued + 86_400_000_000_000;
+
+        // Probation stage clamps certified capital (100M -> 50M) and lots (10 -> 5).
+        let prob_cert = PromotionCert {
+            schema_version: CERT_SCHEMA_VERSION_V1,
+            cert_id: Uuid::from_u128(0x0194_8888_0000_7000_8000_0000_0000_0002),
+            strategy_id: strat,
+            broker_id: BrokerId::Zerodha,
+            broker_account_hash: acct_hash,
+            stage: DeploymentStage::Probation,
+            artifacts,
+            capital_cap_paise: Paise(100_000_000),
+            max_lots: 10,
+            issued_at_ns: issued,
+            expires_at_ns: expires,
+            approved_by_hash: hash_utf8_field(b"actor:", "owner"),
+            key_version: 1,
+        };
+        let raw = prob_cert.canonical_signing_bytes();
+        let sig = sk.sign(&raw).to_bytes();
+        assert!(cache.load_verified(&raw, &sig).admitted);
+
+        assert_eq!(
+            cache.authorize(
+                strat,
+                &acct_hash,
+                &artifacts,
+                OrderIntent::Opening,
+                Paise(50_000_000),
+                5,
+                issued + 1_000,
+            ),
+            CertAuthDecision::Allow {
+                cert_id: prob_cert.cert_id,
+                stage: DeploymentStage::Probation,
+            }
+        );
+        assert_eq!(
+            cache.authorize(
+                strat,
+                &acct_hash,
+                &artifacts,
+                OrderIntent::Opening,
+                Paise(50_000_001),
+                5,
+                issued + 1_000,
+            ),
+            CertAuthDecision::Deny(CertDenyReason::CapitalCapExceeded)
+        );
+        assert_eq!(
+            cache.authorize(
+                strat,
+                &acct_hash,
+                &artifacts,
+                OrderIntent::Opening,
+                Paise(40_000_000),
+                6,
+                issued + 1_000,
+            ),
+            CertAuthDecision::Deny(CertDenyReason::MaxLotsExceeded)
+        );
+
+        // Zero-overlap migration: setting dynamic_capital_cap_paise = 0 blocks Opening while RiskReducing stays allowed.
+        assert!(cache.set_dynamic_capital_cap(strat, &acct_hash, Paise(0)));
+        assert_eq!(
+            cache.authorize(
+                strat,
+                &acct_hash,
+                &artifacts,
+                OrderIntent::Opening,
+                Paise(1_000),
+                1,
+                issued + 1_000,
+            ),
+            CertAuthDecision::Deny(CertDenyReason::MigrationHeadroomZero)
+        );
+        assert_eq!(
+            cache.authorize(
+                strat,
+                &acct_hash,
+                &artifacts,
+                OrderIntent::RiskReducing,
+                Paise(1_000),
+                1,
+                issued + 1_000,
+            ),
+            CertAuthDecision::AllowRiskReducingOnly
         );
     }
 }

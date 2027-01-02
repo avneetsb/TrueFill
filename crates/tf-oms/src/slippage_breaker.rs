@@ -11,12 +11,12 @@ use crate::fsm::Side;
 
 /// Minimum realized slippage noise floor in bps below which `2.5×` ratio will not false-trip.
 pub const DEFAULT_SLIPPAGE_NOISE_FLOOR_BPS: u32 = 15;
-/// Consecutive broker reject threshold triggering `HALTED` + C12 `P1`.
+/// Consecutive broker reject threshold triggering `HALTED` + Alerting `P1`.
 pub const CONSECUTIVE_REJECT_HALT_THRESHOLD: u16 = 3;
 /// Rolling history window length for exact integer median slippage calculation.
 pub const SLIPPAGE_WINDOW_LEN: usize = 25;
 
-/// C12 alert severity matching `m0023` `oms_execution_incident_log.severity`.
+/// alert severity matching `m0023` `oms_execution_incident_log.severity`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum IncidentSeverity {
@@ -124,7 +124,7 @@ fn is_pan_token(token: &str) -> bool {
 pub struct ExecutionIncidentRecord {
     /// Deterministic sequence number.
     pub seq: u64,
-    /// C12 severity (`P0`, `P1`, `P2`).
+    /// Alerting severity (`P0`, `P1`, `P2`).
     pub severity: IncidentSeverity,
     /// Structured incident classification.
     pub kind: ExecutionIncidentKind,
@@ -149,7 +149,7 @@ pub struct SlippageGuardState {
     pub last_realized_bps: u32,
     /// Consecutive broker rejections without an intervening ack/fill.
     pub consecutive_rejects: u16,
-    /// True when circuit breaker tripped to `HALTED` (blocks new entries, emits C12 `P1`).
+    /// True when circuit breaker tripped to `HALTED` (blocks new entries, emits Alerting `P1`).
     pub halted: bool,
     /// Human-readable reason for halt, if tripped.
     pub halt_reason: Option<String>,
@@ -173,7 +173,7 @@ impl Default for SlippageGuardState {
 pub enum BreakerEvaluation {
     /// Within safe bounds; new entries remain permitted.
     Healthy,
-    /// Circuit breaker tripped to `HALTED` (`C12 P1`); new entries MUST be blocked.
+    /// Circuit breaker tripped to `HALTED` (`Alerting P1`); new entries MUST be blocked.
     TrippedP1(ExecutionIncidentRecord),
 }
 
@@ -233,7 +233,7 @@ impl SlippageCircuitBreaker {
     }
 
     /// Record a fill, update rolling median slippage, reset `consecutive_rejects = 0`, and
-    /// trip to `HALTED` + C12 `P1` whenever `realized_bps > (median * 25) / 10` AND
+    /// trip to `HALTED` + Alerting `P1` whenever `realized_bps > (median * 25) / 10` AND
     /// `realized_bps > noise_floor_bps`.
     #[allow(clippy::too_many_arguments)]
     pub fn record_fill(
@@ -284,7 +284,7 @@ impl SlippageCircuitBreaker {
         BreakerEvaluation::Healthy
     }
 
-    /// Record a broker order rejection; trips `HALTED` + C12 `P1` at `consecutive_rejects >= 3`.
+    /// Record a broker order rejection; trips `HALTED` + Alerting `P1` at `consecutive_rejects >= 3`.
     pub fn record_broker_reject(
         &mut self,
         broker_id: BrokerId,

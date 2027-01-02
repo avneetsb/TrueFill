@@ -120,7 +120,7 @@ pub struct BrokerTokenMapping {
     pub canonical_id: String,
     /// Deterministic BLAKE3 `InstrumentKey(u64)`.
     pub instrument_key: InstrumentKey,
-    /// Contract lot size cross-checked against C10.
+    /// Contract lot size cross-checked against market rules.
     pub lot_size: u32,
 }
 

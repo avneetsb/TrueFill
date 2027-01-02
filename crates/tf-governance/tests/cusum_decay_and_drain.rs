@@ -1,7 +1,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 //! `tf-p4-f5-t1`: Verify CUSUM `< 15`-trade suppression, `S_t >= 4.00 -> PROBATION (50%)`,
 //! `S_t >= 6.00 -> DRAIN_ONLY`, hedge-safe exit order (`ShortOption -> FutOrEq -> LongHedge`),
-//! and `3_600 s` escalation to C19 scoped `FLATTEN_ALL`.
+//! and `3_600 s` escalation to scoped `FLATTEN_ALL`.
 
 use tf_governance::decay::{
     CUSUM_MIN_TRADES, DecayMonitorState, WIND_DOWN_DEADLINE_SECS, WindDownLeg, WindDownLegKind,
@@ -47,9 +47,13 @@ fn cusum_decay_suppression_probation_drain_and_hedge_safe_exit_order() {
 
     // 4. Wind-down deadline escalation after 3_600 s with open legs remaining
     let started = prob_mon.wind_down_started_at_secs.unwrap();
-    assert!(!prob_mon.should_escalate_c19_flatten(started + WIND_DOWN_DEADLINE_SECS - 1, 2));
-    assert!(prob_mon.should_escalate_c19_flatten(started + WIND_DOWN_DEADLINE_SECS, 2));
-    assert!(!prob_mon.should_escalate_c19_flatten(started + WIND_DOWN_DEADLINE_SECS + 100, 0));
+    assert!(
+        !prob_mon.should_escalate_kill_switch_flatten(started + WIND_DOWN_DEADLINE_SECS - 1, 2)
+    );
+    assert!(prob_mon.should_escalate_kill_switch_flatten(started + WIND_DOWN_DEADLINE_SECS, 2));
+    assert!(
+        !prob_mon.should_escalate_kill_switch_flatten(started + WIND_DOWN_DEADLINE_SECS + 100, 0)
+    );
 
     // 5. Hedge-safe exit order: ShortOption MUST exit before FutOrEq and LongHedge strictly LAST
     let unordered = vec![

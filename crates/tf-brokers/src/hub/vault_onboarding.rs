@@ -1,4 +1,4 @@
-//! Write-only broker credential onboarding & partial rotation delegating 100% to `C25`
+//! Write-only broker credential onboarding & partial rotation delegating 100% to vault
 //! [`app_secrets::admin_client::OpenBaoAdminClient`] (`tf-p5-f3-t04`).
 
 use std::collections::BTreeMap;
@@ -16,7 +16,7 @@ use crate::hub::types::{BrokerExecutionMode, TotpPreviewDto};
 /// Error code string returned when `LIVE_ARMED` is blocked on an ephemeral dev Vault (`HTTP 412`).
 pub const ERR_VAULT_DEV_MEMORY_ONLY: &str = "VAULT_DEV_MEMORY_ONLY";
 
-/// Outcome of saving or partially rotating broker credentials via C25 OpenBao.
+/// Outcome of saving or partially rotating broker credentials via OpenBao.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CredentialSaveOutcome {
     /// New OpenBao KV v2 version written.
@@ -27,7 +27,7 @@ pub struct CredentialSaveOutcome {
     pub openbao_path: String,
 }
 
-/// Write-only broker onboarding service built strictly over C25 [`OpenBaoAdminClient`].
+/// Write-only broker onboarding service built strictly over Vault [`OpenBaoAdminClient`].
 #[derive(Clone)]
 pub struct BrokerVaultOnboarding {
     openbao: OpenBaoAdminClient,
@@ -35,13 +35,13 @@ pub struct BrokerVaultOnboarding {
 }
 
 impl BrokerVaultOnboarding {
-    /// Construct a new onboarding service sharing C25's [`OpenBaoAdminClient`].
+    /// Construct a new onboarding service sharing Vault's [`OpenBaoAdminClient`].
     #[must_use]
     pub fn new(openbao: OpenBaoAdminClient, audit: BrokerAuditLog) -> Self {
         Self { openbao, audit }
     }
 
-    /// Borrow the underlying C25 [`OpenBaoAdminClient`].
+    /// Borrow the underlying Vault [`OpenBaoAdminClient`].
     #[must_use]
     pub const fn openbao(&self) -> &OpenBaoAdminClient {
         &self.openbao

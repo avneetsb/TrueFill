@@ -1,7 +1,7 @@
 //! Strictly forward-only Multivariate Student-t (`df = 5`) log-space HMM filter (`tf-p4-f3-t2`).
 //!
-//! Enforces `PRE-C06-03` (row-stochastic transition matrix & positive-definite Cholesky covariance),
-//! log-sum-exp numerical stability under `20σ` gaps, C10 `EVENT_EXPIRY` prior boost (`w_event = 3.0`),
+//! Enforces (row-stochastic transition matrix & positive-definite Cholesky covariance),
+//! log-sum-exp numerical stability under `20σ` gaps, Market Rules `EVENT_EXPIRY` prior boost (`w_event = 3.0`),
 //! and Mahalanobis unknown-tail guard (`> 4.5σ` capping weight `<= 0.25x`).
 
 use serde::{Deserialize, Serialize};
@@ -14,7 +14,7 @@ use crate::taxonomy::{
 
 /// Student-t degrees of freedom (`df = 5.0`, heavy-tailed for Indian F&O gaps).
 pub const STUDENT_T_DF: f64 = 5.0;
-/// Event/expiry prior multiplier applied when C10 `CALENDAR_FLAG_EVENT_EXPIRY` is active (`3.0`).
+/// Event/expiry prior multiplier applied when `CALENDAR_FLAG_EVENT_EXPIRY` is active (`3.0`).
 pub const EVENT_EXPIRY_PRIOR_BOOST: f64 = 3.0;
 /// Mahalanobis distance threshold (`4.5σ`) triggering unknown-tail weight cap (`<= 0.25x`).
 pub const UNKNOWN_TAIL_MAHALANOBIS_SIGMA: f64 = 4.5;
@@ -55,7 +55,7 @@ impl CompiledEmission {
             ));
         }
 
-        // Cholesky factorization L L^T = cov validating strict positive-definiteness (PRE-C06-03).
+        // Cholesky factorization L L^T = cov validating strict positive-definiteness.
         let mut l = vec![0.0_f64; d * d];
         let mut log_det = 0.0_f64;
         for i in 0..d {
@@ -152,7 +152,7 @@ pub struct ForwardStepOutput<const N: usize> {
 }
 
 impl<const N: usize> ForwardStudentTHmm<N> {
-    /// Validate `PRE-C06-03` (row-stochastic `transition`, valid `initial_probs`, Cholesky PD
+    /// Validate (row-stochastic `transition`, valid `initial_probs`, Cholesky PD
     /// emissions) and construct a causal forward-only HMM filter.
     pub fn new(
         transition: [[f64; N]; N],
@@ -177,7 +177,7 @@ impl<const N: usize> ForwardStudentTHmm<N> {
             }
             if (row_sum - 1.0).abs() > 1e-5 {
                 return Err(RegimeError::InvalidModel(
-                    "transition matrix row does not sum to 1.0 (PRE-C06-03)",
+                    "transition matrix row does not sum to 1.0",
                 ));
             }
         }
@@ -242,7 +242,7 @@ impl<const N: usize> ForwardStudentTHmm<N> {
             *slot = log_sum_exp(&terms);
         }
 
-        // 2. Apply C10 EVENT_EXPIRY prior boost (w_event = 3.0) when expiry/event flag is active.
+        // 2. Apply Market Rules EVENT_EXPIRY prior boost (w_event = 3.0) when expiry/event flag is active.
         if (calendar_flags & CALENDAR_FLAG_EVENT_EXPIRY) != 0
             && let Some(ev_idx) = self.event_state_index
             && ev_idx < N

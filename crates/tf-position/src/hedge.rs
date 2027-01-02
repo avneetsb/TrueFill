@@ -1,9 +1,9 @@
-//! Cost-aware Whalley-Wilmott Delta-Gamma deadband hedger (`tf-p3-f5-t5`, `RFC-C07-01`).
+//! Cost-aware Whalley-Wilmott Delta-Gamma deadband hedger (`tf-p3-f5-t5`).
 //!
 //! Computes `band_delta = max(min_delta_band, k_cost * (spread_bps + fee_bps) / max(iv_daily_bps, 1.0))`
-//! and fires `DeltaGammaHedge` (`OrderIntent::RiskReducing`, `c07_action = "DELTA_HEDGE"`)
+//! and fires `DeltaGammaHedge` (`OrderIntent::RiskReducing`, `position_action = "DELTA_HEDGE"`)
 //! strictly when `|net_delta| > band_delta` AND expected risk reduction exceeds `2.5×`
-//! C03 round-trip statutory + slippage cost (`2 * expected_risk_reduction_paise > 5 * cost_paise`).
+//! RMS round-trip statutory + slippage cost (`2 * expected_risk_reduction_paise > 5 * cost_paise`).
 
 use serde::{Deserialize, Serialize};
 use tf_core::{OrderIntent, Paise};
@@ -24,13 +24,13 @@ pub struct HedgeEvalInput {
     pub net_gamma: f64,
     /// Top-of-book bid-ask spread of the hedging instrument in basis points.
     pub spread_bps: f64,
-    /// C03 round-trip statutory + brokerage fee in basis points.
+    /// RMS round-trip statutory + brokerage fee in basis points.
     pub fee_bps: f64,
     /// Daily implied volatility of the underlying in basis points (`iv_ann / sqrt(252) * 10_000`).
     pub iv_daily_bps: f64,
     /// Expected tail risk reduction from neutralizing Delta in exact integer paise.
     pub expected_risk_reduction_paise: Paise,
-    /// Estimated C03 round-trip cost of the hedge order in exact integer paise.
+    /// Estimated RMS round-trip cost of the hedge order in exact integer paise.
     pub roundtrip_cost_paise: Paise,
     /// Integer hedge lots required to re-center Delta inside deadband (`>= 1`).
     pub hedge_lots: u32,
@@ -51,18 +51,18 @@ pub enum HedgeDecision {
         /// Required `2.5×` cost hurdle in paise.
         required_benefit_paise: i64,
     },
-    /// Fire risk-reducing `DELTA_HEDGE` tagged for C08 hedge-drag attribution.
+    /// Fire risk-reducing `DELTA_HEDGE` tagged for decision ledger hedge-drag attribution.
     ExecuteHedge {
         /// Computed deadband width `band_delta`.
         band_delta: f64,
         /// Hedge order side (`Sell` to offset positive Delta, `Buy` to offset negative Delta).
         hedge_side: Side,
-        /// Canonical C07/C08 tagged adjustment.
+        /// Canonical position manager/decision ledger tagged adjustment.
         adjustment: TaggedAdjustment,
     },
 }
 
-/// Compute Whalley-Wilmott cost-scaled Delta deadband (`RFC-C07-01`).
+/// Compute Whalley-Wilmott cost-scaled Delta deadband.
 #[must_use]
 pub fn compute_whalley_wilmott_deadband(
     min_delta_band: f64,
@@ -76,7 +76,7 @@ pub fn compute_whalley_wilmott_deadband(
     raw_band.max(min_delta_band.max(0.01))
 }
 
-/// Evaluate whether a Delta/Gamma hedge should fire under `RFC-C07-01` (`2.5×` cost-benefit gate).
+/// Evaluate whether a Delta/Gamma hedge should fire (`2.5×` cost-benefit gate).
 #[must_use]
 pub fn evaluate_delta_gamma_hedge(
     input: &HedgeEvalInput,
@@ -119,8 +119,8 @@ pub fn evaluate_delta_gamma_hedge(
         new_combined_stop: None,
         est_cost_paise: input.roundtrip_cost_paise,
         reject_reason: None,
-        c08_payload: serde_json::json!({
-            "c07_action": "DELTA_HEDGE",
+        ledger_payload: serde_json::json!({
+            "position_action": "DELTA_HEDGE",
             "band_delta": band_delta,
             "net_delta": input.net_delta,
             "net_gamma": input.net_gamma,
@@ -185,7 +185,7 @@ mod tests {
             } => {
                 assert_eq!(hedge_side, Side::Sell);
                 assert_eq!(adjustment.order_intent, OrderIntent::RiskReducing);
-                assert_eq!(adjustment.c08_payload["c07_action"], "DELTA_HEDGE");
+                assert_eq!(adjustment.ledger_payload["position_action"], "DELTA_HEDGE");
             }
             HedgeDecision::InsideDeadband { .. }
             | HedgeDecision::CostBenefitInsufficient { .. } => {

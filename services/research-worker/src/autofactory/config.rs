@@ -14,9 +14,9 @@ pub enum AutoFactoryError {
 /// Singleton AutoFactory configuration (`autonomy_enabled` defaults strictly to `false`).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct AutoFactoryConfig {
-    /// Master autonomy toggle (strictly `false` on fresh install; independent of C19 Kill Switch).
+    /// Master autonomy toggle (strictly `false` on fresh install; independent of Kill Switch).
     pub autonomy_enabled: bool,
-    /// Nightly unique C14 trial ceiling (`100..=100_000`, default `5_000`).
+    /// Nightly unique trial ceiling (`100..=100_000`, default `5_000`).
     pub max_trials_per_night: u32,
     /// Nightly GPU compute budget (`0.5..=18.0`, default `6.0`).
     pub max_gpu_hours: f32,
@@ -30,7 +30,7 @@ pub struct AutoFactoryConfig {
     pub min_shadow_days: u16,
     /// Minimum trades in `PAPER_SHADOW` before Stage 7 graduation (`10..=500`, default `30`).
     pub min_shadow_trades: u16,
-    /// Minimum C05 Stage 5 OOS Sharpe lift (`0.05..=0.50`, default `0.10`).
+    /// Minimum ML Runtime Stage 5 OOS Sharpe lift (`0.05..=0.50`, default `0.10`).
     pub ablation_min_sharpe_lift: f32,
     /// Maximum Stage 1 objectives selected per night (`1..=10`, default `3`).
     pub max_objectives_per_night: usize,

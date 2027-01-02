@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# TrueFill Pre-Market Readiness Smoke Check (`tf-p4-f9-t3`, `PRE-UI-03`, `PRE-C06-04`).
-# Verifies C10 calendar/rules seed readiness, OpenBao/Envoy/Valkey configuration, and OOB
+# TrueFill Pre-Market Readiness Smoke Check (`tf-p4-f9-t3`).
+# Verifies calendar/rules seed readiness, OpenBao/Envoy/Valkey configuration, and OOB
 # kill-path wiring without placing any broker orders or echoing secrets.
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -34,13 +34,13 @@ for cfg in infra/egress/envoy.yaml infra/openbao/policies/autofactory.hcl infra/
 done
 echo "[PRE-MARKET OK] Envoy static-IP egress allowlist & OpenBao/NATS policies present."
 
-# 3. Verify C10 bi-temporal calendar & holiday coverage (`PRE-C06-04`) cleanly via tf-rules unit test.
+# 3. Verify bi-temporal calendar & holiday coverage cleanly via tf-rules unit test.
 cargo test -q -p tf-rules calendar::tests:: >/dev/null
-echo "[PRE-MARKET OK] C10 IST trading calendar & holiday corpus verified (zero live orders placed)."
+echo "[PRE-MARKET OK] IST trading calendar & holiday corpus verified (zero live orders placed)."
 
 # 4. Verify OOB kill-switch route & <20 ms loopback contract in api-gateway / tf-governance.
 cargo test -q -p tf-governance kill_switch:: >/dev/null
-echo "[PRE-MARKET OK] C19 OOB kill latch & fail-closed quorum verified."
+echo "[PRE-MARKET OK] OOB kill latch & fail-closed quorum verified."
 
 if [[ "${DRY_RUN}" -eq 1 ]]; then
   echo "[PRE-MARKET OK] Dry-run complete: zero broker orders placed, zero secrets echoed."

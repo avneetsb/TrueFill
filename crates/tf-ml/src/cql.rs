@@ -1,7 +1,7 @@
-//! C05 Conservative Q-Learning (CQL) Offline RL exit policy (`tf-p4-f2-t1`, `FR-C05-05`):
+//! ML Runtime Conservative Q-Learning (CQL) Offline RL exit policy (`tf-p4-f2-t1`):
 //! - 6 discrete actions (`Hold`, `TightenTrail`, `TrailToBreakeven`, `PartialBook`, `AddHedge`, `EarlyExit`)
-//! - Exact C08-aligned reward `r = net_ret_bps - 0.50 * mae_bps - 0.25 * max(0, regret_bps)`
-//! - `PRE-C05-05` Parquet manifest guard (`coverage_pct >= 98.0%`, `skipped_fraction >= 0.05`)
+//! - Exact decision ledger-aligned reward `r = net_ret_bps - 0.50 * mae_bps - 0.25 * max(0, regret_bps)`
+//! - Parquet manifest guard (`coverage_pct >= 98.0%`, `skipped_fraction >= 0.05`)
 //! - Deterministic `candle-core 0.11.1` / `candle-nn 0.11.1` training & Metal-vs-CPU `< 1e-4` parity.
 
 use candle_core::{Device, Tensor};
@@ -16,12 +16,12 @@ pub const CQL_GAMMA: f64 = 0.98;
 pub const CQL_ALPHA: f64 = 1.0;
 /// Minimum Q-value advantage (in R units) required to trigger `EarlyExit`.
 pub const EXIT_ADVANTAGE_MIN_R: f32 = 0.05;
-/// `PRE-C05-05` minimum trajectory coverage (`98.0%`).
+/// minimum trajectory coverage (`98.0%`).
 pub const MIN_RL_COVERAGE_PCT: f64 = 98.0;
-/// `PRE-C05-05` minimum skipped-signal fraction (`5.0%`).
+/// minimum skipped-signal fraction (`5.0%`).
 pub const MIN_RL_SKIPPED_FRACTION: f64 = 0.05;
 
-/// Six discrete C05 Offline RL trade-management actions (`FR-C05-05`).
+/// Six discrete ML Runtime Offline RL trade-management actions.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 #[repr(u8)]
@@ -56,7 +56,7 @@ impl RlExitAction {
     }
 }
 
-/// Manifest verified by `PRE-C05-05` before fitting CQL over C08 Gold RL Parquet trajectories.
+/// Manifest verified by before fitting CQL over Decision Ledger Gold RL Parquet trajectories.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct RlTrajectoryManifest {
     /// Fraction of taken trades covered (`>= 98.0`).
@@ -88,30 +88,30 @@ pub struct RlTransition {
     pub done: bool,
 }
 
-/// Exact C08-aligned scalar reward `r = net_ret_bps - 0.50 * mae_bps - 0.25 * max(0, regret_bps)`.
+/// Exact decision ledger-aligned scalar reward `r = net_ret_bps - 0.50 * mae_bps - 0.25 * max(0, regret_bps)`.
 #[must_use]
-pub fn compute_c08_aligned_reward(net_ret_bps: f64, mae_bps: f64, regret_bps: f64) -> f64 {
+pub fn compute_ledger_aligned_reward(net_ret_bps: f64, mae_bps: f64, regret_bps: f64) -> f64 {
     net_ret_bps - 0.50 * mae_bps.max(0.0) - 0.25 * regret_bps.max(0.0)
 }
 
-/// Enforce `PRE-C05-05` coverage (`>= 98.0%`) and skipped-signal (`>= 5.0%`) minimums.
+/// Enforce coverage (`>= 98.0%`) and skipped-signal (`>= 5.0%`) minimums.
 pub fn validate_rl_manifest(manifest: &RlTrajectoryManifest) -> Result<(), MlError> {
     if !manifest.coverage_pct.is_finite() || manifest.coverage_pct < MIN_RL_COVERAGE_PCT {
         return Err(MlError::PreconditionFailed(format!(
-            "PRE-C05-05 failed: coverage_pct {:.2}% < {MIN_RL_COVERAGE_PCT:.1}%",
+            "failed: coverage_pct {:.2}% < {MIN_RL_COVERAGE_PCT:.1}%",
             manifest.coverage_pct
         )));
     }
     if !manifest.skipped_fraction.is_finite() || manifest.skipped_fraction < MIN_RL_SKIPPED_FRACTION
     {
         return Err(MlError::PreconditionFailed(format!(
-            "PRE-C05-05 failed: skipped_fraction {:.4} < {MIN_RL_SKIPPED_FRACTION:.2}",
+            "failed: skipped_fraction {:.4} < {MIN_RL_SKIPPED_FRACTION:.2}",
             manifest.skipped_fraction
         )));
     }
     if manifest.transition_count == 0 {
         return Err(MlError::PreconditionFailed(
-            "PRE-C05-05 failed: empty trajectory manifest".to_string(),
+            "failed: empty trajectory manifest".to_string(),
         ));
     }
     Ok(())
@@ -177,7 +177,8 @@ pub fn train_cql_on_device(
         s_flat.extend_from_slice(&t.state);
         sn_flat.extend_from_slice(&t.next_state);
         a_flat.push(t.action as u32);
-        let r = compute_c08_aligned_reward(t.net_ret_bps, t.mae_bps, t.regret_bps) as f32 / 100.0;
+        let r =
+            compute_ledger_aligned_reward(t.net_ret_bps, t.mae_bps, t.regret_bps) as f32 / 100.0;
         r_flat.push(r);
         d_flat.push(if t.done { 1.0_f32 } else { 0.0_f32 });
     }

@@ -1,8 +1,8 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-//! Bi-temporal overlap rejection proofs across all 6 C10 exclusion-constrained domains
+//! Bi-temporal overlap rejection proofs across all 6 market rules exclusion-constrained domains
 //! (`market_holidays`, `broker_session_windows`, `bitemporal_contract_rules`,
 //! `bitemporal_fee_schedules`, `bitemporal_tax_rules`, `symbol_lineage`), BLAKE3 snapshot
-//! hash order-invariance, `PRE-C10-05` fee continuity, and optional live PostgreSQL 17
+//! hash order-invariance, fee continuity, and optional live PostgreSQL 17
 //! `SQLSTATE 23P01` integration proof (`tf-p1-f1-t6`).
 
 use app_config::AppConfig;

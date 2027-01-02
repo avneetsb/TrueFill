@@ -3,7 +3,7 @@
 //! Compares simulated L5 fills against Paper and Live fills across matched `(symbol_bucket,
 //! time_bucket)` cohorts, computing bounded weekly parameter updates (`<= 15%` max shift per
 //! week) with two-sample Kolmogorov-Smirnov (`KS`) diagnostics, before/after BLAKE3 provenance,
-//! and a C12 `P2` drift digest. Halts auto-apply when live fills `< 30`, falling back cleanly
+//! and a `P2` drift digest. Halts auto-apply when live fills `< 30`, falling back cleanly
 //! to the conservative `1.5×` slippage floor.
 
 use std::collections::BTreeMap;
@@ -23,9 +23,9 @@ pub const CONSERVATIVE_FALLBACK_MULT: f64 = 1.5;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum FillLane {
-    /// Offline C02 L5 simulator fill.
+    /// Offline L5 simulator fill.
     Sim,
-    /// C02 Paper-mode fill against live market feeds.
+    /// Paper-mode fill against live market feeds.
     Paper,
     /// Real-money broker execution fill.
     Live,
@@ -79,7 +79,7 @@ pub enum Loop1CalibrationStatus {
     ConservativeFloor15x,
 }
 
-/// Complete Loop 1 weekly auto-calibration report targeting `oms_sim_calibration` & C12 `P2` digest.
+/// Complete Loop 1 weekly auto-calibration report targeting `oms_sim_calibration` & `P2` digest.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Loop1CalibrationReport {
     /// Calibration disposition (`PENDING_REVIEW_BOUNDED_UPDATE` or `CONSERVATIVE_FLOOR_15X`).
@@ -102,8 +102,8 @@ pub struct Loop1CalibrationReport {
     pub ks_pvalue: f64,
     /// Per `(symbol_bucket, time_bucket)` drift summaries (`BTreeMap`-ordered).
     pub buckets: Vec<BucketDriftSummary>,
-    /// Human-readable C12 `P2` digest notification message.
-    pub c12_p2_digest: String,
+    /// Human-readable `P2` digest notification message.
+    pub alert_p2_digest: String,
 }
 
 fn median_i32(vals: &[i32]) -> i32 {
@@ -295,7 +295,7 @@ pub fn run_loop1_autocalibration(
     };
 
     let after_blake3_hex = params_digest_hex(&after_params);
-    let c12_p2_digest = format!(
+    let alert_p2_digest = format!(
         "P2 Loop1 Sim-vs-Live Digest: status={status:?}, live_fills={live_fill_count}, median_delta_bps={sim_vs_live_median_delta_bps}, ks_d={ks_statistic:.3}, ks_p={ks_pvalue:.3}"
     );
 
@@ -310,7 +310,7 @@ pub fn run_loop1_autocalibration(
         ks_statistic,
         ks_pvalue,
         buckets,
-        c12_p2_digest,
+        alert_p2_digest,
     }
 }
 
@@ -361,7 +361,7 @@ mod tests {
         assert!(
             (rep_few.after_params.overflow_base_bps - base.overflow_base_bps * 1.5).abs() < 1e-6
         );
-        assert!(rep_few.c12_p2_digest.contains("P2 Loop1"));
+        assert!(rep_few.alert_p2_digest.contains("P2 Loop1"));
 
         // 2. >= 30 live fills with extreme outlier live slippage (+300 bps) -> strictly clamped <= 15%/wk!
         let extreme = make_obs(40, 35, 300);

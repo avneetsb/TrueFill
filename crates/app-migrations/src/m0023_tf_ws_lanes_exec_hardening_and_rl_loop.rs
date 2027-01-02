@@ -1,4 +1,4 @@
-//! m0023: C01 4-lane WS assignments/failovers, C02 Disaster SL-L/OTR/incident logs, and C05/C17 closed-loop RL & DR-OPE (8 tables).
+//! m0023: 4-lane WS assignments/failovers, OMS Disaster SL-L/OTR/incident logs, and ML runtime/alpha loop closed-loop RL & DR-OPE (8 tables).
 
 use sea_orm_migration::prelude::*;
 
@@ -183,7 +183,7 @@ CREATE TABLE IF NOT EXISTS rl_feedback_directives (
     directive_id     UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     source_eval_id   UUID REFERENCES rl_ope_evaluations(eval_id),
     trading_week_end DATE NOT NULL,
-    target_component TEXT NOT NULL CHECK (target_component IN ('C04_DISCOVERY', 'C05_ML', 'C02_SIM_CAL')),
+    target_component TEXT NOT NULL CHECK (target_component IN ('STRATEGY_DISCOVERY', 'ML_RUNTIME', 'OMS_SIM_CAL')),
     global_n_before  BIGINT NOT NULL CHECK (global_n_before >= 0),
     global_n_after   BIGINT NOT NULL CHECK (global_n_after >= global_n_before),
     brief_json       JSONB NOT NULL,

@@ -1,9 +1,9 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 //! `tf-p4-f10-t9`: End-to-end Loop 2 Closed-Loop RL acceptance test covering:
-//! 1. C08 Weighted Offline RL Replay Buffer (`LIVE/PAPER/JOURNAL_CF`, `>= 5%` skipped floor)
+//! 1. Decision Ledger Weighted Offline RL Replay Buffer (`LIVE/PAPER/JOURNAL_CF`, `>= 5%` skipped floor)
 //! 2. Pure-Rust `CQL` + `IQL` training with `-0.30 * CVaR` penalty & CPU/Metal parity
 //! 3. `DR-OPE` 95% LCB + 5-regime matrix + `ECE <= 0.04` promotion gate (pass valid, reject D18 corrupted)
-//! 4. Weekly `JournalLearningBrief` keeping C14 `global_n` strictly monotonic
+//! 4. Weekly `JournalLearningBrief` keeping search registry `global_n` strictly monotonic
 //! 5. `RACE-24` immutable campaign pinning, 20-day Paper probation, and instant rollback.
 
 use std::collections::BTreeMap;
@@ -12,8 +12,8 @@ use candle_core::Device;
 use chrono::NaiveDate;
 use tf_governance::rl_policy_pin::{CertifiedRlPolicy, RlPolicyRouter};
 use tf_ledger::learning_brief::{
-    FeedbackTargetComponent, VerifiedOpeSummary, WeeklyJournalEvidence, apply_brief_to_c04_priors,
-    compile_weekly_learning_brief,
+    FeedbackTargetComponent, VerifiedOpeSummary, WeeklyJournalEvidence,
+    apply_brief_to_discovery_priors, compile_weekly_learning_brief,
 };
 use tf_ledger::rl_replay::{ReplaySource, WeightedReplayTransition, seal_weighted_replay_manifest};
 use tf_ml::STATE_DIM;
@@ -109,7 +109,7 @@ fn closed_loop_e2e_replay_to_iql_drope_brief_race24_rollback_and_d18_reject() {
     assert_eq!(ope_pass.regimes_passed, 5);
     assert!(ope_pass.ece_bps <= MAX_ALLOWED_ECE_BPS);
 
-    // 4. Author weekly JournalLearningBrief keeping C14 global_n strictly monotonic
+    // 4. Author weekly JournalLearningBrief keeping search registry global_n strictly monotonic
     let mut reg_edge = BTreeMap::new();
     for (k, v) in &ope_pass.regime_matrix {
         reg_edge.insert(k.clone(), v.candidate_dr_bps.round() as i32);
@@ -133,12 +133,12 @@ fn closed_loop_e2e_replay_to_iql_drope_brief_race24_rollback_and_d18_reject() {
             mean_entry_timing_drag_bps: 11,
             mean_exit_timing_drag_bps: 18,
         },
-        FeedbackTargetComponent::C04Discovery,
+        FeedbackTargetComponent::StrategyDiscovery,
         5_000,
     )
     .unwrap();
-    let mut c04_priors = BTreeMap::new();
-    apply_brief_to_c04_priors(&mut brief, &mut c04_priors, 32).unwrap();
+    let mut strategy_priors = BTreeMap::new();
+    apply_brief_to_discovery_priors(&mut brief, &mut strategy_priors, 32).unwrap();
     assert_eq!(brief.global_n_before, 5_000);
     assert_eq!(brief.global_n_after, 5_032);
 

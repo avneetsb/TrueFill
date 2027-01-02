@@ -1,4 +1,4 @@
-//! `tf-cli replay {verify,counterfactual,bisect}` deterministic WAL replay & `RFC-C09-02`
+//! `tf-cli replay {verify,counterfactual,bisect}` deterministic WAL replay
 //! binary-search divergence locator (`tf-p2-f4-t7`).
 
 use std::path::{Path, PathBuf};
@@ -33,7 +33,7 @@ pub enum ReplaySubcommand {
         #[arg(long, default_value_t = 20_261_230)]
         seed: u64,
     },
-    /// Locate the exact earliest 1-bp divergence across checkpoints via `RFC-C09-02` binary search.
+    /// Locate the exact earliest 1-bp divergence across checkpoints binary search.
     Bisect {
         /// Path to the `.tfwl` WAL file containing embedded `state_hash_checkpoint` footers.
         #[arg(long)]

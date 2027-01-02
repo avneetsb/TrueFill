@@ -1,15 +1,15 @@
 //! Single shared pure-Rust causal feature pipeline (`tf-p3-f4-t2`, `tf-p3-f9-t1`, `ARCH-01`).
 //!
-//! Both offline batch research (`FeatureEngine::compute_batch`) and live online C09 kernel
+//! Both offline batch research (`FeatureEngine::compute_batch`) and live online kernel
 //! streaming (`FeatureEngine::step_tick`) execute the EXACT same fixed-state transition kernel,
 //! making train/serve feature skew mathematically impossible (`max_abs_diff <= 1e-12`).
 //!
-//! Canonical 64-dimensional `state_vec: [f32; 64]` layout (`SUB-C04 §1.7`):
-//! - `[0..31]`: C04 Families 1–3 & 7 (technical indicators, confirmed-pivot patterns, market structure, PIT fundamentals)
-//! - `[32..39]`: Reserved `0.0` for downstream C06 `RegimeVector`
+//! Canonical 64-dimensional `state_vec: [f32; 64]` layout:
+//! - `[0..31]`: Strategy Discovery Families 1–3 & 7 (technical indicators, confirmed-pivot patterns, market structure, PIT fundamentals)
+//! - `[32..39]`: Reserved `0.0` for downstream Regime Engine `RegimeVector`
 //! - `[40..47]`: Family 4 L5 order-flow microstructure
 //! - `[48..55]`: Family 5 Black-76 Greeks & volatility microstructure
-//! - `[56..63]`: Reserved `0.0` for downstream C07/C03/C09 live state
+//! - `[56..63]`: Reserved `0.0` for downstream position manager/RMS/kernel live state
 
 use serde::{Deserialize, Serialize};
 use tf_core::TickL5;
@@ -23,7 +23,7 @@ pub mod greeks;
 pub mod indicators;
 /// Family 4 zero-allocation L5 order-flow & microstructure features.
 pub mod orderflow;
-/// Family 2 confirmed-pivot chart patterns (`ADR-C04-03` lag) & causal RANSAC trendlines.
+/// Family 2 confirmed-pivot chart patterns (lag) & causal RANSAC trendlines.
 pub mod patterns;
 /// Family 3 market structure (`BOS`/`CHoCH`/`FVG`/`LiquiditySweep`) & Indian ORB/IB/CPR levels.
 pub mod structure;
@@ -38,7 +38,7 @@ use self::structure::{PriorDayContext, StructureFamilyState};
 /// Safe division denominator floor (`1e-12`) preventing `NaN`/`Inf` on flat or zero-volume bars.
 pub const SAFE_DENOM_EPS: f64 = 1e-12;
 
-/// Zero-NaN division helper (`SUB-C04 §1.1`).
+/// Zero-NaN division helper.
 #[inline]
 #[must_use]
 pub fn safe_div(num: f64, den: f64) -> f64 {
@@ -50,7 +50,7 @@ pub fn safe_div(num: f64, den: f64) -> f64 {
     }
 }
 
-/// Causal warm-up / degradation state attached to every feature slot (`SUB-C04 §1.1`).
+/// Causal warm-up / degradation state attached to every feature slot.
 #[derive(
     Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
 )]
@@ -61,16 +61,16 @@ pub enum FeatureStatus {
     Warmup = 0,
     /// Strictly causal finite feature ready for `StrategyIr` evaluation.
     Ready = 1,
-    /// Auxiliary input incomplete (e.g. `< 12` valid strikes for `DealerGEX`, `PRE-C04-06`).
+    /// Auxiliary input incomplete (e.g. `< 12` valid strikes for `DealerGEX`).
     Degraded = 2,
 }
 
-/// Typed errors emitted by C04 feature extraction, discovery, and gauntlet enforcement.
+/// Typed errors emitted by feature extraction, discovery, and gauntlet enforcement.
 #[derive(Clone, Debug, PartialEq, Eq, Error)]
 pub enum DiscoveryError {
-    /// `PRE-C04-01`: Future-stamped record (`available_at_ts_ns > event_ts_ns`) detected!
+    /// Future-stamped record (`available_at_ts_ns > event_ts_ns`) detected!
     #[error(
-        "PRE-C04-01 PIT violation: record available_at_ts_ns ({available_at_ts_ns}) > event_ts_ns ({event_ts_ns})"
+        "PIT violation: record available_at_ts_ns ({available_at_ts_ns}) > event_ts_ns ({event_ts_ns})"
     )]
     PitViolation {
         /// Timestamp when the record became observable.
@@ -78,11 +78,11 @@ pub enum DiscoveryError {
         /// Tick/decision timestamp being evaluated.
         event_ts_ns: i64,
     },
-    /// `PRE-C04-02`: C14 global trial counter unavailable or zero (fail-closed).
-    #[error("PRE-C04-02 C14 registry unavailable or cumulative_unique_trials_n == 0")]
-    C14Unavailable,
+    /// global trial counter unavailable or zero (fail-closed).
+    #[error("registry unavailable or cumulative_unique_trials_n == 0")]
+    RegistryUnavailable,
     /// Single-shot holdout budget (`max_holdout_touches = 1`) already exhausted.
-    #[error("C14 single-shot holdout budget exhausted")]
+    #[error("Search registry single-shot holdout budget exhausted")]
     HoldoutBudgetExhausted,
     /// Batch slice lengths mismatched between ticks and contexts.
     #[error("ticks length ({ticks}) does not match contexts length ({ctxs})")]
@@ -109,7 +109,7 @@ pub struct MarketCtx {
     pub ist_sec_of_day: u32,
     /// True on the first tick of a new Indian trading session (resets AVWAP/ORB/IB/CVD).
     pub is_new_session: bool,
-    /// Prior trading day reference levels and C10 tick size.
+    /// Prior trading day reference levels and market rules tick size.
     pub prior_day: PriorDayContext,
     /// Optional point-in-time option chain snapshot for Family 5.
     pub option_chain: Option<OptionChainContext>,
@@ -122,7 +122,7 @@ pub struct MarketCtx {
 pub struct FeatureFrame {
     /// Exact `f64` feature slot values (`[0..64]`) used for zero-drift `StrategyIr` VM evaluation.
     pub values_f64: [f64; 64],
-    /// Shared `vector(64)` compact `f32` embedding (`C04 -> C06 -> C05 -> C08`).
+    /// Shared `vector(64)` compact `f32` embedding (`strategy discovery -> Regime engine -> ML runtime -> Decision ledger`).
     pub state_vec: [f32; 64],
     /// Per-slot causal readiness status (`Warmup`, `Ready`, `Degraded`).
     pub status: [FeatureStatus; 64],
@@ -211,7 +211,7 @@ pub mod slots {
     /// Days to earnings `[0..=90]` (`Count`).
     pub const DAYS_TO_EARNINGS: usize = 31;
 
-    // [32..=39] reserved 0.0 for C06 RegimeVector
+    // [32..=39] reserved 0.0 for Regime Engine RegimeVector
 
     /// L1 order-book imbalance (`Ratio`).
     pub const OBI_L1: usize = 40;
@@ -250,7 +250,7 @@ pub mod slots {
     pub const DEALER_GEX_RATIO: usize = 32; // mirrored in diagnostic metadata; slots [32..39] stay 0.0 in state_vec!
 }
 
-/// Unified pure-Rust causal feature engine shared verbatim by batch research and live C09 dispatch.
+/// Unified pure-Rust causal feature engine shared verbatim by batch research and live kernel dispatch.
 #[derive(Clone, Copy, Debug)]
 pub struct FeatureEngine {
     indicators: IndicatorFamilyState,
@@ -342,7 +342,7 @@ impl FeatureEngine {
             f64::from(tick.ltq)
         };
 
-        // Family 7 PIT validation first (`PRE-C04-01`: fail immediately on future leakage!).
+        // Family 7 PIT validation first (fail immediately on future leakage!).
         let f7 = evaluate_pit_fundamentals(event_ts_ns, ctx.fundamentals.as_ref())?;
         // Family 1
         let f1 = self.indicators.update(high, low, close, volume);
@@ -382,7 +382,7 @@ impl FeatureEngine {
             frame.status[idx] = st;
         }
 
-        // [0..31]: C04 Families 1–3 & 7
+        // [0..31]: Strategy Discovery Families 1–3 & 7
         set_slot(&mut frame, slots::CLOSE, close, FeatureStatus::Ready);
         set_slot(&mut frame, slots::EMA_20, f1.ema_20.0, f1.ema_20.1);
         set_slot(&mut frame, slots::EMA_50, f1.ema_50.0, f1.ema_50.1);
@@ -511,7 +511,7 @@ impl FeatureEngine {
             FeatureStatus::Ready,
         );
 
-        // [32..=39]: Strictly 0.0 reserved for downstream C06 RegimeVector
+        // [32..=39]: Strictly 0.0 reserved for downstream Regime Engine RegimeVector
         for idx in 32..40 {
             frame.values_f64[idx] = 0.0;
             frame.state_vec[idx] = 0.0;
@@ -568,7 +568,7 @@ impl FeatureEngine {
         set_slot(&mut frame, slots::VEGA, f5.vega, chain_ready);
         set_slot(&mut frame, slots::VRP, f5.vrp.0, f5.vrp.1);
 
-        // [56..=63]: Strictly 0.0 reserved for downstream C07/C03/C09 live state
+        // [56..=63]: Strictly 0.0 reserved for downstream position manager/RMS/kernel live state
         for idx in 56..64 {
             frame.values_f64[idx] = 0.0;
             frame.state_vec[idx] = 0.0;
@@ -726,7 +726,7 @@ fn prefix_truncation_causality() {
                 b.values_f64[slot]
             );
         }
-        // Reserved slots [32..40] and [56..64] strictly zeroed at C04 emission.
+        // Reserved slots [32..40] and [56..64] strictly zeroed at strategy discovery emission.
         for idx in (32..40).chain(56..64) {
             assert_eq!(a.state_vec[idx], 0.0);
         }
@@ -754,7 +754,7 @@ fn prefix_truncation_causality() {
         assert!(frame.state_vec.iter().all(|v| v.is_finite()));
     }
 
-    // PRE-C04-06: DealerGEX degrades cleanly when < 12 valid strikes.
+    // DealerGEX degrades cleanly when < 12 valid strikes.
     let mut deg_ctx = ctxs[0].clone();
     if let Some(ref mut ch) = deg_ctx.option_chain {
         ch.strikes.truncate(8);
@@ -763,7 +763,7 @@ fn prefix_truncation_causality() {
     assert!(deg_eng.step_tick(&ticks[0], &deg_ctx).is_ok());
     assert_eq!(deg_eng.last_dealer_gex().1, FeatureStatus::Degraded);
 
-    // PRE-C04-01: Future-stamped fundamental triggers DiscoveryError::PitViolation immediately!
+    // Future-stamped fundamental triggers DiscoveryError::PitViolation immediately!
     let mut pit_ctx = ctxs[0].clone();
     if let Some(ref mut f) = pit_ctx.fundamentals {
         f.available_at_ts_ns = ticks[0].exchange_ts_ns + 1;
@@ -788,7 +788,7 @@ mod tests {
         // Path A: Batch offline research scan
         let batch = FeatureEngine::compute_batch(&ticks, &ctxs).expect("batch");
 
-        // Path B: Online tick-by-tick C09 streaming dispatch
+        // Path B: Online tick-by-tick kernel streaming dispatch
         let mut live = FeatureEngine::new();
         let mut max_abs_diff = 0.0_f64;
         for i in 0..n {

@@ -31,7 +31,11 @@ services:
     volumes:
       - ./backups:/backups:ro
       - blobs_data:/data/blobs:ro
+      - usb_vault_data:/data/usb_vault:ro
       - restic_cache:/root/.cache/restic
+    read_only: true
+    tmpfs:
+      - /tmp
     entrypoint:
       - /bin/sh
       - -c
@@ -72,7 +76,11 @@ services:
       BACKUP_INTERVAL_SECS: ${BACKUP_INTERVAL_SECS:-86400}
     volumes:
       - ./backups:/backups:ro
+      - usb_vault_data:/data/usb_vault:ro
       - ${BACKUP_RCLONE_CONFIG_DIR:-./infra/backup}:/config/rclone:ro
+    read_only: true
+    tmpfs:
+      - /tmp
     entrypoint:
       - /bin/sh
       - -c

@@ -1,14 +1,14 @@
-//! C05 Triple-Barrier dataset contract (`PRE-C05-01`) and López de Prado concurrency uniqueness
+//! ML Runtime Triple-Barrier dataset contract and López de Prado concurrency uniqueness
 //! weights `w_i = 1 / mean_concurrency_i` (`tf-p4-f1-t2`).
 
 use serde::{Deserialize, Serialize};
 
 use crate::{MlError, STATE_DIM};
 
-/// Required dataset origin tag enforcing `PRE-C05-01` (training strictly from `C09_RECORD_L5`).
-pub const REQUIRED_DATASET_ORIGIN: &str = "C09_RECORD_L5";
+/// Required dataset origin tag (training strictly from `KERNEL_RECORD_L5`).
+pub const REQUIRED_DATASET_ORIGIN: &str = "KERNEL_RECORD_L5";
 
-/// Immutable manifest header attached to a C05 Triple-Barrier Parquet training snapshot.
+/// Immutable manifest header attached to a ML Runtime Triple-Barrier Parquet training snapshot.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TripleBarrierManifest {
     /// Origin string — MUST equal [`REQUIRED_DATASET_ORIGIN`].
@@ -21,7 +21,7 @@ pub struct TripleBarrierManifest {
     pub row_count: usize,
 }
 
-/// Single labeled Triple-Barrier training sample generated from `C09_RECORD_L5`.
+/// Single labeled Triple-Barrier training sample generated from `KERNEL_RECORD_L5`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct TripleBarrierRow {
     /// Signal entry timestamp (`ns` UTC).
@@ -49,7 +49,7 @@ pub struct TripleBarrierDataset {
     pub rows: Vec<TripleBarrierRow>,
 }
 
-/// Enforce `PRE-C05-01` dataset provenance and row integrity before any GBDT fit.
+/// Enforce dataset provenance and row integrity before any GBDT fit.
 pub fn validate_triple_barrier_dataset(dataset: &TripleBarrierDataset) -> Result<(), MlError> {
     if dataset.manifest.dataset_origin != REQUIRED_DATASET_ORIGIN {
         return Err(MlError::InvalidDatasetOrigin(

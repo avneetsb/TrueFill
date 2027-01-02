@@ -1,7 +1,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-//! `tf-p4-f2-t3`: Verify automatic non-blocking fallback to base C04 rules within 1 evaluation
+//! `tf-p4-f2-t3`: Verify automatic non-blocking fallback to base strategy discovery rules within 1 evaluation
 //! cycle on PSI drift, inference timeout (`> 5_000 µs`), and hash tamper (`P0` vs `P1` alerts +
-//! Valkey `tf:c05:health:{strategy_id}` latch).
+//! Valkey `tf:ml:health:{strategy_id}` latch).
 
 use std::sync::Arc;
 

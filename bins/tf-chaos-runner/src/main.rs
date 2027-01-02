@@ -1,6 +1,6 @@
 #![forbid(unsafe_code)]
 #![allow(clippy::print_stdout, clippy::print_stderr)]
-//! `tf-chaos-runner`: C20 loopback-only chaos exam CLI executing drills `D01..D20`,
+//! `tf-chaos-runner`: loopback-only chaos exam CLI executing drills `D01..D20`,
 //! persisting atomic `scorecard.json`/`scorecard.md`, writing failure bundles under
 //! `artifacts/chaos/<run_id>/<drill_id>/` on any failure, and returning exact CI exit codes `0..=5`
 //! (`tf-p2-f8-t3`, `ARCH-03`).
@@ -14,12 +14,12 @@ use tf_chaos::drills::{TOTAL_CHAOS_DRILLS, run_all_drills, run_drill};
 use tf_chaos::scorecard::{ChaosExitCode, ChaosScorecard, write_failure_bundle};
 use uuid::Uuid;
 
-/// TrueFill C20 loopback-only chaos verification runner (`D01..D20`).
+/// TrueFill loopback-only chaos verification runner (`D01..D20`).
 #[derive(Parser, Debug)]
 #[command(
     name = "tf-chaos-runner",
     version,
-    about = "TrueFill C20 Chaos Exam Runner"
+    about = "TrueFill Chaos Exam Runner"
 )]
 struct Cli {
     /// Execute a single drill (`1..=20`) or `"all"`.

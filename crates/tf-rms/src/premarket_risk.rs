@@ -7,7 +7,7 @@
 //! - `<= 85%` (`8_500 bps`) intraday peak-margin headroom cap
 //! - Atomic per-`(trade_date, broker_id)` epoch CAS swapped lock-free via `ArcSwap<PremarketRiskSnapshot>`
 //! - Per-broker `STALE_FAIL_CLOSED` isolation (`timeout > 10 s`, `stale > 30 s`, fetch error, or
-//!   `RACE-25` concurrent overwrite) firing a C12 `P1` alert strictly for the affected broker while
+//!   `RACE-25` concurrent overwrite) firing a `P1` alert strictly for the affected broker while
 //!   healthy brokers stay open!
 
 use std::collections::BTreeMap;
@@ -97,7 +97,7 @@ pub struct BrokerPremarketRiskPlan {
     pub status: PremarketPlanStatus,
     /// Whether `Opening`/`ScaleIn` entries are permitted for this broker.
     pub opening_entries_allowed: bool,
-    /// Optional C12 `P1` alert/block reason when fail-closed.
+    /// Optional `P1` alert/block reason when fail-closed.
     pub block_reason: Option<String>,
     /// Canonical 32-byte BLAKE3 hash binding all plan fields.
     pub plan_hash: [u8; 32],
@@ -145,8 +145,8 @@ pub enum BrokerFundsFetchResult {
 pub struct PremarketCommitOutcome {
     /// Committed plan (either `Derived` or `StaleFailClosed`).
     pub plan: BrokerPremarketRiskPlan,
-    /// True when a C12 `P1` alert MUST be dispatched for this broker.
-    pub emit_c12_p1: bool,
+    /// True when a `P1` alert MUST be dispatched for this broker.
+    pub emit_alert_p1: bool,
 }
 
 /// Immutable multi-broker pre-market risk snapshot swapped lock-free via [`ArcSwap`].
@@ -181,9 +181,9 @@ impl PremarketRiskStore {
     /// atomically under `expected_prev_epoch` (`RACE-25` compare-and-swap protection).
     ///
     /// - If `expected_prev_epoch` mismatches current stored epoch (`RACE-25` concurrent overwrite),
-    ///   commits `STALE_FAIL_CLOSED` strictly for `broker_id` and sets `emit_c12_p1 = true`.
+    ///   commits `STALE_FAIL_CLOSED` strictly for `broker_id` and sets `emit_alert_p1 = true`.
     /// - If fetch failed, latency `> 10 s`, or timestamp stale (`> 30 s`), marks strictly
-    ///   `broker_id` as `STALE_FAIL_CLOSED` + `emit_c12_p1 = true` without affecting other brokers!
+    ///   `broker_id` as `STALE_FAIL_CLOSED` + `emit_alert_p1 = true` without affecting other brokers!
     #[allow(clippy::too_many_arguments)]
     pub fn derive_and_commit_broker_plan(
         &self,
@@ -228,7 +228,7 @@ impl PremarketRiskStore {
 
         PremarketCommitOutcome {
             plan,
-            emit_c12_p1: emit_p1,
+            emit_alert_p1: emit_p1,
         }
     }
 
@@ -428,7 +428,7 @@ mod tests {
             params,
             now,
         );
-        assert!(!dhan_res.emit_c12_p1);
+        assert!(!dhan_res.emit_alert_p1);
         assert_eq!(dhan_res.plan.status, PremarketPlanStatus::Derived);
         assert_eq!(dhan_res.plan.collateral_paise, Paise(100_000_000));
         assert_eq!(dhan_res.plan.usable_margin_paise, Paise(200_000_000));
@@ -441,7 +441,7 @@ mod tests {
                 .is_ok()
         );
 
-        // Fyers (BrokerId=3) times out (> 10 s) -> STALE_FAIL_CLOSED + C12 P1 ONLY for Fyers!
+        // Fyers (BrokerId=3) times out (> 10 s) -> STALE_FAIL_CLOSED + Alerting P1 ONLY for Fyers!
         let fyers_res = store.derive_and_commit_broker_plan(
             date,
             BrokerId::Fyers,
@@ -459,7 +459,7 @@ mod tests {
             params,
             now,
         );
-        assert!(fyers_res.emit_c12_p1);
+        assert!(fyers_res.emit_alert_p1);
         assert_eq!(fyers_res.plan.status, PremarketPlanStatus::StaleFailClosed);
         assert!(!fyers_res.plan.opening_entries_allowed);
         assert!(
@@ -480,7 +480,7 @@ mod tests {
         );
 
         // RACE-25 concurrent overwrite: attempting to commit Dhan with stale expected_prev_epoch=0
-        // (when current epoch is 1) fails closed and fires C12 P1!
+        // (when current epoch is 1) fails closed and fires Alerting P1!
         let race25 = store.derive_and_commit_broker_plan(
             date,
             BrokerId::Dhan,
@@ -498,7 +498,7 @@ mod tests {
             params,
             now,
         );
-        assert!(race25.emit_c12_p1);
+        assert!(race25.emit_alert_p1);
         assert_eq!(race25.plan.status, PremarketPlanStatus::StaleFailClosed);
         assert!(
             race25

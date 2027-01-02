@@ -74,7 +74,7 @@ pub enum TaxRuleWindow {
     Budget2024,
 }
 
-/// Rate snapshot resolved for a disposal transfer date (matches C10 `tax_rules_as_of`).
+/// Rate snapshot resolved for a disposal transfer date (matches `tax_rules_as_of`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TransferDateTaxRates {
     /// STCG Sec 111A rate in bps (`1500` or `2000`).
@@ -116,7 +116,7 @@ pub fn sec_112a_unit_cost_1e4(
     (step_b, step_b > actual_unit_cost_1e4)
 }
 
-/// Computes date-versioned STCG/LTCG rates as of `transfer_date_ist` (`C10::tax_rules_as_of`).
+/// Computes date-versioned STCG/LTCG rates as of `transfer_date_ist` (`RulesProvider::tax_rules_as_of`).
 #[must_use]
 pub fn tax_rules_as_of_date(transfer_date_ist: NaiveDate) -> TransferDateTaxRates {
     let cutoff = NaiveDate::from_ymd_opt(
@@ -193,7 +193,7 @@ pub struct FyCapitalGainsSummary {
     pub chronological_variance_paise: i64,
 }
 
-/// Configuration for capital-gains tax calculation (surcharge slab + optional C10 FMV table).
+/// Configuration for capital-gains tax calculation (surcharge slab + optional Market Rules FMV table).
 #[derive(Clone, Debug, Default)]
 pub struct CapitalGainsCalculator {
     /// Taxpayer base surcharge slab in bps (e.g. `0`, `1000`, `1500`, `2500` — equity CG caps at `1500`).

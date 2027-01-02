@@ -1,5 +1,5 @@
 //! Four-lane isolated `rtrb` SPSC ring scheduler feeding [`MultiBrokerL5Aggregator`] and
-//! [`QuorumFailoverController`] while enforcing the C22 `ActiveUniverseSnapshot` subscription
+//! [`QuorumFailoverController`] while enforcing the Screener `ActiveUniverseSnapshot` subscription
 //! boundary (`ARCH-13`, `RACE-23`).
 
 use rtrb::{Consumer, Producer, RingBuffer};
@@ -16,11 +16,11 @@ use tf_core::market_data::TickL5;
 /// Bounded per-lane SPSC ring capacity (`4_096` × `256 B TickL5` = `1 MiB` contiguous).
 pub const LANE_RING_CAPACITY: usize = 4_096;
 
-/// Minimal C22 `ActiveUniverseSnapshot` subscription envelope consumed by `market-ingestor`
-/// (`ARCH-13`: `market-ingestor` never queries C14 research tables directly).
+/// Minimal Screener `ActiveUniverseSnapshot` subscription envelope consumed by `market-ingestor`
+/// (`ARCH-13`: `market-ingestor` never queries search registry research tables directly).
 #[derive(Debug, Clone, Default)]
 pub struct ActiveUniverseView {
-    /// Monotonic universe version from C22.
+    /// Monotonic universe version from screener.
     pub version: u64,
     /// Hard-pinned live/open-pos/shadow instruments routed strictly to `EXEC_HOT` + `QUORUM_PEER`.
     pub pinned_exec_hot: Vec<(BrokerId, InstrumentKey)>,
@@ -65,7 +65,7 @@ impl IngestorLaneScheduler {
         }
     }
 
-    /// Apply a new C22 `ActiveUniverseView`, honoring `max_ws_symbols` while keeping all
+    /// Apply a new Screener `ActiveUniverseView`, honoring `max_ws_symbols` while keeping all
     /// `pinned_exec_hot` symbols intact (`RACE-20`).
     pub fn apply_universe(&mut self, universe: &ActiveUniverseView, fyers_tier: FyersPlanTier) {
         self.pinned_set.clear();

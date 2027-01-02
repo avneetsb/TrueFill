@@ -9,7 +9,7 @@
 //!   (`0 paise`)** on BOTH index and stock F&O per current SEBI rules; requires confirmed
 //!   `HedgeLegFirst` long-leg fill before releasing short-leg dispatch.
 //! - **Fyers (`BrokerId::Fyers`) MCX:** applies tender-period escalating margin ramps and
-//!   energy-contract volatility buffers sourced from C10.
+//!   energy-contract volatility buffers sourced from market rules.
 
 use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
@@ -42,7 +42,7 @@ pub enum ShortMarginError {
     /// Invalid quantity or non-positive reference price.
     #[error("invalid short-margin input: {0}")]
     InvalidInput(String),
-    /// Symbol excluded by C10 surveillance (`PCA`/`T2T`/`ASM`/`GSM`/`ESM`/`FNO_BAN`/non-F&O).
+    /// Symbol excluded by market rules surveillance (`PCA`/`T2T`/`ASM`/`GSM`/`ESM`/`FNO_BAN`/non-F&O).
     #[error("symbol excluded from intraday short MIS: {0:?}")]
     ExcludedSymbol(ExclusionReason),
     /// Short F&O option requires confirmed Tier-1 `HedgeLegFirst` long fill before dispatch!
@@ -62,7 +62,7 @@ pub struct ShortMarginMarketCtx<'a> {
     pub broker_id: BrokerId,
     /// Short-margin segment.
     pub segment: ShortMarginSegment,
-    /// Exchange for C10 exclusion lookup.
+    /// Exchange for market rules exclusion lookup.
     pub exchange: RulesExchange,
     /// Uppercase underlying/symbol ticker.
     pub symbol: &'a str,
@@ -142,7 +142,7 @@ pub fn compute_short_margin_paise(
 
     match ctx.segment {
         ShortMarginSegment::Eq => {
-            // Check C10 surveillance exclusions (T2T, PCA, ASM, GSM, ESM, non-F&O short).
+            // Check market rules surveillance exclusions (T2T, PCA, ASM, GSM, ESM, non-F&O short).
             exclusions
                 .is_tradable_intraday_mis(
                     ctx.exchange,
@@ -175,7 +175,7 @@ pub fn compute_short_margin_paise(
             })
         }
         ShortMarginSegment::FoIndex | ShortMarginSegment::FoStock => {
-            // Enforce C10 F&O ban / surveillance exclusions.
+            // Enforce Market Rules F&O ban / surveillance exclusions.
             exclusions
                 .is_tradable_intraday_mis(
                     ctx.exchange,

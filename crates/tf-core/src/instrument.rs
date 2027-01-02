@@ -8,7 +8,7 @@ use core::str::FromStr;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-/// Domain separation prefix frozen in C01 Sub-Spec §1.1.
+/// Domain separation prefix frozen in Broker Gateway Sub-Spec §1.1.
 const KEY_DOMAIN_PREFIX: &[u8] = b"TF_INST_V1\0";
 
 /// Supported Indian trading exchanges.

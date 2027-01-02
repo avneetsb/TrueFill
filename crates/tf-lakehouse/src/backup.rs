@@ -4,7 +4,7 @@
 //!
 //! Credentials live strictly in [`app_secrets::SecretString`] (never written to plaintext config
 //! files). Local Bronze pruning is unconditionally blocked while `offsite_verified_at IS NULL`,
-//! and C21 statutory tax tables (`tax_*`, `grandfathered_fmv_20180131`) are permanently excluded
+//! and statutory tax tables (`tax_*`, `grandfathered_fmv_20180131`) are permanently excluded
 //! from pruning.
 
 use std::collections::BTreeMap;
@@ -17,7 +17,7 @@ use serde::{Deserialize, Serialize};
 use tf_core::SecretStringExt;
 use uuid::Uuid;
 
-use crate::tiering_v2::is_c21_tax_protected;
+use crate::tiering_v2::is_tax_protected;
 
 /// Default offsite upload bandwidth ceiling (`--bwlimit 25M`).
 pub const DEFAULT_RCLONE_BWLIMIT: &str = "25M";
@@ -34,7 +34,7 @@ pub enum OffsiteRemoteKind {
     GdriveUltraCrypt,
 }
 
-/// Secret-safe `rclone crypt` configuration loaded from OpenBao (`secret/truefill/c13/rclone_crypt`).
+/// Secret-safe `rclone crypt` configuration loaded from OpenBao (`secret/truefill/lakehouse/rclone_crypt`).
 #[derive(Clone)]
 pub struct RcloneCryptConfig {
     /// Remote profile kind.
@@ -87,7 +87,7 @@ pub struct RestoreDrillOutcome {
     pub actual_blake3_hex: String,
     /// `true` iff `actual_blake3_hex == expected_blake3_hex`.
     pub passed: bool,
-    /// Whether a C12 `P0` tamper alert must fire and clear `offsite_verified_at`.
+    /// Whether a `P0` tamper alert must fire and clear `offsite_verified_at`.
     pub fire_p0_tamper_alert: bool,
 }
 
@@ -216,15 +216,15 @@ impl OffsiteBackupEngine {
 
     /// Guard deciding whether a local Bronze file is safe to prune:
     /// - Returns `Err` if `offsite_verified_at IS NULL`
-    /// - Returns `Err` if `dataset_name` is a C21 statutory tax table.
+    /// - Returns `Err` if `dataset_name` is a statutory tax table.
     pub fn can_prune_local(&self, relative_path: &str) -> AppResult<()> {
         let entry = self
             .catalog
             .get(relative_path)
             .ok_or_else(|| AppError::NotFound(format!("unknown partition {relative_path}")))?;
-        if is_c21_tax_protected(&entry.dataset_name) {
+        if is_tax_protected(&entry.dataset_name) {
             return Err(AppError::Forbidden(format!(
-                "C21 statutory tax dataset '{}' is permanently excluded from pruning",
+                "statutory tax dataset '{}' is permanently excluded from pruning",
                 entry.dataset_name
             )));
         }
@@ -328,7 +328,7 @@ mod tests {
             offsite_verified_at: Some(Utc::now()),
         });
 
-        // 1. Pruning MUST be blocked while offsite_verified_at IS NULL, and permanently blocked for C21 tax!
+        // 1. Pruning MUST be blocked while offsite_verified_at IS NULL, and permanently blocked for tax!
         assert!(engine.can_prune_local(rel).is_err());
         assert!(engine.can_prune_local("tax/fifo_2026.parquet").is_err());
 

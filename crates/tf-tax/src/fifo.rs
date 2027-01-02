@@ -13,7 +13,7 @@ use crate::math::{
     split_demerger_cost, unit_price_1e4_from_cost_paise, value_paise_from_price_1e4,
 };
 
-/// Allowed production brokers for C21 Indian tax ledger (`m0019` `CHECK (broker_id IN (1, 2, 3))`).
+/// Allowed production brokers for Indian tax ledger (`m0019` `CHECK (broker_id IN (1, 2, 3))`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[repr(u8)]
 pub enum TaxBrokerId {
@@ -88,13 +88,13 @@ pub enum GainClass {
 #[derive(Debug, Error, PartialEq, Eq)]
 pub enum FifoError {
     /// Rejected non-`LIVE` mode (`PAPER`, `SHADOW`, `BACKTEST`, ...).
-    #[error("C21_PAPER_CONTAMINATION_ATTEMPT: non-LIVE mode '{0}' rejected")]
+    #[error("TAX_PAPER_CONTAMINATION_ATTEMPT: non-LIVE mode '{0}' rejected")]
     NonLiveMode(String),
     /// Rejected internal virtual STP netting fill (`is_virtual_netting == true`).
-    #[error("C21_PAPER_CONTAMINATION_ATTEMPT: virtual-netting fill rejected")]
+    #[error("TAX_PAPER_CONTAMINATION_ATTEMPT: virtual-netting fill rejected")]
     VirtualNettingRejected,
     /// Rejected forbidden broker id (e.g. `Sim = 255`).
-    #[error("C21_PAPER_CONTAMINATION_ATTEMPT: forbidden broker_id {0} (must be 1, 2, or 3)")]
+    #[error("TAX_PAPER_CONTAMINATION_ATTEMPT: forbidden broker_id {0} (must be 1, 2, or 3)")]
     ForbiddenBrokerId(u8),
     /// Invalid or missing Indian ISIN on `EQ_DELIVERY`.
     #[error("EQ_DELIVERY fill requires valid 12-char Indian ISIN, got {0:?}")]

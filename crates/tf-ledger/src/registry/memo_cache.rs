@@ -1,6 +1,6 @@
 //! Profile-driven bounded NVMe Parquet memoization cache (`clamp(floor(usable_free_disk_gb * 0.03), 2, 16) GiB`,
 //! `90% -> 75%` LRU trim + `90 d` losing-trial trace prune, atomic `.tmp.{pid}` rename, BLAKE3 checksum
-//! verification) paired with `app-cache` O(1) Valkey read-through (`tf:c14:fp:*`, `tf:c14:global_n:*`,
+//! verification) paired with `app-cache` O(1) Valkey read-through (`tf:registry:fp:*`, `tf:registry:global_n:*`,
 //! `±10%` jittered TTL, `<= 1 MiB`, ZERO `KEYS` commands, `tf-p3-f3-t4`).
 
 use std::collections::BTreeMap;
@@ -23,13 +23,13 @@ use parquet::file::properties::WriterProperties;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-/// Default Valkey TTL for C14 fingerprint & global-N read-through cache (`86_400 s` = 24 h).
-pub const C14_CACHE_TTL_SECS: u64 = 86_400;
+/// Default Valkey TTL for search registry fingerprint & global-N read-through cache (`86_400 s` = 24 h).
+pub const REGISTRY_CACHE_TTL_SECS: u64 = 86_400;
 /// LRU eviction high-water mark (`90%`).
 pub const MEMO_EVICT_TRIGGER_PCT: u64 = 90;
 /// LRU eviction target low-water mark (`75%`).
 pub const MEMO_EVICT_TARGET_PCT: u64 = 75;
-/// Retention window for losing-trial trace blobs (`90` days per `ADR-C13-05`).
+/// Retention window for losing-trial trace blobs (`90` days).
 pub const LOSING_TRIAL_TRACE_RETENTION_DAYS: i64 = 90;
 
 /// Four canonical memoized intermediate compute layers (`m0017` `registry_memo_cache.layer_kind`).
@@ -40,9 +40,9 @@ pub enum MemoLayerKind {
     ResampledBars,
     /// Precomputed causal feature tensors.
     FeatureTensor,
-    /// C04 base signal stream reused across C07 position-management sweeps (`>= 5x` speedup).
+    /// Strategy discovery base signal stream reused across position-management sweeps (`>= 5x` speedup).
     BaseSignalStream,
-    /// C06 HMM/BOCPD causal regime trajectory.
+    /// Regime Engine HMM/BOCPD causal regime trajectory.
     RegimeTrajectory,
 }
 
@@ -59,7 +59,7 @@ impl MemoLayerKind {
     }
 }
 
-/// Errors returned by the C14 NVMe Parquet memoization cache.
+/// Errors returned by the Search Registry NVMe Parquet memoization cache.
 #[derive(Clone, Debug, PartialEq, Eq, Error)]
 pub enum MemoCacheError {
     /// I/O error writing or reading Parquet memo partition.
@@ -113,7 +113,7 @@ pub struct MemoCacheStats {
     pub active_entries: usize,
     /// Cumulative LRU evictions performed.
     pub evicted_entries: usize,
-    /// Corrupt files detected, deleted, and rebuilt (`tf_c14_memo_corrupt_total`).
+    /// Corrupt files detected, deleted, and rebuilt (`tf_registry_memo_corrupt_total`).
     pub corrupt_files_deleted: u64,
     /// Cache hits.
     pub hits: u64,
@@ -121,7 +121,7 @@ pub struct MemoCacheStats {
     pub misses: u64,
 }
 
-/// Compute host_probe-driven C14 memoization budget: `clamp(floor(usable_free_disk_gb * 0.03), 2, 16) GiB`.
+/// Compute host_probe-driven search registry memoization budget: `clamp(floor(usable_free_disk_gb * 0.03), 2, 16) GiB`.
 #[must_use]
 pub const fn compute_memo_budget_gib(usable_free_disk_gb: u64) -> u64 {
     let raw = (usable_free_disk_gb.saturating_mul(3)) / 100;
@@ -134,19 +134,19 @@ pub const fn compute_memo_budget_gib(usable_free_disk_gb: u64) -> u64 {
     }
 }
 
-/// Compute canonical Valkey key `tf:c14:fp:{blake3_hex}`.
+/// Compute canonical Valkey key `tf:registry:fp:{blake3_hex}`.
 #[must_use]
 pub fn valkey_fp_key(fingerprint: &[u8; 32]) -> String {
     format!(
-        "tf:c14:fp:{}",
+        "tf:registry:fp:{}",
         blake3::Hash::from_bytes(*fingerprint).to_hex()
     )
 }
 
-/// Compute canonical Valkey key `tf:c14:global_n:{universe_key}:{dataset_family}`.
+/// Compute canonical Valkey key `tf:registry:global_n:{universe_key}:{dataset_family}`.
 #[must_use]
 pub fn valkey_global_n_key(universe_key: &str, dataset_family: &str) -> String {
-    format!("tf:c14:global_n:{universe_key}:{dataset_family}")
+    format!("tf:registry:global_n:{universe_key}:{dataset_family}")
 }
 
 /// Bounded NVMe Zstd(3) Parquet memoization cache with BLAKE3 integrity check and LRU pruning.
@@ -265,7 +265,7 @@ impl MemoCache {
         Ok(entry)
     }
 
-    /// Read and BLAKE3-verify a cached Zstd(3) Parquet series (`EC-C14-10`: deletes corrupt file,
+    /// Read and BLAKE3-verify a cached Zstd(3) Parquet series (deletes corrupt file,
     /// increments `corrupt_total`, and returns `Ok(None)` miss so caller rebuilds transparently).
     pub fn get_f64_series(
         &mut self,
@@ -290,7 +290,7 @@ impl MemoCache {
         };
         let actual_hash = *blake3::hash(&raw_bytes).as_bytes();
         if actual_hash != entry.blake3_file_checksum {
-            // EC-C14-10: Corrupt Parquet detected -> delete file, mark evicted, increment counter, return miss!
+            // Corrupt Parquet detected -> delete file, mark evicted, increment counter, return miss!
             let _ = fs::remove_file(&entry.parquet_path);
             entry.evicted_at = Some(now);
             self.corrupt_total.fetch_add(1, Ordering::Relaxed);
@@ -356,7 +356,7 @@ impl MemoCache {
         evicted
     }
 
-    /// Prune losing-trial trace blobs older than `90` days (`ADR-C13-05`) without touching trial ledger rows.
+    /// Prune losing-trial trace blobs older than `90` days without touching trial ledger rows.
     pub fn prune_old_losing_trial_traces(&mut self, now: DateTime<Utc>) -> usize {
         let cutoff = now - Duration::days(LOSING_TRIAL_TRACE_RETENTION_DAYS);
         let mut pruned = 0_usize;
@@ -399,7 +399,7 @@ impl MemoCache {
     }
 }
 
-/// O(1) Valkey read-through helper for `tf:c14:fp:{hex}` using `app-cache` `SingleFlightGroup`
+/// O(1) Valkey read-through helper for `tf:registry:fp:{hex}` using `app-cache` `SingleFlightGroup`
 /// and `±10%` jittered `86_400 s` TTL (ZERO Redis `KEYS` commands).
 pub async fn get_or_load_fp_cached<T, F, Fut>(
     cache: &dyn CacheStore,
@@ -413,13 +413,13 @@ where
     Fut: std::future::Future<Output = app_core::AppResult<T>>,
 {
     let key = valkey_fp_key(fingerprint);
-    let ttl = jittered_ttl(C14_CACHE_TTL_SECS);
+    let ttl = jittered_ttl(REGISTRY_CACHE_TTL_SECS);
     single_flight_get_or_load_json(cache, group, &key, ttl, loader)
         .await
         .map_err(|e| MemoCacheError::Cache(e.to_string()))
 }
 
-/// Write global-N counter snapshot into Valkey `tf:c14:global_n:{universe}:{family}` with jittered TTL.
+/// Write global-N counter snapshot into Valkey `tf:registry:global_n:{universe}:{family}` with jittered TTL.
 pub async fn cache_global_n(
     cache: &dyn CacheStore,
     universe_key: &str,
@@ -427,7 +427,7 @@ pub async fn cache_global_n(
     global_n: i64,
 ) -> Result<(), MemoCacheError> {
     let key = valkey_global_n_key(universe_key, dataset_family);
-    let ttl = jittered_ttl(C14_CACHE_TTL_SECS);
+    let ttl = jittered_ttl(REGISTRY_CACHE_TTL_SECS);
     set_json(cache, &key, &global_n, ttl)
         .await
         .map_err(|e| MemoCacheError::Cache(e.to_string()))
@@ -483,7 +483,7 @@ mod tests {
             .expect("hit 1");
         assert_eq!(loaded, series);
 
-        // Flip 1 byte in Parquet file (EC-C14-10 bit-rot!) -> deletes corrupt file & returns miss!
+        // Flip 1 byte in Parquet file (bit-rot!) -> deletes corrupt file & returns miss!
         let mut raw = fs::read(&entry1.parquet_path).expect("read raw");
         raw[0] ^= 0xFF;
         fs::write(&entry1.parquet_path, raw).expect("corrupt write");

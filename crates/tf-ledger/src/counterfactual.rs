@@ -1,8 +1,8 @@
-//! C08 Post-Exit Ghost Counterfactual L5 Replay Engine (`tf-p3-f7-t1`, `RFC-C08-01`, `PRE-C08-06`).
+//! Decision Ledger Post-Exit Ghost Counterfactual L5 Replay Engine (`tf-p3-f7-t1`).
 //!
-//! Computes exact `exit_regret_paise`, `saved_dd_paise`, and all 4 C02/C03-priced alternative
+//! Computes exact `exit_regret_paise`, `saved_dd_paise`, and all 4 OMS/RMS-priced alternative
 //! actions (`WiderSL_Plus05ATR`, `TighterTrail`, `HoldToNextHorizon`, `TakeSkippedSignal`) across
-//! `+5m/+15m/+1h/EOD/+1d/EXPIRY` with C10 US-DST/expiry/split awareness and illiquid L5 depth cap.
+//! `+5m/+15m/+1h/EOD/+1d/EXPIRY` with Market Rules US-DST/expiry/split awareness and illiquid L5 depth cap.
 
 use chrono::{Datelike, NaiveDate, TimeZone, Utc};
 use serde::{Deserialize, Serialize};
@@ -11,32 +11,32 @@ use tf_oms::fsm::Side;
 use tf_oms::simulator::L5MatchingSimulator;
 use tf_rms::charges::{ChargeRequest, ChargeSegment, ChargeSide, compute_statutory_charges};
 use tf_rules::RulesExchange;
-use tf_rules::calendar::{C10Calendar, MarketCalendar};
+use tf_rules::calendar::{MarketCalendar, RulesCalendar};
 use thiserror::Error;
 use uuid::Uuid;
 
-/// Expected active C02 L5 simulator engine schema version (`PRE-C08-06`).
-pub const ACTIVE_C02_SIM_VERSION: &str = "c02-l5-v1";
-/// Expected active C03 statutory fee schedule version (`PRE-C08-06`).
-pub const ACTIVE_C03_FEE_VERSION: &str = "c03-fees-2024-10-v1";
+/// Expected active L5 simulator engine schema version.
+pub const ACTIVE_OMS_SIM_VERSION: &str = "oms-l5-v1";
+/// Expected active RMS statutory fee schedule version.
+pub const ACTIVE_RMS_FEE_VERSION: &str = "rms-fees-2024-10-v1";
 /// Perpetual/equity forward horizon cap (`5` trading days in seconds).
 pub const PERP_CAP_SECS: i64 = 5 * 86_400;
 
 /// Errors raised during post-exit counterfactual evaluation.
 #[derive(Clone, Debug, PartialEq, Eq, Error)]
 pub enum CounterfactualError {
-    /// `PRE-C08-06`: C02 simulator or C03 statutory fee version disagreed with active runtime.
+    /// simulator or RMS statutory fee version disagreed with active runtime.
     #[error(
-        "PRE-C08-06 engine version mismatch: expected ({expected_sim}, {expected_fee}), got ({actual_sim}, {actual_fee})"
+        "engine version mismatch: expected ({expected_sim}, {expected_fee}), got ({actual_sim}, {actual_fee})"
     )]
     EngineVersionMismatch {
-        /// Expected C02 simulator version.
+        /// Expected simulator version.
         expected_sim: &'static str,
-        /// Actual C02 simulator version.
+        /// Actual simulator version.
         actual_sim: String,
-        /// Expected C03 fee version.
+        /// Expected RMS fee version.
         expected_fee: &'static str,
-        /// Actual C03 fee version.
+        /// Actual RMS fee version.
         actual_fee: String,
     },
     /// Invalid quantity (`0`) or missing quote path.
@@ -53,7 +53,7 @@ pub enum PostExitHorizon {
     Plus15m,
     /// `+1h` (`3_600 s`).
     Plus1h,
-    /// Exchange session `EOD` (C10 calendar + US-DST MCX aware).
+    /// Exchange session `EOD` (calendar + US-DST MCX aware).
     Eod,
     /// Next trading session `+1d` (`86_400 s`).
     Plus1d,
@@ -96,11 +96,11 @@ pub enum TruncationFlag {
     TruncatedAtExpiry,
     /// Equity/perpetual instrument capped at 5 trading days.
     Perp5dCap,
-    /// Intraday horizon clamped at C10 session close.
+    /// Intraday horizon clamped at market rules session close.
     SessionCloseCap,
 }
 
-/// Four standardized C02/C03-priced alternative actions (`RFC-C08-01`).
+/// Four standardized OMS/RMS-priced alternative actions.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum AltActionKind {
     /// Widen initial stop-loss by `+0.5 * ATR`.
@@ -113,18 +113,18 @@ pub enum AltActionKind {
     TakeSkippedSignal,
 }
 
-/// Outcome of pricing one alternative action against Silver L5 quotes + C03 fees.
+/// Outcome of pricing one alternative action against Silver L5 quotes + RMS fees.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AltActionScore {
     /// Alternative action identifier.
     pub action: AltActionKind,
-    /// Counterfactual net PnL (`paise`) after L5 book walk and C03 statutory charges.
+    /// Counterfactual net PnL (`paise`) after L5 book walk and statutory charges.
     pub net_pnl_paise: i64,
     /// Delta vs actual realized net PnL (`paise`).
     pub delta_vs_actual_paise: i64,
-    /// Statutory fee computed via C03 (`paise >= 0`).
+    /// Statutory fee computed via RMS (`paise >= 0`).
     pub statutory_fee_paise: i64,
-    /// True when 5-level L5 depth was exhausted (`EC-C08-15`, `PARTIAL_DEPTH_CAPPED` — never phantom fills).
+    /// True when 5-level L5 depth was exhausted (`PARTIAL_DEPTH_CAPPED` — never phantom fills).
     pub partial_depth_capped: bool,
     /// Quantity actually filled across L5 levels (`<= requested_qty`).
     pub filled_qty: u32,
@@ -149,7 +149,7 @@ pub struct PostExitOutcomeRow {
     pub exit_regret_paise: i64,
     /// Non-negative avoided drawdown (`max(0, actual_net - hold_net)` in paise).
     pub saved_dd_paise: i64,
-    /// All 4 alternative-action scores priced via C02 + C03.
+    /// All 4 alternative-action scores priced via OMS + RMS.
     pub alt_action_scores: Vec<AltActionScore>,
 }
 
@@ -158,13 +158,13 @@ pub struct PostExitOutcomeRow {
 pub struct CounterfactualEvalInput {
     /// Decision UUIDv7.
     pub decision_id: Uuid,
-    /// Exchange (`NSE`, `BSE`, `MCX`) for C10 US-DST calendar resolution.
+    /// Exchange (`NSE`, `BSE`, `MCX`) for US-DST calendar resolution.
     pub exchange: RulesExchange,
-    /// Trade civil date (`YYYYMMDD`) for C03 historical fee schedule.
+    /// Trade civil date (`YYYYMMDD`) for RMS historical fee schedule.
     pub trade_date_yyyymmdd: u32,
-    /// Broker ID for C03 statutory fees.
+    /// Broker ID for RMS statutory fees.
     pub broker_id: BrokerId,
-    /// C03 market segment.
+    /// RMS market segment.
     pub segment: ChargeSegment,
     /// True if signal was taken (`false` = skipped signal).
     pub taken: bool,
@@ -180,7 +180,7 @@ pub struct CounterfactualEvalInput {
     pub anchor_ts_ns: i64,
     /// Optional derivatives contract expiry UTC epoch timestamp (ns).
     pub expiry_ts_ns: Option<i64>,
-    /// Corporate-action split multiplier (`1.0` default; `2.0` for 2:1 split adjusting forward ticks, `EC-C08-10`).
+    /// Corporate-action split multiplier (`1.0` default; `2.0` for 2:1 split adjusting forward ticks).
     pub split_factor_num: u32,
     /// Split denominator (`1` default).
     pub split_factor_den: u32,
@@ -188,13 +188,13 @@ pub struct CounterfactualEvalInput {
     pub coverage_pct: f32,
     /// Provenance bitmask.
     pub provenance_mask: i16,
-    /// Declared C02 simulator version (`PRE-C08-06`).
-    pub c02_sim_version: String,
-    /// Declared C03 fee engine version (`PRE-C08-06`).
-    pub c03_fee_version: String,
+    /// Declared simulator version.
+    pub oms_sim_version: String,
+    /// Declared RMS fee engine version.
+    pub rms_fee_version: String,
 }
 
-/// Resolve exact horizon end timestamp (UTC ns) honoring C10 US-DST MCX close (`23:30` vs `23:55 IST`),
+/// Resolve exact horizon end timestamp (UTC ns) honoring Market Rules US-DST MCX close (`23:30` vs `23:55 IST`),
 /// contract expiry (`TRUNCATED_AT_EXPIRY`), and 5-day equity cap (`PERP_5D_CAP`).
 #[must_use]
 pub fn resolve_horizon_end_ts_ns(
@@ -213,7 +213,7 @@ pub fn resolve_horizon_end_ts_ns(
     let eod_utc_ns = {
         let close_ist_sec = match exchange {
             RulesExchange::Mcx => {
-                // C10 US-DST MCX close: 23:30 IST during US DST, 23:55 IST in US standard time.
+                // Market Rules US-DST MCX close: 23:30 IST during US DST, 23:55 IST in US standard time.
                 MarketCalendar::default()
                     .active_session_state(anchor_ts_ns)
                     .mcx_close_ist_sec
@@ -262,7 +262,7 @@ pub fn resolve_horizon_end_ts_ns(
     (raw_end, TruncationFlag::None)
 }
 
-/// Apply integer corporate-action split factor (`num / den`, `EC-C08-10`) to a [`TickL5`].
+/// Apply integer corporate-action split factor (`num / den`) to a [`TickL5`].
 #[must_use]
 pub fn adjust_tick_for_split(tick: &TickL5, split_num: u32, split_den: u32) -> TickL5 {
     if split_num == split_den || split_den == 0 || split_num == 0 {
@@ -367,21 +367,21 @@ fn price_counterfactual_exit_net_paise(
 }
 
 /// Evaluate one post-exit horizon producing `exit_regret_paise`, `saved_dd_paise`, and all 4
-/// C02/C03-priced alternative-action scores (`RFC-C08-01`, `PRE-C08-06`).
+/// OMS/RMS-priced alternative-action scores.
 pub fn evaluate_post_exit_horizon(
     sim: &L5MatchingSimulator,
     input: &CounterfactualEvalInput,
     horizon: PostExitHorizon,
     ticks: &[TickL5],
 ) -> Result<PostExitOutcomeRow, CounterfactualError> {
-    if input.c02_sim_version != ACTIVE_C02_SIM_VERSION
-        || input.c03_fee_version != ACTIVE_C03_FEE_VERSION
+    if input.oms_sim_version != ACTIVE_OMS_SIM_VERSION
+        || input.rms_fee_version != ACTIVE_RMS_FEE_VERSION
     {
         return Err(CounterfactualError::EngineVersionMismatch {
-            expected_sim: ACTIVE_C02_SIM_VERSION,
-            actual_sim: input.c02_sim_version.clone(),
-            expected_fee: ACTIVE_C03_FEE_VERSION,
-            actual_fee: input.c03_fee_version.clone(),
+            expected_sim: ACTIVE_OMS_SIM_VERSION,
+            actual_sim: input.oms_sim_version.clone(),
+            expected_fee: ACTIVE_RMS_FEE_VERSION,
+            actual_fee: input.rms_fee_version.clone(),
         });
     }
     if input.qty == 0 || ticks.is_empty() {
@@ -492,7 +492,7 @@ pub fn evaluate_post_exit_horizon(
     })
 }
 
-/// Fenced `lease_token` checkpoint cursor for resumable C11 Lane 2 C08 post-exit replay (`RACE-09`).
+/// Fenced `lease_token` checkpoint cursor for resumable Lane 2 decision ledger post-exit replay (`RACE-09`).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FencedPostExitCheckpoint {
     /// Active worker fencing lease token (`WHERE lease_token = $5`).
@@ -570,8 +570,8 @@ mod tests {
             split_factor_den: 1,
             coverage_pct: 99.6,
             provenance_mask: 1,
-            c02_sim_version: ACTIVE_C02_SIM_VERSION.to_string(),
-            c03_fee_version: ACTIVE_C03_FEE_VERSION.to_string(),
+            oms_sim_version: ACTIVE_OMS_SIM_VERSION.to_string(),
+            rms_fee_version: ACTIVE_RMS_FEE_VERSION.to_string(),
         };
 
         let ticks = vec![
@@ -601,9 +601,9 @@ mod tests {
         );
         assert_eq!(flag, TruncationFlag::TruncatedAtExpiry);
 
-        // PRE-C08-06 version mismatch aborts
+        // version mismatch aborts
         let mut bad_input = input;
-        bad_input.c03_fee_version = "stale-v0".to_string();
+        bad_input.rms_fee_version = "stale-v0".to_string();
         assert!(matches!(
             evaluate_post_exit_horizon(&sim, &bad_input, PostExitHorizon::Plus5m, &ticks),
             Err(CounterfactualError::EngineVersionMismatch { .. })

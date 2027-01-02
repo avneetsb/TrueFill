@@ -1,5 +1,5 @@
 //! Loopback-Only Scriptable 3-Broker Mock Server (`Dhan=1`, `Zerodha=2`, `Fyers=3`)
-//! (`tf-p2-f8-t2`, `FR-C20-02`).
+//! (`tf-p2-f8-t2`).
 //!
 //! Binds strictly to `127.0.0.1` (default ports `19101..19103` or ephemeral `127.0.0.1:0` in
 //! parallel tests), verified through [`LoopbackOnlyEndpoint`], exposing `/orders`,

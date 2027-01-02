@@ -1,4 +1,4 @@
-//! C11 background job handler for exchange `.spn` sync & 3-broker basket calibration fallback
+//! background job handler for exchange `.spn` sync & 3-broker basket calibration fallback
 //! (`tf-p2-f2-t3`).
 
 use app_core::AppResult;
@@ -8,10 +8,10 @@ use serde_json::json;
 use tf_core::{BrokerId, Paise};
 use tf_rms::span::calibration::{LiveBrokerAccountState, resolve_span_calibration};
 
-/// Canonical C11 job kind for morning/intraday SPAN parameter sync & calibration.
-pub const JOB_SPAN_SYNC: &str = "c03.span_sync";
+/// Canonical job kind for morning/intraday SPAN parameter sync & calibration.
+pub const JOB_SPAN_SYNC: &str = "rms.span_sync";
 
-/// Resumable C11 handler evaluating SPAN freshness and 3-broker basket calibration multiplier.
+/// Resumable job engine handler evaluating SPAN freshness and 3-broker basket calibration multiplier.
 pub struct SpanSyncJobHandler;
 
 #[async_trait]
@@ -54,7 +54,7 @@ impl JobHandler for SpanSyncJobHandler {
             Ok(cal) => Ok(json!({
                 "status": "calibrated",
                 "multiplier_permille": cal.multiplier_permille,
-                "emit_c12_p1": cal.emit_c12_p1,
+                "emit_alert_p1": cal.emit_alert_p1,
             })),
             Err(code) => Ok(json!({
                 "status": "blocked",

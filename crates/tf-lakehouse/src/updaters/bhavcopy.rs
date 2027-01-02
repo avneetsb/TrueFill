@@ -1,9 +1,9 @@
 //! Automated updaters #1 (NSE UDiFF CM/FO Bhavcopy), #2 (BSE UDiFF CM/FO Bhavcopy), and
 //! #3 (MCX Bhavcopy + tender-period circular JSON) (`tf-p1-f7-t2`).
 //!
-//! Archives untouched raw exchange bodies to Bronze *before* header validation (`PRE-C13-05`),
+//! Archives untouched raw exchange bodies to Bronze *before* header validation,
 //! contains ZERO CAPTCHA/bot-bypass code, routes HTTP `403`/schema drift to Silver closing-bar
-//! fallback + C12 `P1` `SCHEMA_DRIFT`, and schedules C11 retries up to `20:30 IST` on `404`.
+//! fallback + Alerting `P1` `SCHEMA_DRIFT`, and schedules job engine retries up to `20:30 IST` on `404`.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -70,21 +70,21 @@ pub enum BhavcopyOutcome {
         /// Parsed settlement rows.
         rows: Vec<BhavcopySettlementRow>,
     },
-    /// HTTP `404` before `20:30 IST` — schedule C11 retry without failing the DAG.
-    ScheduleC11RetryUntil2030Ist,
-    /// HTTP `403` or `PRE-C13-05` header/schema drift — Bronze preserved, zero partial DB writes,
-    /// emit C12 `P1` `SCHEMA_DRIFT` and fall back to Silver `LIVE_REAL` closing bars.
+    /// HTTP `404` before `20:30 IST` — schedule job engine retry without failing the DAG.
+    ScheduleWorkflowRetryUntil2030Ist,
+    /// HTTP `403` or header/schema drift — Bronze preserved, zero partial DB writes,
+    /// emit Alerting `P1` `SCHEMA_DRIFT` and fall back to Silver `LIVE_REAL` closing bars.
     SchemaDriftSilverFallback {
         /// Archived untouched Bronze `.zst` path (preserved even on parse halt!).
         bronze_archive_path: Option<PathBuf>,
         /// Diagnostic reason (`SCHEMA_DRIFT` or `HTTP_403_FORBIDDEN`).
         reason: String,
-        /// Emit C12 `P1` alert.
+        /// Emit `P1` alert.
         emit_p1_alert: bool,
     },
 }
 
-/// Archive untouched raw HTTP bytes to Bronze *before* any parser executes (`PRE-C13-05`).
+/// Archive untouched raw HTTP bytes to Bronze *before* any parser executes.
 pub fn archive_raw_to_bronze_first(
     bronze_root: &Path,
     source: BhavcopySource,
@@ -139,7 +139,7 @@ pub fn parse_decimal_to_1e4(raw: &str) -> Option<i64> {
 
 /// Process an NSE/BSE UDiFF CSV payload: archives raw bytes to Bronze first, checks exact
 /// `34`-column header hash (`expected_header_blake3`), and halts cleanly with zero partial DB
-/// writes on any schema drift (`PRE-C13-05`).
+/// writes on any schema drift.
 #[allow(clippy::too_many_arguments)]
 pub fn process_udiff_bhavcopy(
     bronze_root: &Path,
@@ -152,7 +152,7 @@ pub fn process_udiff_bhavcopy(
 ) -> AppResult<BhavcopyOutcome> {
     match http_outcome {
         ExternalHttpOutcome::NotYetPublished => {
-            return Ok(BhavcopyOutcome::ScheduleC11RetryUntil2030Ist);
+            return Ok(BhavcopyOutcome::ScheduleWorkflowRetryUntil2030Ist);
         }
         ExternalHttpOutcome::ForbiddenFallback => {
             return Ok(BhavcopyOutcome::SchemaDriftSilverFallback {
@@ -391,7 +391,7 @@ mod tests {
                 1
             )
             .expect("404"),
-            BhavcopyOutcome::ScheduleC11RetryUntil2030Ist
+            BhavcopyOutcome::ScheduleWorkflowRetryUntil2030Ist
         );
 
         // 3. Valid 34-column UDiFF CSV parses exact integer 1e-4 close & settle prices.

@@ -25,7 +25,7 @@ proptest! {
         proposed_sl in -500_000_i64..600_000_000,
         proposed_tp in -500_000_i64..600_000_000,
         size_mult in -10.0_f64..10.0,
-        c03_cap in 0.0_f64..1.5,
+        rms_cap in 0.0_f64..1.5,
     ) {
         let side = if is_buy { Side::Buy } else { Side::Sell };
         let base_sl = if is_buy { Price(entry - sl_offset) } else { Price(entry + sl_offset) };
@@ -46,10 +46,10 @@ proptest! {
             mfe_q75_bps: 90.0,
         };
 
-        let clamped = apply_safety_clamp(base, &ml, c03_cap);
+        let clamped = apply_safety_clamp(base, &ml, rms_cap);
         prop_assert_eq!(clamped.side, side);
         prop_assert!(clamped.size_final >= 0.0);
-        prop_assert!(clamped.size_final <= c03_cap.min(1.0) + 1e-12);
+        prop_assert!(clamped.size_final <= rms_cap.min(1.0) + 1e-12);
         match side {
             Side::Buy => {
                 prop_assert!(clamped.sl_final_1e4.0 >= base_sl.0);
@@ -73,15 +73,15 @@ fn record_vs_live_10k_tick_parity_le_1e12_and_timeout_wal() {
     let mut offline_rows = Vec::with_capacity(10_000);
     for tick in 0..10_000_usize {
         let t = tick as f32;
-        let mut c04 = [0.0_f32; 32];
-        for (i, slot) in c04.iter_mut().enumerate() {
+        let mut discovery = [0.0_f32; 32];
+        for (i, slot) in discovery.iter_mut().enumerate() {
             *slot = ((t * 0.013 + (i as f32) * 0.37).sin()) * 0.8;
         }
-        let c06 = [0.6, 0.2, 0.1, 0.05, 0.03, 0.02, 0.4, 0.1];
+        let regime = [0.6, 0.2, 0.1, 0.05, 0.03, 0.02, 0.4, 0.1];
         let l5 = [(t * 0.007).cos() * 0.5; 8];
         let greeks = [0.5, 0.02, 12.0, -4.0, 0.1, 0.01, 0.22, 0.0];
         let pos = [0.15, 0.30, 0.0, 0.0, 1.0, 0.25, 0.5, 0.8];
-        offline_rows.push(build_state_vec_64(&c04, &c06, &l5, &greeks, &pos));
+        offline_rows.push(build_state_vec_64(&discovery, &regime, &l5, &greeks, &pos));
     }
 
     let offline_probs: Vec<f64> = offline_rows
@@ -91,15 +91,15 @@ fn record_vs_live_10k_tick_parity_le_1e12_and_timeout_wal() {
 
     for (tick, &off_p) in offline_probs.iter().enumerate() {
         let t = tick as f32;
-        let mut c04 = [0.0_f32; 32];
-        for (i, slot) in c04.iter_mut().enumerate() {
+        let mut discovery = [0.0_f32; 32];
+        for (i, slot) in discovery.iter_mut().enumerate() {
             *slot = ((t * 0.013 + (i as f32) * 0.37).sin()) * 0.8;
         }
-        let c06 = [0.6, 0.2, 0.1, 0.05, 0.03, 0.02, 0.4, 0.1];
+        let regime = [0.6, 0.2, 0.1, 0.05, 0.03, 0.02, 0.4, 0.1];
         let l5 = [(t * 0.007).cos() * 0.5; 8];
         let greeks = [0.5, 0.02, 12.0, -4.0, 0.1, 0.01, 0.22, 0.0];
         let pos = [0.15, 0.30, 0.0, 0.0, 1.0, 0.25, 0.5, 0.8];
-        let live_row = build_state_vec_64(&c04, &c06, &l5, &greeks, &pos);
+        let live_row = build_state_vec_64(&discovery, &regime, &l5, &greeks, &pos);
         let live_p = cal.calibrate(f64::from(ensemble.eval_row(&live_row)));
         let live_f = fractional_kelly_multiplier(live_p, 1.8);
         let off_f = fractional_kelly_multiplier(off_p, 1.8);

@@ -1,6 +1,6 @@
 //! Adaptive `<= 2_000 ms` startup CPU-vs-Metal crossover auto-tuner (`tf-p3-f9-t5`, promoting
-//! `RFC-C15-01` into v1) sweeping `[64..32_768]` with exponential + binary search, thermal/battery
-//! awareness via `host_probe`, Valkey persistence (`tf:c15:autotune:{chip_id}`), and deterministic
+//! into v1) sweeping `[64..32_768]` with exponential + binary search, thermal/battery
+//! awareness via `host_probe`, Valkey persistence (`tf:compute:autotune:{chip_id}`), and deterministic
 //! pure-CPU routing on non-Metal Linux/cloud VMs.
 
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -38,7 +38,7 @@ pub enum KernelKind {
 /// Thermal & hardware inputs controlling crossover auto-tuning.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CrossoverTunerConfig {
-    /// Unique chip / host profile identifier used in `tf:c15:autotune:{chip_id}`.
+    /// Unique chip / host profile identifier used in `tf:compute:autotune:{chip_id}`.
     pub chip_id: String,
     /// Host probe hardware snapshot (AC power, fanless, Metal availability).
     pub host: HostProbeInputs,
@@ -199,7 +199,7 @@ fn metal_wins_black76(cpu: &CpuSimdBackend, metal: &MetalBackend, n: usize) -> b
     d_metal <= d_cpu
 }
 
-/// Run crossover tuner and persist winning thresholds into Valkey `tf:c15:autotune:{chip_id}`.
+/// Run crossover tuner and persist winning thresholds into Valkey `tf:compute:autotune:{chip_id}`.
 pub async fn calibrate_and_persist_crossover(
     cache: &dyn CacheStore,
     cfg: &CrossoverTunerConfig,

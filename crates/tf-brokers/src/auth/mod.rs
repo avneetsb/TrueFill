@@ -7,7 +7,7 @@ use crate::auth::totp::{
     DEFAULT_TOTP_MIN_REMAINING_SEC, TotpClock, TotpError, generate_totp_with_boundary_guard,
 };
 use app_core::SecretString;
-use app_notify::dispatcher::{C12Dispatcher, C12Severity, ScrubbedAlert};
+use app_notify::dispatcher::{AlertDispatcher, AlertSeverity, ScrubbedAlert};
 use async_trait::async_trait;
 use chrono::{DateTime, Duration as ChronoDuration, Utc};
 use std::collections::HashMap;
@@ -17,10 +17,10 @@ use thiserror::Error;
 use tokio::sync::RwLock;
 use uuid::Uuid;
 
-/// Default maximum automated login retries on transient 5xx (`TF_C01_AUTH_MAX_AUTO_RETRIES = 2`).
+/// Default maximum automated login retries on transient 5xx (`TF_BROKER_AUTH_MAX_AUTO_RETRIES = 2`).
 pub const DEFAULT_AUTH_MAX_AUTO_RETRIES: u8 = 2;
 
-/// Static broker credentials loaded strictly from OpenBao `secret/truefill/c01/brokers/{id}`.
+/// Static broker credentials loaded strictly from OpenBao `secret/truefill/broker/brokers/{id}`.
 ///
 /// Every sensitive field is wrapped in [`SecretString`] (`ZeroizeOnDrop`, `ARCH-10`).
 #[derive(Clone)]
@@ -43,7 +43,7 @@ pub struct BrokerCredentials {
     pub redirect_uri: String,
 }
 
-/// Active `24 h` broker session artifact persisted at `secret/truefill/c01/sessions/{id}`.
+/// Active `24 h` broker session artifact persisted at `secret/truefill/broker/sessions/{id}`.
 #[derive(Clone)]
 pub struct BrokerSessionArtifact {
     /// Broker account UUID.
@@ -74,7 +74,7 @@ pub enum BrokerAuthState {
         /// One-click TrueFill UI OAuth handoff path (`/api/v1/brokers/{id}/manual-auth`).
         handoff_url: String,
     },
-    /// OpenBao sealed or unreachable (`PRE-C01-01` fail-closed).
+    /// OpenBao sealed or unreachable (fail-closed).
     FailedClosed(String),
 }
 
@@ -98,13 +98,13 @@ pub enum BrokerAuthError {
 /// Port reading static credentials and saving `24 h` sessions in OpenBao KV v2.
 #[async_trait]
 pub trait BrokerSecretStore: Send + Sync {
-    /// Load static credentials from `secret/truefill/c01/brokers/{broker_account_id}`.
+    /// Load static credentials from `secret/truefill/broker/brokers/{broker_account_id}`.
     async fn load_credentials(
         &self,
         broker_account_id: Uuid,
     ) -> Result<BrokerCredentials, BrokerAuthError>;
 
-    /// Persist a newly issued `24 h` session artifact to `secret/truefill/c01/sessions/{broker_account_id}`.
+    /// Persist a newly issued `24 h` session artifact to `secret/truefill/broker/sessions/{broker_account_id}`.
     async fn save_session(&self, session: &BrokerSessionArtifact) -> Result<(), BrokerAuthError>;
 
     /// Load an active session artifact if present.
@@ -144,7 +144,7 @@ impl BrokerSecretStore for InMemoryBrokerSecretStore {
             .cloned()
             .ok_or_else(|| {
                 BrokerAuthError::Vault(format!(
-                    "secret/truefill/c01/brokers/{broker_account_id} not found"
+                    "secret/truefill/broker/brokers/{broker_account_id} not found"
                 ))
             })
     }
@@ -216,12 +216,12 @@ pub fn detect_captcha_or_antibot(status_code: u16, body: &str) -> Option<&'stati
 }
 
 /// Orchestrates daily automated broker authentication with strict anti-CAPTCHA zero-retry
-/// manual handoff and C12 `P0` alerting.
+/// manual handoff and `P0` alerting.
 pub struct BrokerAuthManager {
     secrets: Arc<dyn BrokerSecretStore>,
     transport: Arc<dyn BrokerAuthTransport>,
     clock: Arc<dyn TotpClock>,
-    dispatcher: Option<Arc<C12Dispatcher>>,
+    dispatcher: Option<Arc<AlertDispatcher>>,
     max_auto_retries: u8,
     totp_min_remaining_sec: u64,
 }
@@ -233,7 +233,7 @@ impl BrokerAuthManager {
         secrets: Arc<dyn BrokerSecretStore>,
         transport: Arc<dyn BrokerAuthTransport>,
         clock: Arc<dyn TotpClock>,
-        dispatcher: Option<Arc<C12Dispatcher>>,
+        dispatcher: Option<Arc<AlertDispatcher>>,
     ) -> Self {
         Self {
             secrets,
@@ -249,10 +249,10 @@ impl BrokerAuthManager {
     ///
     /// - Reuses an existing unexpired session if still valid for `> 10 min`.
     /// - On CAPTCHA / Cloudflare / Turnstile / HTTP `403`: performs **0 further retries**,
-    ///   transitions immediately to [`BrokerAuthState::ManualAuthRequired`], and emits a C12 `P0`
+    ///   transitions immediately to [`BrokerAuthState::ManualAuthRequired`], and emits a Alerting `P0`
     ///   alert with the one-click UI handoff URL (`/api/v1/brokers/{id}/manual-auth`).
     /// - On transient `5xx`: retries up to `max_auto_retries` (`2`), then transitions to
-    ///   `ManualAuthRequired` + C12 `P0`.
+    ///   `ManualAuthRequired` + Alerting `P0`.
     pub async fn ensure_session(&self, broker_account_id: Uuid) -> BrokerAuthState {
         if let Ok(Some(existing)) = self.secrets.load_session(broker_account_id).await
             && existing.expires_at_utc > Utc::now() + ChronoDuration::minutes(10)
@@ -405,10 +405,10 @@ impl BrokerAuthManager {
     ) {
         if let Some(dispatcher) = &self.dispatcher {
             let alert = ScrubbedAlert::from_raw(
-                "C01_AUTH_FAIL_PRE_0905",
-                "C01",
-                C12Severity::P0,
-                Some(format!("c01-auth:{broker_account_id}")),
+                "BROKER_AUTH_FAIL_PRE_0905",
+                "BROKER",
+                AlertSeverity::P0,
+                Some(format!("broker-auth:{broker_account_id}")),
                 true,
                 &format!("Manual OAuth required for {broker_id:?}"),
                 &format!(
@@ -485,7 +485,7 @@ mod tests {
             html: "<html><div class=\"cf-turnstile\">Just a moment...</div></html>".to_string(),
         });
         let notif_store = Arc::new(InMemoryNotificationStore::default());
-        let dispatcher = Arc::new(C12Dispatcher::new(
+        let dispatcher = Arc::new(AlertDispatcher::new(
             notif_store.clone(),
             vec![Arc::new(LoopbackEmailAdapter::new("owner@truefill.local"))],
             DispatcherConfig::default(),
@@ -507,11 +507,11 @@ mod tests {
                 if handoff_url == &format!("/api/v1/brokers/{acct_id}/manual-auth")
         ));
 
-        // C12 P0 alert was emitted containing the one-click UI handoff URL.
+        // P0 alert was emitted containing the one-click UI handoff URL.
         let alerts = notif_store.notifications().await;
         assert_eq!(alerts.len(), 1);
-        assert_eq!(alerts[0].severity, C12Severity::P0);
-        assert_eq!(alerts[0].event_code, "C01_AUTH_FAIL_PRE_0905");
+        assert_eq!(alerts[0].severity, AlertSeverity::P0);
+        assert_eq!(alerts[0].event_code, "BROKER_AUTH_FAIL_PRE_0905");
         assert!(
             alerts[0]
                 .body_md_redacted

@@ -7,7 +7,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::fifo::{FifoLot, GainClass, classify_equity_holding};
 use crate::math::{
-    TaxMathError, apply_bps_paise, rule_119a_floor_100_inr_paise, value_paise_from_price_1e4,
+    TaxMathError, TaxRegime, apply_bps_paise, rule_119a_floor_100_inr_paise,
+    value_paise_from_price_1e4,
 };
 
 /// Section 208 minimum assessed tax liability floor (`₹10,000 = 1_000_000` paise).
@@ -259,4 +260,107 @@ pub fn scan_tlh_radar(
             .then_with(|| a.isin.cmp(&b.isin))
     });
     Ok(opps)
+}
+
+/// Exact integer Indian income-tax slab breakdown (`NEW_115BAC` or `OLD` regime, zero floats).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SlabTaxBreakdown {
+    /// Base slab tax before surcharge and cess (paise).
+    pub base_tax_paise: i64,
+    /// Surcharge applied (paise; capped at `25%` New Regime / `37%` Old Regime).
+    pub surcharge_paise: i64,
+    /// `4%` Health & Education Cess on `(base_tax + surcharge)` (paise).
+    pub cess_paise: i64,
+    /// Total slab tax liability (paise).
+    pub total_slab_tax_paise: i64,
+}
+
+/// Computes exact integer Indian income-tax slab liability (`fy_start_year >= 2025` uses Union
+/// Budget 2025 Sec 115BAC slabs: `0-4L 0%`, `4-8L 5%`, `8-12L 10%`, `12-16L 15%`, `16-20L 20%`,
+/// `20-24L 25%`, `>24L 30%`; `fy_start_year <= 2024` uses FY2024-25 Sec 115BAC slabs).
+///
+/// # Errors
+/// Returns [`TaxMathError::Overflow`] on integer overflow.
+pub fn estimate_indian_slab_tax_paise(
+    taxable_slab_income_paise: i64,
+    regime: TaxRegime,
+    fy_start_year: i32,
+    surcharge_slab_bps: u16,
+) -> Result<SlabTaxBreakdown, TaxMathError> {
+    if taxable_slab_income_paise <= 0 {
+        return Ok(SlabTaxBreakdown {
+            base_tax_paise: 0,
+            surcharge_paise: 0,
+            cess_paise: 0,
+            total_slab_tax_paise: 0,
+        });
+    }
+
+    // Slabs encoded as (upper_bound_paise_inclusive_or_i64_max, rate_bps).
+    const NEW_2025_SLABS: [(i64, i64); 7] = [
+        (40_000_000, 0),
+        (80_000_000, 500),
+        (120_000_000, 1_000),
+        (160_000_000, 1_500),
+        (200_000_000, 2_000),
+        (240_000_000, 2_500),
+        (i64::MAX, 3_000),
+    ];
+    const NEW_2024_SLABS: [(i64, i64); 6] = [
+        (30_000_000, 0),
+        (70_000_000, 500),
+        (100_000_000, 1_000),
+        (120_000_000, 1_500),
+        (150_000_000, 2_000),
+        (i64::MAX, 3_000),
+    ];
+    const OLD_SLABS: [(i64, i64); 4] = [
+        (25_000_000, 0),
+        (50_000_000, 500),
+        (100_000_000, 2_000),
+        (i64::MAX, 3_000),
+    ];
+
+    let slabs: &[(i64, i64)] = match regime {
+        TaxRegime::New115bac if fy_start_year >= 2025 => &NEW_2025_SLABS,
+        TaxRegime::New115bac => &NEW_2024_SLABS,
+        TaxRegime::Old => &OLD_SLABS,
+    };
+
+    let mut base_tax = 0_i64;
+    let mut prev_cap = 0_i64;
+    for &(cap, rate_bps) in slabs {
+        if taxable_slab_income_paise <= prev_cap {
+            break;
+        }
+        let slice = taxable_slab_income_paise.min(cap) - prev_cap;
+        if rate_bps > 0 {
+            let tax_slice = apply_bps_paise(slice, rate_bps)?;
+            base_tax = base_tax
+                .checked_add(tax_slice)
+                .ok_or(TaxMathError::Overflow)?;
+        }
+        prev_cap = cap;
+    }
+
+    let cap_bps: u16 = match regime {
+        TaxRegime::New115bac => 2_500,
+        TaxRegime::Old => 3_700,
+    };
+    let eff_surcharge_bps = surcharge_slab_bps.min(cap_bps);
+    let surcharge_paise = apply_bps_paise(base_tax, i64::from(eff_surcharge_bps))?;
+    let subtotal = base_tax
+        .checked_add(surcharge_paise)
+        .ok_or(TaxMathError::Overflow)?;
+    let cess_paise = apply_bps_paise(subtotal, 400)?;
+    let total_slab_tax_paise = subtotal
+        .checked_add(cess_paise)
+        .ok_or(TaxMathError::Overflow)?;
+
+    Ok(SlabTaxBreakdown {
+        base_tax_paise: base_tax,
+        surcharge_paise,
+        cess_paise,
+        total_slab_tax_paise,
+    })
 }

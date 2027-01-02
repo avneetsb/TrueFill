@@ -6,8 +6,10 @@
 use std::collections::BTreeMap;
 use std::sync::{Arc, RwLock};
 
+use crate::pg_store::AuthPgRepository;
 use app_cache::CacheStore;
 use app_core::{AppError, AppResult};
+use app_pools::DbPool;
 use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use chrono::{DateTime, Duration, Utc};
 use p256::ecdsa::{
@@ -81,6 +83,12 @@ pub struct PasskeyChallenge {
     pub rp_id: String,
     /// Ceremony kind (`webauthn.create` or `webauthn.get`).
     pub ceremony: String,
+    /// Registered credential IDs (base64url) for `navigator.credentials.get` `allowCredentials`.
+    #[serde(default)]
+    pub allow_credentials: Vec<String>,
+    /// Existing credential IDs (base64url) for `navigator.credentials.create` `excludeCredentials`.
+    #[serde(default)]
+    pub exclude_credentials: Vec<String>,
     /// Expiry timestamp.
     pub expires_at: DateTime<Utc>,
 }
@@ -96,10 +104,15 @@ pub struct FinishRegistrationRequest {
     pub credential_id_b64: String,
     /// Raw UTF-8 `clientDataJSON` bytes (base64url).
     pub client_data_json_b64: String,
-    /// Raw WebAuthn `authenticatorData` bytes (base64url, >= 37 bytes).
-    pub authenticator_data_b64: String,
-    /// CBOR-encoded COSE public key (base64url).
-    pub cose_public_key_b64: String,
+    /// Browser WebAuthn CBOR `attestationObject` bytes (base64url; contains `authData` + COSE key).
+    #[serde(default)]
+    pub attestation_object_b64: Option<String>,
+    /// Optional raw WebAuthn `authenticatorData` bytes (base64url, >= 37 bytes; used when `attestation_object_b64` omitted).
+    #[serde(default)]
+    pub authenticator_data_b64: Option<String>,
+    /// Optional CBOR-encoded COSE public key (base64url; used when `attestation_object_b64` omitted).
+    #[serde(default)]
+    pub cose_public_key_b64: Option<String>,
     /// Transport hints.
     #[serde(default)]
     pub transports: Vec<String>,
@@ -134,6 +147,7 @@ pub struct WebAuthnCeremony {
     rp_id: String,
     allowed_origins: Vec<String>,
     cache: Arc<dyn CacheStore>,
+    db: Option<AuthPgRepository>,
     credentials: Arc<RwLock<BTreeMap<Vec<u8>, StoredPasskey>>>,
 }
 
@@ -145,16 +159,51 @@ impl WebAuthnCeremony {
             rp_id,
             allowed_origins,
             cache,
+            db: None,
             credentials: Arc::new(RwLock::new(BTreeMap::new())),
         }
     }
 
-    /// Start a passkey registration ceremony (`120 s` single-use challenge in Valkey).
-    pub async fn start_registration(&self, now: DateTime<Utc>) -> AppResult<PasskeyChallenge> {
-        self.issue_challenge("webauthn.create", now).await
+    /// Attach durable PostgreSQL persistence (`operator_passkeys`).
+    #[must_use]
+    pub fn with_db(mut self, db: DbPool) -> Self {
+        self.db = Some(AuthPgRepository::new(db));
+        self
     }
 
-    /// Finish passkey registration, validating origin, RP hash, `UP + UV`, and COSE public key.
+    /// Hydrate registered passkeys from PostgreSQL on startup.
+    pub async fn hydrate_from_db(&self) -> AppResult<usize> {
+        let Some(db) = &self.db else {
+            return Ok(0);
+        };
+        let keys = db.load_all_passkeys().await?;
+        let count = keys.len();
+        let mut guard = self
+            .credentials
+            .write()
+            .map_err(|_| AppError::Internal("passkey lock poisoned".to_string()))?;
+        guard.clear();
+        for pk in keys {
+            guard.insert(pk.credential_id.clone(), pk);
+        }
+        Ok(count)
+    }
+
+    /// Relying Party ID configured for this handler.
+    #[must_use]
+    pub fn rp_id(&self) -> &str {
+        &self.rp_id
+    }
+
+    /// Start a passkey registration ceremony (`120 s` single-use challenge in Valkey).
+    pub async fn start_registration(&self, now: DateTime<Utc>) -> AppResult<PasskeyChallenge> {
+        let exclude = self.credential_ids_b64().unwrap_or_default();
+        self.issue_challenge("webauthn.create", Vec::new(), exclude, now)
+            .await
+    }
+
+    /// Finish passkey registration, validating origin, RP hash, `UP + UV`, and COSE public key
+    /// (supports both real browser CBOR `attestationObject` and direct `authenticatorData` + COSE).
     pub async fn finish_registration(
         &self,
         operator_id: Uuid,
@@ -163,9 +212,37 @@ impl WebAuthnCeremony {
     ) -> AppResult<StoredPasskey> {
         let chal = self.consume_challenge(req.challenge_id, now).await?;
         let client_bytes = b64_decode(&req.client_data_json_b64, "client_data_json")?;
-        let auth_data = b64_decode(&req.authenticator_data_b64, "authenticator_data")?;
-        let cred_id = b64_decode(&req.credential_id_b64, "credential_id")?;
-        let cose_key = b64_decode(&req.cose_public_key_b64, "cose_public_key")?;
+        let cred_id_req = b64_decode(&req.credential_id_b64, "credential_id")?;
+
+        let (auth_data, cred_id, cose_key) =
+            if let Some(att_b64) = req.attestation_object_b64.as_deref() {
+                let att_bytes = b64_decode(att_b64, "attestation_object")?;
+                let (ad, cid, ck) = parse_attestation_object(&att_bytes)?;
+                if cid != cred_id_req {
+                    return Err(AppError::Unauthorized(
+                        "credential_id mismatch with attestationObject".to_string(),
+                    ));
+                }
+                (ad, cid, ck)
+            } else {
+                let ad_b64 = req.authenticator_data_b64.as_deref().ok_or_else(|| {
+                    AppError::Validation(
+                        "either attestation_object_b64 or authenticator_data_b64 is required"
+                            .to_string(),
+                    )
+                })?;
+                let ck_b64 = req.cose_public_key_b64.as_deref().ok_or_else(|| {
+                    AppError::Validation(
+                        "cose_public_key_b64 required when attestation_object_b64 is omitted"
+                            .to_string(),
+                    )
+                })?;
+                (
+                    b64_decode(ad_b64, "authenticator_data")?,
+                    cred_id_req,
+                    b64_decode(ck_b64, "cose_public_key")?,
+                )
+            };
 
         self.verify_client_data(&client_bytes, &chal, "webauthn.create")?;
         let sign_count = self.verify_authenticator_data(&auth_data)?;
@@ -189,6 +266,9 @@ impl WebAuthnCeremony {
             created_at: now,
             last_used_at: None,
         };
+        if let Some(db) = &self.db {
+            db.insert_passkey(&rec).await?;
+        }
         let mut guard = self
             .credentials
             .write()
@@ -199,7 +279,9 @@ impl WebAuthnCeremony {
 
     /// Start a passwordless passkey login ceremony (`120 s` single-use challenge).
     pub async fn start_authentication(&self, now: DateTime<Utc>) -> AppResult<PasskeyChallenge> {
-        self.issue_challenge("webauthn.get", now).await
+        let allow = self.credential_ids_b64().unwrap_or_default();
+        self.issue_challenge("webauthn.get", allow, Vec::new(), now)
+            .await
     }
 
     /// Finish passkey authentication: verifies challenge, origin, `UP + UV`, ES256/EdDSA signature,
@@ -246,6 +328,10 @@ impl WebAuthnCeremony {
         let parsed_key = parse_cose_public_key(&stored.cose_public_key)?;
         verify_cose_signature(&parsed_key, &signed_msg, &sig_bytes)?;
 
+        if let Some(db) = &self.db {
+            db.update_passkey_usage(&cred_id, new_sign_count, now)
+                .await?;
+        }
         let mut guard = self
             .credentials
             .write()
@@ -255,6 +341,33 @@ impl WebAuthnCeremony {
             entry.last_used_at = Some(now);
         }
         Ok(stored.operator_id)
+    }
+
+    /// Delete a registered passkey by its Base64URL credential ID.
+    pub async fn delete_passkey(&self, credential_id_b64: &str) -> AppResult<()> {
+        let cred_id = b64_decode(credential_id_b64, "credential_id")?;
+        if let Some(db) = &self.db {
+            let removed = db.delete_passkey(&cred_id).await?;
+            if removed == 0 {
+                return Err(AppError::NotFound("passkey not found".to_string()));
+            }
+        }
+        let mut guard = self
+            .credentials
+            .write()
+            .map_err(|_| AppError::Internal("passkey lock poisoned".to_string()))?;
+        if guard.remove(&cred_id).is_none() && self.db.is_none() {
+            return Err(AppError::NotFound("passkey not found".to_string()));
+        }
+        Ok(())
+    }
+
+    fn credential_ids_b64(&self) -> AppResult<Vec<String>> {
+        let guard = self
+            .credentials
+            .read()
+            .map_err(|_| AppError::Internal("passkey lock poisoned".to_string()))?;
+        Ok(guard.keys().map(|id| URL_SAFE_NO_PAD.encode(id)).collect())
     }
 
     /// List registered passkeys without exposing public key internals.
@@ -278,6 +391,8 @@ impl WebAuthnCeremony {
     async fn issue_challenge(
         &self,
         ceremony: &str,
+        allow_credentials: Vec<String>,
+        exclude_credentials: Vec<String>,
         now: DateTime<Utc>,
     ) -> AppResult<PasskeyChallenge> {
         let challenge_id = Uuid::now_v7();
@@ -288,6 +403,8 @@ impl WebAuthnCeremony {
             challenge_b64: URL_SAFE_NO_PAD.encode(bytes),
             rp_id: self.rp_id.clone(),
             ceremony: ceremony.to_string(),
+            allow_credentials,
+            exclude_credentials,
             expires_at: now + Duration::seconds(CHALLENGE_TTL_SECS as i64),
         };
         let key = format!("auth:webauthn:chal:{challenge_id}");
@@ -372,6 +489,56 @@ impl WebAuthnCeremony {
 enum ParsedCoseKey {
     Es256(P256VerifyingKey),
     EdDsa(ed25519_dalek::VerifyingKey),
+}
+
+/// WebAuthn authenticatorData flag: Attested Credential Data included (`AT`, bit 6).
+pub const FLAG_ATTESTED_CRED_DATA: u8 = 0x40;
+
+/// Decode a standard WebAuthn CBOR `attestationObject` into `(auth_data, credential_id, cose_public_key_bytes)`.
+pub fn parse_attestation_object(att_bytes: &[u8]) -> AppResult<(Vec<u8>, Vec<u8>, Vec<u8>)> {
+    use ciborium::Value;
+    let val: Value = ciborium::from_reader(att_bytes)
+        .map_err(|_| AppError::Validation("invalid CBOR attestationObject".to_string()))?;
+    let Value::Map(entries) = val else {
+        return Err(AppError::Validation(
+            "attestationObject must be a CBOR map".to_string(),
+        ));
+    };
+    let auth_data = entries
+        .iter()
+        .find_map(|(k, v)| match (k, v) {
+            (Value::Text(key), Value::Bytes(bytes)) if key == "authData" => Some(bytes.clone()),
+            _ => None,
+        })
+        .ok_or_else(|| AppError::Validation("attestationObject missing authData".to_string()))?;
+    if auth_data.len() < 55 {
+        return Err(AppError::Validation(
+            "attestationObject authData shorter than 55 bytes".to_string(),
+        ));
+    }
+    if (auth_data[32] & FLAG_ATTESTED_CRED_DATA) == 0 {
+        return Err(AppError::Validation(
+            "attestationObject authData missing AT (attested credential data) flag".to_string(),
+        ));
+    }
+    let cred_id_len = u16::from_be_bytes([auth_data[53], auth_data[54]]) as usize;
+    let cred_end = 55_usize
+        .checked_add(cred_id_len)
+        .ok_or_else(|| AppError::Validation("credential ID length overflow".to_string()))?;
+    if cred_id_len == 0 || auth_data.len() <= cred_end {
+        return Err(AppError::Validation(
+            "attestationObject authData truncated inside credential data".to_string(),
+        ));
+    }
+    let cred_id = auth_data[55..cred_end].to_vec();
+    let cose_slice = &auth_data[cred_end..];
+    let cose_val: Value = ciborium::from_reader(cose_slice).map_err(|_| {
+        AppError::Validation("invalid COSE key inside attestationObject".to_string())
+    })?;
+    let mut cose_public_key = Vec::new();
+    ciborium::into_writer(&cose_val, &mut cose_public_key)
+        .map_err(|e| AppError::Internal(format!("re-encode COSE key failed: {e}")))?;
+    Ok((auth_data, cred_id, cose_public_key))
 }
 
 /// Encode an uncompressed P-256 public key `(x, y)` into canonical CBOR COSE_Key bytes (`alg = -7`).
@@ -539,8 +706,9 @@ pub mod tests {
                 label: "Mac Touch ID".to_string(),
                 credential_id_b64: URL_SAFE_NO_PAD.encode(&cred_id),
                 client_data_json_b64: URL_SAFE_NO_PAD.encode(reg_client.as_bytes()),
-                authenticator_data_b64: URL_SAFE_NO_PAD.encode(&reg_auth),
-                cose_public_key_b64: URL_SAFE_NO_PAD.encode(&cose_key),
+                attestation_object_b64: None,
+                authenticator_data_b64: Some(URL_SAFE_NO_PAD.encode(&reg_auth)),
+                cose_public_key_b64: Some(URL_SAFE_NO_PAD.encode(&cose_key)),
                 transports: vec!["internal".to_string()],
             },
             now,
@@ -632,5 +800,78 @@ pub mod tests {
             .await
             .unwrap_err();
         assert!(err.to_string().contains("sign_count regression"));
+    }
+
+    #[tokio::test]
+    async fn cbor_attestation_object_registration_and_delete_passkey() {
+        use ciborium::Value;
+        let cache = Arc::new(InMemoryCache::default());
+        let rp = WebAuthnCeremony::new(
+            "app.truefill.local".to_string(),
+            vec!["https://app.truefill.local".to_string()],
+            cache,
+        );
+        let now = Utc::now();
+        let sk_bytes = blake3::derive_key("test-webauthn-cbor-vector-v1", b"truefill");
+        let signing = P256SigningKey::from_bytes((&sk_bytes).into()).unwrap();
+        let verifying = signing.verifying_key();
+        let encoded_pt = verifying.to_sec1_point(false);
+        let mut x = [0_u8; 32];
+        let mut y = [0_u8; 32];
+        x.copy_from_slice(&encoded_pt.as_bytes()[1..33]);
+        y.copy_from_slice(&encoded_pt.as_bytes()[33..65]);
+        let cose_key = encode_es256_cose_key(&x, &y).unwrap();
+        let cred_id = b"cbor-cred-id-987654".to_vec();
+
+        // Build WebAuthn authenticatorData with AT flag (0x40), AAGUID (16B), credIdLen (2B), credId, COSE key
+        let mut auth_data = Vec::new();
+        auth_data.extend_from_slice(&Sha256::digest(b"app.truefill.local"));
+        auth_data.push(FLAG_USER_PRESENT | FLAG_USER_VERIFIED | FLAG_ATTESTED_CRED_DATA);
+        auth_data.extend_from_slice(&0_u32.to_be_bytes());
+        auth_data.extend_from_slice(&[0_u8; 16]); // AAGUID
+        auth_data.extend_from_slice(&(cred_id.len() as u16).to_be_bytes());
+        auth_data.extend_from_slice(&cred_id);
+        auth_data.extend_from_slice(&cose_key);
+
+        let att_map = Value::Map(vec![
+            (
+                Value::Text("fmt".to_string()),
+                Value::Text("none".to_string()),
+            ),
+            (Value::Text("authData".to_string()), Value::Bytes(auth_data)),
+        ]);
+        let mut att_bytes = Vec::new();
+        ciborium::into_writer(&att_map, &mut att_bytes).unwrap();
+
+        let reg_chal = rp.start_registration(now).await.unwrap();
+        let client_json = format!(
+            r#"{{"type":"webauthn.create","challenge":"{}","origin":"https://app.truefill.local"}}"#,
+            reg_chal.challenge_b64
+        );
+        let cred_id_b64 = URL_SAFE_NO_PAD.encode(&cred_id);
+        let saved = rp
+            .finish_registration(
+                Uuid::now_v7(),
+                &FinishRegistrationRequest {
+                    challenge_id: reg_chal.challenge_id,
+                    label: "CBOR Touch ID".to_string(),
+                    credential_id_b64: cred_id_b64.clone(),
+                    client_data_json_b64: URL_SAFE_NO_PAD.encode(client_json.as_bytes()),
+                    authenticator_data_b64: None,
+                    cose_public_key_b64: None,
+                    attestation_object_b64: Some(URL_SAFE_NO_PAD.encode(&att_bytes)),
+                    transports: vec!["internal".to_string()],
+                },
+                now,
+            )
+            .await
+            .unwrap();
+        assert_eq!(saved.label, "CBOR Touch ID");
+        assert_eq!(rp.list_passkeys().unwrap().len(), 1);
+
+        // Delete removes passkey cleanly and second delete returns NotFound
+        rp.delete_passkey(&cred_id_b64).await.unwrap();
+        assert!(rp.delete_passkey(&cred_id_b64).await.is_err());
+        assert!(rp.list_passkeys().unwrap().is_empty());
     }
 }

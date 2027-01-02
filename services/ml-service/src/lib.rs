@@ -1,7 +1,7 @@
 #![forbid(unsafe_code)]
-//! `ml-service`: Pure-Rust C05 strategy-conditioned ML training (`forust-ml 0.8.1` GBDT,
+//! `ml-service`: Pure-Rust strategy-conditioned ML training (`forust-ml 0.8.1` GBDT,
 //! quantile MAE/MFE stops, `candle-nn 0.11.1` Metal/CPU CQL Offline RL) and shadow serving
-//! with non-blocking automatic base-C04 fallback (`tf-p4-f1`, `tf-p4-f2`).
+//! with non-blocking automatic base-strategy discovery fallback (`tf-p4-f1`, `tf-p4-f2`).
 
 use app_config::AppConfig;
 use app_core::{AppError, AppResult};
@@ -14,7 +14,7 @@ pub mod train;
 /// Hard maximum PostgreSQL pool connections permitted for `ml-service` (`tf-p4-f1-t2`).
 pub const ML_SERVICE_MAX_DB_CONNECTIONS: u32 = 6;
 
-/// Enforce the `DB_POOL_MAX_CONNECTIONS <= 6` cap for `ml-service` (`C05 §6.6`).
+/// Enforce the `DB_POOL_MAX_CONNECTIONS <= 6` cap for `ml-service`.
 pub fn validate_ml_service_db_pool_cap(config: &AppConfig) -> AppResult<()> {
     if config.db_pool_max_connections > ML_SERVICE_MAX_DB_CONNECTIONS {
         return Err(AppError::Validation(format!(

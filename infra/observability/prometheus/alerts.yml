@@ -81,3 +81,171 @@ groups:
         annotations:
           summary: "High in-flight requests on {{ $labels.service }}"
           description: "More than 50 concurrent in-flight HTTP requests for > 2 minutes."
+
+      - alert: ObservabilityStorageNearCap
+        expr: tf_observability_storage_utilization_pct >= 90
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Observability storage reached >= 90% of 1.28 GB cap"
+          description: "Run auto-trim in Logs & Monitor before hitting the permanent 1.28 GB cap."
+
+      - alert: ObservabilityStorageCritical
+        expr: tf_observability_storage_utilization_pct > 98
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Observability storage exceeded 98% of 1.28 GB cap"
+          description: "Live readiness blocks until monitoring storage drops below 98%."
+
+      - alert: LogLayerDroppedEvents
+        expr: increase(tf_logs_dropped_total[5m]) > 100
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Non-blocking log ring dropped events under burst"
+          description: "More than 100 log lines dropped in 5m to protect trading-path latency."
+
+  - name: governance_alerts
+    rules:
+      - alert: GovernanceCertTamperDetected
+        expr: increase(tf_governance_cert_tamper_total[5m]) > 0
+        for: 0s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Live promotion certificate tamper detected"
+          description: "One or more promotion certificates failed Ed25519 strict verification on load or hydration."
+
+      - alert: GovernanceDrainDeadlineEscalation
+        expr: increase(tf_governance_drain_escalations_total[5m]) > 0
+        for: 0s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Strategy wind-down exceeded 3600s deadline"
+          description: "A winding-down strategy still had open positions at 100% deadline and was escalated to emergency flatten."
+
+      - alert: GovernanceCertExpiringSoon
+        expr: tf_governance_certs_expiring_soon > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "One or more live promotion certificates expire soon"
+          description: "Review Live Promotions to renew or wind down strategies expiring within 7 days."
+
+      - alert: GovernanceOpenBaoSignerUnavailable
+        expr: increase(tf_governance_openbao_sign_errors_total[5m]) > 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "OpenBao Transit certificate signer unavailable"
+          description: "New live promotion approvals are failing closed (503) while OpenBao Transit is sealed or unreachable."
+
+  - name: data_analytics_alerts
+    rules:
+      - alert: LiveTradingReadinessBlocked
+        expr: tf_readiness_stage_status{stage="LIVE_TRADING"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Live Trading data readiness gate is BLOCKED"
+          description: "Stage 4 Live Trading readiness failed closed for > 2m. Inspect Data Analytics & Readiness."
+
+      - alert: AnalyticsOpenP0DataGaps
+        expr: tf_analytics_open_gaps_total{severity="P0"} > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Open critical (P0) market data gap detected"
+          description: "One or more critical data or integrity gaps require immediate backfill or restore."
+
+      - alert: AnalyticsFloat16SaturationDetected
+        expr: increase(tf_analytics_float16_saturation_clips_total[15m]) > 0
+        for: 0m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Non-monetary Greek Float16 saturation clip detected"
+          description: "Model Training gate should remain blocked until extreme-value clips are investigated."
+
+      - alert: AnalyticsPgMetadataBudgetHigh
+        expr: tf_analytics_pg_footprint_bytes > 12750000
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Data Analytics Postgres footprint exceeded 85% of 15 MB/yr cap"
+          description: "Run cold archive offload for resolved non-P0 gap detail rows."
+
+      - alert: NvmeDiskHeadroomWarning
+        expr: tf_lakehouse_nvme_free_pct < 20
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Local NVMe free space below 20% warning floor"
+          description: "NVMe free headroom dropped below 20%; safe raw-buffer cleanup is recommended."
+
+      - alert: NvmeDiskHeadroomCritical
+        expr: tf_lakehouse_nvme_free_pct < 15
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Local NVMe free space below 15% critical floor"
+          description: "NVMe free headroom dropped below 15%; heavy background research tasks are paused to protect live operations."
+
+      - alert: JobDlqQuarantined
+        expr: increase(tf_workflow_dlq_total[15m]) > 0
+        for: 30s
+        labels:
+          severity: warning
+        annotations:
+          summary: "Failed background task queued for safe replay"
+          description: "One or more background tasks exhausted retries and moved to the dead-letter queue."
+
+      - alert: StorageCapExceeded
+        expr: tf_lakehouse_used_bytes > 45000000000
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Active lakehouse storage exceeded 45 GB local cap"
+          description: "Active local market-data footprint exceeded the 45 GB cap; run compaction and verified raw-buffer trim."
+
+  - name: tax_itr_alerts
+    rules:
+      - alert: TaxPaperContaminationAttempt
+        expr: increase(tf_c21_paper_contamination_attempts_total[5m]) > 0
+        for: 0s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Non-LIVE fill blocked from Tax & ITR books"
+          description: "A PAPER, SIM, or virtual netting fill attempted to enter live-only tax_trade_fills and was blocked."
+
+      - alert: TaxSec44abThresholdApproaching
+        expr: tf_c21_sec_44ab_utilization_bps >= 8000
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "ICAI business turnover approaching Section 44AB tax audit limit"
+          description: "Business turnover reached >= 80% of the applicable Section 44AB threshold. Engage CA review."
+
+      - alert: TaxReconUnresolvedDiffs
+        expr: tf_c21_recon_unresolved_diffs > 0
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Unresolved broker vs TrueFill tax discrepancies block FY lock"
+          description: "FY {{ $labels.fy }} has {{ $value }} unresolved reconciliation variance(s) > Rs 1.00."

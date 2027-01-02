@@ -173,9 +173,9 @@ pub enum ExternalHttpOutcome {
         /// Retry delay seconds honored from `Retry-After` header (or default backoff).
         retry_after_secs: u64,
     },
-    /// Upstream forbidden (`403`) — route to Silver fallback + C12 `P1` (zero CAPTCHA bypass).
+    /// Upstream forbidden (`403`) — route to Silver fallback + Alerting `P1` (zero CAPTCHA bypass).
     ForbiddenFallback,
-    /// Not yet published (`404`) — schedule C11 retry.
+    /// Not yet published (`404`) — schedule job engine retry.
     NotYetPublished,
     /// Non-retryable upstream failure.
     UpstreamError(u16),

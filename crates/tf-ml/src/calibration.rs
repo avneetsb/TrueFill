@@ -1,5 +1,5 @@
-//! C05 canonical `64`-feature state vector builder, out-of-fold Isotonic/Platt probability
-//! calibration (`PRE-C05-04`), fractional-Kelly sizing, quantile `MAE/MFE` initial stops,
+//! ML runtime canonical `64`-feature state vector builder, out-of-fold Isotonic/Platt probability
+//! calibration, fractional-Kelly sizing, quantile `MAE/MFE` initial stops,
 //! adaptive trailing stop tightening (`tighten_t <= 0.65`), and 3-way `ExecStyle` selector
 //! (`tf-p4-f1-t4`, `#![forbid(unsafe_code)]`, `ARCH-01` pure).
 
@@ -8,7 +8,7 @@ use tf_core::Price;
 
 use crate::{MlError, STATE_DIM};
 
-/// Trade direction locked by base C04 strategy signal (ML may never flip this).
+/// Trade direction locked by base strategy signal (ML may never flip this).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum Side {
@@ -25,7 +25,7 @@ pub const FRACTIONAL_KELLY_SCALE: f64 = 0.25;
 /// Maximum adaptive trailing stop tightening factor (`0.65`).
 pub const MAX_TRAIL_TIGHTEN_FACTOR: f64 = 0.65;
 
-/// Order execution style selected by C05 entry-timing policy (`FR-C05-04`).
+/// Order execution style selected by ML runtime entry-timing policy.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum ExecStyle {
@@ -37,12 +37,12 @@ pub enum ExecStyle {
     AggressiveCross,
 }
 
-/// Raw typed ML decision emitted BEFORE `apply_safety_clamp` (`C05 §6.2`).
+/// Raw typed ML decision emitted BEFORE `apply_safety_clamp`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct MlDecision {
     /// Calibrated probability of net-positive trade outcome in `[0.0, 1.0]`.
     pub calibrated_prob: f64,
-    /// Fractional-Kelly sizing multiplier before C03/C16 clamp (in `[0.0, 1.0]`).
+    /// Fractional-Kelly sizing multiplier before RMS/policy engine clamp (in `[0.0, 1.0]`).
     pub size_multiplier: f64,
     /// Proposed initial stop-loss price (`Price(i64)` in `1e-4`).
     pub proposed_sl_1e4: Price,
@@ -56,9 +56,9 @@ pub struct MlDecision {
     pub mfe_q75_bps: f64,
 }
 
-/// Construct the canonical `64`-feature C05 state vector with exact section layout:
-/// - `[0..32]` C04 strategy & technical features
-/// - `[32..40]` C06 regime probabilities & volatility state
+/// Construct the canonical `64`-feature ML runtime state vector with exact section layout:
+/// - `[0..32]` strategy & technical features
+/// - `[32..40]` regime probabilities & volatility state
 /// - `[40..48]` L5 order-book microstructure features
 /// - `[48..56]` Option Greeks & IV surface features
 /// - `[56..64]` Live position, margin, and session timing features
@@ -66,17 +66,17 @@ pub struct MlDecision {
 /// Any non-finite (`NaN`/`Inf`) input is deterministically sanitized to `0.0`.
 #[must_use]
 pub fn build_state_vec_64(
-    c04: &[f32; 32],
-    c06: &[f32; 8],
+    discovery: &[f32; 32],
+    regime: &[f32; 8],
     l5: &[f32; 8],
     greeks: &[f32; 8],
     pos_margin: &[f32; 8],
 ) -> [f32; STATE_DIM] {
     let mut out = [0.0_f32; STATE_DIM];
-    for (i, &v) in c04.iter().enumerate() {
+    for (i, &v) in discovery.iter().enumerate() {
         out[i] = if v.is_finite() { v } else { 0.0 };
     }
-    for (i, &v) in c06.iter().enumerate() {
+    for (i, &v) in regime.iter().enumerate() {
         out[32 + i] = if v.is_finite() { v } else { 0.0 };
     }
     for (i, &v) in l5.iter().enumerate() {
@@ -91,7 +91,7 @@ pub fn build_state_vec_64(
     out
 }
 
-/// Out-of-fold probability calibrator (`PRE-C05-04`).
+/// Out-of-fold probability calibrator.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum ProbabilityCalibrator {
@@ -112,7 +112,7 @@ pub enum ProbabilityCalibrator {
 }
 
 impl ProbabilityCalibrator {
-    /// Enforce `PRE-C05-04`: knots must be sorted, finite, non-decreasing, and bounded in `[0.0, 1.0]`.
+    /// Enforce: knots must be sorted, finite, non-decreasing, and bounded in `[0.0, 1.0]`.
     pub fn validate(&self) -> Result<(), MlError> {
         match self {
             Self::Isotonic { x_knots, y_knots } => {
@@ -134,8 +134,7 @@ impl ProbabilityCalibrator {
                     }
                     if i > 0 && (x_knots[i] < x_knots[i - 1] || y_knots[i] < y_knots[i - 1]) {
                         return Err(MlError::InvalidCalibration(
-                            "isotonic knots must be monotonically non-decreasing (PRE-C05-04)"
-                                .to_string(),
+                            "isotonic knots must be monotonically non-decreasing".to_string(),
                         ));
                     }
                 }
@@ -144,7 +143,7 @@ impl ProbabilityCalibrator {
             Self::Platt { a, b } => {
                 if !a.is_finite() || !b.is_finite() || *a < 0.0 {
                     return Err(MlError::InvalidCalibration(
-                        "platt parameters must be finite with a >= 0.0 (PRE-C05-04)".to_string(),
+                        "platt parameters must be finite with a >= 0.0".to_string(),
                     ));
                 }
                 Ok(())
@@ -267,7 +266,7 @@ impl ProbabilityCalibrator {
 }
 
 /// Fractional-Kelly sizing multiplier `f = clamp(0.25 * (p - (1 - p) / b), 0.0, 1.0)`
-/// with payoff odds `b` clamped strictly to `[0.25, 5.0]` (`FR-C05-02`).
+/// with payoff odds `b` clamped strictly to `[0.25, 5.0]`.
 #[must_use]
 pub fn fractional_kelly_multiplier(calibrated_prob: f64, payoff_odds_b: f64) -> f64 {
     if !calibrated_prob.is_finite() || !payoff_odds_b.is_finite() {
@@ -280,7 +279,7 @@ pub fn fractional_kelly_multiplier(calibrated_prob: f64, payoff_odds_b: f64) -> 
 }
 
 /// Compute quantile-informed initial stop-loss (`sl_dist_ml`) and take-profit (`tp_dist_ml`)
-/// distances in basis points (`FR-C05-03`), ensuring `sl_dist_ml` never exceeds `base_sl_bps`.
+/// distances in basis points, ensuring `sl_dist_ml` never exceeds `base_sl_bps`.
 #[must_use]
 pub fn compute_quantile_stop_targets_bps(
     base_sl_bps: f64,
@@ -294,7 +293,7 @@ pub fn compute_quantile_stop_targets_bps(
     let safe_base_tp = base_tp_bps.max(1.0);
     let blended_mae = (0.65 * mae_q75_bps.max(0.0) + 0.35 * mae_q90_bps.max(0.0)).max(1.0);
     let blended_mfe = (0.70 * mfe_q75_bps.max(0.0) + 0.30 * mfe_q90_bps.max(0.0)).max(1.0);
-    // ML can tighten stop relative to base C04 stop, never widen beyond base_sl_bps.
+    // ML can tighten stop relative to base strategy discovery stop, never widen beyond base_sl_bps.
     let sl_dist_ml = blended_mae.min(safe_base_sl);
     // Take-profit adapts smoothly within [0.5x, 1.5x] of base TP anchored by quantile MFE.
     let tp_dist_ml = blended_mfe.clamp(0.5 * safe_base_tp, 1.5 * safe_base_tp);
@@ -302,7 +301,7 @@ pub fn compute_quantile_stop_targets_bps(
 }
 
 /// Compute adaptive trailing stop distance with hard tightening ceiling `tighten_t <= 0.65`
-/// (`FR-C05-03`): returns `(new_trail_dist_bps, applied_tighten_factor)`.
+///returns `(new_trail_dist_bps, applied_tighten_factor)`.
 #[must_use]
 pub fn compute_adaptive_trailing_stop_bps(
     initial_sl_bps: f64,
@@ -344,7 +343,7 @@ pub fn apply_bps_stop_tp(
     }
 }
 
-/// Deterministic 3-way entry timing execution style rule (`FR-C05-04`).
+/// Deterministic 3-way entry timing execution style rule.
 #[must_use]
 pub fn select_exec_style(
     spread_bps: f64,

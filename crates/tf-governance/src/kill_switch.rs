@@ -1,11 +1,11 @@
-//! C19 `< 10 ns` `KillLatchBlock` bitmask math, monotonic CAS escalation, and
-//! `KillMode × OrderIntent` gating (`tf-p2-f5-t3`, `FR-C19-01`, `FR-C19-02`).
+//! Kill switch `< 10 ns` `KillLatchBlock` bitmask math, monotonic CAS escalation, and
+//! `KillMode × OrderIntent` gating (`tf-p2-f5-t3`).
 
 use core::sync::atomic::Ordering;
 
 use serde::{Deserialize, Serialize};
 use tf_core::{BrokerId, OrderIntent, Segment};
-use tf_shm::{BIT_C17_AUTONOMY_HALTED, BIT_WATCHDOG_TRIPPED, FAST_CLEAR_MASK, WatchdogShmRegion};
+use tf_shm::{BIT_AUTONOMY_HALTED, BIT_WATCHDOG_TRIPPED, FAST_CLEAR_MASK, WatchdogShmRegion};
 
 /// Emergency kill mode encoded in 2 bits (`0b00..=0b11`), ordered monotonically by severity.
 #[derive(
@@ -61,7 +61,7 @@ impl KillMode {
     }
 }
 
-/// Target scope of a kill switch latch (`C19 §6.3`).
+/// Target scope of a kill switch latch.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum KillScope {
     /// Global kill across all brokers, segments, and strategies (`bits 0..=1`).
@@ -155,7 +155,7 @@ const fn max_mode(a: KillMode, b: KillMode) -> KillMode {
     if (a as u8) >= (b as u8) { a } else { b }
 }
 
-/// Exact `KillMode × OrderIntent` gating matrix (`FR-C19-02`).
+/// Exact `KillMode × OrderIntent` gating matrix.
 ///
 /// `EmergencyFlatten` is ALWAYS permitted; `RiskReducing` is permitted in `ArmedClear`,
 /// `HaltNewEntries`, and `CancelAll` (and in `FlattenAll` when dispatched by the flatten engine,
@@ -206,7 +206,7 @@ pub fn escalate_scope(region: &WatchdogShmRegion, scope: KillScope, mode: KillMo
             };
             let mask = 0b11_u64 << shift;
             let extra_bits = if matches!(scope, KillScope::Global) {
-                BIT_C17_AUTONOMY_HALTED
+                BIT_AUTONOMY_HALTED
             } else {
                 0
             };
@@ -375,14 +375,14 @@ mod tests {
             KillMode::CancelAll
         );
 
-        // Global FlattenAll overrides every broker/segment/strategy and sets C17 halt bit.
+        // Global FlattenAll overrides every broker/segment/strategy and sets alpha loop halt bit.
         let _ = escalate_scope(&region, KillScope::Global, KillMode::FlattenAll);
         assert_eq!(
             effective_mode(&region, BrokerId::Zerodha, Segment::Eq, 6),
             KillMode::FlattenAll
         );
         assert_ne!(
-            region.latch.kill_bitmap.load(Ordering::Acquire) & BIT_C17_AUTONOMY_HALTED,
+            region.latch.kill_bitmap.load(Ordering::Acquire) & BIT_AUTONOMY_HALTED,
             0
         );
 

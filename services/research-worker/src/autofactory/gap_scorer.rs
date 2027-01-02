@@ -1,6 +1,6 @@
 //! Stage 1 `gap_score` objective selector (`tf-p4-f4-t3`):
 //! `gap_score = clamp(regime_freq * (1 - active_strategy_coverage) * diversification_weight * capacity_fit + decay_boost, 0.0, 1.0)`
-//! skipping rare regimes (`regime_freq < 0.05`), injecting `+0.25` decay boost for decaying C08/C18
+//! skipping rare regimes (`regime_freq < 0.05`), injecting `+0.25` decay boost for decaying decision ledger/approval gates
 //! cells, and selecting at most `max_objectives_per_night` (`3`) with deterministic tie-breakers.
 
 use serde::{Deserialize, Serialize};
@@ -9,7 +9,7 @@ use tf_regime::affinity::{UNDERSERVED_FREQ_THRESHOLD, UnderservedRegimeReport};
 /// Decay priority injection (`+0.25`) for a regime whose active live strategy entered decay.
 pub const DECAY_BOOST_BONUS: f64 = 0.25;
 
-/// Optional decay boost hint from C08/C18 live cells.
+/// Optional decay boost hint from decision ledger/approval gates live cells.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct DecaySignalBoost {
     /// Regime key whose active live cell is decaying.
@@ -40,7 +40,7 @@ pub fn select_nightly_objectives(
 ) -> Vec<SelectedObjective> {
     let mut scored = Vec::new();
     for row in &report.rows {
-        // Skip ultra-rare regimes with frequency < 5% (FR-C17-01 Stage 1).
+        // Skip ultra-rare regimes with frequency < 5% (Stage 1).
         if row.regime_freq < UNDERSERVED_FREQ_THRESHOLD {
             continue;
         }

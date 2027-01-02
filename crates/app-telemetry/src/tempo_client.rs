@@ -2,7 +2,7 @@
 //! (`tf-p5-f4-t06`).
 //!
 //! Mathematically clamps every waterfall bar so `offset_pct + width_pct <= 100.0`, scrubs all
-//! span attributes through `C12` [`SecretScrubber`], and hard-blocks silencing any `P0` alert
+//! span attributes through Alerting [`SecretScrubber`], and hard-blocks silencing any `P0` alert
 //! (`HTTP 403 P0_ALERT_CANNOT_BE_SILENCED`).
 
 use std::collections::BTreeMap;
@@ -16,6 +16,67 @@ use serde::{Deserialize, Serialize};
 
 /// Stable error code when caller attempts to silence a `P0` safety/risk/kill alert (`HTTP 403`).
 pub const ERR_P0_CANNOT_BE_SILENCED: &str = "P0_ALERT_CANNOT_BE_SILENCED";
+
+/// Strictly validate a distributed trace ID (`1..=64` ASCII `[A-Za-z0-9_-]`) to prevent path
+/// traversal or query injection against Tempo.
+pub fn validate_trace_id(raw: &str) -> AppResult<&str> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() || trimmed.len() > 64 {
+        return Err(AppError::Validation(
+            "trace_id must be 1..=64 alphanumeric, dash, or underscore characters".to_string(),
+        ));
+    }
+    if !trimmed
+        .bytes()
+        .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+    {
+        return Err(AppError::Validation(
+            "trace_id contains invalid characters".to_string(),
+        ));
+    }
+    Ok(trimmed)
+}
+
+/// Strictly validate a service filter (`1..=64` ASCII `[A-Za-z0-9._-]`) for Tempo tag search.
+pub fn validate_service_filter(raw: &str) -> AppResult<&str> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() || trimmed.len() > 64 {
+        return Err(AppError::Validation(
+            "service filter must be 1..=64 characters".to_string(),
+        ));
+    }
+    if !trimmed
+        .bytes()
+        .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_' || b == b'.')
+    {
+        return Err(AppError::Validation(
+            "service filter contains invalid characters".to_string(),
+        ));
+    }
+    Ok(trimmed)
+}
+
+/// Determine whether an alert is a non-silenceable `P0` / critical safety alert based on ID,
+/// alert name, OR severity.
+#[must_use]
+pub fn is_non_silenceable_p0(alert_id: &str, name: &str, severity: &str) -> bool {
+    let sev = severity.trim().to_ascii_uppercase();
+    let id_lc = alert_id.trim().to_ascii_lowercase();
+    let name_lc = name.trim().to_ascii_lowercase();
+    sev == "P0"
+        || sev == "CRITICAL"
+        || id_lc.starts_with("p0-")
+        || id_lc.contains("kill-switch")
+        || matches!(
+            name_lc.as_str(),
+            "servicedown"
+                | "writepooldroppedevents"
+                | "observabilitystoragecritical"
+                | "emergencystopsafetymonitor"
+                | "authtotplockout"
+                | "vaultpolicydrift"
+        )
+}
 
 /// Lightweight trace search hit returned by `GET /api/v1/monitor/traces`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -79,6 +140,9 @@ pub struct ActiveAlertDto {
     pub alert_id: String,
     /// Alert name.
     pub name: String,
+    /// Emitting service / job name.
+    #[serde(default = "default_alert_service")]
+    pub service: String,
     /// Severity (`P0`, `P1`, `P2`).
     pub severity: String,
     /// Alert state (`active`, `suppressed`, `resolved`).
@@ -89,6 +153,16 @@ pub struct ActiveAlertDto {
     pub silenceable: bool,
     /// Firing timestamp (UTC).
     pub starts_at: DateTime<Utc>,
+    /// Optional silence expiration timestamp (UTC).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub silenced_until: Option<DateTime<Utc>>,
+    /// Scrubbed Alertmanager labels used to construct exact silence matchers.
+    #[serde(default)]
+    pub labels: BTreeMap<String, String>,
+}
+
+fn default_alert_service() -> String {
+    "platform".to_string()
 }
 
 /// Response from `POST /api/v1/monitor/alerts/{id}/silence`.
@@ -143,7 +217,10 @@ impl TempoWaterfallClient {
         let url = format!("{}/api/search", self.tempo_base_url);
         let mut params = vec![("limit".to_string(), limit.to_string())];
         if let Some(svc) = service.filter(|s| !s.trim().is_empty()) {
-            params.push(("tags".to_string(), format!("service.name={svc}")));
+            let Ok(clean_svc) = validate_service_filter(svc) else {
+                return (Vec::new(), false);
+            };
+            params.push(("tags".to_string(), format!("service.name={clean_svc}")));
         }
         if let Some(min_ms) = min_duration_ms {
             params.push(("minDuration".to_string(), format!("{min_ms}ms")));
@@ -212,41 +289,109 @@ impl TempoWaterfallClient {
     }
 
     /// Fetch and normalize one OTLP JSON trace into clamped, scrubbed waterfall rows.
-    pub async fn get_trace_waterfall(&self, trace_id: &str) -> TraceWaterfallDto {
-        let clean_id = trace_id.trim();
-        let url = format!("{}/api/traces/{clean_id}", self.tempo_base_url);
+    /// Rejects malformed or path-traversal trace IDs before making any HTTP call.
+    pub async fn get_trace_waterfall_checked(
+        &self,
+        trace_id: &str,
+    ) -> AppResult<TraceWaterfallDto> {
+        let clean_id = validate_trace_id(trace_id)?;
+        let mut req_url = app_pools::reqwest::Url::parse(&self.tempo_base_url)
+            .map_err(|e| AppError::Config(format!("invalid tempo base url: {e}")))?;
+        req_url
+            .path_segments_mut()
+            .map_err(|_| AppError::Config("tempo base url cannot be a base".to_string()))?
+            .extend(["api", "traces", clean_id]);
         let Ok(resp) = self
             .http
             .client()
-            .get(&url)
+            .get(req_url)
             .timeout(Duration::from_secs(2))
             .send()
             .await
         else {
-            return TraceWaterfallDto {
+            return Ok(TraceWaterfallDto {
                 trace_id: clean_id.to_string(),
                 total_duration_us: 0,
                 degraded: true,
                 spans: Vec::new(),
-            };
+            });
         };
         if !resp.status().is_success() {
-            return TraceWaterfallDto {
+            return Ok(TraceWaterfallDto {
                 trace_id: clean_id.to_string(),
                 total_duration_us: 0,
                 degraded: true,
                 spans: Vec::new(),
-            };
+            });
         }
         let Ok(body) = resp.json::<serde_json::Value>().await else {
-            return TraceWaterfallDto {
+            return Ok(TraceWaterfallDto {
                 trace_id: clean_id.to_string(),
                 total_duration_us: 0,
                 degraded: true,
                 spans: Vec::new(),
-            };
+            });
         };
-        normalize_otlp_waterfall(clean_id, &body)
+        Ok(normalize_otlp_waterfall(clean_id, &body))
+    }
+
+    /// Fetch and normalize one OTLP JSON trace into clamped, scrubbed waterfall rows.
+    pub async fn get_trace_waterfall(&self, trace_id: &str) -> TraceWaterfallDto {
+        self.get_trace_waterfall_checked(trace_id)
+            .await
+            .unwrap_or_else(|_| TraceWaterfallDto {
+                trace_id: String::new(),
+                total_duration_us: 0,
+                degraded: true,
+                spans: Vec::new(),
+            })
+    }
+
+    /// Probe Tempo `/ready`, returning `(reachable, latency_ms)`.
+    pub async fn check_ready(&self) -> (bool, u32) {
+        let url = format!("{}/ready", self.tempo_base_url);
+        let t0 = std::time::Instant::now();
+        let ok = self
+            .http
+            .client()
+            .get(&url)
+            .timeout(Duration::from_millis(1_500))
+            .send()
+            .await
+            .is_ok_and(|r| r.status().is_success());
+        let ms = u32::try_from(t0.elapsed().as_millis()).unwrap_or(u32::MAX);
+        (ok, ms)
+    }
+
+    /// Optional fallback reading Tempo block bytes from Prometheus-format `/metrics`.
+    pub async fn query_tempo_metrics_bytes(&self) -> Option<u64> {
+        let url = format!("{}/metrics", self.tempo_base_url);
+        let resp = self
+            .http
+            .client()
+            .get(&url)
+            .timeout(Duration::from_millis(1_500))
+            .send()
+            .await
+            .ok()?;
+        if !resp.status().is_success() {
+            return None;
+        }
+        let body = resp.text().await.ok()?;
+        let mut total = 0_u64;
+        let mut found = false;
+        for line in body.lines() {
+            if line.starts_with("tempo_ingester_bytes_received_total")
+                && let Some(val_str) = line.split_whitespace().last()
+                && let Ok(val) = val_str.parse::<f64>()
+                && val.is_finite()
+                && val >= 0.0
+            {
+                total = total.saturating_add(val as u64);
+                found = true;
+            }
+        }
+        found.then_some(total)
     }
 }
 
@@ -493,40 +638,78 @@ impl AlertmanagerProxy {
                     .and_then(serde_json::Value::as_str)
                     .and_then(|s| DateTime::parse_from_rfc3339(s).ok())
                     .map_or_else(Utc::now, |d| d.with_timezone(&Utc));
-                let is_p0 =
-                    severity == "P0" || severity == "CRITICAL" || alert_id.starts_with("p0-");
+                let service = a
+                    .pointer("/labels/service")
+                    .or_else(|| a.pointer("/labels/job"))
+                    .and_then(serde_json::Value::as_str)
+                    .unwrap_or("platform")
+                    .to_string();
+                let mut labels = BTreeMap::new();
+                if let Some(obj) = a.get("labels").and_then(serde_json::Value::as_object) {
+                    for (k, v) in obj {
+                        if let Some(s) = v.as_str() {
+                            labels.insert(k.clone(), SecretScrubber::scrub(s).to_string());
+                        }
+                    }
+                }
+                let is_p0 = is_non_silenceable_p0(&alert_id, &name, &severity);
                 ActiveAlertDto {
                     alert_id,
                     name,
+                    service,
                     severity: if is_p0 { "P0".to_string() } else { severity },
                     state,
                     summary: SecretScrubber::scrub(&raw_summary).to_string(),
                     silenceable: !is_p0,
                     starts_at,
+                    silenced_until: None,
+                    labels,
                 }
             })
             .collect();
         (alerts, false)
     }
 
-    /// Create a bounded (`1..=240` min) silence for a `P1`/`P2` alert — strictly rejects `P0`
-    /// alerts with `AppError::Forbidden("P0_ALERT_CANNOT_BE_SILENCED")` (`HTTP 403`).
-    pub async fn silence_alert(
+    /// Probe Alertmanager `/-/ready`, returning `(reachable, latency_ms)`.
+    pub async fn check_ready(&self) -> (bool, u32) {
+        let url = format!("{}/-/ready", self.alertmanager_base_url);
+        let t0 = std::time::Instant::now();
+        let ok = self
+            .http
+            .client()
+            .get(&url)
+            .timeout(Duration::from_millis(1_500))
+            .send()
+            .await
+            .is_ok_and(|r| r.status().is_success());
+        let ms = u32::try_from(t0.elapsed().as_millis()).unwrap_or(u32::MAX);
+        (ok, ms)
+    }
+
+    /// Create a bounded (`1..=240` min) silence for a non-`P0` alert, verifying severity
+    /// authoritatively against the resolved Alertmanager/server alert record (`target_alert`)
+    /// so clients cannot spoof `severity: "P2"` to silence a critical/P0 alert!
+    pub async fn silence_alert_verified(
         &self,
         alert_id: &str,
-        severity: &str,
+        claimed_severity: &str,
+        target_alert: Option<&ActiveAlertDto>,
         duration_mins: u32,
         comment: &str,
         created_by: &str,
     ) -> AppResult<SilenceCreatedDto> {
-        let sev_up = severity.trim().to_ascii_uppercase();
-        if sev_up == "P0"
-            || sev_up == "CRITICAL"
-            || alert_id.to_ascii_lowercase().starts_with("p0-")
-            || alert_id.to_ascii_lowercase().contains("kill-switch")
-        {
+        if is_non_silenceable_p0(alert_id, "", claimed_severity) {
             return Err(AppError::Forbidden(format!(
                 "{ERR_P0_CANNOT_BE_SILENCED}: P0 safety/kill-switch alerts cannot be silenced."
+            )));
+        }
+        if let Some(alert) = target_alert
+            && (!alert.silenceable
+                || is_non_silenceable_p0(&alert.alert_id, &alert.name, &alert.severity))
+        {
+            return Err(AppError::Forbidden(format!(
+                "{ERR_P0_CANNOT_BE_SILENCED}: server-verified alert '{}' is P0/critical and cannot be silenced.",
+                alert.name
             )));
         }
         if duration_mins == 0 || duration_mins > 240 {
@@ -537,8 +720,42 @@ impl AlertmanagerProxy {
         let now = Utc::now();
         let ends = now + chrono::Duration::minutes(i64::from(duration_mins));
         let url = format!("{}/api/v2/silences", self.alertmanager_base_url);
+
+        let mut matchers = Vec::new();
+        if let Some(alert) = target_alert {
+            if let Some(an) = alert.labels.get("alertname") {
+                matchers.push(serde_json::json!({
+                    "name": "alertname",
+                    "value": an,
+                    "isRegex": false
+                }));
+            } else if !alert.name.trim().is_empty() {
+                matchers.push(serde_json::json!({
+                    "name": "alertname",
+                    "value": alert.name,
+                    "isRegex": false
+                }));
+            }
+            for label_key in ["service", "job", "instance"] {
+                if let Some(val) = alert.labels.get(label_key) {
+                    matchers.push(serde_json::json!({
+                        "name": label_key,
+                        "value": val,
+                        "isRegex": false
+                    }));
+                }
+            }
+        }
+        if matchers.is_empty() {
+            matchers.push(serde_json::json!({
+                "name": "alertname",
+                "value": alert_id,
+                "isRegex": false
+            }));
+        }
+
         let payload = serde_json::json!({
-            "matchers": [{ "name": "alert_id", "value": alert_id, "isRegex": false }],
+            "matchers": matchers,
             "startsAt": now.to_rfc3339(),
             "endsAt": ends.to_rfc3339(),
             "createdBy": created_by,
@@ -570,6 +787,29 @@ impl AlertmanagerProxy {
             alert_id: alert_id.to_string(),
             duration_mins,
         })
+    }
+
+    /// Backwards-compatible wrapper that verifies against live Alertmanager `/api/v2/alerts`
+    /// before creating a silence (fail-closed against spoofed `severity: "P2"`).
+    pub async fn silence_alert(
+        &self,
+        alert_id: &str,
+        severity: &str,
+        duration_mins: u32,
+        comment: &str,
+        created_by: &str,
+    ) -> AppResult<SilenceCreatedDto> {
+        let (remote, _degraded) = self.list_alerts().await;
+        let matched = remote.iter().find(|a| a.alert_id == alert_id);
+        self.silence_alert_verified(
+            alert_id,
+            severity,
+            matched,
+            duration_mins,
+            comment,
+            created_by,
+        )
+        .await
     }
 }
 
@@ -650,6 +890,42 @@ pub mod tests {
             .await
             .unwrap();
         assert_eq!(p2_ok.silence_id, "sil-123");
+
+        // Path traversal trace IDs rejected before issuing any HTTP request
+        assert!(matches!(
+            tempo.get_trace_waterfall_checked("../../status").await,
+            Err(AppError::Validation(_))
+        ));
+        assert!(matches!(
+            tempo.get_trace_waterfall_checked("abc?foo=bar").await,
+            Err(AppError::Validation(_))
+        ));
+
+        // Server-side authoritative P0 silence guard catches spoofed `severity: "P2"`
+        Mock::given(method("GET"))
+            .and(path("/api/v2/alerts"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!([
+                {
+                    "fingerprint": "deadbeef12345678",
+                    "labels": {
+                        "alertname": "ServiceDown",
+                        "severity": "critical",
+                        "service": "api-gateway"
+                    },
+                    "status": { "state": "active" },
+                    "annotations": { "summary": "Target down" },
+                    "startsAt": "2026-12-31T04:00:00Z"
+                }
+            ])))
+            .mount(&server)
+            .await;
+
+        let spoofed_err = am
+            .silence_alert("deadbeef12345678", "P2", 30, "spoof attempt", "owner")
+            .await
+            .unwrap_err();
+        assert!(matches!(spoofed_err, AppError::Forbidden(_)));
+        assert!(spoofed_err.to_string().contains(ERR_P0_CANNOT_BE_SILENCED));
 
         // Degraded empty response when Tempo/Alertmanager unreachable
         let offline_tempo = TempoWaterfallClient::new(pool.clone(), "http://127.0.0.1:9");

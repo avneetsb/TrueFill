@@ -1,5 +1,5 @@
 //! Zero-tuning diagnostic `edge_probe` (`tf-p1-f10-t3`): fixed parameterless integer signal
-//! clarity score strictly isolated from the C14 research trial registry (`ARCH-13`).
+//! clarity score strictly isolated from the research trial registry (`ARCH-13`).
 
 use serde::{Deserialize, Serialize};
 

@@ -1,5 +1,5 @@
 #![forbid(unsafe_code)]
-//! Standalone C19 dead-man's watchdog executable (`bins/tf-watchdog`, `tf-p2-f5-t5`).
+//! Standalone dead-man's watchdog executable (`bins/tf-watchdog`, `tf-p2-f5-t5`).
 //!
 //! Enforces `RACE-19` `host_session_locks` pre-flight fencing (`ARCH-13`), loopback/Tailnet
 //! bind validation, `DB_POOL_MAX_CONNECTIONS <= 2`, and independent `250 ms` `CLOCK_MONOTONIC`
@@ -110,7 +110,7 @@ async fn main() -> anyhow::Result<()> {
                 tracing::error!(
                     latch_epoch,
                     process_missing,
-                    "C19 watchdog detected engine stall/crash; tripped SHM CANCEL_ALL"
+                    "watchdog detected engine stall/crash; tripped SHM CANCEL_ALL"
                 );
             }
         }

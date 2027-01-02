@@ -62,7 +62,7 @@ pub struct ChargeRequest {
     pub intrinsic_value_1e4: i64,
     /// True ONLY on the first fill of a `broker_order_id` (books flat ₹20 once per order).
     pub is_first_fill_of_order: bool,
-    /// True for `RFC-C02-02` internal STP netting fills -> immediately returns `ChargeBreakdown::ZERO`.
+    /// True for internal STP netting fills -> immediately returns `ChargeBreakdown::ZERO`.
     pub is_virtual_netting: bool,
 }
 

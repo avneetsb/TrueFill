@@ -1,8 +1,8 @@
-//! Unified C04 6-Pillar Anti-Overfitting Gauntlet (`tf-p3-f9-t2`):
+//! Unified 6-Pillar Anti-Overfitting Gauntlet (`tf-p3-f9-t2`):
 //! 1. `PIT` rules/data timestamp guard (`as_of_ts_ns <= decision_ts_ns`)
 //! 2. `CPCV` with purge + embargo removing label-overlap leakage
 //! 3. Rolling `WFO` out-of-sample stability score
-//! 4. `DSR` reading strictly monotonic C14 `global_n`
+//! 4. `DSR` reading strictly monotonic search registry `global_n`
 //! 5. `PBO` (CSCV logit distribution) hard-failing at `>= 0.20`
 //! 6. `1_000`-resample circular Block-Bootstrap Monte Carlo (`ChaCha8Rng`) preserving
 //!    intraday serial autocorrelation and rejecting negative 5th-percentile expectancy or
@@ -56,7 +56,7 @@ pub enum FailedPillar {
     Cpcv,
     /// Pillar 3: Rolling Walk-Forward efficiency failed.
     Wfo,
-    /// Pillar 4: Deflated Sharpe Ratio (with C14 `global_n`) failed or C14 unavailable.
+    /// Pillar 4: Deflated Sharpe Ratio (with search registry `global_n`) failed or search registry unavailable.
     Dsr,
     /// Pillar 5: CSCV Probability of Backtest Overfitting `>= 0.20`.
     Pbo,
@@ -75,7 +75,7 @@ pub struct SixPillarVerdict {
     pub cpcv_median_sharpe: f64,
     /// Pillar 3 WFO efficiency.
     pub wfo_efficiency: f64,
-    /// Pillar 4 Deflated Sharpe Ratio using C14 `global_n`.
+    /// Pillar 4 Deflated Sharpe Ratio using search registry `global_n`.
     pub dsr: f64,
     /// Pillar 5 CSCV PBO (`< 0.20` required).
     pub pbo: f64,
@@ -177,7 +177,7 @@ pub fn evaluate_six_pillars(
         return verdict;
     }
 
-    // Pillars 4 & 5: DSR(C14 global_n) & PBO < 0.20
+    // Pillars 4 & 5: DSR(global_n) & PBO < 0.20
     let returns: Vec<f64> = trades.iter().map(|t| t.net_return).collect();
     let sr_ann = annualized_sharpe(&returns);
     let (skew, kurt) = sample_skew_kurtosis(&returns);

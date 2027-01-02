@@ -4,7 +4,7 @@ Thank you for contributing to **TrueFill**, an autonomous pure-Rust algorithmic 
 
 ## Before You Start
 
-1. Read [AGENTS.md](AGENTS.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/context/PROJECT_CONTEXT.md](docs/context/PROJECT_CONTEXT.md), [docs/context/PITFALLS_LEDGER.md](docs/context/PITFALLS_LEDGER.md), and [docs/DEVELOPMENT_LIFECYCLE.md](docs/DEVELOPMENT_LIFECYCLE.md).
+1. Read [AGENTS.md](AGENTS.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/context/PROJECT_CONTEXT.md](docs/context/PROJECT_CONTEXT.md), [docs/context/PITFALLS_LEDGER.md](docs/context/PITFALLS_LEDGER.md), and [docs/lifecycle/DEVELOPMENT_LIFECYCLE.md](docs/lifecycle/DEVELOPMENT_LIFECYCLE.md).
 2. Run `make install-hooks` so `.githooks/pre-commit` and `.githooks/pre-push` protect `main` and enforce documentation freshness locally.
 3. Claim or create an atomic `< 5 min` task in Beads (`bd`) following [docs/templates/BEAD_TEMPLATE.md](docs/templates/BEAD_TEMPLATE.md) and [docs/implementation_plan/BEAD_DEPENDENCY_LEDGER.md](docs/implementation_plan/BEAD_DEPENDENCY_LEDGER.md), and query CodeGraph (`make codegraph-status`) before implementing to eliminate duplication.
 

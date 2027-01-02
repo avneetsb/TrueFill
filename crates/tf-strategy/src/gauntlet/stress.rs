@@ -1,6 +1,6 @@
 //! Stage 5b (`2×` Budget 2026 cost/latency + `OTR <= 35:1`) and Stage 6 (Real-Only provenance
 //! split, `100` unseen Black-76 stress shocks, and single-shot holdout with mandatory
-//! [`DiscoveryCapitalSpec`]) (`tf-p3-f4-t5`, `SUB-C04 §4.5–4.6`).
+//! [`DiscoveryCapitalSpec`]) (`tf-p3-f4-t5`, –4.6`).
 
 use rand_chacha::ChaCha8Rng;
 use rand_chacha::rand_core::{Rng, SeedableRng};
@@ -18,11 +18,11 @@ pub const MIN_STRESS_2X_SHARPE: f64 = 0.80;
 pub const MIN_REAL_ONLY_SHARPE: f64 = 0.80;
 /// Minimum Sharpe required on single-shot sealed holdout (`>= 0.80`).
 pub const MIN_HOLDOUT_SHARPE: f64 = 0.80;
-/// Hard ceiling for synthetic Black-76 shock max drawdown (`min(0.15, c16_max_dd)`).
+/// Hard ceiling for synthetic Black-76 shock max drawdown (`min(0.15, policy_max_dd)`).
 pub const MAX_SHOCK_DD_CAP: f64 = 0.15;
 /// Number of unseen Black-76 synthetic shock paths evaluated in Stage 6b.
 pub const BLACK76_SHOCK_PATHS: usize = 100;
-/// Minimum fraction of real ticks (`30%`) required by `PRE-C04-05` (or `>= 60` real trades).
+/// Minimum fraction of real ticks (`30%`) required by (or `>= 60` real trades).
 pub const MIN_REAL_TICK_FRACTION: f64 = 0.30;
 
 /// Stage-5b `2×` Budget 2026 cost & latency stress summary.
@@ -38,7 +38,7 @@ pub struct CostStress2xResult {
     pub passed: bool,
 }
 
-/// Stage-6a Real-Only provenance split verification (`PRE-C04-05`).
+/// Stage-6a Real-Only provenance split verification.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct RealOnlySplitResult {
     /// Number of real-tick trades (`LIVE_REAL` or `HIST_REAL`).
@@ -56,7 +56,7 @@ pub struct RealOnlySplitResult {
 pub struct Black76ShockResult {
     /// Worst drawdown fraction across all `100` unseen shock scenarios (`0.0..=1.0`).
     pub worst_shock_dd: f64,
-    /// Enforced drawdown ceiling `min(0.15, c16_max_dd)`.
+    /// Enforced drawdown ceiling `min(0.15, policy_max_dd)`.
     pub allowed_dd_cap: f64,
     /// True iff `worst_shock_dd <= allowed_dd_cap`.
     pub passed: bool,
@@ -71,7 +71,7 @@ pub struct HoldoutResult {
     pub holdout_max_dd: f64,
     /// Computed mandatory [`DiscoveryCapitalSpec`] when holdout passes.
     pub capital_spec: Option<DiscoveryCapitalSpec>,
-    /// True iff `holdout_sharpe >= 0.80 && holdout_max_dd <= c16_max_dd`.
+    /// True iff `holdout_sharpe >= 0.80 && holdout_max_dd <= policy_max_dd`.
     pub passed: bool,
 }
 
@@ -169,15 +169,15 @@ pub fn evaluate_real_only_split(trades: &[GauntletTrade]) -> RealOnlySplitResult
 }
 
 /// Stage 6b: Evaluate `100` unseen Black-76 stress shock paths (`-5% spot/+40% IV`, `±8%` gap,
-/// `+150%` IV spike, `3×` spread widening) enforcing `worst_shock_dd <= min(0.15, c16_max_dd)`.
+/// `+150%` IV spike, `3×` spread widening) enforcing `worst_shock_dd <= min(0.15, policy_max_dd)`.
 #[must_use]
 pub fn evaluate_black76_shocks(
     base_tail_exposure_ratio: f64,
     is_hedged_defined_risk: bool,
-    c16_max_dd: f64,
+    policy_max_dd: f64,
     seed: u64,
 ) -> Black76ShockResult {
-    let allowed_dd_cap = MAX_SHOCK_DD_CAP.min(c16_max_dd.clamp(0.01, 1.0));
+    let allowed_dd_cap = MAX_SHOCK_DD_CAP.min(policy_max_dd.clamp(0.01, 1.0));
     let mut rng = ChaCha8Rng::seed_from_u64(seed ^ 0xB765_40C0);
 
     let f0 = 24_500.0;
@@ -196,7 +196,7 @@ pub fn evaluate_black76_shocks(
         let u1 = (rng.next_u64() >> 11) as f64 * (1.0 / ((1_u64 << 53) as f64));
         let u2 = (rng.next_u64() >> 11) as f64 * (1.0 / ((1_u64 << 53) as f64));
         let (spot_shock, iv_mult) = match path {
-            0 => (-0.05, 1.40), // C18 canonical -5% spot / +40% IV
+            0 => (-0.05, 1.40), // Approval gates canonical -5% spot / +40% IV
             1 => (0.08, 1.80),  // +8% overnight gap
             2 => (-0.08, 2.50), // -8% gap + 150% IV spike
             _ => (-0.08 + 0.16 * u1, 1.0 + 1.5 * u2),
@@ -232,7 +232,7 @@ pub fn evaluate_black76_shocks(
 #[allow(clippy::too_many_arguments)]
 pub fn evaluate_single_shot_holdout<T>(
     holdout_trades: &[GauntletTrade],
-    c16_max_dd: f64,
+    policy_max_dd: f64,
     broker_id: BrokerId,
     min_lot_margin_paise: Paise,
     max_dd_1_lot_paise: Paise,
@@ -241,13 +241,13 @@ pub fn evaluate_single_shot_holdout<T>(
 where
     T: FnOnce() -> Result<(), DiscoveryError>,
 {
-    // Atomically claim C14 single-shot holdout token BEFORE reading holdout metrics!
+    // Atomically claim search registry single-shot holdout token BEFORE reading holdout metrics!
     consume_holdout_token()?;
 
     let returns: Vec<f64> = holdout_trades.iter().map(|t| t.net_return).collect();
     let holdout_sharpe = annualized_sharpe(&returns);
     let holdout_max_dd = max_drawdown_from_returns(&returns);
-    let passed = holdout_sharpe >= MIN_HOLDOUT_SHARPE && holdout_max_dd <= c16_max_dd;
+    let passed = holdout_sharpe >= MIN_HOLDOUT_SHARPE && holdout_max_dd <= policy_max_dd;
     let capital_spec = if passed {
         Some(DiscoveryCapitalSpec::from_one_lot_metrics(
             broker_id,

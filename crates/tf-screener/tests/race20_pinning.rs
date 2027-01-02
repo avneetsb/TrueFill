@@ -1,7 +1,7 @@
 //! `RACE-20` pinning guard integration test (`tf-p1-f10-t4`):
 //! Proves `0` pinned symbols (`OPEN_POS`, `LIVE_CERT`, `SHADOW_SLOT`, `OPERATOR_PIN`) are ever
 //! demoted during simultaneous score collapse and `256 GB` emergency cap trimming, while unpinned
-//! symbols are shed and `C22_PINNED_SATURATION` P1 alert fires when pins approach `tier_a_cap`.
+//! symbols are shed and `SCREENER_PINNED_SATURATION` P1 alert fires when pins approach `tier_a_cap`.
 
 use tf_core::instrument::InstrumentKey;
 use tf_screener::UniverseTier;
@@ -49,7 +49,7 @@ fn race20_zero_pinned_evictions_under_score_collapse_and_emergency_cap_trim() {
 
     let ranked = score_and_rank_candidates(&candidates, FactorWeightsBps::default());
     let emergency_budget = TierBudget {
-        tier_a_cap: 5, // 4/5 = 80% pinned -> triggers C22_PINNED_SATURATION P1
+        tier_a_cap: 5, // 4/5 = 80% pinned -> triggers SCREENER_PINNED_SATURATION P1
         tier_b_cap: 3,
         tier_c_cap: 10,
         min_dwell_days: 10,

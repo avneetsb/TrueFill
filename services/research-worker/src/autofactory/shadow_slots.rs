@@ -1,4 +1,4 @@
-//! C17 `PAPER_SHADOW <= 10` slot tournament (`tf-p4-f4-t4`, `FR-C17-01` Stage 6):
+//! Alpha Loop `PAPER_SHADOW <= 10` slot tournament (`tf-p4-f4-t4`, Stage 6):
 //! - `shadow_priority_score = 0.40 * norm_dsr + 0.30 * diversification_weight + 0.20 * shadow_parity_score + 0.10 * capacity_fit`
 //! - `5`-day incumbent grace period (overridden ONLY when `shadow_max_dd_bps > 1.50 * backtest_max_dd_bps`)
 //! - `0.05` eviction hysteresis margin.
@@ -19,7 +19,7 @@ pub const SHADOW_DD_FAILURE_MULT: f64 = 1.50;
 pub enum ShadowSlotStatus {
     /// Actively paper-trading in `PAPER_SHADOW`.
     Active,
-    /// Graduated to Stage 7 `OPEN` C18 Promotion Dossier.
+    /// Graduated to Stage 7 `OPEN` Promotion Dossier.
     Graduated,
     /// Evicted by a stronger challenger after grace period + `0.05` hysteresis.
     EvictedLowRank,
@@ -27,10 +27,10 @@ pub enum ShadowSlotStatus {
     ShadowFailed,
 }
 
-/// Inputs to the C17 Stage 6 `shadow_priority_score` ranking formula.
+/// Inputs to the Alpha Loop Stage 6 `shadow_priority_score` ranking formula.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ShadowSlotCandidate {
-    /// Unique C14 trial UUID.
+    /// Unique trial UUID.
     pub trial_id: Uuid,
     /// Strategy identifier.
     pub strategy_id: String,

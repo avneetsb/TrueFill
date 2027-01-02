@@ -1,5 +1,5 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-//! Integration tests for C08 Decision Replay, HNSW Similarity, Tagging, Export, and
+//! Integration tests for Decision Ledger Decision Replay, HNSW Similarity, Tagging, Export, and
 //! `/api/v1/journal/*` Rollup/Comparison OpenAPI routes (`tf-p3-f6-t5`, `tf-p3-f7-t4`, `tf-p3-f7-t7`).
 
 use api_gateway::build_phase2_test_gateway;
@@ -108,7 +108,7 @@ async fn ledger_replay_api_covers_decisions_replay_similar_immutable_tags_postmo
         .unwrap();
     assert_eq!(resp_bad.status(), StatusCode::BAD_REQUEST);
 
-    // 4. PATCH .../tags — financial override rejected with 403 (EC-C08-16); tag-only succeeds
+    // 4. PATCH .../tags — financial override rejected with 403; tag-only succeeds
     let resp_403 = gw
         .app
         .clone()

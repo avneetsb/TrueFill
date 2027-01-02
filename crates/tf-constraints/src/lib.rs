@@ -1,8 +1,8 @@
 #![forbid(unsafe_code)]
-//! TrueFill C16 User-Defined Constraints & Policy Engine (`ARCH-01` pure deterministic crate).
+//! TrueFill User-Defined Constraints & Policy Engine (`ARCH-01` pure deterministic crate).
 //!
 //! Enforces the operator's 5-domain Trading Constitution (`PolicySet`) with:
-//! - 4-layer `Strictest-Wins` compilation (`P_C03 ∩ P_Global ∩ P_Broker ∩ P_Strategy`)
+//! - 4-layer `Strictest-Wins` compilation (`P_RMS ∩ P_Global ∩ P_Broker ∩ P_Strategy`)
 //! - Flat zero-allocation `< 5 µs` `EffectivePolicyTable` evaluation
 //! - `OrderIntent::{RiskReducing, EmergencyFlatten}` exemptions with Position Flip Guard
 //! - Deterministic field-by-field Anti-Tilt `is_loosening` comparator
@@ -12,7 +12,7 @@
 pub mod anti_tilt;
 /// Hard zero-CAS (Call Auction / Closing Auction Session) window gate (`tf-p2-f13-t5`).
 pub mod cas_gate;
-/// Pure historical C08 dry-run simulator producing `PolicyDryRunReport`.
+/// Pure historical decision ledger dry-run simulator producing `PolicyDryRunReport`.
 pub mod dry_run;
 /// Zero-allocation `< 5 µs` `evaluate_order_intent()` hot-path gate.
 pub mod evaluator;

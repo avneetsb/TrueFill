@@ -1,6 +1,6 @@
 //! Chaos Drill `D15` (`tf-p2-f12-t9`): Total ISP Blackout + Exchange-Resident `Disaster SL-L`
 //! Fill Reconciliation + `RACE-21` Double-Exit Prevention + NTP `> 1_000 ms` Barrier Hold +
-//! C19 External Cloud Dead-Man `P0` Blackout Alert.
+//! Kill Switch External Cloud Dead-Man `P0` Blackout Alert.
 
 use std::time::Instant;
 

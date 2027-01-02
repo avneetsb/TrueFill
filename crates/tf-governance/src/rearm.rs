@@ -1,5 +1,5 @@
-//! C19 2-step live-reconciliation + TOTP re-arm challenge state machine (`tf-p2-f5-t6`,
-//! `FR-C19-07`, `ARCH-01` pure).
+//! Kill switch 2-step live-reconciliation + TOTP re-arm challenge state machine (`tf-p2-f5-t6`,
+//! , `ARCH-01` pure).
 
 use std::collections::BTreeMap;
 
@@ -21,7 +21,7 @@ pub struct ReconPreflightSnapshot {
     pub open_working_orders: u32,
     /// Count of position/order drift diffs between broker REST and local OMS (`0` required).
     pub unresolved_recon_diffs: u32,
-    /// Canonical 32-byte BLAKE3 digest of the live C01/C02 reconciliation snapshot.
+    /// Canonical 32-byte BLAKE3 digest of the live broker gateway/OMS reconciliation snapshot.
     pub recon_snapshot_hash: [u8; 32],
 }
 
@@ -35,7 +35,7 @@ impl ReconPreflightSnapshot {
         captured_ts_ns: i64,
     ) -> [u8; 32] {
         let mut h = blake3::Hasher::new();
-        h.update(b"TF_C19_RECON_V1\0");
+        h.update(b"TF_KILL_SWITCH_RECON_V1\0");
         h.update(scope_key.as_bytes());
         h.update(&open_working_orders.to_be_bytes());
         h.update(&unresolved_recon_diffs.to_be_bytes());
@@ -82,14 +82,14 @@ pub enum RearmError {
     ReasonTooShort,
 }
 
-/// Pure deterministic in-memory challenge registry implementing C19 `FR-C19-07`.
+/// Pure deterministic in-memory challenge registry implementing kill switch.
 #[derive(Clone, Debug, Default)]
 pub struct RearmChallengeBook {
     challenges: BTreeMap<Uuid, RearmChallenge>,
 }
 
 impl RearmChallengeBook {
-    /// Step 1: Verify clean C01/C02 reconciliation and issue a single-use `120 s` challenge.
+    /// Step 1: Verify clean broker gateway/OMS reconciliation and issue a single-use `120 s` challenge.
     pub fn issue_preflight(
         &mut self,
         challenge_id: Uuid,

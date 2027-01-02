@@ -1,4 +1,4 @@
-//! Integration tests for C19 unthrottled OOB emergency kill proxy and 2-step authenticated
+//! Integration tests for kill switch unthrottled OOB emergency kill proxy and 2-step authenticated
 //! TOTP re-arm (`tf-p2-f5-t6`).
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 

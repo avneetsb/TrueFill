@@ -4,8 +4,7 @@ use app_audit::{
     AuditEntry, AuditStore, NewAuditEntry, NewTrashEntry, SeaOrmAuditStore, TrashRecord,
 };
 use app_auth::{
-    AuthMiddlewareState, AuthPrincipal, AuthProvider, SESSION_COOKIE_NAME, SingleOwnerAuth,
-    extract_session_token, require_auth_with_revocation, revoked_session_cache_key,
+    AuthMiddlewareState, AuthPrincipal, AuthProvider, SingleOwnerAuth, require_auth_with_revocation,
 };
 use app_cache::{CacheStore, PooledRedisCache, get_or_load_json, jittered_ttl, set_json};
 use app_config::AppConfig;
@@ -22,7 +21,7 @@ use app_jobs::{
 };
 use app_notify::channels::LoopbackEmailAdapter;
 use app_notify::dispatcher::{
-    C12Dispatcher, DispatcherConfig, NotificationStore, SeaOrmNotificationStore,
+    AlertDispatcher, DispatcherConfig, NotificationStore, SeaOrmNotificationStore,
 };
 use app_notify::scrubber::SecretScrubber;
 use app_notify::two_way::{
@@ -33,14 +32,13 @@ use app_notify::{Notification, Notifier, NotifySeverity, build_notifier};
 use app_pools::{
     AsyncTaskPool, DbPool, HttpClientPool, QueuePool, RedisPool, sea_orm::TransactionTrait,
 };
-use app_resilience::RateLimiter;
 use app_secrets::check_openbao_health;
 use app_storage::{BlobStore, LocalFsBlobStore};
 use app_webhooks::verify_webhook_signature;
 use axum::{
     Extension, Json, Router,
-    extract::{ConnectInfo, Path, Query, State},
-    http::{HeaderMap, HeaderValue, StatusCode, header::SET_COOKIE},
+    extract::{Path, Query, State},
+    http::{HeaderMap, HeaderValue, StatusCode},
     middleware as axum_middleware,
     response::IntoResponse,
     routing::get,
@@ -75,25 +73,28 @@ pub(crate) struct AppState {
     jobs: JobEngine,
     job_store: Arc<dyn app_jobs::JobStore>,
     storage: Arc<dyn BlobStore>,
-    login_limiter: RateLimiter,
     pub(crate) async_pool: AsyncTaskPool,
     pub(crate) rules: Arc<tf_rules::RulesSnapshotHandle>,
-    pub(crate) c12_dispatcher: Arc<C12Dispatcher>,
+    pub(crate) alert_dispatcher: Arc<AlertDispatcher>,
     pub(crate) telegram_handler: Arc<TelegramCommandHandler>,
     pub(crate) market_data_subs: ws::market_data::MarketDataSubRegistry,
     pub(crate) ui_stream_hub: ws::stream::UiStreamHub,
-    pub(crate) screener: routes::screener::ScreenerGatewayState,
-    pub(crate) analytics: routes::analytics::AnalyticsGatewayState,
+    pub(crate) screener: api_gateway::screener::ScreenerGatewayState,
+    pub(crate) analytics: api_gateway::analytics::AnalyticsGatewayState,
     pub(crate) ws_lane_router: Arc<tf_brokers::ws_lanes::WsLaneRouter>,
     pub(crate) brokers_phase1: routes::brokers_phase1::BrokersPhase1State,
     pub(crate) oms: api_gateway::oms::OmsGatewayState,
+    pub(crate) action_center: api_gateway::action_center::ActionCenterGatewayState,
     pub(crate) policies: api_gateway::policies::PoliciesGatewayState,
+    pub(crate) rms: api_gateway::rms::RmsGatewayState,
+    pub(crate) permutations: api_gateway::permutations::PermutationsGatewayState,
     pub(crate) oob_kill: api_gateway::oob_kill::OobKillGatewayState,
     pub(crate) governance: api_gateway::governance::GovernanceGatewayState,
     pub(crate) execution_protection:
         api_gateway::execution_protection::ExecutionProtectionGatewayState,
     pub(crate) chaos: api_gateway::chaos::ChaosScorecardsGatewayState,
     pub(crate) compute: api_gateway::compute::ComputeGatewayState,
+    pub(crate) host: api_gateway::host::HostGatewayState,
     pub(crate) registry: api_gateway::registry::RegistryGatewayState,
     pub(crate) strategies: api_gateway::strategies::StrategiesGatewayState,
     pub(crate) positions: api_gateway::positions::PositionsGatewayState,
@@ -103,35 +104,90 @@ pub(crate) struct AppState {
     pub(crate) ml: api_gateway::ml::MlGatewayState,
     pub(crate) tax: api_gateway::tax::TaxGatewayState,
     pub(crate) rl_closed_loop: api_gateway::rl_closed_loop::RlClosedLoopGatewayState,
-    pub(crate) c27_auth: api_gateway::auth::AuthGatewayState,
-    pub(crate) c25_vault: api_gateway::vault::VaultGatewayState,
-    pub(crate) c24_brokers: api_gateway::brokers::BrokersHubGatewayState,
-    pub(crate) c26_monitor: api_gateway::monitor::MonitorGatewayState,
+    pub(crate) auth_gateway: api_gateway::auth::AuthGatewayState,
+    pub(crate) vault_gateway: api_gateway::vault::VaultGatewayState,
+    pub(crate) broker_hub: api_gateway::brokers::BrokersHubGatewayState,
+    pub(crate) monitor_gateway: api_gateway::monitor::MonitorGatewayState,
     pub(crate) search_and_webhooks: api_gateway::search_and_webhooks::SearchAndWebhooksGatewayState,
+    pub(crate) option_chain: api_gateway::option_chain::OptionChainGatewayState,
+    /// Home Operator Command Center state (`02.1`–`02.11`).
+    pub(crate) home: api_gateway::home::HomeGatewayState,
+    /// Daily Tasks & Storage state (`06.1`–`06.9`).
+    pub(crate) daily_tasks: api_gateway::daily_tasks::DailyTasksGatewayState,
+    /// Last successful exchange rules circular sync timestamp (`GET /api/v1/rules/updater-runs`).
+    pub(crate) rules_last_synced_at: Arc<std::sync::RwLock<chrono::DateTime<chrono::Utc>>>,
     metrics: PrometheusHandle,
+}
+
+impl axum::extract::FromRef<AppState> for api_gateway::screener::ScreenerGatewayState {
+    fn from_ref(input: &AppState) -> Self {
+        input.screener.clone()
+    }
+}
+
+impl axum::extract::FromRef<AppState> for Arc<dyn AuditStore> {
+    fn from_ref(input: &AppState) -> Self {
+        Arc::clone(&input.audit)
+    }
+}
+
+impl axum::extract::FromRef<AppState> for api_gateway::analytics::AnalyticsGatewayState {
+    fn from_ref(input: &AppState) -> Self {
+        input.analytics.clone()
+    }
+}
+
+impl axum::extract::FromRef<AppState> for api_gateway::home::HomeGatewayState {
+    fn from_ref(input: &AppState) -> Self {
+        input.home.clone()
+    }
+}
+
+impl axum::extract::FromRef<AppState> for api_gateway::daily_tasks::DailyTasksGatewayState {
+    fn from_ref(input: &AppState) -> Self {
+        input.daily_tasks.clone()
+    }
+}
+
+impl axum::extract::FromRef<AppState> for api_gateway::rms::RmsGatewayState {
+    fn from_ref(input: &AppState) -> Self {
+        input.rms.clone()
+    }
+}
+
+impl axum::extract::FromRef<AppState> for api_gateway::permutations::PermutationsGatewayState {
+    fn from_ref(input: &AppState) -> Self {
+        input.permutations.clone()
+    }
+}
+
+impl axum::extract::FromRef<AppState> for api_gateway::option_chain::OptionChainGatewayState {
+    fn from_ref(input: &AppState) -> Self {
+        input.option_chain.clone()
+    }
 }
 
 impl axum::extract::FromRef<AppState> for api_gateway::auth::AuthGatewayState {
     fn from_ref(input: &AppState) -> Self {
-        input.c27_auth.clone()
+        input.auth_gateway.clone()
     }
 }
 
 impl axum::extract::FromRef<AppState> for api_gateway::vault::VaultGatewayState {
     fn from_ref(input: &AppState) -> Self {
-        input.c25_vault.clone()
+        input.vault_gateway.clone()
     }
 }
 
 impl axum::extract::FromRef<AppState> for api_gateway::brokers::BrokersHubGatewayState {
     fn from_ref(input: &AppState) -> Self {
-        input.c24_brokers.clone()
+        input.broker_hub.clone()
     }
 }
 
 impl axum::extract::FromRef<AppState> for api_gateway::monitor::MonitorGatewayState {
     fn from_ref(input: &AppState) -> Self {
-        input.c26_monitor.clone()
+        input.monitor_gateway.clone()
     }
 }
 
@@ -197,6 +253,12 @@ impl axum::extract::FromRef<AppState> for api_gateway::compute::ComputeGatewaySt
     }
 }
 
+impl axum::extract::FromRef<AppState> for api_gateway::host::HostGatewayState {
+    fn from_ref(input: &AppState) -> Self {
+        input.host.clone()
+    }
+}
+
 impl axum::extract::FromRef<AppState> for api_gateway::registry::RegistryGatewayState {
     fn from_ref(input: &AppState) -> Self {
         input.registry.clone()
@@ -220,6 +282,12 @@ impl axum::extract::FromRef<AppState>
 impl axum::extract::FromRef<AppState> for api_gateway::oms::OmsGatewayState {
     fn from_ref(input: &AppState) -> Self {
         input.oms.clone()
+    }
+}
+
+impl axum::extract::FromRef<AppState> for api_gateway::action_center::ActionCenterGatewayState {
+    fn from_ref(input: &AppState) -> Self {
+        input.action_center.clone()
     }
 }
 
@@ -541,19 +609,6 @@ fn resolve_service_name(config: &AppConfig) -> String {
     }
 }
 
-#[derive(Debug, Deserialize, ToSchema)]
-struct LoginRequest {
-    username: String,
-    password: String,
-}
-
-#[derive(Debug, Serialize, ToSchema)]
-struct AuthStatusDto {
-    authenticated: bool,
-    subject: String,
-    method: String,
-}
-
 #[derive(OpenApi)]
 #[openapi(
     info(
@@ -562,8 +617,6 @@ struct AuthStatusDto {
         description = "OpenAPI 3.1 contract for the containerized pure-Rust API gateway."
     ),
     components(schemas(
-        LoginRequest,
-        AuthStatusDto,
         CreateItemRequest,
         ItemDto,
         ItemPageDto,
@@ -604,49 +657,161 @@ struct AuthStatusDto {
         routes::webhooks_telegram::TelegramMessageDto,
         routes::webhooks_telegram::TelegramUpdateDto,
         routes::webhooks_telegram::TelegramWebhookReplyDto,
-        routes::screener::ScreenerFactorsDto,
-        routes::screener::ScreenerMemberDto,
-        routes::screener::ScreenerUniverseDto,
-        routes::screener::ScreenerScoreRowDto,
-        routes::screener::ScreenerScoresDto,
-        routes::screener::ScreenerRunAckDto,
-        routes::screener::PinSymbolRequest,
-        routes::screener::ScreenerPinAckDto,
-        routes::analytics::CoverageDayCellDto,
-        routes::analytics::CoverageSummaryDto,
-        routes::analytics::SymbolCoverageDto,
-        routes::analytics::AnalyticsGapDto,
-        routes::analytics::GapBackfillAckDto,
-        routes::analytics::OptionChainHealthDto,
-        routes::analytics::ReadinessStageDto,
-        routes::analytics::ReadinessGatesResponseDto,
-        routes::analytics::FeedQualityDto,
-        routes::analytics::StorageHealthDto,
-        routes::analytics::ExportReportRequest,
-        routes::analytics::AnalyticsExportReportDto,
-        routes::analytics::WsLaneHealthRowDto,
+        api_gateway::screener::ScreenerFactorsDto,
+        api_gateway::screener::FourPillarScoreDto,
+        api_gateway::screener::ScreenerWeightsDto,
+        api_gateway::screener::ScreenerBrokerCardDto,
+        api_gateway::screener::ScreenerFunnelDto,
+        api_gateway::screener::ScreenerStorageBudgetDto,
+        api_gateway::screener::ScreenerQueuedSwapDto,
+        api_gateway::screener::ScreenerReviewGuardDto,
+        api_gateway::screener::ScreenerMemberDto,
+        api_gateway::screener::ScreenerUniverseDto,
+        api_gateway::screener::ScreenerScoreRowDto,
+        api_gateway::screener::ScreenerScoresDto,
+        api_gateway::screener::ScreenerRunHistoryItemDto,
+        api_gateway::screener::TriggerScreenerRunRequest,
+        api_gateway::screener::ScreenerRunAckDto,
+        api_gateway::screener::PinSymbolRequest,
+        api_gateway::screener::ScreenerPinAckDto,
+        api_gateway::screener::ExcludeSymbolRequest,
+        api_gateway::screener::ScreenerExcludeAckDto,
+        api_gateway::screener::SymbolDiskFootprintDto,
+        api_gateway::screener::ScreenerTierBudgetsDto,
+        api_gateway::screener::ScreenerExcludedItemDto,
+        api_gateway::screener::ScreenerExcludedRespDto,
+        api_gateway::screener::SebiThresholdEraDto,
+        api_gateway::screener::LotTransitionRowDto,
+        api_gateway::screener::FoMembershipEventDto,
+        api_gateway::screener::ScreenerFnoHistoryRespDto,
+        api_gateway::screener::UpdateWeightsRequest,
+        api_gateway::screener::ScreenerWeightsAckDto,
+        api_gateway::screener::DecideSwapRequest,
+        api_gateway::analytics::CoverageDayCellDto,
+        api_gateway::analytics::SymbolCalendarCellDto,
+        api_gateway::analytics::SymbolCalendarRowDto,
+        api_gateway::analytics::BrokerProvenanceMixDto,
+        api_gateway::analytics::SymbolStorageAuditDto,
+        api_gateway::analytics::CoverageSummaryDto,
+        api_gateway::analytics::SymbolCoverageDto,
+        api_gateway::analytics::AnalyticsGapDto,
+        api_gateway::analytics::GapBackfillAckDto,
+        api_gateway::analytics::BackfillAllAckDto,
+        api_gateway::analytics::ScanAckDto,
+        api_gateway::analytics::IntegrityRestoreAckDto,
+        api_gateway::analytics::StrikeCellDto,
+        api_gateway::analytics::OptionChainHealthDto,
+        api_gateway::analytics::GateCheckItemDto,
+        api_gateway::analytics::ReadinessStageDto,
+        api_gateway::analytics::AnomalyAlertDto,
+        api_gateway::analytics::ReadinessGatesResponseDto,
+        api_gateway::analytics::FeedQualityDto,
+        api_gateway::analytics::StorageHealthDto,
+        api_gateway::analytics::ExportReportRequest,
+        api_gateway::analytics::AnalyticsExportReportDto,
+        api_gateway::analytics::WsLaneHealthRowDto,
+        api_gateway::analytics::SegmentYearCoverageDto,
+        api_gateway::analytics::RuleEpochReadinessDto,
+        api_gateway::analytics::CasAndSynthesisAuditDto,
+        api_gateway::analytics::RulesReadinessMatrixDto,
+        api_gateway::analytics::AnalyticsWsEvent,
         routes::ws_lanes::WsLaneShardSummaryDto,
         routes::ws_lanes::WsLanesStatusDto,
         routes::ws_lanes::RebalanceWsLanesRequest,
         routes::ws_lanes::RebalanceWsLanesAckDto,
-        routes::storage_tiering::StorageTierBucketDto,
-        routes::storage_tiering::StorageTieringBreakdownDto,
+        api_gateway::daily_tasks::DailyTaskItemDto,
+        api_gateway::daily_tasks::GanttBandDto,
+        api_gateway::daily_tasks::CompletionStreakDayDto,
+        api_gateway::daily_tasks::RunnerHealthDto,
+        api_gateway::daily_tasks::DailyChecklistResponseDto,
+        api_gateway::daily_tasks::JobRunHistoryItemDto,
+        api_gateway::daily_tasks::JobRunHistoryResponseDto,
+        api_gateway::daily_tasks::JobLogLineDto,
+        api_gateway::daily_tasks::JobLogsTailDto,
+        api_gateway::daily_tasks::JobControlAckDto,
+        api_gateway::daily_tasks::DagNodeDto,
+        api_gateway::daily_tasks::DagEdgeDto,
+        api_gateway::daily_tasks::DagRunGraphDto,
+        api_gateway::daily_tasks::DagCancelAckDto,
+        api_gateway::daily_tasks::RunnerReconnectAckDto,
+        api_gateway::daily_tasks::JobDlqItemDto,
+        api_gateway::daily_tasks::JobDlqReplayAckDto,
+        api_gateway::daily_tasks::HostStorageStatusDto,
+        api_gateway::daily_tasks::StorageTierBucketDto,
+        api_gateway::daily_tasks::PerSymbolStorageGroupDto,
+        api_gateway::daily_tasks::StorageTieringBreakdownDto,
+        api_gateway::daily_tasks::CleanupPreviewItemDto,
+        api_gateway::daily_tasks::StorageCleanupPreviewDto,
+        api_gateway::daily_tasks::StorageCleanupExecuteAckDto,
+        api_gateway::daily_tasks::StorageRetentionAckDto,
+        api_gateway::daily_tasks::SnapshotPinDto,
+        api_gateway::daily_tasks::AutonomousRuleLedgerEntryDto,
+        api_gateway::daily_tasks::AutonomousRulesLedgerRespDto,
+        api_gateway::daily_tasks::RuleReviewAckDto,
         routes::brokers_phase1::BrokerHealthDto,
         routes::brokers_phase1::ReconciliationDiffDto,
+        routes::brokers_phase1::ResolveReconDiffRequest,
+        routes::brokers_phase1::ResolveReconDiffAckDto,
         routes::brokers_phase1::ManualAuthRequest,
         routes::brokers_phase1::ManualAuthAckDto,
-        routes::brokers_phase1::ChainDepthLevelDto,
-        routes::brokers_phase1::OptionLegDto,
-        routes::brokers_phase1::OptionChainRowDto,
-        routes::brokers_phase1::OptionChainResponseDto,
-        routes::brokers_phase1::JobDlqItemDto,
-        routes::brokers_phase1::JobDlqReplayAckDto,
-        routes::brokers_phase1::HostStorageStatusDto,
+        api_gateway::option_chain::ChainDepthLevelDto,
+        api_gateway::option_chain::OptionLegDto,
+        api_gateway::option_chain::OptionChainRowDto,
+        api_gateway::option_chain::OptionChainKpisDto,
+        api_gateway::option_chain::SmilePointDto,
+        api_gateway::option_chain::SviSummaryDto,
+        api_gateway::option_chain::DealerGexSummaryDto,
+        api_gateway::option_chain::OptionChainRuleMetaDto,
+        api_gateway::option_chain::ThetaDecayPointDto,
+        api_gateway::option_chain::PayoffPointDto,
+        api_gateway::option_chain::EmbeddedPayoffDto,
+        api_gateway::option_chain::McxContractStatusDto,
+        api_gateway::option_chain::UpcomingHolidayDto,
+        api_gateway::option_chain::RuleHistoryEntryDto,
+        api_gateway::option_chain::ChainDataCompletenessDto,
+        api_gateway::option_chain::OptionChainResponseDto,
+        api_gateway::option_chain::ChainCatalogItemDto,
+        api_gateway::option_chain::ChainCatalogResponseDto,
+        api_gateway::option_chain::PayoffLegInputDto,
+        api_gateway::option_chain::PayoffPreviewRequestDto,
+        api_gateway::option_chain::PayoffChargesDto,
+        api_gateway::option_chain::PayoffLegSummaryDto,
+        api_gateway::option_chain::PayoffPreviewResponseDto,
+        api_gateway::option_chain::LakehouseUnderlyingHealthDto,
+        api_gateway::option_chain::LakehouseQualityDto,
+        api_gateway::option_chain::SnapshotVerifyDto,
         api_gateway::oms::OmsWebhookPayloadDto,
         api_gateway::oms::OmsWebhookAckDto,
         api_gateway::oms::PendingApprovalOrderDto,
         api_gateway::oms::ApprovalDecisionRequestDto,
         api_gateway::oms::ApprovalDecisionAckDto,
+        api_gateway::oms::DecisionAuditEntryDto,
+        api_gateway::oms::RefreshBrokerBalanceAckDto,
+        api_gateway::oms::BrokerCalibrationRowDto,
+        api_gateway::oms::CalibrationReviewResponseDto,
+        api_gateway::oms::CalibrationDecisionReqDto,
+        api_gateway::oms::CalibrationDecisionAckDto,
+        api_gateway::action_center::AlertPriorityCountsDto,
+        api_gateway::action_center::HourlyAlertBucketDto,
+        api_gateway::action_center::CompletedTodayItemDto,
+        api_gateway::action_center::RecoveryStepDto,
+        api_gateway::action_center::PendingPromotionSummaryDto,
+        api_gateway::action_center::ActionCenterOverviewDto,
+        api_gateway::action_center::NotificationItemDto,
+        api_gateway::action_center::NotificationsListRespDto,
+        api_gateway::action_center::AuditOutcomeCountsDto,
+        api_gateway::action_center::DecisionAuditHistoryRespDto,
+        api_gateway::action_center::MuteNotificationReqDto,
+        api_gateway::action_center::AckNotificationRespDto,
+        api_gateway::action_center::AckAllNotificationsRespDto,
+        api_gateway::action_center::NotificationChannelCardDto,
+        api_gateway::action_center::NotificationRuleDto,
+        api_gateway::action_center::NotificationChannelsRespDto,
+        api_gateway::action_center::UpdateNotificationRoutesReqDto,
+        api_gateway::action_center::PushSubscriptionReqDto,
+        api_gateway::action_center::PushSubscriptionAckDto,
+        api_gateway::action_center::FailoverTestRespDto,
+        api_gateway::action_center::ActionCenterDecideReqDto,
         api_gateway::policies::ActivePolicyResponseDto,
         api_gateway::policies::PolicyRuntimeStateDto,
         api_gateway::policies::PolicyDryRunRequestDto,
@@ -663,6 +828,48 @@ struct AuthStatusDto {
         api_gateway::oob_kill::RearmPreflightResponseDto,
         api_gateway::oob_kill::RearmConfirmRequestDto,
         api_gateway::oob_kill::RearmConfirmResponseDto,
+        api_gateway::oob_kill::RearmCheckItemDto,
+        api_gateway::home::BrokerSlotScalingDto,
+        api_gateway::home::HeaderSnapshotDto,
+        api_gateway::home::OnboardingCheckItemDto,
+        api_gateway::home::SessionScheduleStepDto,
+        api_gateway::home::FlattenReceiptDto,
+        api_gateway::home::HomeStorageSummaryDto,
+        api_gateway::home::HomeSystemStatusDto,
+        api_gateway::home::SwitchTradingModeReqDto,
+        api_gateway::home::SwitchTradingModeAckDto,
+        api_gateway::home::IntradayPnlPointDto,
+        api_gateway::home::CapitalSplitSliceDto,
+        api_gateway::home::PaperPromotionProgressDto,
+        api_gateway::home::PaperPracticeSummaryDto,
+        api_gateway::home::PortfolioPnlDto,
+        api_gateway::home::PositionLegDto,
+        api_gateway::home::PositionSummaryDto,
+        api_gateway::home::PortfolioPositionsPageDto,
+        api_gateway::home::ClosePositionReqDto,
+        api_gateway::home::ClosePositionAckDto,
+        api_gateway::home::TightenStopReqDto,
+        api_gateway::home::TightenStopAckDto,
+        api_gateway::home::TightenRiskLimitsReqDto,
+        api_gateway::home::TightenRiskLimitsAckDto,
+        api_gateway::home::OrderLifecycleEventDto,
+        api_gateway::home::OmsOrderDto,
+        api_gateway::home::OmsOrdersPageDto,
+        api_gateway::home::CancelOrderAckDto,
+        api_gateway::home::BalanceHistoryPointDto,
+        api_gateway::home::BrokerBalanceHistoryDto,
+        api_gateway::home::KernelShardStatusDto,
+        api_gateway::home::UiSavedViewDto,
+        api_gateway::home::CreateSavedViewReqDto,
+        api_gateway::governance::BrokerSlotSummaryDto,
+        api_gateway::governance::PromotionRulesDto,
+        api_gateway::governance::UpdatePromotionRulesRequestDto,
+        api_gateway::governance::UpdatePromotionRulesAckDto,
+        api_gateway::governance::BrokerMigrationDto,
+        api_gateway::governance::RetiredStrategyDto,
+        api_gateway::governance::CashRecheckAckDto,
+        api_gateway::governance::GovernanceHistoryItemDto,
+        api_gateway::governance::GovernanceHistoryListDto,
         api_gateway::governance::MatrixCellDto,
         api_gateway::governance::GovernanceMatrixDto,
         api_gateway::governance::CreateDossierRequestDto,
@@ -685,8 +892,31 @@ struct AuthStatusDto {
         api_gateway::execution_protection::ExecutionIncidentsPageDto,
         api_gateway::chaos::ChaosScorecardRowDto,
         api_gateway::chaos::ChaosScorecardsListDto,
+        api_gateway::compute::ComputeSelfTestReqDto,
+        api_gateway::compute::CrossoverThresholdsDto,
         api_gateway::compute::ComputeParityRunDto,
         api_gateway::compute::ComputeStatusDto,
+        api_gateway::host::AutoScaleTierDto,
+        api_gateway::host::HostWarningDto,
+        api_gateway::host::HostSessionLockDto,
+        api_gateway::host::HostProbeHistoryRowDto,
+        api_gateway::host::HostRuntimeProfileDto,
+        api_gateway::host::HostDetectReqDto,
+        api_gateway::host::StorageProfileCardDto,
+        api_gateway::host::UsbVaultStatusDto,
+        api_gateway::host::CloudRemoteStatusDto,
+        api_gateway::host::HostStorageProfilesRespDto,
+        api_gateway::host::TransferStageDto,
+        api_gateway::host::PortableExportReqDto,
+        api_gateway::host::PortableExportRespDto,
+        api_gateway::host::PortableImportReqDto,
+        api_gateway::host::PortableImportRespDto,
+        api_gateway::host::SafeTakeoverReqDto,
+        api_gateway::host::MigrateOffRemoteReqDto,
+        api_gateway::host::MigrateOffRemoteRespDto,
+        api_gateway::host::VaultVerifyRespDto,
+        api_gateway::host::RestoreDrillRecordDto,
+        api_gateway::host::RestoreDrillsListDto,
         api_gateway::registry::RegistryCoverageDimsDto,
         api_gateway::registry::RegistryCoverageCellDto,
         api_gateway::registry::RegistryCoverageMatrixDto,
@@ -698,9 +928,31 @@ struct AuthStatusDto {
         api_gateway::registry::RegistryMemoStatsDto,
         api_gateway::strategies::CreateDiscoveryCampaignReqDto,
         api_gateway::strategies::DiscoveryCampaignAckDto,
+        api_gateway::strategies::DiscoveryCampaignListDto,
+        api_gateway::strategies::SendToPaperRequestDto,
+        api_gateway::strategies::SendToPaperResponseDto,
         api_gateway::strategies::StrategyIrDetailDto,
         api_gateway::strategies::DiscoveryCapitalSpecDto,
         api_gateway::strategies::StrategyGauntletReportDto,
+        api_gateway::strategies::StrategySummaryDto,
+        api_gateway::strategies::StrategyListResponseDto,
+        api_gateway::strategies::FunnelStageDto,
+        api_gateway::strategies::DiscoveryScatterPointDto,
+        api_gateway::strategies::DiscoveryCoverageCellDto,
+        api_gateway::strategies::StrategyRuleStepDto,
+        api_gateway::strategies::StrategyFeeRealismDto,
+        api_gateway::strategies::UnseenMonthBarDto,
+        api_gateway::strategies::ValidationStageScoreDto,
+        api_gateway::strategies::ParameterBoundDto,
+        api_gateway::strategies::WinnerAttributionDto,
+        api_gateway::strategies::DiscoveryWinnerCardDto,
+        api_gateway::strategies::SixPillarRowDto,
+        api_gateway::strategies::StressTierSummaryDto,
+        api_gateway::strategies::SixPillarMatrixDto,
+        api_gateway::strategies::RejectionBucketDto,
+        api_gateway::strategies::DiscoveryEdgeCasesDto,
+        api_gateway::strategies::DiscoverySystemStatesDto,
+        api_gateway::strategies::DiscoveryOverviewDto,
         api_gateway::positions::PositionTrancheDto,
         api_gateway::positions::ManagedPositionTranchesDto,
         api_gateway::positions::AdjustmentAttributionBucketDto,
@@ -731,6 +983,9 @@ struct AuthStatusDto {
         api_gateway::journal::ModelComparisonRespDto,
         api_gateway::journal::StrategyComparisonRowDto,
         api_gateway::journal::StrategyComparisonRespDto,
+        api_gateway::journal::JournalAnalyticsSummaryRespDto,
+        api_gateway::journal::JournalLeaksAndReconciliationRespDto,
+        api_gateway::journal::ResyncReconciliationRespDto,
         api_gateway::journal::RlEvolutionSnapshotDto,
         api_gateway::journal::RlEvolutionRespDto,
         api_gateway::journal::PatchJournalTradeTagsReqDto,
@@ -743,28 +998,74 @@ struct AuthStatusDto {
         api_gateway::ai_engine::UpdateAiEngineReqDto,
         api_gateway::governance::StartBrokerMigrationReqDto,
         api_gateway::governance::StartBrokerMigrationAckDto,
+        api_gateway::ml::ModelFeatureImportanceDto,
+        api_gateway::ml::CalibrationPointDto,
+        api_gateway::ml::ModelVersionRowDto,
         api_gateway::ml::MlModelScorecardDto,
+        api_gateway::ml::AllMlModelsRespDto,
         api_gateway::ml::StrategyMlModelsRespDto,
         api_gateway::ml::MlDriftRespDto,
         api_gateway::ml::ClearFallbackReqDto,
         api_gateway::ml::ClearFallbackAckDto,
+        api_gateway::ml::MlHealthCheckRespDto,
+        api_gateway::ml::ModelRollbackReqDto,
+        api_gateway::ml::ModelRollbackRespDto,
         api_gateway::ml::RegimeAffinityCellDto,
+        api_gateway::ml::RegimeCompatibilityRowDto,
+        api_gateway::ml::UnderservedRegimeDto,
+        api_gateway::ml::RegimeAffinityMatrixRespDto,
+        api_gateway::ml::StrategyAllocationItemDto,
+        api_gateway::ml::RegimeAllocationsRespDto,
+        api_gateway::ml::MoodTimelinePointDto,
+        api_gateway::ml::ShockCurvePointDto,
+        api_gateway::ml::MarketStructureCardDto,
+        api_gateway::ml::RegimeTransitionEventDto,
+        api_gateway::ml::CurrentRegimeRespDto,
         api_gateway::ml::RegimeStateRespDto,
         api_gateway::ml::AutoFactoryConfigDto,
         api_gateway::ml::AutoFactoryStatusDto,
         api_gateway::ml::ShadowSlotDto,
         api_gateway::ml::FunnelStageCountDto,
+        api_gateway::ml::StageGapScoreDto,
         api_gateway::ml::AutoFactoryFunnelRespDto,
         api_gateway::ml::AutoFactoryToggleReqDto,
         api_gateway::ml::AutoFactoryToggleRespDto,
+        api_gateway::tax::TaxEntityDto,
+        api_gateway::tax::ListTaxEntitiesRespDto,
+        api_gateway::tax::CreateTaxEntityReqDto,
+        api_gateway::tax::UpdateTaxEntityReqDto,
+        api_gateway::tax::CsvPreviewRowDto,
         api_gateway::tax::ImportCsvRespDto,
+        api_gateway::tax::ReconcileDiffReqDto,
+        api_gateway::tax::ReconcileDiffRespDto,
+        api_gateway::tax::TaxReconDiffDto,
+        api_gateway::tax::ListTaxDiffsRespDto,
+        api_gateway::tax::ResolveDiffReqDto,
+        api_gateway::tax::ResolveDiffRespDto,
         api_gateway::tax::AddTaxExpenseReqDto,
         api_gateway::tax::AddTaxExpenseRespDto,
+        api_gateway::tax::TaxExpenseItemDto,
+        api_gateway::tax::ListTaxExpensesRespDto,
+        api_gateway::tax::AddChallanReqDto,
+        api_gateway::tax::AddChallanRespDto,
+        api_gateway::tax::AddCarryForwardLossReqDto,
+        api_gateway::tax::AddCarryForwardLossRespDto,
+        api_gateway::tax::UpdateTaxFySettingsReqDto,
+        api_gateway::tax::TaxFySettingsRespDto,
         api_gateway::tax::LockFyReqDto,
         api_gateway::tax::LockFyRespDto,
+        api_gateway::tax::AmendFyReqDto,
+        api_gateway::tax::AmendFyRespDto,
+        api_gateway::tax::TlhOpportunityDto,
+        api_gateway::tax::TlhRadarRespDto,
+        api_gateway::tax::AdvanceTaxQuarterDto,
+        api_gateway::tax::BrokerBreakdownDto,
+        api_gateway::tax::TaxSnapshotSummaryDto,
         api_gateway::tax::TaxFySummaryRespDto,
+        api_gateway::tax::AisTisReconcileRespDto,
         api_gateway::rl_closed_loop::RlRollbackReqDto,
         api_gateway::rl_closed_loop::RlRollbackRespDto,
+        api_gateway::rl_closed_loop::RlRollbackTargetDto,
         api_gateway::rl_closed_loop::ReplayManifestMixDto,
         api_gateway::rl_closed_loop::ClosedLoopStatusRespDto,
         api_gateway::rl_closed_loop::RlOpeEvaluationDto,
@@ -773,12 +1074,31 @@ struct AuthStatusDto {
         api_gateway::rl_closed_loop::RlFeedbackDirectivesRespDto,
         api_gateway::permutations::PremarketBrokerRiskDto,
         api_gateway::permutations::PremarketPlanRespDto,
+        api_gateway::permutations::ShortMarginAuditRowDto,
+        api_gateway::permutations::ShortMarginAuditRespDto,
         api_gateway::permutations::Top20CandidateDto,
         api_gateway::permutations::Top20QueueRespDto,
         api_gateway::permutations::ContiguousRuleWindowDto,
+        api_gateway::permutations::BlockedCasWindowDto,
+        api_gateway::permutations::BrokerContiguousWindowDto,
         api_gateway::permutations::ContiguousWindowsRespDto,
         api_gateway::permutations::BrokerRateGovernorDto,
         api_gateway::permutations::RateGovernorAuditRespDto,
+        api_gateway::rms::MarginSnapshotDto,
+        api_gateway::rms::StressMatrixCellDto,
+        api_gateway::rms::StressCalloutDto,
+        api_gateway::rms::StressMatrixDto,
+        api_gateway::rms::WhatIfMarginReq,
+        api_gateway::rms::WhatIfMarginDto,
+        api_gateway::rms::RmsLimitProfileDto,
+        api_gateway::rms::RmsLimitProfileReq,
+        api_gateway::rms::SebiChecklistItemDto,
+        api_gateway::rms::BanWatchEntryDto,
+        api_gateway::rms::RiskWarningsDto,
+        api_gateway::rms::ExecutionGuardTileDto,
+        api_gateway::rms::RiskRulesOverviewDto,
+        api_gateway::policies::PolicyChangeLogDto,
+        api_gateway::policies::PolicyHistoryRespDto,
         api_gateway::permutations::AutonomousRuleLedgerEntryDto,
         api_gateway::permutations::AutonomousRulesLedgerRespDto,
         api_gateway::permutations::YearlyCoverageRowDto,
@@ -790,14 +1110,24 @@ struct AuthStatusDto {
         api_gateway::permutations::AisTisVarianceRowDto,
         api_gateway::permutations::AisTisReconciliationRespDto,
         api_gateway::auth::BootstrapStateResponse,
+        api_gateway::auth::SetupInitRequest,
+        api_gateway::auth::SetupInitResponse,
         api_gateway::auth::OwnerSetupRequest,
         api_gateway::auth::OwnerSetupResponse,
-        api_gateway::auth::C27LoginRequest,
+        api_gateway::auth::AuthLoginRequest,
         api_gateway::auth::RecoveryLoginRequest,
         api_gateway::auth::UnlockSessionRequest,
         api_gateway::auth::ChangePasswordRequest,
+        api_gateway::auth::TotpRotateStartRequest,
+        api_gateway::auth::TotpRotateStartResponse,
+        api_gateway::auth::TotpRotateFinishRequest,
+        api_gateway::auth::SecuritySettingsRequest,
+        api_gateway::auth::UiPreferencesDto,
+        api_gateway::auth::SecurityEventsResponse,
+        api_gateway::auth::SecurityEventCountsDto,
         api_gateway::auth::CreateApiKeyRequest,
         api_gateway::auth::CreateApiKeyResponse,
+        api_gateway::vault::VaultHealthResponse,
         api_gateway::vault::VaultInitializeResponse,
         api_gateway::vault::VaultUnsealRequest,
         api_gateway::vault::VaultUnsealUsbRequest,
@@ -806,10 +1136,16 @@ struct AuthStatusDto {
         api_gateway::vault::RollbackSecretRequest,
         api_gateway::vault::CreateSnapshotRequest,
         api_gateway::vault::VerifySnapshotRequest,
+        api_gateway::vault::ExportRecoveryKitRequest,
+        api_gateway::vault::ExportRecoveryKitResponse,
+        api_gateway::vault::VaultVerifySnapshotResponse,
+        api_gateway::vault::VaultUsbStatusResponse,
         api_gateway::brokers::TotpPreviewRequest,
         api_gateway::brokers::PutBrokerCredentialsRequest,
         api_gateway::brokers::CompleteManualOAuthRequest,
         api_gateway::brokers::SetExecutionModeRequest,
+        api_gateway::monitor::MonitorHealthResponseDto,
+        api_gateway::monitor::MonitorGrafanaStatusDto,
         api_gateway::monitor::SavedMonitorViewDto,
         api_gateway::monitor::CreateSavedViewRequest,
         api_gateway::monitor::IncidentBookmarkDto,
@@ -819,7 +1155,7 @@ struct AuthStatusDto {
         api_gateway::monitor::MonitorLogBatchFrame,
         api_gateway::search_and_webhooks::GlobalSearchHitDto,
         api_gateway::search_and_webhooks::InboundWebhookReceiptDto,
-        routes::analytics::ControlPlaneReadinessCheckDto,
+        api_gateway::analytics::ControlPlaneReadinessCheckDto,
         // FACTORY_ANCHOR:gateway_openapi_schemas
     ))
 )]
@@ -827,9 +1163,6 @@ struct ApiDoc;
 
 fn api_router() -> OpenApiRouter<AppState> {
     OpenApiRouter::with_openapi(ApiDoc::openapi())
-        .routes(routes!(login))
-        .routes(routes!(logout))
-        .routes(routes!(me))
         .routes(routes!(platform_meta))
         .routes(routes!(list_items, create_item))
         .routes(routes!(export_items))
@@ -847,18 +1180,22 @@ fn api_router() -> OpenApiRouter<AppState> {
         .merge(routes::rules::router())
         .merge(routes::alerts_internal::router())
         .merge(routes::webhooks_telegram::router())
-        .merge(routes::screener::router())
-        .merge(routes::analytics::router())
+        .merge(api_gateway::screener::router())
+        .merge(api_gateway::analytics::router())
         .merge(routes::ws_lanes::router())
-        .merge(routes::storage_tiering::router())
         .merge(routes::brokers_phase1::router())
+        .merge(api_gateway::daily_tasks::router())
+        .merge(api_gateway::option_chain::router())
         .merge(api_gateway::oms::router())
+        .merge(api_gateway::action_center::router())
         .merge(api_gateway::policies::router())
+        .merge(api_gateway::rms::router())
         .merge(api_gateway::oob_kill::router())
         .merge(api_gateway::governance::router())
         .merge(api_gateway::execution_protection::router())
         .merge(api_gateway::chaos::router())
         .merge(api_gateway::compute::router())
+        .merge(api_gateway::host::router())
         .merge(api_gateway::registry::router())
         .merge(api_gateway::strategies::router())
         .merge(api_gateway::positions::router())
@@ -869,7 +1206,8 @@ fn api_router() -> OpenApiRouter<AppState> {
         .merge(api_gateway::tax::router())
         .merge(api_gateway::rl_closed_loop::router())
         .merge(api_gateway::permutations::router())
-        .merge(api_gateway::auth::router_main_supplement())
+        .merge(api_gateway::home::router())
+        .merge(api_gateway::auth::router())
         .merge(api_gateway::vault::router())
         .merge(api_gateway::brokers::router())
         .merge(api_gateway::monitor::router())
@@ -886,7 +1224,7 @@ fn build_app(state: AppState, auth_mw_state: AuthMiddlewareState) -> Router {
 
     let openapi_json = Arc::new(api);
     let zt_bridge_state = api_gateway::zero_trust::ZeroTrustMiddlewareState {
-        auth: state.c27_auth.clone(),
+        auth: state.auth_gateway.clone(),
         config: Arc::clone(&state.config),
         strict_session_only: false,
     };
@@ -940,7 +1278,7 @@ async fn main() -> anyhow::Result<()> {
     let config = hydrate_and_validate_config("api-gateway").await?;
     SecretScrubber::self_test_canaries()?;
     let service_name = resolve_service_name(&config);
-    let _log_guard = app_telemetry::init(&service_name, &config)?;
+    let mut _log_guard = app_telemetry::init(&service_name, &config)?;
     let config = Arc::new(config);
 
     let db = DbPool::connect(&config).await?;
@@ -948,7 +1286,7 @@ async fn main() -> anyhow::Result<()> {
     let http = HttpClientPool::build(&config)?;
     let notifier = build_notifier(&config, http.clone());
     let queue = QueuePool::connect(&config).await?;
-    let publisher = JetStreamPublisher::new(queue);
+    let publisher = JetStreamPublisher::new(queue.clone());
     publisher.ensure_stream(&config.nats_stream_name).await?;
 
     let async_pool = AsyncTaskPool::new(config.async_pool_max_concurrency);
@@ -969,9 +1307,10 @@ async fn main() -> anyhow::Result<()> {
     };
     let rules_snapshot = tf_rules::seeds::build_seeded_2021_2026_snapshot()?;
     let rules = Arc::new(tf_rules::RulesSnapshotHandle::new(rules_snapshot));
-    let c12_store: Arc<dyn NotificationStore> = Arc::new(SeaOrmNotificationStore::new(db.clone()));
-    let c12_dispatcher = Arc::new(C12Dispatcher::new(
-        c12_store,
+    let alert_store: Arc<dyn NotificationStore> =
+        Arc::new(SeaOrmNotificationStore::new(db.clone()));
+    let alert_dispatcher = Arc::new(AlertDispatcher::new(
+        alert_store,
         vec![Arc::new(LoopbackEmailAdapter::new("owner@truefill.local"))],
         DispatcherConfig::default(),
     ));
@@ -991,7 +1330,7 @@ async fn main() -> anyhow::Result<()> {
             DEFAULT_OOB_KILL_URL,
         )),
         Arc::clone(&audit),
-        Some(Arc::clone(&c12_dispatcher)),
+        Some(Arc::clone(&alert_dispatcher)),
     ));
     let events: Arc<dyn EventPublisher> = Arc::new(publisher);
     let oms_state = api_gateway::oms::OmsGatewayState::new(
@@ -1005,7 +1344,7 @@ async fn main() -> anyhow::Result<()> {
         Arc::clone(&events),
         Arc::clone(&audit),
         Arc::clone(&rules),
-        Arc::clone(&c12_dispatcher),
+        Arc::clone(&alert_dispatcher),
     );
     let shm_latch = tf_shm::ShmKillLatch::open_existing("/tf_kill_watchdog_v1")
         .ok()
@@ -1017,27 +1356,46 @@ async fn main() -> anyhow::Result<()> {
         Arc::clone(&audit),
         shm_latch,
     );
-    let cert_signer =
-        api_gateway::governance::GovernanceGatewayState::default_local_signer(&config);
+    let cert_signer: std::sync::Arc<dyn api_gateway::clients::openbao_signer::OpenBaoCertSigner> =
+        if config.governance_require_openbao_signer || config.is_production() {
+            std::sync::Arc::new(
+                api_gateway::clients::openbao_signer::LazyOpenBaoCertSigner::new(
+                    http.clone(),
+                    config.openbao_addr.clone(),
+                    config.openbao_token.clone(),
+                    config.openbao_cert_signer_key.clone(),
+                ),
+            )
+        } else {
+            api_gateway::governance::GovernanceGatewayState::default_local_signer(&config)
+        };
     let governance_state = api_gateway::governance::GovernanceGatewayState::new(
         Arc::clone(&config),
         Arc::clone(&cache),
         Arc::clone(&events),
         Arc::clone(&audit),
         cert_signer,
-    );
+    )
+    .with_db(db.clone())
+    .with_alert_dispatcher(Arc::clone(&alert_dispatcher));
     let execution_protection_state =
         api_gateway::execution_protection::ExecutionProtectionGatewayState::new(Arc::clone(
-            &c12_dispatcher,
+            &alert_dispatcher,
         ));
     let registry_state = api_gateway::registry::RegistryGatewayState::new(
         Arc::clone(&config),
         Arc::clone(&cache),
         Arc::clone(&audit),
-    );
+    )
+    .with_db(db.clone());
+    if let Err(err) = registry_state.hydrate_from_db().await {
+        tracing::warn!(error = %err, "registry DB hydration skipped; using seeded baseline");
+    }
     let strategies_state = api_gateway::strategies::StrategiesGatewayState::new(Arc::clone(&audit));
     let positions_state = api_gateway::positions::PositionsGatewayState::new();
-    let ledger_state = api_gateway::ledger::LedgerGatewayState::new(Arc::clone(&audit));
+    let ledger_state = api_gateway::ledger::LedgerGatewayState::new(Arc::clone(&audit))
+        .with_db(db.clone())
+        .with_blobs(Arc::clone(&storage));
     let journal_state =
         api_gateway::journal::JournalGatewayState::new(Arc::clone(&audit), Arc::clone(&events));
     let ai_engine_state = api_gateway::ai_engine::AiEngineGatewayState::new(
@@ -1045,42 +1403,300 @@ async fn main() -> anyhow::Result<()> {
         http.clone(),
         Arc::clone(&audit),
     );
+    let ui_stream_hub = ws::stream::UiStreamHub::default();
+    let stream_notifier: api_gateway::ml::StreamNotifyFn = {
+        let hub = ui_stream_hub.clone();
+        Arc::new(move |topic: &str, key: &str, payload: serde_json::Value| {
+            hub.publish(ws::stream::StreamEvent {
+                topic: topic.to_string(),
+                key: key.to_string(),
+                payload,
+                ts_ms: chrono::Utc::now().timestamp_millis(),
+            });
+        })
+    };
+    let auth_gateway_state = api_gateway::auth::AuthGatewayState::new(&config, Arc::clone(&cache))
+        .with_db(db.clone())
+        .with_openbao_probe(http.clone(), config.openbao_addr.clone())
+        .with_alert_dispatcher(Arc::clone(&alert_dispatcher))
+        .with_legacy_auth(
+            Arc::clone(&concrete_auth) as Arc<dyn AuthProvider>,
+            Arc::clone(&cache),
+        );
+    let governance_state = governance_state
+        .with_auth_gateway(auth_gateway_state.clone())
+        .with_stream_notifier(Arc::clone(&stream_notifier));
+    if let Err(err) = governance_state.hydrate_from_db().await {
+        if config.is_production() {
+            return Err(anyhow::anyhow!(
+                "fail-closed: governance DB hydration failed in production: {err}"
+            ));
+        }
+        tracing::warn!(error = %err, "governance DB hydration skipped in non-production");
+    }
+    let home_stream_hook: api_gateway::home::StreamPublishHook = {
+        let hub = ui_stream_hub.clone();
+        Arc::new(move |topic: &str, key: &str, payload: serde_json::Value| {
+            hub.publish(ws::stream::StreamEvent {
+                topic: topic.to_string(),
+                key: key.to_string(),
+                payload,
+                ts_ms: chrono::Utc::now().timestamp_millis(),
+            });
+        })
+    };
+    let oob_kill_state = oob_kill_state
+        .with_auth_gateway(auth_gateway_state.clone())
+        .with_watchdog_forwarder(http.clone(), Some(config.oob_kill_url.clone()))
+        .with_stream_hook(Arc::clone(&home_stream_hook));
+    let home_state = api_gateway::home::HomeGatewayState::new(
+        oob_kill_state.clone(),
+        auth_gateway_state.clone(),
+        policies_state.clone(),
+        Arc::clone(&rules),
+        Some(db.clone()),
+        Arc::clone(&cache),
+        Arc::clone(&audit),
+        Arc::clone(&events),
+    )
+    .with_stream_hook(home_stream_hook);
+    if let Err(err) = auth_gateway_state.hydrate_from_db().await {
+        if config.is_production() {
+            return Err(anyhow::anyhow!(
+                "fail-closed: failed to hydrate auth state from PostgreSQL: {err}"
+            ));
+        }
+        tracing::warn!(
+            error = %err,
+            "auth auth hydration from PostgreSQL failed in non-production; continuing"
+        );
+    }
     let ml_state = api_gateway::ml::MlGatewayState::new(
         Arc::clone(&config),
         Arc::clone(&cache),
         Arc::clone(&events),
         Arc::clone(&audit),
-    );
-    let tax_state = api_gateway::tax::TaxGatewayState::new(Arc::clone(&config), Arc::clone(&audit));
+    )
+    .with_db(db.clone())
+    .with_auth_gateway(auth_gateway_state.clone())
+    .with_alert_dispatcher(Arc::clone(&alert_dispatcher))
+    .with_stream_notifier(Arc::clone(&stream_notifier));
+    if let Err(err) = ml_state.hydrate_from_db().await {
+        tracing::warn!(error = %err, "ml/regime/autofactory DB hydration failed; using seeded baseline");
+    }
+    let tax_state = api_gateway::tax::TaxGatewayState::new(Arc::clone(&config), Arc::clone(&audit))
+        .with_db(db.clone())
+        .with_cache(Arc::clone(&cache))
+        .with_events(Arc::clone(&events))
+        .with_auth_gateway(auth_gateway_state.clone())
+        .with_rules(Arc::clone(&rules))
+        .with_stream_notifier(Arc::clone(&stream_notifier));
+    if let Err(err) = tax_state.hydrate_from_db().await {
+        tracing::warn!(error = %err, "tax ledger DB hydration failed; using empty baseline");
+    }
     let rl_closed_loop_state = api_gateway::rl_closed_loop::RlClosedLoopGatewayState::new(
         Arc::clone(&audit),
         Arc::clone(&events),
-    );
-    let c27_auth_state = api_gateway::auth::AuthGatewayState::new(&config, Arc::clone(&cache))
-        .with_legacy_auth(
-            Arc::clone(&concrete_auth) as Arc<dyn AuthProvider>,
-            Arc::clone(&cache),
-        );
-    let c25_vault_state = api_gateway::vault::VaultGatewayState::new(
+    )
+    .with_db(db.clone())
+    .with_stream_notifier(stream_notifier.clone());
+    if let Err(err) = rl_closed_loop_state.hydrate_from_db().await {
+        tracing::warn!(error = %err, "rl closed-loop DB hydration failed; using seeded baseline");
+    }
+    let vault_openbao_admin = app_secrets::admin_client::OpenBaoAdminClient::new(
+        http.clone(),
+        config.openbao_addr.clone(),
+        config.openbao_token.clone(),
+        config.openbao_mount_path.clone(),
+    )
+    .with_require_tls(config.is_production());
+    let vault_pg_repo = app_secrets::pg_store::VaultPgRepository::new(db.clone());
+    let vault_gateway_state = api_gateway::vault::VaultGatewayState::with_live_backends(
         &config,
-        c27_auth_state.clone(),
-        std::env::temp_dir().join("truefill_vault_snapshots"),
+        auth_gateway_state.clone(),
+        vault_openbao_admin,
+        vault_pg_repo,
+        Some(oob_kill_state.clone()),
+        Some(oms_state.clone()),
     );
-    let c24_brokers_state = api_gateway::brokers::BrokersHubGatewayState::new(
+    if let Err(err) = vault_gateway_state.hydrate_from_db().await {
+        tracing::warn!(
+            error = %err,
+            "c25 vault metadata hydration from PostgreSQL failed; continuing with seeded catalog"
+        );
+    }
+    let broker_hub_state = api_gateway::brokers::BrokersHubGatewayState::new_live(
         &config,
         http.clone(),
         Arc::clone(&cache),
         Arc::clone(&events),
-        c27_auth_state.clone(),
+        auth_gateway_state.clone(),
+        tf_brokers::hub::pg_store::BrokerHubPgRepository::new(db.clone()),
     );
-    let c26_monitor_state =
-        api_gateway::monitor::MonitorGatewayState::new(&config, http.clone(), Arc::clone(&cache));
+    if let Err(err) = broker_hub_state.hydrate_from_db().await {
+        if config.is_production() {
+            return Err(anyhow::anyhow!(
+                "fail-closed: failed to hydrate broker hub state from PostgreSQL: {err}"
+            ));
+        }
+        tracing::warn!(
+            error = %err,
+            "broker hub hydration from PostgreSQL failed in non-production; continuing"
+        );
+    }
+    let monitor_gateway_state =
+        api_gateway::monitor::MonitorGatewayState::new(&config, http.clone(), Arc::clone(&cache))
+            .with_db(db.clone())
+            .with_queue(queue.clone())
+            .with_audit(Arc::clone(&audit))
+            .with_auth(auth_gateway_state.clone())
+            .with_log_ring(_log_guard.log_ring())
+            .with_live_probes(true);
+    monitor_gateway_state.hydrate_from_db().await;
+    let (bg_shutdown_tx, bg_shutdown_rx) = tokio::sync::watch::channel(false);
+    let _gw_log_pub = _log_guard
+        .take_nats_log_rx()
+        .map(|rx| app_telemetry::log_layer::spawn_nats_log_publisher(queue.clone(), rx));
+    let _gw_log_sub =
+        monitor_gateway_state.spawn_nats_log_subscriber(queue.clone(), bg_shutdown_rx.clone());
+    let _gw_proc_metrics = app_telemetry::spawn_process_metrics_sampler(
+        service_name.clone(),
+        std::path::PathBuf::from(&config.tf_log_archive_dir),
+        bg_shutdown_rx,
+    );
+    let registry_state = registry_state.with_auth(auth_gateway_state.clone());
+    let strategies_state = strategies_state
+        .with_db(db.clone())
+        .with_job_store(Arc::clone(&job_store))
+        .with_events(Arc::clone(&events))
+        .with_cache(Arc::clone(&cache))
+        .with_brokers(broker_hub_state.clone())
+        .with_ml(ml_state.clone())
+        .with_registry(registry_state.clone())
+        .with_positions(positions_state.clone())
+        .with_oms(oms_state.clone());
+    if let Err(err) = strategies_state.hydrate_from_db().await {
+        tracing::warn!(error = %err, "strategies DB hydration skipped; using seeded baseline");
+    }
+    let screener_state = api_gateway::screener::ScreenerGatewayState::default()
+        .with_infra(db.clone(), Arc::clone(&cache), Arc::clone(&events));
+    if let Err(err) = screener_state.hydrate_from_db().await {
+        tracing::warn!(error = %err, "screener DB hydration skipped; using seeded baseline");
+    }
     let search_and_webhooks_state =
         api_gateway::search_and_webhooks::SearchAndWebhooksGatewayState::new(
-            c24_brokers_state.clone(),
-            c25_vault_state.clone(),
-            c26_monitor_state.clone(),
+            broker_hub_state.clone(),
+            vault_gateway_state.clone(),
+            monitor_gateway_state.clone(),
+        )
+        .with_ml_state(ml_state.clone())
+        .with_tax_state(tax_state.clone())
+        .with_strategies(strategies_state.clone())
+        .with_screener(screener_state.clone())
+        .with_ledger(ledger_state.clone())
+        .with_db(db.clone());
+    if let Err(err) = search_and_webhooks_state.hydrate_from_db().await {
+        tracing::warn!(error = %err, "inbound webhook receipts hydration skipped");
+    }
+    let oms_state = oms_state
+        .with_db(db.clone())
+        .with_auth_gateway(auth_gateway_state.clone())
+        .with_oob_kill(oob_kill_state.clone())
+        .with_alert_dispatcher(Arc::clone(&alert_dispatcher))
+        .with_webhooks(search_and_webhooks_state.clone())
+        .with_stream_publisher(Arc::clone(&stream_notifier));
+    if let Err(err) = oms_state.hydrate_from_db().await {
+        tracing::warn!(error = %err, "oms approvals hydration skipped");
+    }
+    if let Err(err) = oms_state.hydrate_calibration_from_db().await {
+        tracing::warn!(error = %err, "oms calibration DB hydration skipped");
+    }
+    if !config.is_production() {
+        oms_state.seed_demo_if_empty().await;
+    }
+    let action_center_state = api_gateway::action_center::ActionCenterGatewayState::new(
+        oms_state.clone(),
+        oob_kill_state.clone(),
+        governance_state.clone(),
+        execution_protection_state.clone(),
+        broker_hub_state.clone(),
+        search_and_webhooks_state.clone(),
+        Arc::clone(&alert_dispatcher),
+        Arc::clone(&audit),
+        Arc::clone(&cache),
+        Arc::clone(&events),
+    )
+    .with_db(db.clone())
+    .with_stream_publisher(Arc::clone(&stream_notifier));
+    let option_chain_state = api_gateway::option_chain::OptionChainGatewayState::new(
+        Arc::clone(&rules),
+        Arc::clone(&audit),
+        Arc::clone(&events),
+    );
+    let rules_last_synced_at = Arc::new(std::sync::RwLock::new(chrono::Utc::now()));
+    let policies_state = policies_state
+        .with_db(db.clone())
+        .with_auth_gateway(auth_gateway_state.clone());
+    if let Err(err) = policies_state.hydrate_from_db().await {
+        tracing::warn!(error = %err, "policies DB hydration failed; using default constitution");
+    }
+    let rms_state = api_gateway::rms::RmsGatewayState::new(
+        Arc::clone(&cache),
+        Arc::clone(&events),
+        Arc::clone(&audit),
+        Arc::clone(&rules),
+        broker_hub_state.clone(),
+        policies_state.clone(),
+        execution_protection_state.clone(),
+        auth_gateway_state.clone(),
+    )
+    .with_db(db.clone())
+    .with_rules_sync_handle(Arc::clone(&rules_last_synced_at));
+    if let Err(err) = rms_state.hydrate_from_db().await {
+        tracing::warn!(error = %err, "rms limit profiles DB hydration failed; using defaults");
+    }
+    let permutations_state = api_gateway::permutations::PermutationsGatewayState::new(
+        Arc::clone(&rules),
+        broker_hub_state.clone(),
+        execution_protection_state.clone(),
+    )
+    .with_db(db.clone())
+    .with_tax(tax_state.clone());
+    let daily_tasks_state = api_gateway::daily_tasks::DailyTasksGatewayState::new(
+        Arc::clone(&config),
+        Arc::clone(&audit),
+        Arc::clone(&events),
+        auth_gateway_state.clone(),
+        monitor_gateway_state.clone(),
+    );
+    let ws_lane_router = routes::ws_lanes::build_default_ws_lane_router();
+    let analytics_state = api_gateway::analytics::AnalyticsGatewayState::default()
+        .with_db(db.clone())
+        .with_cache(Arc::clone(&cache))
+        .with_events(Arc::clone(&events))
+        .with_audit(Arc::clone(&audit))
+        .with_rules(Arc::clone(&rules))
+        .with_ws_lane_router(Arc::clone(&ws_lane_router))
+        .with_control_plane(
+            vault_gateway_state.clone(),
+            broker_hub_state.clone(),
+            monitor_gateway_state.clone(),
+            auth_gateway_state.clone(),
+        )
+        .with_lakehouse(
+            std::path::PathBuf::from(&config.tf_lakehouse_dir),
+            config.readiness_cache_ttl_secs,
         );
+    let host_state = api_gateway::host::HostGatewayState::new(
+        Arc::clone(&config),
+        auth_gateway_state.clone(),
+        Arc::clone(&cache),
+        Arc::clone(&audit),
+        Some(Arc::clone(&alert_dispatcher)),
+    )
+    .with_db(db.clone());
+    let chaos_state = api_gateway::chaos::ChaosScorecardsGatewayState::default().with_db(db.clone());
+    let compute_state = api_gateway::compute::ComputeGatewayState::new().with_db(db.clone());
     let state = AppState {
         config: Arc::clone(&config),
         auth: concrete_auth,
@@ -1094,24 +1710,28 @@ async fn main() -> anyhow::Result<()> {
         jobs,
         job_store,
         storage,
-        login_limiter: RateLimiter::new(10, std::time::Duration::from_secs(60)),
         async_pool,
         rules,
-        c12_dispatcher,
+        alert_dispatcher,
         telegram_handler,
         market_data_subs: ws::market_data::MarketDataSubRegistry::default(),
-        ui_stream_hub: ws::stream::UiStreamHub::default(),
-        screener: routes::screener::ScreenerGatewayState::default(),
-        analytics: routes::analytics::AnalyticsGatewayState::default(),
-        ws_lane_router: routes::ws_lanes::build_default_ws_lane_router(),
+        ui_stream_hub,
+        screener: screener_state,
+        analytics: analytics_state,
+        rules_last_synced_at,
+        ws_lane_router,
         brokers_phase1: routes::brokers_phase1::BrokersPhase1State::default(),
         oms: oms_state,
+        action_center: action_center_state,
         policies: policies_state,
+        rms: rms_state,
+        permutations: permutations_state,
         oob_kill: oob_kill_state,
         governance: governance_state,
         execution_protection: execution_protection_state,
-        chaos: api_gateway::chaos::ChaosScorecardsGatewayState::default(),
-        compute: api_gateway::compute::ComputeGatewayState::new(),
+        chaos: chaos_state,
+        compute: compute_state,
+        host: host_state,
         registry: registry_state,
         strategies: strategies_state,
         positions: positions_state,
@@ -1121,11 +1741,14 @@ async fn main() -> anyhow::Result<()> {
         ml: ml_state,
         tax: tax_state,
         rl_closed_loop: rl_closed_loop_state,
-        c27_auth: c27_auth_state,
-        c25_vault: c25_vault_state,
-        c24_brokers: c24_brokers_state,
-        c26_monitor: c26_monitor_state,
+        auth_gateway: auth_gateway_state,
+        vault_gateway: vault_gateway_state,
+        broker_hub: broker_hub_state,
+        monitor_gateway: monitor_gateway_state,
         search_and_webhooks: search_and_webhooks_state,
+        option_chain: option_chain_state,
+        home: home_state,
+        daily_tasks: daily_tasks_state,
         metrics: _log_guard.metrics.clone(),
     };
 
@@ -1139,6 +1762,7 @@ async fn main() -> anyhow::Result<()> {
     )
     .with_graceful_shutdown(app_http::shutdown_signal(service_name.clone()))
     .await?;
+    let _ = bg_shutdown_tx.send(true);
     Ok(())
 }
 
@@ -1199,150 +1823,6 @@ async fn readyz(State(state): State<AppState>) -> impl IntoResponse {
             service: resolve_service_name(&state.config),
             status: if all_ok { "ok" } else { "degraded" }.to_string(),
             checks,
-        }),
-    )
-}
-
-fn client_ip_key(
-    headers: &HeaderMap,
-    peer: Option<&SocketAddr>,
-    trust_proxy_headers: bool,
-) -> String {
-    if trust_proxy_headers {
-        // Use the rightmost proxy-appended entry so clients cannot spoof leftmost X-Forwarded-For values.
-        if let Some(ip) = headers
-            .get("x-forwarded-for")
-            .and_then(|v| v.to_str().ok())
-            .and_then(|raw| raw.split(',').next_back())
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-        {
-            return ip.to_string();
-        }
-    }
-    peer.map_or_else(|| "local".to_string(), |addr| addr.ip().to_string())
-}
-
-#[utoipa::path(
-    post,
-    path = "/api/v1/auth/login",
-    request_body = LoginRequest,
-    responses(
-        (status = 200, description = "Authenticated session issued", body = AuthStatusDto),
-        (status = 401, description = "Invalid credentials", body = ErrorBody),
-        (status = 429, description = "Rate limit exceeded", body = ErrorBody)
-    )
-)]
-async fn login(
-    State(state): State<AppState>,
-    peer: Option<Extension<ConnectInfo<SocketAddr>>>,
-    req_headers: HeaderMap,
-    Json(req): Json<LoginRequest>,
-) -> Result<impl IntoResponse, ApiError> {
-    let ip_key = client_ip_key(
-        &req_headers,
-        peer.as_ref().map(|Extension(ConnectInfo(addr))| addr),
-        state.config.trust_proxy_headers,
-    );
-    let limit_key = format!("{ip_key}:{}", req.username);
-    state.login_limiter.check(&limit_key).await?;
-    let (token, principal) = state.auth.login_async(&req.username, &req.password).await?;
-    let secure = if state.config.session_cookie_secure() {
-        "; Secure"
-    } else {
-        ""
-    };
-    let cookie = format!(
-        "{SESSION_COOKIE_NAME}={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age={}{secure}",
-        state.config.auth_session_ttl_secs
-    );
-    let csrf_token =
-        crate::middleware::auth::derive_csrf_token(state.config.auth_signing_key.expose(), &token);
-    let csrf_cookie = format!(
-        "{}={csrf_token}; Path=/; SameSite=Strict; Max-Age={}{secure}",
-        crate::middleware::auth::CSRF_COOKIE_NAME,
-        state.config.auth_session_ttl_secs
-    );
-    let mut headers = HeaderMap::new();
-    if let Ok(val) = HeaderValue::from_str(&cookie) {
-        headers.append(SET_COOKIE, val);
-    }
-    if let Ok(val) = HeaderValue::from_str(&csrf_cookie) {
-        headers.append(SET_COOKIE, val);
-    }
-    if let Ok(val) = HeaderValue::from_str(&csrf_token) {
-        headers.insert(crate::middleware::auth::CSRF_HEADER, val);
-    }
-    Ok((
-        headers,
-        Json(AuthStatusDto {
-            authenticated: true,
-            subject: principal.subject,
-            method: principal.method,
-        }),
-    ))
-}
-
-#[utoipa::path(
-    post,
-    path = "/api/v1/auth/logout",
-    responses((status = 204, description = "Session cleared and revoked server-side"))
-)]
-async fn logout(State(state): State<AppState>, req_headers: HeaderMap) -> impl IntoResponse {
-    if let Some(token) = extract_session_token(&req_headers) {
-        let ttl = state.config.auth_session_ttl_secs.max(1);
-        let key = revoked_session_cache_key(&token);
-        if let Err(err) = state.cache.set_raw(&key, "1", ttl).await {
-            tracing::warn!(error = %err, "failed to record session revocation in cache");
-        }
-    }
-    let mut headers = HeaderMap::new();
-    let secure = if state.config.session_cookie_secure() {
-        "; Secure"
-    } else {
-        ""
-    };
-    let clear =
-        format!("{SESSION_COOKIE_NAME}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0{secure}");
-    if let Ok(val) = HeaderValue::from_str(&clear) {
-        headers.append(SET_COOKIE, val);
-    }
-    let clear_csrf = format!(
-        "{}=; Path=/; SameSite=Strict; Max-Age=0{secure}",
-        crate::middleware::auth::CSRF_COOKIE_NAME
-    );
-    if let Ok(val) = HeaderValue::from_str(&clear_csrf) {
-        headers.append(SET_COOKIE, val);
-    }
-    (StatusCode::NO_CONTENT, headers)
-}
-
-#[utoipa::path(
-    get,
-    path = "/api/v1/auth/me",
-    responses((status = 200, description = "Current authenticated owner", body = AuthStatusDto))
-)]
-async fn me(
-    State(state): State<AppState>,
-    req_headers: HeaderMap,
-    Extension(principal): Extension<AuthPrincipal>,
-) -> impl IntoResponse {
-    let mut headers = HeaderMap::new();
-    if let Some(session_token) = extract_session_token(&req_headers) {
-        let csrf = crate::middleware::auth::derive_csrf_token(
-            state.config.auth_signing_key.expose(),
-            &session_token,
-        );
-        if let Ok(val) = HeaderValue::from_str(&csrf) {
-            headers.insert(crate::middleware::auth::CSRF_HEADER, val);
-        }
-    }
-    (
-        headers,
-        Json(AuthStatusDto {
-            authenticated: true,
-            subject: principal.subject,
-            method: principal.method,
         }),
     )
 }
@@ -1864,6 +2344,33 @@ async fn receive_alertmanager_webhook(
                 );
             }
         }
+        // Also persist Alertmanager notifications into alert feed & push real-time WS updates.
+        let alert_sev = match severity {
+            NotifySeverity::Critical => app_notify::dispatcher::AlertSeverity::P0,
+            NotifySeverity::Warning => app_notify::dispatcher::AlertSeverity::P1,
+            NotifySeverity::Info => app_notify::dispatcher::AlertSeverity::P2,
+        };
+        let scrubbed = app_notify::dispatcher::ScrubbedAlert::from_raw(
+            format!("INFRA_{}", name.to_ascii_uppercase()),
+            service,
+            alert_sev,
+            Some(format!("am:{name}:{service}:{}", alert.status)),
+            alert_sev == app_notify::dispatcher::AlertSeverity::P0,
+            &notification.title,
+            &notification.message,
+        );
+        let _ = state.alert_dispatcher.dispatch(scrubbed, false).await;
+        state.ui_stream_hub.publish(ws::stream::StreamEvent {
+            topic: format!("tf.alerts.emit.{}", alert_sev.as_label().to_ascii_lowercase()),
+            key: name.to_string(),
+            payload: serde_json::json!({
+                "alert": name,
+                "service": service,
+                "severity": alert_sev.as_label(),
+                "status": alert.status,
+            }),
+            ts_ms: Utc::now().timestamp_millis(),
+        });
     }
 
     tracing::info!(
@@ -2104,6 +2611,7 @@ async fn verify_inbound_webhook(
 mod tests {
     use super::*;
     use app_audit::InMemoryAuditStore;
+    use app_auth::SESSION_COOKIE_NAME;
     use app_cache::InMemoryCache;
     use app_core::SecretString;
     use app_events::RecordingPublisher;
@@ -2113,7 +2621,7 @@ mod tests {
     use app_storage::InMemoryBlobStore;
     use app_webhooks::sign_webhook_payload;
     use axum::body::{Body, to_bytes};
-    use axum::http::Request;
+    use axum::http::{Request, header::SET_COOKIE};
     use metrics_exporter_prometheus::PrometheusBuilder;
     use tower::ServiceExt as _;
 
@@ -2121,7 +2629,7 @@ mod tests {
         pub(crate) app: Router,
         pub(crate) cfg: Arc<AppConfig>,
         pub(crate) state: AppState,
-        pub(crate) c12_store: Arc<InMemoryNotificationStore>,
+        pub(crate) alert_store: Arc<InMemoryNotificationStore>,
         notifier: Arc<RecordingNotifier>,
         audit: Arc<InMemoryAuditStore>,
     }
@@ -2150,11 +2658,11 @@ mod tests {
             revocation_cache: Some(Arc::clone(&cache)),
         };
         let recorder = PrometheusBuilder::new().build_recorder();
-        let rules_snapshot =
-            tf_rules::seeds::build_seeded_2021_2026_snapshot().expect("seeded C10 snapshot");
-        let c12_store = Arc::new(InMemoryNotificationStore::default());
-        let c12_dispatcher = Arc::new(C12Dispatcher::new(
-            c12_store.clone(),
+        let rules_snapshot = tf_rules::seeds::build_seeded_2021_2026_snapshot()
+            .expect("seeded market rules snapshot");
+        let alert_store = Arc::new(InMemoryNotificationStore::default());
+        let alert_dispatcher = Arc::new(AlertDispatcher::new(
+            alert_store.clone(),
             vec![Arc::new(LoopbackEmailAdapter::new("owner@truefill.local"))],
             DispatcherConfig::default(),
         ));
@@ -2173,7 +2681,7 @@ mod tests {
                 DEFAULT_OOB_KILL_URL,
             )),
             audit.clone(),
-            Some(Arc::clone(&c12_dispatcher)),
+            Some(Arc::clone(&alert_dispatcher)),
         ));
         let events: Arc<dyn EventPublisher> = Arc::new(RecordingPublisher::default());
         let audit_dyn: Arc<dyn AuditStore> = audit.clone();
@@ -2189,7 +2697,7 @@ mod tests {
             Arc::clone(&events),
             Arc::clone(&audit_dyn),
             Arc::clone(&rules),
-            Arc::clone(&c12_dispatcher),
+            Arc::clone(&alert_dispatcher),
         );
         let oob_kill_state = api_gateway::oob_kill::OobKillGatewayState::new(
             Arc::clone(&cfg),
@@ -2209,7 +2717,7 @@ mod tests {
         );
         let execution_protection_state =
             api_gateway::execution_protection::ExecutionProtectionGatewayState::new(Arc::clone(
-                &c12_dispatcher,
+                &alert_dispatcher,
             ));
         let registry_state = api_gateway::registry::RegistryGatewayState::new(
             Arc::clone(&cfg),
@@ -2241,30 +2749,102 @@ mod tests {
             Arc::clone(&audit_dyn),
             Arc::clone(&events),
         );
-        let c27_auth_state = api_gateway::auth::AuthGatewayState::new(&cfg, Arc::clone(&cache))
+        let auth_gateway_state = api_gateway::auth::AuthGatewayState::new(&cfg, Arc::clone(&cache))
             .with_legacy_auth(
                 Arc::clone(&concrete_auth) as Arc<dyn AuthProvider>,
                 Arc::clone(&cache),
             );
-        let c25_vault_state = api_gateway::vault::VaultGatewayState::new(
+        let vault_gateway_state = api_gateway::vault::VaultGatewayState::new(
             &cfg,
-            c27_auth_state.clone(),
+            auth_gateway_state.clone(),
             std::env::temp_dir().join(format!("tf_main_test_snaps_{}", Uuid::now_v7())),
         );
-        let c24_brokers_state = api_gateway::brokers::BrokersHubGatewayState::new(
+        let broker_hub_state = api_gateway::brokers::BrokersHubGatewayState::new(
             &cfg,
             http.clone(),
             Arc::clone(&cache),
             Arc::clone(&events),
-            c27_auth_state.clone(),
+            auth_gateway_state.clone(),
         );
-        let c26_monitor_state =
+        let monitor_gateway_state =
             api_gateway::monitor::MonitorGatewayState::new(&cfg, http.clone(), Arc::clone(&cache));
         let search_and_webhooks_state =
             api_gateway::search_and_webhooks::SearchAndWebhooksGatewayState::new(
-                c24_brokers_state.clone(),
-                c25_vault_state.clone(),
-                c26_monitor_state.clone(),
+                broker_hub_state.clone(),
+                vault_gateway_state.clone(),
+                monitor_gateway_state.clone(),
+            );
+        let oms_state = oms_state
+            .with_auth_gateway(auth_gateway_state.clone())
+            .with_oob_kill(oob_kill_state.clone())
+            .with_alert_dispatcher(Arc::clone(&alert_dispatcher))
+            .with_webhooks(search_and_webhooks_state.clone());
+        let action_center_state = api_gateway::action_center::ActionCenterGatewayState::new(
+            oms_state.clone(),
+            oob_kill_state.clone(),
+            governance_state.clone(),
+            execution_protection_state.clone(),
+            broker_hub_state.clone(),
+            search_and_webhooks_state.clone(),
+            Arc::clone(&alert_dispatcher),
+            Arc::clone(&audit_dyn),
+            Arc::clone(&cache),
+            Arc::clone(&events),
+        );
+        let option_chain_state = api_gateway::option_chain::OptionChainGatewayState::new(
+            Arc::clone(&rules),
+            Arc::clone(&audit_dyn),
+            Arc::clone(&events),
+        );
+        let home_state = api_gateway::home::HomeGatewayState::new(
+            oob_kill_state.clone(),
+            auth_gateway_state.clone(),
+            policies_state.clone(),
+            Arc::clone(&rules),
+            None,
+            Arc::clone(&cache),
+            Arc::clone(&audit_dyn),
+            Arc::clone(&events),
+        );
+        let rms_state = api_gateway::rms::RmsGatewayState::new(
+            Arc::clone(&cache),
+            Arc::clone(&events),
+            Arc::clone(&audit_dyn),
+            Arc::clone(&rules),
+            broker_hub_state.clone(),
+            policies_state.clone(),
+            execution_protection_state.clone(),
+            auth_gateway_state.clone(),
+        );
+        let permutations_state = api_gateway::permutations::PermutationsGatewayState::new(
+            Arc::clone(&rules),
+            broker_hub_state.clone(),
+            execution_protection_state.clone(),
+        );
+        let daily_tasks_state = api_gateway::daily_tasks::DailyTasksGatewayState::new(
+            Arc::clone(&cfg),
+            Arc::clone(&audit_dyn),
+            Arc::clone(&events),
+            auth_gateway_state.clone(),
+            monitor_gateway_state.clone(),
+        );
+        let ws_lane_router = routes::ws_lanes::build_default_ws_lane_router();
+        let analytics_state = api_gateway::analytics::AnalyticsGatewayState::default()
+            .with_db(db.clone())
+            .with_cache(Arc::clone(&cache))
+            .with_events(Arc::clone(&events))
+            .with_audit(Arc::clone(&audit_dyn))
+            .with_rules(Arc::clone(&rules))
+            .with_ws_lane_router(Arc::clone(&ws_lane_router))
+            .with_control_plane(
+                vault_gateway_state.clone(),
+                broker_hub_state.clone(),
+                monitor_gateway_state.clone(),
+                auth_gateway_state.clone(),
+            )
+            .with_lakehouse(
+                std::path::PathBuf::from(&cfg.tf_lakehouse_dir),
+                cfg.readiness_cache_ttl_secs,
             );
         let state = AppState {
             config: Arc::clone(&cfg),
@@ -2279,19 +2859,22 @@ mod tests {
             jobs,
             job_store,
             storage: Arc::new(InMemoryBlobStore::default()),
-            login_limiter: RateLimiter::new(10, std::time::Duration::from_secs(60)),
             async_pool,
             rules,
-            c12_dispatcher,
+            alert_dispatcher,
             telegram_handler,
             market_data_subs: ws::market_data::MarketDataSubRegistry::default(),
             ui_stream_hub: ws::stream::UiStreamHub::default(),
-            screener: routes::screener::ScreenerGatewayState::default(),
-            analytics: routes::analytics::AnalyticsGatewayState::default(),
-            ws_lane_router: routes::ws_lanes::build_default_ws_lane_router(),
+            screener: api_gateway::screener::ScreenerGatewayState::default(),
+            analytics: analytics_state,
+            rules_last_synced_at: Arc::new(std::sync::RwLock::new(chrono::Utc::now())),
+            ws_lane_router,
             brokers_phase1: routes::brokers_phase1::BrokersPhase1State::default(),
             oms: oms_state,
+            action_center: action_center_state,
             policies: policies_state,
+            rms: rms_state,
+            permutations: permutations_state,
             oob_kill: oob_kill_state,
             governance: governance_state,
             execution_protection: execution_protection_state,
@@ -2306,18 +2889,21 @@ mod tests {
             ml: ml_state,
             tax: tax_state,
             rl_closed_loop: rl_closed_loop_state,
-            c27_auth: c27_auth_state,
-            c25_vault: c25_vault_state,
-            c24_brokers: c24_brokers_state,
-            c26_monitor: c26_monitor_state,
+            auth_gateway: auth_gateway_state,
+            vault_gateway: vault_gateway_state,
+            broker_hub: broker_hub_state,
+            monitor_gateway: monitor_gateway_state,
             search_and_webhooks: search_and_webhooks_state,
+            option_chain: option_chain_state,
+            home: home_state,
+            daily_tasks: daily_tasks_state,
             metrics: recorder.handle(),
         };
         TestCtx {
             app: build_app(state.clone(), auth_mw_state),
             cfg,
             state,
-            c12_store,
+            alert_store,
             notifier,
             audit,
         }
@@ -2484,9 +3070,9 @@ mod tests {
             .expect("resp");
         assert_eq!(me_revoked.status(), StatusCode::UNAUTHORIZED);
 
-        // Exhaust 10 login attempts per minute and confirm 11th returns 429 + Retry-After.
+        // Auth progressive brute-force lockout: 4 failed attempts return 401, 5th returns 429 + Retry-After.
         let bad_body = r#"{"username":"brute","password":"wrong"}"#;
-        for _ in 0..10 {
+        for _ in 0..4 {
             let r = ctx
                 .app
                 .clone()

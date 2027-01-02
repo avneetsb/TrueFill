@@ -13,7 +13,7 @@ import { formatPaiseInr } from "@/lib/api";
 const TOP20_ROWS = [
   {
     rank: 1,
-    broker: "Zerodha",
+    broker: "Dhan",
     symbol: "NIFTY26DEC24500CE",
     mood: "Calm Trend",
     marginPaise: 24_000_000,

@@ -1,4 +1,4 @@
-//! C18 Zero-Overlap Broker Migration Headroom Protocol (`tf-p4-f5-t3`, `FR-C18-07`):
+//! Approval Gates Zero-Overlap Broker Migration Headroom Protocol (`tf-p4-f5-t3`):
 //! Guarantees `used(Old) + cap(New) <= C_global` with `0` excess paise on every tick and fill.
 
 use serde::{Deserialize, Serialize};
@@ -43,7 +43,7 @@ pub struct ZeroOverlapMigration {
     pub new_broker_account_id: String,
     /// Verified identical 4-tuple artifact hashes across old and new certs.
     pub artifact_hashes: ArtifactHashes,
-    /// Immutable C16 global strategy capital ceiling (`C_global`, paise).
+    /// Immutable policy engine global strategy capital ceiling (`C_global`, paise).
     pub c_global_paise: Paise,
     /// Current verified capital still deployed on `Broker Old` (`used(Old)`).
     pub old_used_paise: Paise,
@@ -58,7 +58,7 @@ pub struct ZeroOverlapMigration {
 }
 
 impl ZeroOverlapMigration {
-    /// Start a Zero-Overlap Broker Migration (`FR-C18-07`):
+    /// Start a Zero-Overlap Broker Migration:
     /// - Asserts identical 4 artifact hashes on old & new certs
     /// - Transitions `Broker Old` immediately to `DRAIN_ONLY`
     /// - Initializes `Broker New` strictly at `dynamic_capital_cap_paise = 0`!

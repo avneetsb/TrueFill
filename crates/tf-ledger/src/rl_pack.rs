@@ -1,4 +1,4 @@
-//! C08 Gold Offline-RL Parquet Trajectory Exporter (`tf-p3-f7-t2`, `ADR-C08-02`, `PRE-C05-05`).
+//! Decision Ledger Gold Offline-RL Parquet Trajectory Exporter (`tf-p3-f7-t2`).
 //!
 //! Writes Arrow `60.x` / Parquet `60.x` Zstd-3 immutable partitions (`row_group = 65_536`) to
 //! `gold/rl_trajectories/strategy={strategy_id}/date={YYYY-MM-DD}/traj-{blake3_8}.parquet`
@@ -28,12 +28,12 @@ use crate::similarity::EMBEDDING_DIM;
 pub const RL_MIN_COVERAGE_PCT: f32 = 98.0;
 /// Excluded full-synthetic provenance code (`FULL_SYNTH = 4`).
 pub const PROVENANCE_FULL_SYNTH: i16 = 4;
-/// Minimum stratified skipped-signal fraction (`5.0%`, matching C05 `PRE-C05-05`).
+/// Minimum stratified skipped-signal fraction (`5.0%`, matching ML runtime).
 pub const MIN_SKIPPED_FRACTION: f64 = 0.05;
 /// Canonical Parquet row group size (`65_536` transitions).
 pub const RL_ROW_GROUP_SIZE: usize = 65_536;
 /// Alert code emitted on `P2` when skipped-signal fraction falls below `5%`.
-pub const ALERT_C08_RL_LOW_SKIPPED_FRACTION: &str = "C08_RL_LOW_SKIPPED_FRACTION";
+pub const ALERT_LEDGER_RL_LOW_SKIPPED_FRACTION: &str = "LEDGER_RL_LOW_SKIPPED_FRACTION";
 
 /// Errors raised by Gold RL Parquet export.
 #[derive(Debug, Error)]
@@ -49,7 +49,7 @@ pub enum RlPackError {
     /// No eligible transitions survived coverage & provenance filters.
     #[error("no eligible RL transitions after filtering")]
     EmptyDataset,
-    /// `PRE-C05-05`: Skipped-signal fraction below `5%` blocks `manifest.json` seal + emits `P2`.
+    /// Skipped-signal fraction below `5%` blocks `manifest.json` seal + emits `P2`.
     #[error(
         "skipped_fraction {actual:.4} < required {required:.2}; manifest seal blocked (emit P2)"
     )]
@@ -65,6 +65,9 @@ pub enum RlPackError {
     /// Filesystem IO failure.
     #[error("IO error: {0}")]
     Io(#[from] std::io::Error),
+    /// Unsafe path segment rejected (path traversal protection).
+    #[error("invalid RL export path segment: {0}")]
+    InvalidPath(String),
 }
 
 /// Raw transition candidate handed to the Gold RL exporter.
@@ -121,7 +124,7 @@ pub struct RlTrajectoryManifest {
     pub excluded_full_synth: usize,
 }
 
-/// Compute exact C08 Offline-RL reward:
+/// Compute exact Decision Ledger Offline-RL reward:
 /// `Reward_RL = net_ret_bps - 0.50 * mae_bps - 0.25 * max(0.0, regret_bps)`.
 #[inline]
 #[must_use]
@@ -206,6 +209,57 @@ fn validate_and_filter(
         excluded_low_coverage,
         excluded_full_synth,
     ))
+}
+
+fn validate_safe_segment(raw: &str, label: &str) -> Result<(), RlPackError> {
+    if raw.is_empty() || raw.len() > 64 {
+        return Err(RlPackError::InvalidPath(format!(
+            "{label} must be 1..=64 characters"
+        )));
+    }
+    if raw.contains("..") || raw.contains('/') || raw.contains('\\') {
+        return Err(RlPackError::InvalidPath(format!(
+            "{label} contains forbidden traversal characters"
+        )));
+    }
+    if !raw
+        .bytes()
+        .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
+    {
+        return Err(RlPackError::InvalidPath(format!(
+            "{label} contains disallowed characters"
+        )));
+    }
+    Ok(())
+}
+
+fn validate_iso_date_segment(raw: &str) -> Result<(), RlPackError> {
+    let bytes = raw.as_bytes();
+    let valid = bytes.len() == 10
+        && bytes[4] == b'-'
+        && bytes[7] == b'-'
+        && bytes[0..4].iter().all(u8::is_ascii_digit)
+        && bytes[5..7].iter().all(u8::is_ascii_digit)
+        && bytes[8..10].iter().all(u8::is_ascii_digit);
+    if !valid {
+        return Err(RlPackError::InvalidPath(
+            "partition_date must be YYYY-MM-DD".to_string(),
+        ));
+    }
+    Ok(())
+}
+
+fn verify_within_root(root: &Path, target: &Path) -> Result<(), RlPackError> {
+    let root_canon = root.canonicalize().unwrap_or_else(|_| root.to_path_buf());
+    if let Some(ancestor) = target.ancestors().find(|p| p.exists()) {
+        let anc_canon = ancestor.canonicalize()?;
+        if !anc_canon.starts_with(&root_canon) {
+            return Err(RlPackError::InvalidPath(
+                "resolved export path escapes base_dir".to_string(),
+            ));
+        }
+    }
+    Ok(())
 }
 
 /// Build an Arrow [`RecordBatch`] from validated transitions (zero-copy Metal-ready layout).
@@ -299,12 +353,15 @@ pub fn export_gold_rl_parquet(
 
     let hash_hex = blake3::hash(&parquet_bytes).to_hex().to_string();
     let short_hash = &hash_hex[..8];
+    validate_safe_segment(strategy_id, "strategy_id")?;
+    validate_iso_date_segment(partition_date)?;
     let dir = base_dir
         .as_ref()
         .join("gold")
         .join("rl_trajectories")
         .join(format!("strategy={strategy_id}"))
         .join(format!("date={partition_date}"));
+    verify_within_root(base_dir.as_ref(), &dir)?;
     std::fs::create_dir_all(&dir)?;
 
     let parquet_file = format!("traj-{short_hash}.parquet");
@@ -362,7 +419,7 @@ mod tests {
     fn rl_pack_writes_zstd3_parquet_enforces_reward_coverage_skipped_and_finite_guards() {
         assert!((compute_reward_rl(42.0, 10.0, 8.0) - 35.0).abs() < 1e-5);
 
-        let dir = std::env::temp_dir().join(format!("tf-c08-rl-{}", uuid::Uuid::now_v7()));
+        let dir = std::env::temp_dir().join(format!("tf-ledger-rl-{}", uuid::Uuid::now_v7()));
         std::fs::create_dir_all(&dir).expect("tempdir");
         let mut rows = Vec::new();
         for i in 0..100_u32 {
@@ -401,5 +458,10 @@ mod tests {
             Err(RlPackError::NonFiniteTensor { .. })
         ));
         let _ = std::fs::remove_dir_all(&dir);
+        assert!(validate_safe_segment("../etc", "strategy_id").is_err());
+        assert!(validate_safe_segment("strat/evil", "strategy_id").is_err());
+        assert!(validate_iso_date_segment("2026-12-30").is_ok());
+        assert!(validate_iso_date_segment("2026/12/30").is_err());
+        assert!(validate_iso_date_segment("../../tmp").is_err());
     }
 }

@@ -1,7 +1,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 //! `tf-p4-f3-t2`: Verify 6+4 Student-t forward HMM probabilities sum to `1.0 ± 1e-6`,
 //! `20σ` gap numerical stability, `EVENT_EXPIRY` prior boost, `4.5σ` unknown-tail guard,
-//! `PRE-C06-03` stochasticity/PD checks, and `PRE-C06-05` `>= 0.15` hysteresis deadband.
+//! stochasticity/PD checks, and `>= 0.15` hysteresis deadband.
 
 use tf_regime::RegimeError;
 use tf_regime::hmm_forward::{
@@ -15,8 +15,8 @@ use tf_regime::taxonomy::{
 };
 
 #[test]
-fn hmm_forward_pre_c06_03_20sigma_stability_and_hysteresis_pre_c06_05() {
-    // 1. PRE-C06-03 rejects non-stochastic transition matrix
+fn hmm_forward_20sigma_stability_and_hysteresis() {
+    // 1. rejects non-stochastic transition matrix
     let bad_a = [[0.5, 0.2], [0.5, 0.5]];
     let ok_em = vec![
         StudentTEmission {
@@ -35,7 +35,7 @@ fn hmm_forward_pre_c06_03_20sigma_stability_and_hysteresis_pre_c06_05() {
         Err(RegimeError::InvalidModel(_))
     ));
 
-    // PRE-C06-03 rejects non-PD covariance
+    // rejects non-PD covariance
     let bad_cov = vec![
         StudentTEmission {
             mean: vec![0.0, 0.0],
@@ -53,7 +53,7 @@ fn hmm_forward_pre_c06_03_20sigma_stability_and_hysteresis_pre_c06_05() {
         Err(RegimeError::InvalidModel(_))
     ));
 
-    // 2. PRE-C06-05 rejects deadband < 0.15
+    // 2. rejects deadband < 0.15
     assert!(matches!(
         HysteresisConfig::new(0.60, 0.50, 900, 0.85),
         Err(RegimeError::InvalidHysteresis(_))
@@ -106,7 +106,7 @@ fn hmm_forward_pre_c06_03_20sigma_stability_and_hysteresis_pre_c06_05() {
     assert_eq!(tr.to_idx, IntradayRegime::DirectionalDrive as usize);
     assert!(!tr.bocpd_bypass);
 
-    // 6. RegimeVector::to_state_slots projects cleanly into C05 [32..40]
+    // 6. RegimeVector::to_state_slots projects cleanly into ML runtime [32..40]
     let rv = RegimeVector {
         macro_probs: m_out.probs,
         intraday_probs: i_out.probs,

@@ -40,7 +40,7 @@ pub enum ExclusionReason {
     NotInPointInTimeFoUniverse,
 }
 
-/// Point-in-time intraday MIS / F&O eligibility & surveillance exclusion checker (`FR-C10-03`).
+/// Point-in-time intraday MIS / F&O eligibility & surveillance exclusion checker.
 #[derive(Clone, Debug, Default)]
 pub struct ExclusionChecker {
     surveillance: Vec<SurveillanceEntry>,

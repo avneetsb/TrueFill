@@ -1,4 +1,4 @@
-# C24 Broker Integration Hub write-only onboarding policy (tf-p5-f3-t02).
+# Broker Integration Hub write-only onboarding policy (tf-p5-f3-t02).
 # Permits creating, rotating (merge-patch), and wiping broker credentials under
 # secret/data/truefill/brokers/* with ZERO raw secret readback and ZERO access
 # to alerting, backup, internal, or transit signing paths.

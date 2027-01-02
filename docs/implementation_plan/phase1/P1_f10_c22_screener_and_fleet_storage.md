@@ -1,6 +1,6 @@
 # TrueFill Implementation Plan — Phase 1 (`tf-p1-f10`, `tf-p1-f11`): C22 Dynamic Universe Screener & Single-Host `host_probe` Runtime (`m0021`)
 
-[Home](../../README.md) | [Plan Root](../README.md) | [Phase Index](README.md) | [Bead Ledger](../BEAD_DEPENDENCY_LEDGER.md) | [Architecture](../../ARCHITECTURE.md) | [Libraries Registry](../../pillars/libraries/README.md) | [Solo Runbook](../../pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md)
+[Home](../../README.md) | [Plan Root](../README.md) | [Phase Index](README.md) | [Bead Ledger](../BEAD_DEPENDENCY_LEDGER.md) | [Architecture](../../ARCHITECTURE.md) | [Libraries Registry](../../spec/pillars/libraries/README.md) | [Solo Runbook](../../spec/pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md)
 
 > **Split Module:** Focused recursive slice containing `tf-p1-f10` (C22 Dynamic Universe Screener, `m0021`, `crates/tf-screener`) and `tf-p1-f11` (Single-Host `host_probe` Runtime, `CompactL5Codec`, on-the-fly synth materializer, `host_session_locks` single-host safety lock, `tf-cli portable export/import`, and pluggable USB-C/Google Ultra storage remotes).
 
@@ -8,7 +8,7 @@
 
 ```mermaid
 flowchart LR
-  TF_P1_F10["tf-p1-f10\nC22 Screener (6 leaves)\nm0021 | 6 tables | 7-factor bps"]
+  TF_P1_F10["tf-p1-f10\nScreener Screener (6 leaves)\nm0021 | 6 tables | 7-factor bps"]
   TF_P1_F11["tf-p1-f11\nhost_probe & Portable Vault\n(6 leaves | CompactL5 | Lock)"]
   TF_P1_F10 --> TF_P1_F11
   classDef f0 fill:#dbeafe,stroke:#1d4ed8,stroke-width:1.5px,color:#1e3a8a
@@ -36,7 +36,7 @@ Deliver the C22 dynamic universe screener and single-host runtime schema (`m0021
 Prevents TrueFill from blowing up `256 GB` / `512 GB` host SSDs or wasting broker WebSocket symbol slots by continuously ranking Indian NSE/NFO/BSE/MCX underlyings into `TIER_A_FULL_L5` (`12` cap: `4` Dhan F&O + `5` Zerodha EQ + `3` Fyers MCX), `TIER_B_1S_L1` (`30` cap), and `TIER_C_1M_BARS` strictly inside the active host's `host_probe` storage and subscription budgets (`~14 GB/yr` after `tf-p1-f13-t6`, `~38–55 MB/day`, reduced from `~20 GB/yr` / `~32 GB/yr`; `8+` yrs on `256 GB` / `15+` yrs on `512 GB` free SSD). Open positions, live C18 certificates, and C17 shadow slots are hard-pinned against demotion (`RACE-20`), while `edge_probe` never increments C14's `global_n`.
 
 ##### Context
-Grounded in [C22 Autonomous Instrument Screener](../../components/C22_autonomous_instrument_screener.md), [C22 Sub-Spec](../../components/subspecs/C22_screener_scoring_storage_and_fleet_sync_spec.md), [DATABASE_AND_SCHEMA_DESIGN.md](../../pillars/DATABASE_AND_SCHEMA_DESIGN.md) (`m0021`: 6 tables), [CONCURRENCY_RACE_CONDITIONS_AND_CONTINUITY.md](../../pillars/CONCURRENCY_RACE_CONDITIONS_AND_CONTINUITY.md) (`RACE-19`, `RACE-20`), `ARCH-13` (C22 `ActiveUniverseSnapshot` subscription boundary), and `tf-p0-f2-t9` (`crates/tf-screener` skeleton).
+Grounded in [C22 Autonomous Instrument Screener](../../spec/components/C22_autonomous_instrument_screener.md), [C22 Sub-Spec](../../spec/subspecs/C22_screener_scoring_storage_and_fleet_sync_spec.md), [DATABASE_AND_SCHEMA_DESIGN.md](../../spec/pillars/DATABASE_AND_SCHEMA_DESIGN.md) (`m0021`: 6 tables), [CONCURRENCY_RACE_CONDITIONS_AND_CONTINUITY.md](../../spec/pillars/CONCURRENCY_RACE_CONDITIONS_AND_CONTINUITY.md) (`RACE-19`, `RACE-20`), `ARCH-13` (C22 `ActiveUniverseSnapshot` subscription boundary), and `tf-p0-f2-t9` (`crates/tf-screener` skeleton).
 
 ##### Priority
 `P0` (Critical path for bounded single-host storage, 3-broker C01 subscriptions, C04/C17 discovery, and `RACE-19`/`RACE-20` safety).
@@ -80,13 +80,13 @@ Grounded in [C22 Autonomous Instrument Screener](../../components/C22_autonomous
 - **Type:** `task`
 - **Estimated Effort:** `< 5 min`
 - **Research Completed:** `yes`
-- **Owning Component(s):** C22 (`crates/app-migrations/src/m0021_tf_c22_screener_and_host_runtime.rs`)
+- **Owning Component(s):** C22 (`crates/app-migrations/src/m0021_tf_screener_and_host_runtime.rs`)
 
 ##### Objective
-Create reversible SeaORM 2.0 migration `m0021_tf_c22_screener_and_host_runtime.rs` creating all 6 C22/host-runtime tables (`screener_runs`, `screener_scores`, `active_universe_members`, `screener_tier_budgets`, `host_runtime_profiles`, `host_session_locks`), RBAC grants, and clean `down()`.
+Create reversible SeaORM 2.0 migration `m0021_tf_screener_and_host_runtime.rs` creating all 6 C22/host-runtime tables (`screener_runs`, `screener_scores`, `active_universe_members`, `screener_tier_budgets`, `host_runtime_profiles`, `host_session_locks`), RBAC grants, and clean `down()`.
 
 ##### Description
-Register `m0021_tf_c22_screener_and_host_runtime` at `// FACTORY_ANCHOR:migration_mods` and `// FACTORY_ANCHOR:migration_list`. Create:
+Register `m0021_tf_screener_and_host_runtime` at `// FACTORY_ANCHOR:migration_mods` and `// FACTORY_ANCHOR:migration_list`. Create:
 1. `screener_runs` (`run_id UUID PK`, `run_kind CHECK IN ('DAILY','WEEKLY','MANUAL')`, `dataset_snapshot_hash BYTEA CHECK (octet_length = 32)`, `rules_snapshot_hash BYTEA CHECK (octet_length = 32)`, `universe_hash BYTEA`, `profile_code`, `status`).
 2. `screener_scores` (`(run_id, instrument_key)` PK, `disqualified BOOL`, `disqualify_reason`, 7 integer bps factor columns, `edge_probe_bps INT`, `composite_score_bps INT`, `tie_break_hash BIGINT`).
 3. `active_universe_members` (`instrument_key PK`, `tier CHECK IN ('TIER_A_FULL_L5','TIER_B_1S_L1','TIER_C_1M_BARS')`, `dwell_since DATE`, `pinned_reason CHECK IN ('NONE','OPEN_POS','LIVE_CERT','SHADOW_SLOT','OPERATOR_PIN')`, `run_id FK`).
@@ -123,7 +123,7 @@ Matches TrueFill `m0021` specification (`15th` of `17` migrations `m0007..m0023`
 
 ##### Activity Log
 - `2026-12-28`: Task authored defining exact 6 `m0021` tables, singleton lock constraint, and RBAC grants.
-- `2026-12-28`: Renamed migration to `m0021_tf_c22_screener_and_host_runtime.rs` (`host_runtime_profiles`, `host_session_locks`).
+- `2026-12-28`: Renamed migration to `m0021_tf_screener_and_host_runtime.rs` (`host_runtime_profiles`, `host_session_locks`).
 
 ##### Decisions
 - Enforced `lock_id = 1` on `host_session_locks` so PostgreSQL physically forbids an accidental second host from connecting live brokers simultaneously.
@@ -198,7 +198,7 @@ Guarantees C22 never allocates Tier A/B WebSocket slots or discovery budget to u
 Implement the 7-factor integer basis-point (`bps`) composite scorer, zero-tuning `edge_probe` (strictly isolated from C14 `global_n`), and deterministic BLAKE3 symbol-hash tie-breaker tests.
 
 ##### Description
-Add `scorer.rs` computing exact integer bps scores across 7 canonical factors (liquidity turnover, bid-ask tightness, top-5 depth resilience, realized volatility range, option chain activity/OI density, margin capital efficiency, and `edge_probe` signal clarity) combined via integer `i128` weighted sum -> `i32` `composite_score_bps`. Add `edge_probe.rs` executing a fixed, non-tunable diagnostic probe (`0` parameter grid, `0` C14 registry writes, `0` calls to `increment_global_n`). Break exact score ties strictly by `u64::from_le_bytes(blake3("TF_C22_TIE_V1\0" || canonical_id)[..8])` ascending.
+Add `scorer.rs` computing exact integer bps scores across 7 canonical factors (liquidity turnover, bid-ask tightness, top-5 depth resilience, realized volatility range, option chain activity/OI density, margin capital efficiency, and `edge_probe` signal clarity) combined via integer `i128` weighted sum -> `i32` `composite_score_bps`. Add `edge_probe.rs` executing a fixed, non-tunable diagnostic probe (`0` parameter grid, `0` C14 registry writes, `0` calls to `increment_global_n`). Break exact score ties strictly by `u64::from_le_bytes(blake3("TF_SCREENER_TIE_V1\0" || canonical_id)[..8])` ascending.
 
 ##### Context
 Ensures reproducible cross-Mac rankings and preserves C14 multiple-testing honesty (`ADR-C14-01`: `edge_probe` never inflates `global_n` and never leaks holdout returns).
@@ -250,7 +250,7 @@ Implement the 3-tier storage-budget allocator (`TIER_A_FULL_L5`, `TIER_B_1S_L1`,
 Allocate ranked instruments top-down into `TIER_A_FULL_L5` (full L5 Silver), `TIER_B_1S_L1` (1-second L1 quotes), and `TIER_C_1M_BARS` (1-minute bars) respecting `screener_tier_budgets.{tier_a_cap,tier_b_cap,tier_c_cap,max_ws_symbols}` for the active `NODE_PROFILE`. Enforce:
 1. **Hard Pinning (`RACE-20`):** Any symbol with `OPEN_POS`, `LIVE_CERT`, `SHADOW_SLOT`, or `OPERATOR_PIN` cannot be demoted below `TIER_A_FULL_L5` (or `TIER_B_1S_L1` if configured cap-bound for shadow) even if its score drops or emergency disk pruning runs.
 2. **Anti-Churn Hysteresis:** Unpinned incumbents remain in their current tier until `trading_days >= min_dwell_days (10)` AND a challenger exceeds the incumbent by `>= promote_margin_bps`.
-3. **Emergency Cap Guard:** If pinned count alone approaches `tier_a_cap`, emit C12 `P1` `C22_PINNED_SATURATION` and shed unpinned symbols only (never evict a pinned position).
+3. **Emergency Cap Guard:** If pinned count alone approaches `tier_a_cap`, emit C12 `P1` `SCREENER_PINNED_SATURATION` and shed unpinned symbols only (never evict a pinned position).
 
 ##### Context
 Directly prevents `RACE-20` (screener demotion dropping live-position ticks or breaking C07/C02 risk updates under disk pressure).
@@ -297,10 +297,10 @@ Directly prevents `RACE-20` (screener demotion dropping live-position ticks or b
 - **Owning Component(s):** C22, C11 (`crates/tf-screener/src/dag.rs`, `services/event-worker`)
 
 ##### Objective
-Register the daily `16:45 IST` and weekly Sunday `18:00 IST` C11 Lane 2 screener DAGs publishing NATS `tf.screener.universe_updated` and updating Valkey `tf:c22:universe:active` with atomic swap.
+Register the daily `16:45 IST` and weekly Sunday `18:00 IST` C11 Lane 2 screener DAGs publishing NATS `tf.screener.universe_updated` and updating Valkey `tf:screener:universe:active` with atomic swap.
 
 ##### Description
-Add `JOB_SCREENER_DAILY_REFRESH` (`16:45 IST`, Mon–Fri skipping C10 holidays via `SKIPPED_HOLIDAY`) and `JOB_SCREENER_WEEKLY_REBALANCE` (`18:00 IST`, Sunday, full 20-day recalculation + dwell rollover) inside C11 Lane 2 using fenced `lease_token`. On successful DB commit to `screener_runs`/`screener_scores`/`active_universe_members`, atomically update Valkey safety/read cache `tf:c22:universe:active` (JSON `ActiveUniverseSnapshot` carrying `universe_hash`, `effective_date`, tier lists, and pinned reasons) and publish `tf.screener.universe_updated` on NATS JetStream/Core so C01 (`market-ingestor`), C04, and C17 pick up changes cleanly without restart.
+Add `JOB_SCREENER_DAILY_REFRESH` (`16:45 IST`, Mon–Fri skipping C10 holidays via `SKIPPED_HOLIDAY`) and `JOB_SCREENER_WEEKLY_REBALANCE` (`18:00 IST`, Sunday, full 20-day recalculation + dwell rollover) inside C11 Lane 2 using fenced `lease_token`. On successful DB commit to `screener_runs`/`screener_scores`/`active_universe_members`, atomically update Valkey safety/read cache `tf:screener:universe:active` (JSON `ActiveUniverseSnapshot` carrying `universe_hash`, `effective_date`, tier lists, and pinned reasons) and publish `tf.screener.universe_updated` on NATS JetStream/Core so C01 (`market-ingestor`), C04, and C17 pick up changes cleanly without restart.
 
 ##### Context
 Connects C22 outputs directly to `ARCH-13` `ActiveUniverseSnapshot` subscribers (`C01`, `C04`, `C17`).
@@ -609,7 +609,7 @@ Protects any constrained laptop (`256 GB`) or unknown cloud VM from OOM/disk exh
 - **Type:** `task`
 - **Estimated Effort:** `< 5 min`
 - **Research Completed:** `yes`
-- **Owning Component(s):** C01, C09, C19, `arch-tests` (`crates/tf-governance/src/host_lock.rs`, `crates/arch-tests/tests/c22_host_boundary.rs`)
+- **Owning Component(s):** C01, C09, C19, `arch-tests` (`crates/tf-governance/src/host_lock.rs`, `crates/arch-tests/tests/screener_host_boundary.rs`)
 
 ##### Objective
 Implement `host_session_locks` startup locking and periodic epoch verification in `C01`/`C09`/`C19` rejecting accidental second-host live startups (`RACE-19`), paired with the `ARCH-13` automated fitness test.
@@ -642,7 +642,7 @@ Directly retires `RACE-19` (accidental second host simultaneously connecting liv
 - [ ] `ARCH-13` passes verifying both C22 subscription boundary and `host_session_locks` call sites.
 - [ ] Zero plaintext secrets.
 - [ ] Integration test proves stale `lock_epoch` transitions to `STANDBY_LOCKED` with `0` outbound broker calls and emits `HOST_SESSION_LOCK_CONFLICT` (`RACE-19`).
-- [ ] **Single Machine Verifier:** `cargo test -p tf-governance host_lock::tests:: && cargo test -p arch-tests --test c22_host_boundary`
+- [ ] **Single Machine Verifier:** `cargo test -p tf-governance host_lock::tests:: && cargo test -p arch-tests --test screener_host_boundary`
 
 ##### Activity Log
 - `2026-12-28`: Task updated to single-host `host_session_locks` (`RACE-19`) and `ARCH-13` verification.
@@ -762,4 +762,4 @@ Guarantees zero cloud lock-in if the operator cancels Google Drive Ultra in the 
 
 - **Phase Index:** [README.md](README.md) | **Master Ledger:** [BEAD_DEPENDENCY_LEDGER.md](../BEAD_DEPENDENCY_LEDGER.md)
 - **Sibling Slice(s):** [P1_f4_f5_c01_brokers_and_black76](P1_f4_f5_c01_brokers_and_black76.md) | [P1_f6_f7_c13_lakehouse_and_updaters](P1_f6_f7_c13_lakehouse_and_updaters.md) | [P1_f8_f9_api_gateway_and_ui1](P1_f8_f9_api_gateway_and_ui1.md)
-- **Engineering Deep-Dives:** [Libraries Registry](../../pillars/libraries/README.md) | [Scaffold Guide](../../pillars/SCAFFOLD_INTEGRATION_GUIDE.md) | [Solo Runbook](../../pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md)
+- **Engineering Deep-Dives:** [Libraries Registry](../../spec/pillars/libraries/README.md) | [Scaffold Guide](../../spec/pillars/SCAFFOLD_INTEGRATION_GUIDE.md) | [Solo Runbook](../../spec/pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md)

@@ -35,4 +35,4 @@
 
 ## Default Local Credentials & Next Guides
 
-Inspect `.env` (synced non-destructively from [.env.example](../.env.example)) for `OWNER_USERNAME` and `OWNER_PASSWORD` (sign in at `http://127.0.0.1:8080/`). Replace all default dev secrets before running `APP_ENV=production`. For full Apple Silicon hybrid setup (`compose.native.yaml`, `infra/.env.host-auto`, OpenBao Raft+TLS, and Envoy static-IP allowlist), see [pillars/SCAFFOLD_INTEGRATION_GUIDE.md](pillars/SCAFFOLD_INTEGRATION_GUIDE.md) and [pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md](pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md).
+Inspect `.env` (synced non-destructively from [.env.example](../.env.example)) for `OWNER_USERNAME` and `OWNER_PASSWORD` (sign in at `http://127.0.0.1:8080/`). Replace all default dev secrets before running `APP_ENV=production`. For full Apple Silicon hybrid setup (`compose.native.yaml`, `infra/.env.host-auto`, OpenBao Raft+TLS, and Envoy static-IP allowlist), see [spec/pillars/SCAFFOLD_INTEGRATION_GUIDE.md](spec/pillars/SCAFFOLD_INTEGRATION_GUIDE.md) and [spec/pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md](spec/pillars/SOLO_OPS_RUNBOOK_AND_DISASTER_RECOVERY.md).

@@ -164,7 +164,7 @@ fn finalize_quality_flags(tick: &mut TickL5) {
     tick.flags = flags;
 }
 
-/// Zero-allocation decoder for Dhan HQ v2 `162 B` Full Mode Little-Endian packets (C01 §1.3.1).
+/// Zero-allocation decoder for Dhan HQ v2 `162 B` Full Mode Little-Endian packets.
 ///
 /// Writes directly into `out` with zero heap allocations.
 pub fn decode_dhan_full_162_le(
@@ -257,7 +257,7 @@ pub fn decode_dhan_full_162_le(
     Ok(())
 }
 
-/// Zero-allocation decoder for Zerodha Kite v3 `184 B` Full Mode Big-Endian packets (C01 §1.4).
+/// Zero-allocation decoder for Zerodha Kite v3 `184 B` Full Mode Big-Endian packets.
 ///
 /// Writes directly into `out` with zero heap allocations.
 pub fn decode_zerodha_full_184_be(

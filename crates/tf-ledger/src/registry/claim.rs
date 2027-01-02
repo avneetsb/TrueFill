@@ -30,7 +30,7 @@ pub enum TrialVerdict {
     Passed,
     /// Failed gauntlet with typed [`FailReason`].
     Failed,
-    /// Retired from live/paper with C18 reason code & 180-day anti-zombie cooldown.
+    /// Retired from live/paper with approval gates reason code & 180-day anti-zombie cooldown.
     RetiredWithReason,
 }
 
@@ -121,11 +121,11 @@ pub struct ClaimTrialRequest {
     pub universe_key: String,
     /// Dataset family for `registry_global_counters`.
     pub dataset_family: String,
-    /// C13 Merkle dataset snapshot hash (`32 B`, non-zero).
+    /// Data Pipeline Merkle dataset snapshot hash (`32 B`, non-zero).
     pub dataset_snapshot_hash: [u8; 32],
-    /// C10 bi-temporal rules snapshot hash (`32 B`, non-zero).
+    /// bi-temporal rules snapshot hash (`32 B`, non-zero).
     pub rules_snapshot_hash: [u8; 32],
-    /// C09 kernel version string.
+    /// kernel version string.
     pub kernel_version: String,
     /// Seven coverage dimensions.
     pub dims: CoverageDimensions,
@@ -135,7 +135,7 @@ pub struct ClaimTrialRequest {
     pub lease_owner: String,
 }
 
-/// Persisted C14 trial record mirroring `m0017` `registry_trials`.
+/// Persisted trial record mirroring `m0017` `registry_trials`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct RegistryTrialRow {
     /// Primary trial UUID.
@@ -150,11 +150,11 @@ pub struct RegistryTrialRow {
     pub universe_key: String,
     /// Dataset family.
     pub dataset_family: String,
-    /// C13 dataset snapshot hash (`32 B`).
+    /// Data pipeline dataset snapshot hash (`32 B`).
     pub dataset_snapshot_hash: [u8; 32],
-    /// C10 rules snapshot hash (`32 B`).
+    /// rules snapshot hash (`32 B`).
     pub rules_snapshot_hash: [u8; 32],
-    /// C09 kernel version.
+    /// kernel version.
     pub kernel_version: String,
     /// Seven coverage dimensions.
     pub dims: CoverageDimensions,
@@ -166,8 +166,8 @@ pub struct RegistryTrialRow {
     pub counted_in_global_n: bool,
     /// Marked stale via surgical invalidation (excluded from active coverage index).
     pub is_stale: bool,
-    /// Optional C18 retirement reason code.
-    pub c18_reason_code: Option<String>,
+    /// Optional approval gates retirement reason code.
+    pub governance_reason_code: Option<String>,
     /// Optional 180-day anti-zombie cooldown date.
     pub zombie_cooldown_until: Option<NaiveDate>,
     /// Active lease owner.
@@ -242,11 +242,11 @@ pub enum ClaimOutcome {
         /// Cached verdict.
         verdict: TrialVerdict,
     },
-    /// Blocked by active 180-day C18 anti-zombie retirement cooldown (`canonical_ast_hash`).
+    /// Blocked by active 180-day approval gates anti-zombie retirement cooldown (`canonical_ast_hash`).
     BlockedZombieRetired {
         /// Cooldown expiry date.
         cooldown_until: NaiveDate,
-        /// C18 retirement reason code.
+        /// Approval gates retirement reason code.
         reason_code: String,
     },
 }
@@ -254,8 +254,8 @@ pub enum ClaimOutcome {
 /// Registry persistence errors.
 #[derive(Clone, Debug, PartialEq, Eq, Error)]
 pub enum RegistryError {
-    /// Zero snapshot hash rejected fail-closed (`PRE-C14-02`).
-    #[error("PRE-C14-02 fail-closed: zero snapshot hash")]
+    /// Zero snapshot hash rejected fail-closed.
+    #[error("fail-closed: zero snapshot hash")]
     ZeroSnapshotHash,
     /// Trial not found.
     #[error("registry trial not found: {0}")]
@@ -268,7 +268,7 @@ pub enum RegistryError {
     Storage(String),
 }
 
-/// Storage port for C14 trial claims, leases, global-N counters, holdout touches, zombies, and coverage.
+/// Storage port for trial claims, leases, global-N counters, holdout touches, zombies, and coverage.
 #[async_trait]
 pub trait RegistryStore: Send + Sync {
     /// Atomically claim a 9-dimension trial lease (checking active 180-day zombie blocks first).
@@ -307,7 +307,7 @@ pub trait RegistryStore: Send + Sync {
     async fn stamp_retired_zombie(
         &self,
         trial_id: Uuid,
-        c18_reason_code: &str,
+        governance_reason_code: &str,
         cooldown_days: i64,
         now: DateTime<Utc>,
     ) -> Result<NaiveDate, RegistryError>;
@@ -436,7 +436,7 @@ impl RegistryStore for InMemoryRegistryStore {
             fail_reason: None,
             counted_in_global_n: false,
             is_stale: false,
-            c18_reason_code: None,
+            governance_reason_code: None,
             zombie_cooldown_until: None,
             lease_owner: Some(req.lease_owner),
             lease_expires_at: Some(now + Duration::minutes(DEFAULT_LEASE_MINUTES)),
@@ -578,7 +578,7 @@ impl RegistryStore for InMemoryRegistryStore {
     async fn stamp_retired_zombie(
         &self,
         trial_id: Uuid,
-        c18_reason_code: &str,
+        governance_reason_code: &str,
         cooldown_days: i64,
         now: DateTime<Utc>,
     ) -> Result<NaiveDate, RegistryError> {
@@ -594,12 +594,14 @@ impl RegistryStore for InMemoryRegistryStore {
                 .ok_or(RegistryError::NotFound(trial_id))?;
             row.verdict = TrialVerdict::RetiredWithReason;
             row.fail_reason = Some(FailReason::RetiredWithReason);
-            row.c18_reason_code = Some(c18_reason_code.to_string());
+            row.governance_reason_code = Some(governance_reason_code.to_string());
             row.zombie_cooldown_until = Some(cooldown_until);
             row.canonical_ast_hash
         };
-        st.zombies
-            .insert(ast_hash, (cooldown_until, c18_reason_code.to_string()));
+        st.zombies.insert(
+            ast_hash,
+            (cooldown_until, governance_reason_code.to_string()),
+        );
         Ok(cooldown_until)
     }
 

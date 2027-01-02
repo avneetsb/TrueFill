@@ -41,7 +41,7 @@ async fn rl_closed_loop_three_read_endpoints_return_typed_payloads() {
             >= 500
     );
     assert_eq!(status["required_probation_days"], 20);
-    assert_eq!(status["c18_gate1_eligible"], true);
+    assert_eq!(status["governance_gate1_eligible"], true);
 
     // 2. GET /api/v1/rl/ope-evaluations
     let ope_resp = gw

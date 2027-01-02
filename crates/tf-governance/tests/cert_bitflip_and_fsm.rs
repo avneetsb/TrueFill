@@ -1,5 +1,5 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-//! Exhaustive C18 crypto tamper (`283 × 8 = 2,264` single-bit flips), 4-artifact hash drift,
+//! Exhaustive approval gates crypto tamper (`283 × 8 = 2,264` single-bit flips), 4-artifact hash drift,
 //! expiry, `rev_epoch` revocation, `9 × 9 = 81` `DeploymentStage` FSM coverage, and `RiskReducing`
 //! exemption proofs (`tf-p2-f6-t5`).
 

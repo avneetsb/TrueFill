@@ -191,7 +191,7 @@ mod tests {
             b"silver-blob-1",
         )
         .expect("w");
-        fs::write(gdrive_dir.join("tax/c21_fy26.parquet.crypt"), b"tax-blob-1").expect("w");
+        fs::write(gdrive_dir.join("tax/tax_fy26.parquet.crypt"), b"tax-blob-1").expect("w");
 
         let gdrive = StorageRemoteProfile::gdrive_ultra_optional(&gdrive_dir, true);
         let usb = StorageRemoteProfile {

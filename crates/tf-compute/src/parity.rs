@@ -56,11 +56,11 @@ pub struct ComputeParityReport {
     pub amx_cov_max_abs_err: f64,
     /// Kernel 5: max absolute batched inference error.
     pub infer_max_abs_err: f64,
-    /// Zero-copy Metal alignment violation counter (`tf_c15_unaligned_copy_total`, must be `0`).
+    /// Zero-copy Metal alignment violation counter (`tf_compute_unaligned_copy_total`, must be `0`).
     pub unaligned_copy_total: u64,
     /// Overall parity verdict (`true` iff all 5 tolerances pass).
     pub passed: bool,
-    /// Optional C12 `P1` alert code (`Some("METAL_PARITY_FAIL")` when `passed == false`).
+    /// Optional `P1` alert code (`Some("METAL_PARITY_FAIL")` when `passed == false`).
     pub p1_alert_code: Option<String>,
 }
 
