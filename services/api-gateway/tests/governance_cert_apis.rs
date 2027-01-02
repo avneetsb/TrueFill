@@ -645,7 +645,7 @@ async fn totp_lockout_after_five_failures_and_open_positions_block_retire() {
 
     // Simulate 1 open position on the deployment cell.
     {
-        let mut cells = gw2.governance.cells.write().expect("cells write");
+        let mut cells = gw2.governance.deployments.write().expect("cells write");
         if let Some(cell) = cells.get_mut(&(s2, a2.to_string())) {
             cell.open_positions_count = 1;
         }

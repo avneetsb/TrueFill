@@ -123,6 +123,7 @@ pub fn analyze_option_chain_health(
 
 /// Compute extended health metrics including SVI p95/max residual bps & `PASS`/`WARN`/`BLOCKED`.
 #[must_use]
+#[allow(clippy::too_many_arguments)]
 pub fn analyze_option_chain_health_extended(
     trade_date: NaiveDate,
     underlying_key: &str,

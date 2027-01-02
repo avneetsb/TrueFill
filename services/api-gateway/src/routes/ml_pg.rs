@@ -283,6 +283,7 @@ impl MlPgRepository {
     }
 
     /// Update `ml_models.role` and append a fresh `ml_drift_metrics` observation (`m0014`).
+    #[allow(clippy::too_many_arguments)]
     pub async fn update_ml_model_health(
         &self,
         hash_bytes: &[u8],
@@ -599,9 +600,9 @@ pub fn decode_hex_32(hex: &str) -> Option<[u8; 32]> {
         return None;
     }
     let mut out = [0u8; 32];
-    for (i, chunk) in hex.as_bytes().chunks_exact(2).enumerate() {
-        let hi = hex_nibble(chunk[0])?;
-        let lo = hex_nibble(chunk[1])?;
+    for (i, &[b0, b1]) in hex.as_bytes().as_chunks::<2>().0.iter().enumerate() {
+        let hi = hex_nibble(b0)?;
+        let lo = hex_nibble(b1)?;
         out[i] = (hi << 4) | lo;
     }
     Some(out)

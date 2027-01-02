@@ -756,6 +756,7 @@ impl HostGatewayState {
                 })?;
         } else {
             let key_bytes = blake3::hash(self.config.auth_signing_key.expose().as_bytes());
+            #[allow(deprecated)]
             let totp = Totp::new(
                 Algorithm::SHA1,
                 6,

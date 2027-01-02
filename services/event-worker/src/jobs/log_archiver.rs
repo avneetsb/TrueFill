@@ -17,9 +17,10 @@ use app_jobs::{JobContext, JobHandler};
 use app_notify::{Notification, Notifier, NotifySeverity};
 use app_pools::async_nats::jetstream::{self, AckKind};
 use app_pools::{DbPool, HttpClientPool, QueuePool};
+#[cfg(test)]
+use app_telemetry::log_archive::read_zstd_segment;
 pub use app_telemetry::log_archive::{
-    ARCHIVE_MAX_AGE_DAYS, ARCHIVE_MAX_BYTES, ArchiveTrimReport, ZSTD_ARCHIVE_LEVEL,
-    read_zstd_segment, trim_log_archive_dir, write_hourly_zstd_segment,
+    ARCHIVE_MAX_AGE_DAYS, ARCHIVE_MAX_BYTES, trim_log_archive_dir, write_hourly_zstd_segment,
 };
 use app_telemetry::log_layer::{LogEntry, ensure_tf_logs_stream, query_tf_logs_stream_bytes};
 use app_telemetry::pg_store::MonitorPgRepository;
@@ -45,6 +46,7 @@ struct PendingArchivedLog {
 }
 
 /// Flush pending scrubbed log lines to a `zstd(19)` segment and ACK strictly AFTER durable rename.
+#[allow(clippy::ptr_arg)]
 async fn flush_pending_batch(archive_dir: &PathBuf, pending: &mut Vec<PendingArchivedLog>) {
     if pending.is_empty() {
         return;
@@ -216,6 +218,7 @@ impl LogArchiverJobHandler {
     /// Attach live DB, HTTP pool, NATS queue, notifier, and service URLs for real 4-bucket
     /// storage measurement, `monitor_storage_audits` persistence, and `>= 90%` P2 alerts.
     #[must_use]
+    #[allow(clippy::too_many_arguments)]
     pub fn with_runtime(
         mut self,
         db: DbPool,

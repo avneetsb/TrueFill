@@ -255,6 +255,7 @@ impl RingBufferLogStore {
 
     /// Query recent scrubbed entries matching optional `service`, `level`, `trace_id`, `q`, and `since`.
     #[must_use]
+    #[allow(clippy::too_many_arguments)]
     pub fn query_filtered(
         &self,
         service: Option<&str>,

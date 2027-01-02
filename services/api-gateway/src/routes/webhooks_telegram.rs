@@ -1,3 +1,4 @@
+#![allow(clippy::large_futures)]
 //! Two-way Telegram Bot webhook routes (`POST /webhooks/v1/telegram` and backward-compatible
 //! alias `POST /api/v1/webhooks/telegram`, `tf-p1-f3-t5`).
 

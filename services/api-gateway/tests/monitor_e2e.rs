@@ -548,13 +548,7 @@ async fn monitor_extra_session_and_unseal_canaries_never_leak_and_emit_non_block
 
     let t0 = Instant::now();
     for i in 0..50_000_u64 {
-        layer.emit_non_blocking(
-            "INFO",
-            "stress",
-            &format!("tick {i}"),
-            None,
-            BTreeMap::new(),
-        );
+        layer.emit_non_blocking("INFO", "stress", &format!("tick {i}"), BTreeMap::new());
     }
     assert!(
         t0.elapsed().as_millis() < 250,

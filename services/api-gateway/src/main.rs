@@ -2853,6 +2853,13 @@ mod tests {
                 std::path::PathBuf::from(&cfg.tf_lakehouse_dir),
                 cfg.readiness_cache_ttl_secs,
             );
+        let host_test_state = api_gateway::host::HostGatewayState::new(
+            Arc::clone(&cfg),
+            auth_gateway_state.clone(),
+            Arc::clone(&cache),
+            Arc::clone(&audit_dyn),
+            None,
+        );
         let state = AppState {
             config: Arc::clone(&cfg),
             auth: concrete_auth,
@@ -2887,6 +2894,7 @@ mod tests {
             execution_protection: execution_protection_state,
             chaos: api_gateway::chaos::ChaosScorecardsGatewayState::default(),
             compute: api_gateway::compute::ComputeGatewayState::new(),
+            host: host_test_state,
             registry: registry_state,
             strategies: strategies_state,
             positions: positions_state,

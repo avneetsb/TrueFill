@@ -1779,7 +1779,7 @@ pub async fn list_oms_approvals(
     for exp in expired_updates {
         oms.persist_approval(&exp).await;
     }
-    out.sort_by(|a, b| b.created_ts_ns.cmp(&a.created_ts_ns));
+    out.sort_by_key(|a| std::cmp::Reverse(a.created_ts_ns));
     Ok(Json(out))
 }
 

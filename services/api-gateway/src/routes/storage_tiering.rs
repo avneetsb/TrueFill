@@ -1,3 +1,4 @@
+#![allow(dead_code)]
 //! Storage v2 (`~14 GB/yr`) tiering breakdown REST endpoint (`tf-p1-f13-t8`):
 //! - `GET /api/v1/storage/tiering-breakdown`
 

@@ -124,7 +124,18 @@ impl BrokerHubPgRepository {
             "203.0.113.10".to_string()
         };
 
-        let seeds: [(&str, i16, &str, &str, &str, &str, i32, i16, i16); 3] = [
+        type BrokerSeed<'a> = (
+            &'a str,
+            i16,
+            &'a str,
+            &'a str,
+            &'a str,
+            &'a str,
+            i32,
+            i16,
+            i16,
+        );
+        let seeds: [BrokerSeed<'_>; 3] = [
             (
                 DHAN_ACCOUNT_ID,
                 1,

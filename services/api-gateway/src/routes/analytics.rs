@@ -1,3 +1,4 @@
+#![allow(missing_docs)]
 //! Data Readiness Historical & Live Data Analytics OpenAPI 3.1 REST & WebSocket endpoints
 //! (Paper `13.1`–`13.9`):
 //! 1.  `GET  /api/v1/analytics/coverage/summary`
@@ -1073,8 +1074,10 @@ async fn build_readiness_response(
         )
     };
 
-    let mut cfg = AnalyticsConfig::default();
-    cfg.readiness_cache_ttl_secs = state.cache_ttl_secs;
+    let cfg = AnalyticsConfig {
+        readiness_cache_ttl_secs: state.cache_ttl_secs,
+        ..AnalyticsConfig::default()
+    };
     let now = Utc::now();
 
     let mut ext = ExtendedReadinessInputs::from(ReadinessInputs {
@@ -1272,7 +1275,7 @@ fn build_symbol_calendar_matrix() -> Vec<SymbolCalendarRowDto> {
                         (9_820, "BACKFILL_SYNTH", 180, "Short Drop (180s)")
                     } else if row_idx == 1 && day_idx == 21 {
                         (9_760, "HIST_REAL", 150, "Far Wing Gap")
-                    } else if (row_idx + day_idx as usize) % 13 == 0 {
+                    } else if (row_idx + day_idx as usize).is_multiple_of(13) {
                         (9_950, "HIST_REAL", 0, "Filled From History")
                     } else {
                         (10_000, "LIVE_REAL", 0, "Complete")
@@ -1343,8 +1346,6 @@ fn build_strike_cells(has_pe_wing_gap: bool) -> Vec<StrikeCellDto> {
                 "GAP"
             } else if offset.abs() >= 8 {
                 "HIST"
-            } else if offset.abs() >= 6 {
-                "REAL"
             } else {
                 "REAL"
             };

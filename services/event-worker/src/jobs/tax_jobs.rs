@@ -28,13 +28,14 @@ pub const JOB_TAX_RECONCILE_FY: &str = "tax.reconcile_fy";
 /// Job kind for advance tax installment reminder check (15 Jun / 15 Sep / 15 Dec / 15 Mar).
 pub const JOB_TAX_ADVANCE_TAX_REMINDER: &str = "tax.advance_tax_reminder";
 /// C12 alert code raised whenever a non-LIVE fill attempts to enter tax books.
+#[allow(dead_code)]
 pub const ALERT_C21_PAPER_CONTAMINATION: &str = "C21_PAPER_CONTAMINATION_ATTEMPT";
 /// C12 alert code raised when ICAI turnover hits `>= 80%` / `>= 95%` / `>= 100%` of Sec 44AB threshold.
 pub const ALERT_C21_SEC_44AB_THRESHOLD: &str = "C21_SEC_44AB_THRESHOLD";
 
 /// Validates and ingests a live fill payload into `tax_trade_fills`.
 /// Strictly rejects `PAPER`, `SIM`, `BACKTEST`, or `is_virtual_netting = true` and emits a P0 alert.
-#[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments, dead_code)]
 pub async fn ingest_live_tax_fill_payload(
     repo: &TaxPgRepository,
     notifier: &dyn Notifier,

@@ -153,6 +153,7 @@ pub struct ItemizedCostBreakdown {
 impl ItemizedCostBreakdown {
     /// Construct and verify exact integer fee and slippage sums matching SQL `chk_ttc_fee_sum` & `chk_ttc_slip_sum`.
     #[must_use]
+    #[allow(clippy::too_many_arguments)]
     pub const fn new_exact(
         brokerage_paise: i64,
         stt_ctt_paise: i64,

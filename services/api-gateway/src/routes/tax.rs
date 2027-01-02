@@ -2267,7 +2267,7 @@ async fn import_csv(
                 row.order_id.clone(),
                 row.fy_label.clone(),
                 row.dedup_sha256,
-                row.charges.clone(),
+                row.charges,
             ));
             if let Ok(out) = ledger.fifo.apply_fill(&row.fill) {
                 ledger.disposals.extend(out.disposals);
@@ -2321,7 +2321,7 @@ async fn import_csv(
                     oid,
                     flbl,
                     dedup,
-                    charges.clone(),
+                    *charges,
                 )
                 .await;
         }

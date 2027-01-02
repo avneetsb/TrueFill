@@ -357,13 +357,15 @@ pub struct LedgerExportHandleDto {
     pub created_at: String,
 }
 
+type ExportBlobMap = BTreeMap<Uuid, (String, String, Vec<u8>)>;
+
 /// Shared state backing Decision Ledger OpenAPI endpoints.
 #[derive(Clone)]
 pub struct LedgerGatewayState {
     audit: Arc<dyn AuditStore>,
     db: Option<tf_ledger::pg_store::LedgerPgRepository>,
     blobs: Option<Arc<dyn app_storage::BlobStore>>,
-    exports: Arc<RwLock<BTreeMap<Uuid, (String, String, Vec<u8>)>>>,
+    exports: Arc<RwLock<ExportBlobMap>>,
     decisions: Arc<RwLock<BTreeMap<Uuid, StoredDecision>>>,
     latest_postmortem: Arc<RwLock<LatestPostMortemDto>>,
 }

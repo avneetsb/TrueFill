@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+#![allow(missing_docs)]
 //! Option Chain, Payoff Preview, Underlying Catalog, and Lakehouse Quality REST routes
 //! backing Paper screens `03.1`–`03.10` and `19.3`:
 //! - `GET /api/v1/instruments/chain`
@@ -1000,6 +1001,7 @@ fn rate_bps_from_schedule(
         })
 }
 
+#[allow(clippy::too_many_arguments)]
 fn build_leg(
     spec: &InstrumentSpec,
     expiry_date: NaiveDate,
@@ -1964,7 +1966,7 @@ async fn build_chain_response(
     let atm_strike_1e4 = spot_rupees * 10_000;
     let pin_risk_score_bps: u16 = if is_expiry_day {
         8_400
-    } else if (max_pain_1e4 - atm_strike_1e4).abs() <= i64::from(step_rupees) * 10_000 {
+    } else if (max_pain_1e4 - atm_strike_1e4).abs() <= step_rupees * 10_000 {
         6_200
     } else {
         3_100

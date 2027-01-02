@@ -1,3 +1,4 @@
+#![allow(missing_docs)]
 //! Parameterized PostgreSQL 17 persistence repository for Live Promotions
 //! (`m0018` + `m0031`). Uses strictly `app_pools::DbPool` (`ARCH-05`) and zero raw string SQL.
 
@@ -472,6 +473,7 @@ impl GovernancePgRepo {
     }
 
     /// Persist downward safety brake transition and optional `cert_revocations` insert atomically.
+    #[allow(clippy::too_many_arguments)]
     pub async fn transition_deployment_downward(
         &self,
         strategy_id: Uuid,

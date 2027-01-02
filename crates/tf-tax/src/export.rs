@@ -874,9 +874,9 @@ pub fn decode_hex(raw: &str) -> Option<Vec<u8>> {
     }
     let bytes = trimmed.as_bytes();
     let mut out = Vec::with_capacity(bytes.len() / 2);
-    for chunk in bytes.chunks_exact(2) {
-        let hi = (chunk[0] as char).to_digit(16)?;
-        let lo = (chunk[1] as char).to_digit(16)?;
+    for &[b0, b1] in bytes.as_chunks::<2>().0 {
+        let hi = (b0 as char).to_digit(16)?;
+        let lo = (b1 as char).to_digit(16)?;
         out.push(u8::try_from((hi << 4) | lo).ok()?);
     }
     Some(out)

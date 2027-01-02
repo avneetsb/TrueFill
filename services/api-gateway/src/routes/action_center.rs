@@ -1,3 +1,4 @@
+#![allow(clippy::large_futures)]
 //! Unified Approvals & Alerts (`/action-center`, Paper `04.1`–`04.9` + `19.2`) OpenAPI 3.1 routes:
 //! - `GET /api/v1/action-center/overview`
 //! - `POST /api/v1/action-center/{req_id}/approve`

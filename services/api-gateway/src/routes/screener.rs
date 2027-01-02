@@ -1,3 +1,4 @@
+#![allow(missing_docs)]
 //! C22 Dynamic Universe Screener OpenAPI 3.1 REST endpoints (`Paper 12.1`–`12.9`):
 //! - `GET  /api/v1/screener/universe`
 //! - `GET  /api/v1/screener/scores`
@@ -1924,7 +1925,7 @@ impl ScreenerGatewayState {
                     instrument_key: m.instrument_key.0,
                     symbol_short: c
                         .map_or_else(|| m.canonical_id.clone(), |x| x.symbol_short.clone()),
-                    subtitle: c.map_or_default(|x| x.subtitle.clone()),
+                    subtitle: c.map_or_else(String::new, |x| x.subtitle.clone()),
                     rank: idx + 1,
                     broker_segment: seg.to_string(),
                     tier: tier_label(m.tier).to_string(),
@@ -1947,8 +1948,8 @@ impl ScreenerGatewayState {
                     can_fund: free_cash >= lot_margin,
                     open_position_summary: open_pos,
                     slot_status_label,
-                    plain_explainer: c.map_or_default(|x| x.plain_explainer.clone()),
-                    monthly_win_history: c.map_or_default(|x| x.monthly_win_history.clone()),
+                    plain_explainer: c.map_or_else(String::new, |x| x.plain_explainer.clone()),
+                    monthly_win_history: c.map_or_else(Vec::new, |x| x.monthly_win_history.clone()),
                     backup_age_days: age_days,
                     backup_compacted_180d: age_days > 180,
                     four_pillar_bps: four,

@@ -47,8 +47,7 @@ pub(crate) const WS_ERR_BAD_TOPIC: &str = "WS_ERR_BAD_TOPIC";
 #[must_use]
 pub(crate) fn is_valid_topic(topic: &str) -> bool {
     let len = topic.len();
-    len >= 1
-        && len <= 128
+    (1..=128).contains(&len)
         && topic
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-' | b'*' | b':'))

@@ -689,6 +689,7 @@ impl AlertmanagerProxy {
     /// Create a bounded (`1..=240` min) silence for a non-`P0` alert, verifying severity
     /// authoritatively against the resolved Alertmanager/server alert record (`target_alert`)
     /// so clients cannot spoof `severity: "P2"` to silence a critical/P0 alert!
+    #[allow(clippy::too_many_arguments)]
     pub async fn silence_alert_verified(
         &self,
         alert_id: &str,

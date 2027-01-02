@@ -1820,7 +1820,7 @@ fn compute_six_pillar_matrix(global_n: u64) -> SixPillarMatrixDto {
             side: if i % 2 == 0 { Side::Buy } else { Side::Sell },
             intent: OrderIntent::Opening,
             qty: 50,
-            arrival_price: Price(24_500_0000),
+            arrival_price: Price(245_000_000),
             gross_edge_bps: 38,
             half_spread_1e4: 5_000,
             level_qty: 200,

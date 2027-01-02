@@ -1,3 +1,4 @@
+#![allow(missing_docs)]
 //! Lifecycle & Broker Approval Gates OpenAPI 3.1 routes (`tf-p2-f6-t4`, `tf-p4-f5-t2/t3`,
 //! Paper `10.1`–`10.9` Live Promotions):
 //! - `GET  /api/v1/governance/matrix`
@@ -1769,9 +1770,10 @@ pub async fn create_promotion_dossier(
     let expires_at = now + ChronoDuration::days(DOSSIER_TTL_DAYS);
 
     if let Some(repo) = &gov.db {
-        let checks_json = serde_json::to_value(&compiled.checks).unwrap_or(serde_json::json!([]));
+        let checks_json =
+            serde_json::to_value(compiled.checks.as_slice()).unwrap_or(serde_json::json!([]));
         let artifacts_json =
-            serde_json::to_value(&compiled.artifacts).unwrap_or(serde_json::json!({}));
+            serde_json::to_value(compiled.artifacts).unwrap_or(serde_json::json!({}));
         let cap_spec_json = serde_json::json!({
             "broker_id": broker_id as u8,
             "capital_cap_paise": compiled.capital_cap_paise.0,
@@ -2689,7 +2691,7 @@ pub async fn start_broker_migration(
                 &migration.new_broker_account_id,
                 migration.c_global_paise.0,
                 migration.old_used_paise.0,
-                serde_json::to_value(&hashes).unwrap_or(serde_json::json!({})),
+                serde_json::to_value(hashes).unwrap_or(serde_json::json!({})),
             )
             .await;
     }

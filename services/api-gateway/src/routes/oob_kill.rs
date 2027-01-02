@@ -36,6 +36,9 @@ pub const CACHE_KEY_KILL_LATCH: &str = "tf:kill_switch:latch:global:all";
 /// RFC 7807 error code when live broker gateway/OMS reconciliation fails or challenge is stale/consumed.
 pub const ERR_KILL_REARM_BLOCKED: &str = "ERR_KILL_REARM_BLOCKED";
 
+/// Callback hook broadcasting `0 ms` kill-latch events onto `/ws/v1/stream`.
+pub type KillStreamHook = Arc<dyn Fn(&str, &str, serde_json::Value) + Send + Sync>;
+
 /// Shared gateway state backing `/oob-kill/*` and `/api/v1/kill/*`.
 #[derive(Clone)]
 pub struct OobKillGatewayState {
@@ -66,7 +69,7 @@ pub struct OobKillGatewayState {
     /// Optional watchdog OOB kill endpoint (`http://host.docker.internal:9199/oob-kill/trip`).
     pub watchdog_oob_url: Option<String>,
     /// Optional real-time WS stream broadcast hook (`0 ms` `tf.kill.latch` bypass).
-    pub stream_hook: Option<Arc<dyn Fn(&str, &str, serde_json::Value) + Send + Sync>>,
+    pub stream_hook: Option<KillStreamHook>,
     /// Timestamp (UTC ms) when kill latch was most recently tripped.
     pub tripped_at_ms: Arc<RwLock<Option<i64>>>,
     /// Measured dispatch latency in ms of the most recent kill trip.
@@ -131,10 +134,7 @@ impl OobKillGatewayState {
 
     /// Attach a broadcast callback pushing `0 ms` `tf.kill.latch` updates onto `/ws/v1/stream`.
     #[must_use]
-    pub fn with_stream_hook(
-        mut self,
-        hook: Arc<dyn Fn(&str, &str, serde_json::Value) + Send + Sync>,
-    ) -> Self {
+    pub fn with_stream_hook(mut self, hook: KillStreamHook) -> Self {
         self.stream_hook = Some(hook);
         self
     }

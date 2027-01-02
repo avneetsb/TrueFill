@@ -780,6 +780,7 @@ pub async fn get_policy_history(
     Json(PolicyHistoryRespDto { items, total })
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn persist_policy_change(
     pol: &PoliciesGatewayState,
     from_version: u64,

@@ -246,6 +246,7 @@ ON CONFLICT (secret_id) DO UPDATE SET
     }
 
     /// Append a redacted event to immutable `vault_lifecycle_events` returning its generated `event_id`.
+    #[allow(clippy::too_many_arguments)]
     pub async fn append_lifecycle_event(
         &self,
         action: &str,

@@ -23,10 +23,13 @@ use zeroize::Zeroize;
 #[derive(Clone)]
 pub struct ActiveBrokerToken {
     /// OpenBao KV v2 version backing this active token.
+    #[allow(dead_code)]
     pub kv_version: u32,
     /// Access token kept strictly in RAM (zeroized on wipe/drop via `SecretString`).
+    #[allow(dead_code)]
     pub access_token: SecretString,
     /// Token expiry (UTC).
+    #[allow(dead_code)]
     pub expires_at: DateTime<Utc>,
     /// Lane connection status (`CONNECTED` or `DISCONNECTED`).
     pub lane_status: String,
@@ -132,6 +135,7 @@ impl BrokerAuthReloader {
 
     /// Lock-free read of the current active token for `provider_slug`.
     #[must_use]
+    #[allow(dead_code)]
     pub fn current_token(&self, provider_slug: &str) -> Option<ActiveBrokerToken> {
         let guard = self.slots.read().ok()?;
         let slot = guard.get(provider_slug)?;
@@ -140,6 +144,7 @@ impl BrokerAuthReloader {
 
     /// Count of graceful WS lane recycles completed without container restart.
     #[must_use]
+    #[allow(dead_code)]
     pub fn recycle_count(&self) -> u32 {
         self.recycle_count.load(Ordering::SeqCst)
     }

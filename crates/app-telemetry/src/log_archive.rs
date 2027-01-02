@@ -171,6 +171,7 @@ pub fn read_zstd_segment(archive_dir: &Path, path: &Path) -> AppResult<Vec<LogEn
 
 /// Query archived `.jsonl.zst` segments newest-first matching optional filters, stopping once
 /// `limit` (`1..=500`) entries are gathered.
+#[allow(clippy::too_many_arguments)]
 pub fn query_archive_logs(
     archive_dir: &Path,
     service: Option<&str>,

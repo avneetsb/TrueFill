@@ -380,6 +380,7 @@ impl RegistryGatewayState {
         self.global_n_floor.read().map(|g| *g).unwrap_or(25_000)
     }
 
+    #[allow(clippy::type_complexity)]
     fn seed_default_trials_sync(&self) {
         let store = Arc::clone(&self.store);
         let seeds: Vec<(

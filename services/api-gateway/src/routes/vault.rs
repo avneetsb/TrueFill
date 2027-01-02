@@ -169,11 +169,7 @@ impl VaultGatewayState {
             reachable: false,
         };
         let (status_tx, _) = broadcast::channel(128);
-        let snapshot_kdf = if config.is_production() || config.is_staging() {
-            SnapshotKdfParams::default()
-        } else {
-            SnapshotKdfParams::default()
-        };
+        let snapshot_kdf = SnapshotKdfParams::default();
         Self {
             catalog,
             policy_auditor,
@@ -862,7 +858,7 @@ pub async fn vault_unseal(
     let health = if let Some(admin) = &state.admin {
         match admin.submit_unseal_share(share).await {
             Ok(prog) => {
-                let h = if let Ok(mut g) = state.health_state.write() {
+                if let Ok(mut g) = state.health_state.write() {
                     g.initialized = true;
                     g.sealed = prog.sealed;
                     g.seal_progress = (prog.progress, prog.threshold);
@@ -870,8 +866,7 @@ pub async fn vault_unseal(
                     g.clone()
                 } else {
                     state.current_health()
-                };
-                h
+                }
             }
             Err(e) => {
                 return with_no_store(

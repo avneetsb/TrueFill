@@ -1,3 +1,4 @@
+#![allow(missing_docs)]
 //! Daily Tasks & Storage (`06.1`–`06.9`) complete OpenAPI 3.1 REST API surface:
 //! - `GET /api/v1/jobs/checklist` (16 tasks, 5 Gantt bands, 7-day streak, runner health, 08:40 IST cutoff)
 //! - `GET /api/v1/jobs/history` (checkpointed job runs, stuck/failed counts)
@@ -512,6 +513,7 @@ fn parse_uuid_or_v7(raw: &str) -> Uuid {
     Uuid::parse_str(raw).unwrap_or_else(|_| Uuid::now_v7())
 }
 
+#[allow(clippy::type_complexity)]
 fn build_seeded_tasks() -> Vec<DailyTaskItemDto> {
     let defs: &[(&str, &str, &str, u8, &str, &str, u8, u64, &str, &str, &str)] = &[
         (
@@ -982,6 +984,7 @@ fn build_seeded_dlq() -> Vec<JobDlqItemDto> {
     ]
 }
 
+#[allow(clippy::type_complexity)]
 fn build_seeded_ledger() -> Vec<AutonomousRuleLedgerEntryDto> {
     let raw: &[(&str, &str, &str, &str, &str, &str, &str, &str)] = &[
         (

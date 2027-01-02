@@ -1,3 +1,4 @@
+#![allow(missing_docs)]
 //! Parameterized PostgreSQL 17 persistence repository for C22 Dynamic Universe Screener
 //! (`m0021` + `m0039`). Uses strictly `app_pools::DbPool` (`ARCH-05`) and parameterized SQL.
 

@@ -422,6 +422,7 @@ pub async fn publish_readiness_updated(
 }
 
 /// Publish `tf.analytics.gap.detected` event envelope via NATS JetStream.
+#[allow(clippy::too_many_arguments)]
 pub async fn publish_gap_detected(
     events: &dyn EventPublisher,
     gap_id: Uuid,

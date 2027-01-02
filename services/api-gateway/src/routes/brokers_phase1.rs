@@ -1,3 +1,4 @@
+#![allow(clippy::large_futures)]
 //! Phase 1 Operator Cockpit backing REST routes (`tf-p1-f9-t2`, `tf-p1-f9-t3`, `tf-p1-f9-t4`):
 //! - `GET /api/v1/brokers/health`
 //! - `GET /api/v1/brokers/reconciliation/diffs`

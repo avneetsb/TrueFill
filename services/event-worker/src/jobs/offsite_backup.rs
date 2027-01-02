@@ -126,6 +126,7 @@ impl JobHandler for OffsiteBackupSyncJob {
 
 /// Sunday `03:30 IST` BLAKE3 read-back restore drill handler.
 #[derive(Clone)]
+#[allow(dead_code)]
 pub struct SundayRestoreDrillJob {
     local_root: PathBuf,
     remote_root: PathBuf,
@@ -153,6 +154,7 @@ impl SundayRestoreDrillJob {
     }
 
     /// Execute one restore drill against `entry`.
+    #[allow(dead_code)]
     pub fn run_drill(
         &self,
         entry: BackupPartitionEntry,

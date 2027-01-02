@@ -1223,7 +1223,7 @@ impl NotificationStore for InMemoryNotificationStore {
 
     async fn recent_deliveries(&self, limit: usize) -> AppResult<Vec<DeliveryAttemptRecord>> {
         let mut all = self.deliveries.read().await.clone();
-        all.sort_by(|a, b| b.sent_at.cmp(&a.sent_at));
+        all.sort_by_key(|a| std::cmp::Reverse(a.sent_at));
         Ok(all.into_iter().take(limit.clamp(1, 200)).collect())
     }
 }

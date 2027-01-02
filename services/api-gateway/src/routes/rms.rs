@@ -1469,6 +1469,7 @@ fn compute_bitemporal_charges_paise(
         (status = 200, description = "Complete live Risk & Rules overview matching Paper 05.1–05.9", body = RiskRulesOverviewDto)
     )
 )]
+/// Return the combined Risk & Rules overview across brokers, stress matrix, and checklists.
 pub async fn get_rms_overview(State(state): State<RmsGatewayState>) -> Json<RiskRulesOverviewDto> {
     let brokers = build_broker_margin_snapshots(&state);
     let combined = combine_broker_snapshots(&brokers);
@@ -1733,6 +1734,7 @@ pub async fn get_rms_overview(State(state): State<RmsGatewayState>) -> Json<Risk
         (status = 404, description = "Unknown broker account", body = ErrorBody)
     )
 )]
+/// Return the latest RMS margin snapshot for a single broker account.
 pub async fn get_broker_margin(
     State(state): State<RmsGatewayState>,
     Path(broker_account_id): Path<String>,
@@ -1764,6 +1766,7 @@ pub async fn get_broker_margin(
         (status = 404, description = "Unknown broker account", body = ErrorBody)
     )
 )]
+/// Return the 5×7 crash and volatility stress matrix for a single broker account.
 pub async fn get_broker_stress(
     State(state): State<RmsGatewayState>,
     Path(broker_account_id): Path<String>,
@@ -1797,6 +1800,7 @@ pub async fn get_broker_stress(
         (status = 404, description = "Unknown broker account", body = ErrorBody)
     )
 )]
+/// Preview incremental margin, +2% expiry ELM, and cash cushion for a hypothetical position.
 pub async fn post_what_if_margin(
     State(state): State<RmsGatewayState>,
     Json(req): Json<WhatIfMarginReq>,
@@ -1902,7 +1906,7 @@ pub async fn post_what_if_margin(
             let per_lot_spread = 10_900_000_i128 * i128::from(req.lots);
             let elm = if is_expiry {
                 // +2% expiry-day ELM on short option notional
-                (i128::from(total_qty) * 24_500_00_i128 * 200) / 10_000
+                (i128::from(total_qty) * 2_450_000_i128 * 200) / 10_000
             } else {
                 0_i128
             };
@@ -2049,6 +2053,7 @@ pub async fn post_what_if_margin(
         (status = 503, description = "Database unavailable", body = ErrorBody)
     )
 )]
+/// Update an RMS risk limit profile (TOTP step-up required when loosening limits).
 pub async fn put_rms_limit_profile(
     State(state): State<RmsGatewayState>,
     Path((level, target_key)): Path<(String, String)>,
