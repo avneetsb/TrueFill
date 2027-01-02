@@ -95,12 +95,12 @@ export function ChaosAndParityPanel({
           </div>
           {scorecards && (
             <Badge variant={scorecards.passed_drills === scorecards.total_drills ? "default" : "outline"}>
-              {scorecards.passed_drills} / {scorecards.total_drills} Passed
+              {scorecards?.passed_drills ?? 0} / {scorecards?.total_drills ?? 0} Passed
             </Badge>
           )}
         </CardHeader>
         <CardContent>
-          {scorecards && scorecards.rows.length > 0 ? (
+          {scorecards?.rows && scorecards.rows.length > 0 ? (
             <div className="overflow-auto">
               <Table>
                 <TableHeader>

@@ -4,6 +4,8 @@ export interface AppFooterProps {
   projectName?: string;
   environment?: string;
   healthStatus?: string;
+  activeLabel?: string;
+  activeShortcut?: string;
 }
 
 function formatIstClock(date: Date): string {
@@ -27,6 +29,8 @@ export function AppFooter({
   projectName = "TrueFill",
   environment = "dev",
   healthStatus = "ok",
+  activeLabel = "Home",
+  activeShortcut = "g h",
 }: AppFooterProps) {
   const [clock, setClock] = useState(() => formatIstClock(new Date()));
 
@@ -60,7 +64,7 @@ export function AppFooter({
 
       <div className="flex items-center gap-3">
         <span className="hidden md:inline font-mono text-[10px] text-[#6E7788]">
-          ⌘K Search · [ Sidebar · g h Home
+          ⌘K Search · [ Sidebar · {activeShortcut} {activeLabel}
         </span>
         <span className="font-mono text-[11px] tabular-nums text-[#A0A8B8]">{clock} IST</span>
       </div>

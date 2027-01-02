@@ -1856,11 +1856,12 @@ async fn get_option_chain_health(
             .find(|g| g.symbol == "BANKNIFTY" && !g.holiday_exempt)
             .map(|g| g.gap_id)
     };
+    let today_str = chrono::Utc::now().format("%Y-%m-%d").to_string();
     Json(vec![
         OptionChainHealthDto {
-            trade_date: "2026-12-30".to_string(),
+            trade_date: today_str.clone(),
             underlying: "NIFTY".to_string(),
-            expiry_date: "2026-12-31".to_string(),
+            expiry_date: today_str.clone(),
             atm_pm10_expected: 42,
             atm_pm10_present: 42,
             strike_coverage_bps: 10_000,
@@ -1878,9 +1879,9 @@ async fn get_option_chain_health(
             strikes: build_strike_cells(false),
         },
         OptionChainHealthDto {
-            trade_date: "2026-12-30".to_string(),
+            trade_date: today_str.clone(),
             underlying: "BANKNIFTY".to_string(),
-            expiry_date: "2026-12-31".to_string(),
+            expiry_date: today_str.clone(),
             atm_pm10_expected: 42,
             atm_pm10_present: 41,
             strike_coverage_bps: CoverageBps::from_ratio(41, 42).0,
@@ -1901,9 +1902,9 @@ async fn get_option_chain_health(
             strikes: build_strike_cells(true),
         },
         OptionChainHealthDto {
-            trade_date: "2026-12-30".to_string(),
+            trade_date: today_str.clone(),
             underlying: "FINNIFTY".to_string(),
-            expiry_date: "2026-12-31".to_string(),
+            expiry_date: today_str,
             atm_pm10_expected: 42,
             atm_pm10_present: 42,
             strike_coverage_bps: 10_000,
@@ -2405,13 +2406,13 @@ async fn get_ws_lane_health(
                 FyersPlanTier::Default,
             ),
             fyers_plan_tier: tier_str.clone(),
-            p99_ms: 19,
-            ticks_per_sec: 310,
-            daily_mb: 140,
+            p99_ms: if live_connected_any { 19 } else { 0 },
+            ticks_per_sec: if live_connected_any { 310 } else { 0 },
+            daily_mb: if live_connected_any { 140 } else { 0 },
             rate_cap_summary: "3,000 tokens/socket".to_string(),
         },
         WsLaneHealthRowDto {
-            trade_date: "2026-12-30".to_string(),
+            trade_date: today_str.clone(),
             broker_name: "Fyers".to_string(),
             lane: "ARCHIVE_BULK".to_string(),
             drop_count: 0,
@@ -2419,19 +2420,23 @@ async fn get_ws_lane_health(
             failover_count: 0,
             max_failover_ms: 0,
             seq_gap_count: 0,
-            assigned_symbols: assigned_counts
-                .get(&(BrokerId::Fyers, WsLane::ArchiveBulk))
-                .copied()
-                .unwrap_or(12),
+            assigned_symbols: if live_connected_any {
+                assigned_counts
+                    .get(&(BrokerId::Fyers, WsLane::ArchiveBulk))
+                    .copied()
+                    .unwrap_or(0)
+            } else {
+                0
+            },
             max_symbols_per_socket: fyers_cap,
             fyers_plan_tier: tier_str.clone(),
-            p99_ms: 28,
-            ticks_per_sec: 190,
-            daily_mb: 98,
+            p99_ms: if live_connected_any { 28 } else { 0 },
+            ticks_per_sec: if live_connected_any { 190 } else { 0 },
+            daily_mb: if live_connected_any { 98 } else { 0 },
             rate_cap_summary: format!("{fyers_cap} symbols/socket ({tier_str})"),
         },
         WsLaneHealthRowDto {
-            trade_date: "2026-12-30".to_string(),
+            trade_date: today_str,
             broker_name: "Dhan".to_string(),
             lane: "HIST_BACKFILL".to_string(),
             drop_count: 0,
@@ -2439,15 +2444,19 @@ async fn get_ws_lane_health(
             failover_count: 0,
             max_failover_ms: 0,
             seq_gap_count: 0,
-            assigned_symbols: assigned_counts
-                .get(&(BrokerId::Dhan, WsLane::ArchiveBulk))
-                .copied()
-                .unwrap_or(0),
+            assigned_symbols: if live_connected_any {
+                assigned_counts
+                    .get(&(BrokerId::Dhan, WsLane::ArchiveBulk))
+                    .copied()
+                    .unwrap_or(0)
+            } else {
+                0
+            },
             max_symbols_per_socket: fyers_cap,
             fyers_plan_tier: tier_str,
-            p99_ms: 35,
-            ticks_per_sec: 48,
-            daily_mb: 24,
+            p99_ms: if live_connected_any { 35 } else { 0 },
+            ticks_per_sec: if live_connected_any { 48 } else { 0 },
+            daily_mb: if live_connected_any { 24 } else { 0 },
             rate_cap_summary: "Background only (never blocks live)".to_string(),
         },
     ];

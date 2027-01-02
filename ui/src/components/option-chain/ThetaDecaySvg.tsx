@@ -30,7 +30,7 @@ export function ThetaDecaySvg({ points }: ThetaDecaySvgProps) {
         </CardTitle>
       </CardHeader>
       <CardContent className="p-3 pt-0">
-        <svg viewBox={`0 0 ${width} ${height}`} className="w-full" role="img" aria-label="Time decay curve">
+        <svg viewBox={`0 0 ${width} ${height}`} className="h-[110px] w-full" role="img" aria-label="Time decay curve">
           <path d={path} fill="none" stroke="#f59e0b" strokeWidth={2} />
           {points.map((p, idx) => {
             const x = padX + (idx / Math.max(1, points.length - 1)) * innerW;

@@ -530,6 +530,64 @@ export function DecisionReplay({
   onExport,
   onNotify,
 }: DecisionReplayProps) {
+  const emptyWaterfall: AttributionWaterfallData = {
+    base_signal_paise: 0,
+    regime_routing_paise: 0,
+    ml_entry_exit_paise: 0,
+    position_mgmt_paise: 0,
+    l5_slippage_paise: 0,
+    statutory_charges_paise: 0,
+    net_pnl_paise: 0,
+    discrepancy_paise: 0,
+  };
+  const emptySummary: JournalAnalyticsSummaryApi = {
+    period: "monthly",
+    calendar: "fy",
+    mode: "PAPER",
+    trade_count: 0,
+    win_count: 0,
+    loss_count: 0,
+    win_rate_bps: 0,
+    gross_pnl_paise: 0,
+    total_fees_paise: 0,
+    total_slippage_paise: 0,
+    net_pnl_paise: 0,
+    profit_factor_bps: 0,
+    max_drawdown_paise: 0,
+    avg_entry_efficiency_bps: 0,
+    avg_exit_efficiency_bps: 0,
+    avg_conviction_bps: 0,
+    cas_compliant_100pct: true,
+    storage_footer: "Journal Rollups & Timing: < 20 MB/yr · Archive: ~15 GB/yr live",
+    itemized_waterfall: [],
+    broker_scorecards: [],
+    symbol_breakdown: [],
+    mood_breakdown: [],
+    monthly_matrix: [],
+  };
+  const emptyLeaks: JournalLeaksData = {
+    timing_leaks_paise: 0,
+    timing_leaks_count: 0,
+    if_followed_plan_paise: 0,
+    slippage_spikes_count: 0,
+    max_statement_diff_paise: 0,
+    open_mcx_count: 0,
+    plan_bridge: [],
+    statement_diffs: [],
+    exceptions: [],
+  };
+  const effectiveWaterfall =
+    liveMode && initialWaterfall === DEFAULT_WATERFALL ? emptyWaterfall : initialWaterfall;
+  const effectiveGhostTicks =
+    liveMode && initialGhostTicks === DEFAULT_GHOST ? [] : initialGhostTicks;
+  const effectiveAltActions =
+    liveMode && initialAltActions === DEFAULT_ALTS ? [] : initialAltActions;
+  const effectiveNeighbors =
+    liveMode && initialNeighbors === DEFAULT_NEIGHBORS ? [] : initialNeighbors;
+  const effectiveEntryCurve =
+    liveMode && initialEntryCurve === DEFAULT_ENTRY_CURVE ? [] : initialEntryCurve;
+  const effectiveExitCurve =
+    liveMode && initialExitCurve === DEFAULT_EXIT_CURVE ? [] : initialExitCurve;
   const [decisions, setDecisions] = useState<DecisionBlotterItem[]>(
     liveMode && initialDecisions === DEFAULT_DECISIONS ? [] : initialDecisions,
   );
@@ -549,8 +607,10 @@ export function DecisionReplay({
     liveMode && initialRlEvolution === DEFAULT_RL ? [] : initialRlEvolution,
   );
   const [postMortem, setPostMortem] = useState(initialPostMortem);
-  const [summary, setSummary] = useState<JournalAnalyticsSummaryApi>(DEFAULT_SUMMARY);
-  const [leaks, setLeaks] = useState<JournalLeaksData>(DEFAULT_LEAKS);
+  const [summary, setSummary] = useState<JournalAnalyticsSummaryApi>(
+    liveMode ? emptySummary : DEFAULT_SUMMARY,
+  );
+  const [leaks, setLeaks] = useState<JournalLeaksData>(liveMode ? emptyLeaks : DEFAULT_LEAKS);
   const [loading, setLoading] = useState(false);
 
   const [filterTaken, setFilterTaken] = useState<"ALL" | "TAKEN" | "SKIPPED">("ALL");
@@ -617,10 +677,10 @@ export function DecisionReplay({
   }, [liveMode, period, calendarMode, groupBy]);
 
   useEffect(() => {
-    if (!playing || initialGhostTicks.length <= 1) return;
+    if (!playing || effectiveGhostTicks.length <= 1) return;
     const id = window.setInterval(() => {
       setScrubIndex((cur) => {
-        if (cur + 1 >= initialGhostTicks.length) {
+        if (cur + 1 >= effectiveGhostTicks.length) {
           setPlaying(false);
           return cur;
         }
@@ -628,12 +688,12 @@ export function DecisionReplay({
       });
     }, 900);
     return () => window.clearInterval(id);
-  }, [playing, initialGhostTicks.length]);
+  }, [playing, effectiveGhostTicks.length]);
 
   const visibleDecisions = decisions.filter((d) =>
     filterTaken === "ALL" ? true : filterTaken === "TAKEN" ? d.taken : !d.taken,
   );
-  const activeTick = initialGhostTicks[scrubIndex] ?? initialGhostTicks[0];
+  const activeTick = effectiveGhostTicks[scrubIndex] ?? effectiveGhostTicks[0];
   const activeDiff = leaks.statement_diffs.find((d) => d.trade_id === diffTradeId) ?? null;
 
   const handleReplayKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -642,7 +702,7 @@ export function DecisionReplay({
       setPlaying((p) => !p);
     } else if (e.key === "ArrowRight") {
       e.preventDefault();
-      setScrubIndex((i) => Math.min(initialGhostTicks.length - 1, i + 1));
+      setScrubIndex((i) => Math.min(Math.max(0, effectiveGhostTicks.length - 1), i + 1));
     } else if (e.key === "ArrowLeft") {
       e.preventDefault();
       setScrubIndex((i) => Math.max(0, i - 1));
@@ -973,19 +1033,19 @@ export function DecisionReplay({
                   variant="outline"
                   aria-label="Next replay step"
                   onClick={() =>
-                    setScrubIndex((i) => Math.min(initialGhostTicks.length - 1, i + 1))
+                    setScrubIndex((i) => Math.min(Math.max(0, effectiveGhostTicks.length - 1), i + 1))
                   }
                 >
                   <ChevronRight className="h-4 w-4" />
                 </Button>
                 <span className="text-xs text-muted-foreground">
-                  Step {scrubIndex + 1} / {initialGhostTicks.length}
+                  Step {effectiveGhostTicks.length === 0 ? 0 : scrubIndex + 1} / {effectiveGhostTicks.length}
                 </span>
               </div>
             </div>
 
             <div className="grid gap-2 sm:grid-cols-2">
-              {initialAltActions.map((alt) => (
+              {effectiveAltActions.map((alt) => (
                 <div key={alt.action} className="rounded-md border p-2.5 text-xs">
                   <div className="font-medium">{alt.action}</div>
                   <div className="mt-1 font-mono font-semibold">
@@ -1008,13 +1068,13 @@ export function DecisionReplay({
           net_filter_value_paise: 1_420_000,
         }}
         skippedCount={decisions.filter((d) => !d.taken).reduce((acc, d) => acc + d.skip_count, 0) || 14}
-        ticks={initialGhostTicks}
+        ticks={effectiveGhostTicks}
       />
 
       {/* Entry/Exit Timing SVG Curves + Execution Efficiency Quadrant */}
       <div className="grid gap-6 lg:grid-cols-3">
-        <TimingSvgCurve title="Entry Timing Counterfactual (-15m to +15m)" points={initialEntryCurve} />
-        <TimingSvgCurve title="Risk-Bounded Exit Timing (-15m to EOD)" points={initialExitCurve} />
+        <TimingSvgCurve title="Entry Timing Counterfactual (-15m to +15m)" points={effectiveEntryCurve} />
+        <TimingSvgCurve title="Risk-Bounded Exit Timing (-15m to EOD)" points={effectiveExitCurve} />
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-sm">Execution Efficiency Quadrant</CardTitle>
@@ -1036,7 +1096,7 @@ export function DecisionReplay({
 
       {/* Zero-Paise Waterfall + Grounded Post-Mortem + Operator Tags */}
       <div className="grid gap-6 lg:grid-cols-2">
-        <WaterfallChart waterfall={initialWaterfall} />
+        <WaterfallChart waterfall={effectiveWaterfall} />
 
         <div className="space-y-4">
           <Card>
@@ -1095,7 +1155,7 @@ export function DecisionReplay({
         winRateBps={10_000}
         medianNetPaise={312_000}
         queryLatencyMs={2}
-        neighbors={initialNeighbors}
+        neighbors={effectiveNeighbors}
         onSelectNeighbor={(id) => {
           setSelectedId(id);
           onNotify?.(`Loaded similar setup ${id.slice(0, 8)} for comparison.`);

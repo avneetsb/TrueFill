@@ -557,32 +557,164 @@ export function MlRegimeAutoFactory({
   const [viewState, setViewState] = useState<"ready" | "loading" | "warmup" | "idle_slots" | "error">(
     initialViewState,
   );
-  const [modelsResp, setModelsResp] = useState<AllMlModelsResp>(DEFAULT_MODELS_RESP);
-  const [regime, setRegime] = useState<CurrentRegimeResp>(() =>
-    initialShockActive
-      ? { ...DEFAULT_REGIME, shock_bypass_active: true, changepoint_prob: 0.78 }
-      : DEFAULT_REGIME,
+  const liveEmptyModels: AllMlModelsResp = {
+    models: [],
+    healthy_count: 0,
+    total_count: 0,
+    net_edge_pct: 0,
+    training_span: "2021–2026",
+    overall_ece: 0,
+    churn_guard_enabled: true,
+    churn_otr_target: "<= 20:1",
+    trading_days_collected: 0,
+    required_warmup_days: 30,
+  };
+  const liveEmptyRegime: CurrentRegimeResp = {
+    active_macro: "AWAITING_DATA",
+    active_intraday: "AWAITING_DATA",
+    plain_mood_label: "Awaiting Live Data",
+    confidence_pct: 0,
+    plain_mood_summary: "Connect a live broker feed to compute intraday market mood.",
+    macro_probs: [0, 0, 0, 0, 0, 0],
+    intraday_probs: [0, 0, 0, 0],
+    gex_paise: 0,
+    gex_adv_ratio: 0,
+    changepoint_prob: 0,
+    shock_threshold_pct: 65,
+    shock_bypass_active: initialShockActive,
+    unknown_tail_flag: false,
+    cas_lockout_active: false,
+    dwell_elapsed_sec: 0,
+    dwell_min_sec: 900,
+    updated_at_ist: "Awaiting live data",
+    trading_days_collected: 0,
+    required_warmup_days: 30,
+    timeline_60d: [],
+    shock_curve_2h: [],
+    market_structure: [],
+    recent_transitions: [],
+  };
+  const liveEmptyAutoFactory: AutoFactoryStatusResp = {
+    active_campaign_id: "00000000-0000-0000-0000-000000000000",
+    state: initialAutonomyEnabled ? "RUNNING_CAMPAIGN" : "PAUSED_OPERATOR",
+    current_stage: 1,
+    trials_used: 0,
+    gpu_hours_used: 0,
+    llm_usd_used: 0,
+    weekly_gpu_hours_used: 0,
+    weekly_gpu_hours_cap: 28,
+    allowed_window_ist: "23:00 – 06:00 IST",
+    paused_for_live_priority: true,
+    active_shadow_slot_count: 0,
+    max_shadow_slots: 10,
+    config: {
+      autonomy_enabled: initialAutonomyEnabled ?? false,
+      max_trials_per_night: 5000,
+      max_gpu_hours: 6,
+      max_llm_usd_per_day: 25,
+      preempt_before_open_ist: "08:45",
+      max_shadow_slots: 10,
+      min_shadow_days: 20,
+      min_shadow_trades: 30,
+      ablation_min_sharpe_lift: 0.15,
+    },
+  };
+  const liveEmptyFunnel: AutoFactoryFunnelResp = {
+    campaign_id: "00000000-0000-0000-0000-000000000000",
+    stages: [
+      { stage: 1, label: "Market Gaps Selected", count: 0 },
+      { stage: 2, label: "Ideas Generated", count: 0 },
+      { stage: 3, label: "Deduped & Backtested", count: 0 },
+      { stage: 4, label: "Passed Stress Gauntlet", count: 0 },
+      { stage: 5, label: "Passed AI Lift Check", count: 0 },
+      { stage: 6, label: "Active Practice Slots", count: 0 },
+      { stage: 7, label: "Ready for Approval", count: 0 },
+    ],
+    stage1_gap_scores: [],
+    rejection_breakdown: {},
+    dossier_ids: [],
+  };
+
+  const [modelsResp, setModelsResp] = useState<AllMlModelsResp>(
+    disableLiveFetch ? DEFAULT_MODELS_RESP : liveEmptyModels,
   );
-  const [affinity, setAffinity] = useState<RegimeAffinityMatrixResp>(DEFAULT_AFFINITY);
-  const [allocations, setAllocations] = useState<RegimeAllocationsResp>(DEFAULT_ALLOCATIONS);
-  const [autoFactory, setAutoFactory] = useState<AutoFactoryStatusResp>(() =>
-    initialAutonomyEnabled === undefined
-      ? DEFAULT_AUTOFACTORY
+  const [regime, setRegime] = useState<CurrentRegimeResp>(() =>
+    disableLiveFetch
+      ? initialShockActive
+        ? { ...DEFAULT_REGIME, shock_bypass_active: true, changepoint_prob: 0.78 }
+        : DEFAULT_REGIME
+      : liveEmptyRegime,
+  );
+  const [affinity, setAffinity] = useState<RegimeAffinityMatrixResp>(
+    disableLiveFetch
+      ? DEFAULT_AFFINITY
+      : { affinity_cells: [], compatibility_rows: [], underserved_regimes: [] },
+  );
+  const [allocations, setAllocations] = useState<RegimeAllocationsResp>(
+    disableLiveFetch
+      ? DEFAULT_ALLOCATIONS
       : {
-          ...DEFAULT_AUTOFACTORY,
-          state: initialAutonomyEnabled ? "RUNNING_CAMPAIGN" : "PAUSED_OPERATOR",
-          config: { ...DEFAULT_AUTOFACTORY.config, autonomy_enabled: initialAutonomyEnabled },
+          allocations: [],
+          max_pairwise_corr: 0,
+          corr_cap: 0.65,
+          portfolio_ann_vol_pct: 0,
+          target_ann_vol_pct: 12,
+          vol_scale_factor: 1,
         },
   );
-  const [funnel, setFunnel] = useState<AutoFactoryFunnelResp>(DEFAULT_FUNNEL);
+  const [autoFactory, setAutoFactory] = useState<AutoFactoryStatusResp>(() =>
+    disableLiveFetch
+      ? initialAutonomyEnabled === undefined
+        ? DEFAULT_AUTOFACTORY
+        : {
+            ...DEFAULT_AUTOFACTORY,
+            state: initialAutonomyEnabled ? "RUNNING_CAMPAIGN" : "PAUSED_OPERATOR",
+            config: { ...DEFAULT_AUTOFACTORY.config, autonomy_enabled: initialAutonomyEnabled },
+          }
+      : liveEmptyAutoFactory,
+  );
+  const [funnel, setFunnel] = useState<AutoFactoryFunnelResp>(
+    disableLiveFetch ? DEFAULT_FUNNEL : liveEmptyFunnel,
+  );
   const [slots, setSlots] = useState<ShadowSlotItem[]>(
-    initialViewState === "idle_slots" ? [] : DEFAULT_SLOTS,
+    disableLiveFetch ? (initialViewState === "idle_slots" ? [] : DEFAULT_SLOTS) : [],
   );
   const [slotFilter, setSlotFilter] = useState<string>("ALL");
-  const [rlStatus, setRlStatus] = useState<RlClosedLoopStatusResp>(DEFAULT_RL_STATUS);
-  const [opeResp, setOpeResp] = useState<RlOpeEvaluationsResp>(DEFAULT_OPE);
-  const [directivesResp, setDirectivesResp] = useState<RlFeedbackDirectivesResp>(DEFAULT_DIRECTIVES);
-  const [compute, setCompute] = useState<ComputeStatusResp>(DEFAULT_COMPUTE);
+  const [rlStatus, setRlStatus] = useState<RlClosedLoopStatusResp>(
+    disableLiveFetch
+      ? DEFAULT_RL_STATUS
+      : {
+          ...DEFAULT_RL_STATUS,
+          active_policy_label: "Awaiting live data",
+          loop1_last_run_ist: "Not yet run",
+          loop1_error_pct: 0,
+          paper_probation_trading_days: 0,
+          governance_gate1_eligible: false,
+          draining_open_campaigns: 0,
+          backtest_to_paper_gap_r: 0,
+          paper_to_live_gap_r: 0,
+          active_replay_manifest: {
+            manifest_id: "awaiting-live-data",
+            live_rows: 0,
+            paper_rows: 0,
+            counterfactual_rows: 0,
+            skipped_rows: 0,
+            skipped_fraction_bps: 0,
+          },
+          available_rollback_policies: [],
+        },
+  );
+  const [opeResp, setOpeResp] = useState<RlOpeEvaluationsResp>(
+    disableLiveFetch ? DEFAULT_OPE : { total: 0, items: [] },
+  );
+  const [directivesResp, setDirectivesResp] = useState<RlFeedbackDirectivesResp>(
+    disableLiveFetch ? DEFAULT_DIRECTIVES : { total: 0, items: [] },
+  );
+  const [compute, setCompute] = useState<ComputeStatusResp>(
+    disableLiveFetch
+      ? DEFAULT_COMPUTE
+      : { ...DEFAULT_COMPUTE, active_tile_bytes: 0, unaligned_copy_total: 0 },
+  );
   const [localAi, setLocalAi] = useState<{
     preset: "splash" | "omlx" | "openai_compatible" | "disabled";
     baseUrl: string;
@@ -592,11 +724,11 @@ export function MlRegimeAutoFactory({
     preset: "splash",
     baseUrl: "http://127.0.0.1:8000/v1",
     model: "mlx-community/Qwen3.6-35B-A3B-6bit",
-    reachable: true,
+    reachable: disableLiveFetch,
   });
 
   const [expandedHash, setExpandedHash] = useState<string | null>(
-    DEFAULT_MODELS_RESP.models[0]?.ml_model_hash ?? null,
+    disableLiveFetch ? (DEFAULT_MODELS_RESP.models[0]?.ml_model_hash ?? null) : null,
   );
   const [boundsError, setBoundsError] = useState<string | null>(initialBoundsError);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -610,9 +742,11 @@ export function MlRegimeAutoFactory({
     initialOpenModal,
   );
   const [selectedModel, setSelectedModel] = useState<MlModelScorecard | null>(
-    DEFAULT_MODELS_RESP.models.find((m) => m.health_state !== "HEALTHY") ??
-      DEFAULT_MODELS_RESP.models[0] ??
-      null,
+    disableLiveFetch
+      ? (DEFAULT_MODELS_RESP.models.find((m) => m.health_state !== "HEALTHY") ??
+        DEFAULT_MODELS_RESP.models[0] ??
+        null)
+      : null,
   );
 
   const wsDebounceRef = useRef<number | null>(null);
@@ -1085,8 +1219,8 @@ export function MlRegimeAutoFactory({
               </CardHeader>
               <CardContent className="space-y-2 text-xs">
                 {[
-                  { label: "Steady Uptrend", pct: regime.confidence_pct, color: "var(--color-profit, #10b981)" },
-                  { label: "Calm Range", pct: 14, color: "var(--color-paper-bright, #3b82f6)" },
+                  { label: regime.plain_mood_label || "Awaiting Live Data", pct: regime.confidence_pct, color: "var(--color-profit, #10b981)" },
+                  { label: "Calm Range", pct: Math.round((regime.macro_probs[1] ?? 0) * 100), color: "var(--color-paper-bright, #3b82f6)" },
                   { label: "Shock / High Vol (Safe)", pct: shockPct, color: "var(--color-warn, #f59e0b)" },
                 ].map((row) => (
                   <div key={row.label} className="space-y-1">
@@ -1111,7 +1245,10 @@ export function MlRegimeAutoFactory({
                 </div>
               </CardHeader>
               <CardContent className="text-xs text-muted-foreground">
-                1,420 Explored → 18 Passed → {activeSlotCount} Practice → 1 Ready
+                {funnel.stages.find((s) => s.stage === 2)?.count.toLocaleString("en-IN") ?? "0"} Explored →{" "}
+                {funnel.stages.find((s) => s.stage === 4)?.count.toLocaleString("en-IN") ?? "0"} Passed →{" "}
+                {activeSlotCount} Practice →{" "}
+                {funnel.stages.find((s) => s.stage === 7)?.count.toLocaleString("en-IN") ?? "0"} Ready
               </CardContent>
             </Card>
           </div>

@@ -32,7 +32,7 @@ import { MobileBottomNav } from "@/responsive/MobileBottomNav";
 import { RouteErrorBoundary, SafetyHeaderErrorBoundary } from "@/shell/ErrorBoundaries";
 import { HomePage } from "@/pages/home/HomePage";
 import { AppFooter } from "@/shell/AppFooter";
-import { SidebarNav } from "@/shell/SidebarNav";
+import { SidebarNav, SEVENTEEN_VIEW_NAV } from "@/shell/SidebarNav";
 import { ConflatedStreamClient } from "@/ws/ConflatedStreamClient";
 import { HEADER_SNAPSHOT_EVENT } from "@/shell/SafetyHeader";
 import { SafetyHeader } from "@/shell/SafetyHeader";
@@ -242,6 +242,27 @@ function AppShell() {
   // Live stream: pushes header snapshots to Home/SafetyHeader and trips the 0 ms kill latch.
   useEffect(() => {
     if (screenState !== "authenticated") return;
+    void api
+      .headerSnapshot()
+      .then((snap) => {
+        setAlertCount(snap.unacked_p0_count + snap.unacked_p1_count + snap.pending_approvals_count);
+        window.dispatchEvent(new CustomEvent(HEADER_SNAPSHOT_EVENT, { detail: snap }));
+      })
+      .catch(() => {
+        // Keep current alert count until stream reconnects.
+      });
+    void api
+      .actionCenterOverview()
+      .then((ov) => {
+        const realCount =
+          Number(ov.unread_urgent ?? 0) +
+          Number(ov.unread_action ?? 0) +
+          Number(ov.pending_approvals ?? 0);
+        if (realCount > 0) setAlertCount(realCount);
+      })
+      .catch(() => {
+        // Ignore if action-center overview is temporarily unavailable.
+      });
     const client = new ConflatedStreamClient({
       topics: ["tf.kill.latch", "tf.alerts.ack", "tf.broker.health.*"],
       onSnapshot: (payload) => {
@@ -966,6 +987,14 @@ function AppShell() {
             projectName={projectName}
             environment={meta?.environment ?? "dev"}
             healthStatus={health?.status ?? "loading"}
+            activeLabel={
+              SEVENTEEN_VIEW_NAV.find((n) => n.id === (TAB_TO_NAV_VIEW[activeTab] ?? "overview"))
+                ?.label ?? "Home"
+            }
+            activeShortcut={
+              SEVENTEEN_VIEW_NAV.find((n) => n.id === (TAB_TO_NAV_VIEW[activeTab] ?? "overview"))
+                ?.shortcut ?? "g h"
+            }
           />
         </div>
       </div>

@@ -105,7 +105,7 @@ impl OptionChainGatewayState {
             digest.clone(),
             LakehouseSnapshotRecord {
                 snapshot_hash: digest,
-                recorded_at: "2026-12-31T03:45:00Z".to_string(),
+                recorded_at: chrono::Utc::now().to_rfc3339(),
                 dataset_label: "Silver Option Chain L5 (NSE/BSE/MCX)".to_string(),
                 row_count: 14_820_450,
                 size_bytes: 16_106_127_360,

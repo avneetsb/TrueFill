@@ -104,8 +104,26 @@ export function RiskRulesPage({ onNotify }: RiskRulesPageProps) {
     if (secondary[5].status === "fulfilled") setLedger(secondary[5].value);
     if (secondary[6].status === "fulfilled") setActivePolicy(secondary[6].value);
     if (secondary[7].status === "fulfilled") setRuntimeState(secondary[7].value);
-    if (secondary[8].status === "fulfilled") setRulesHistory(secondary[8].value);
-    if (secondary[9].status === "fulfilled") setPolicyHistory(secondary[9].value.entries ?? []);
+    if (secondary[8].status === "fulfilled") {
+      const rh = secondary[8].value as unknown;
+      setRulesHistory(
+        Array.isArray(rh)
+          ? (rh as RulesHistoryEntryDto[])
+          : Array.isArray((rh as { items?: RulesHistoryEntryDto[] })?.items)
+            ? (rh as { items: RulesHistoryEntryDto[] }).items
+            : [],
+      );
+    }
+    if (secondary[9].status === "fulfilled") {
+      const ph = secondary[9].value as unknown;
+      setPolicyHistory(
+        Array.isArray(ph)
+          ? (ph as PolicyChangeLogDto[])
+          : Array.isArray((ph as { entries?: PolicyChangeLogDto[] })?.entries)
+            ? (ph as { entries: PolicyChangeLogDto[] }).entries
+            : [],
+      );
+    }
   }, []);
 
   useEffect(() => {

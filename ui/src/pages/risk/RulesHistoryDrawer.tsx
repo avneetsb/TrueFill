@@ -89,6 +89,18 @@ export function RulesHistoryDrawer({
     }
   };
 
+  const safeRulesHistory = Array.isArray(rulesHistory)
+    ? rulesHistory
+    : Array.isArray((rulesHistory as unknown as { items?: Record<string, unknown>[] })?.items)
+      ? (rulesHistory as unknown as { items: Record<string, unknown>[] }).items
+      : [];
+  const safePolicyHistory = Array.isArray(policyHistory)
+    ? policyHistory
+    : Array.isArray((policyHistory as unknown as { items?: Record<string, unknown>[] })?.items)
+      ? (policyHistory as unknown as { items: Record<string, unknown>[] }).items
+      : Array.isArray((policyHistory as unknown as { history?: Record<string, unknown>[] })?.history)
+        ? (policyHistory as unknown as { history: Record<string, unknown>[] }).history
+        : [];
   return (
     <div
       className="fixed inset-0 z-50 flex justify-end bg-black/70 backdrop-blur-sm"
@@ -146,10 +158,10 @@ export function RulesHistoryDrawer({
 
           {tab === "rules" && (
             <div className="space-y-2.5">
-              {rulesHistory.length === 0 ? (
+              {safeRulesHistory.length === 0 ? (
                 <p className="text-[#8B93A7]">No rule history entries loaded yet.</p>
               ) : (
-                rulesHistory.map((item, idx) => (
+                safeRulesHistory.map((item, idx) => (
                   <div
                     key={String(item.event_id ?? idx)}
                     className="rounded-lg border border-[#1C2029] bg-[#14171E] p-3"
@@ -177,10 +189,10 @@ export function RulesHistoryDrawer({
 
           {tab === "policy" && (
             <div className="space-y-2.5">
-              {policyHistory.length === 0 ? (
+              {safePolicyHistory.length === 0 ? (
                 <p className="text-[#8B93A7]">No limit change audit entries recorded yet.</p>
               ) : (
-                policyHistory.map((entry, idx) => (
+                safePolicyHistory.map((entry, idx) => (
                   <div
                     key={String(entry.log_id ?? idx)}
                     className="rounded-lg border border-[#1C2029] bg-[#14171E] p-3"

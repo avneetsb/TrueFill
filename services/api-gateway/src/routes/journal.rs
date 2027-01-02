@@ -968,6 +968,38 @@ pub async fn get_journal_analytics_summary(
     } else {
         0
     };
+    if trade_count == 0 {
+        return (
+            StatusCode::OK,
+            Json(JournalAnalyticsSummaryRespDto {
+                period: query.period.unwrap_or_else(|| "monthly".to_string()),
+                calendar: query.calendar.unwrap_or_else(|| "fy".to_string()),
+                mode: "PAPER".to_string(),
+                trade_count: 0,
+                win_count: 0,
+                loss_count: 0,
+                win_rate_bps: 0,
+                gross_pnl_paise: 0,
+                total_fees_paise: 0,
+                total_slippage_paise: 0,
+                net_pnl_paise: 0,
+                profit_factor_bps: 0,
+                max_drawdown_paise: 0,
+                avg_entry_efficiency_bps: 0,
+                avg_exit_efficiency_bps: 0,
+                avg_conviction_bps: 0,
+                cas_compliant_100pct: true,
+                storage_footer:
+                    "Journal Rollups & Timing: < 20 MB/yr · Lakehouse: ~15 GB/yr live (~29 GB 5-yr)"
+                        .to_string(),
+                itemized_waterfall: Vec::new(),
+                broker_scorecards: Vec::new(),
+                symbol_breakdown: Vec::new(),
+                mood_breakdown: Vec::new(),
+                monthly_matrix: Vec::new(),
+            }),
+        );
+    }
     (
         StatusCode::OK,
         Json(JournalAnalyticsSummaryRespDto {
@@ -1038,8 +1070,31 @@ pub async fn get_journal_analytics_summary(
     )
 )]
 pub async fn get_leaks_and_reconciliation(
-    State(_state): State<JournalGatewayState>,
+    State(state): State<JournalGatewayState>,
 ) -> impl IntoResponse {
+    if state.trades.is_empty() {
+        return (
+            StatusCode::OK,
+            Json(JournalLeaksAndReconciliationRespDto {
+                timing_leaks_paise: 0,
+                timing_leaks_count: 0,
+                if_followed_plan_paise: 0,
+                slippage_spikes_count: 0,
+                max_statement_diff_paise: 0,
+                open_mcx_count: 0,
+                skipped_counterfactual: serde_json::json!({
+                    "losses_dodged_paise": 0,
+                    "dodged_spread_paise": 0,
+                    "winners_missed_paise": 0,
+                    "manual_skips_paise": 0,
+                    "net_filter_value_paise": 0
+                }),
+                plan_bridge: Vec::new(),
+                statement_diffs: Vec::new(),
+                exceptions: Vec::new(),
+            }),
+        );
+    }
     (
         StatusCode::OK,
         Json(JournalLeaksAndReconciliationRespDto {

@@ -692,12 +692,24 @@ export function ActionCenterView({
             <span className="rounded-full border border-amber-500/40 bg-amber-950/40 px-2.5 py-0.5 text-[10px] font-semibold text-amber-300">
               • {pendingApprovals.length} WAITING
             </span>
-            <span className="rounded-full border border-emerald-500/40 bg-emerald-950/40 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-300">
-              • BROKERS SYNCED {staleBalanceSecs}s AGO
+            <span
+              className={`rounded-full border px-2.5 py-0.5 text-[10px] font-semibold ${
+                staleBalanceSecs === 0
+                  ? "border-slate-600 bg-slate-900/60 text-slate-300"
+                  : staleBalanceSecs > 30
+                    ? "border-amber-500/40 bg-amber-950/40 text-amber-300"
+                    : "border-emerald-500/40 bg-emerald-950/40 text-emerald-300"
+              }`}
+            >
+              {staleBalanceSecs === 0
+                ? "• BROKERS UNCONFIGURED"
+                : staleBalanceSecs > 30
+                  ? `• BALANCE STALE (${staleBalanceSecs}s)`
+                  : `• BROKERS SYNCED ${staleBalanceSecs}s AGO`}
             </span>
           </div>
           <p className="text-xs text-[#8b95a7]">
-            Review proposed real-money trades, inspect live broker funds, and manage alerts before anything goes to an exchange.
+            Review proposed trades, inspect live broker funds, and manage alerts before anything goes to an exchange.
           </p>
         </div>
 
@@ -771,7 +783,7 @@ export function ActionCenterView({
             {formatPaiseInr(overview?.proposed_risk_total_paise ?? proposedRiskTotalPaise)}
           </p>
           <p className="mt-1 text-[11px] text-[#6e7788]">
-            Checked against daily {formatPaiseInr(overview?.daily_risk_cap_paise ?? 3_500_000)} cap
+            Checked against daily {formatPaiseInr(overview?.daily_risk_cap_paise ?? 12_500_000)} cap
           </p>
         </div>
 

@@ -1021,7 +1021,7 @@ fn combine_broker_snapshots(brokers: &[MarginSnapshotDto]) -> MarginSnapshotDto 
     let cash_ratio_bps = if total_net > 0 {
         ((i128::from(cash) * 10_000) / i128::from(total_net)) as u32
     } else {
-        10_000
+        0
     };
     let util_bps = if total_net > 0 {
         ((i128::from(used) * 10_000) / i128::from(total_net)) as u32
@@ -1160,7 +1160,9 @@ fn sample_hedged_legs_for_broker(broker_slug: &str) -> Vec<StressPositionLeg> {
 }
 
 fn compute_stress_matrix(broker_slug: &str, cash_available_paise: i64) -> StressMatrixDto {
-    let legs = if broker_slug == "combined" {
+    let legs = if cash_available_paise <= 0 {
+        Vec::new()
+    } else if broker_slug == "combined" {
         let mut all = sample_hedged_legs_for_broker("dhan");
         all.extend(sample_hedged_legs_for_broker("zerodha"));
         all.extend(sample_hedged_legs_for_broker("fyers"));
@@ -1725,7 +1727,11 @@ pub async fn get_rms_overview(State(state): State<RmsGatewayState>) -> Json<Risk
         .map(|g| g.values().cloned().collect())
         .unwrap_or_default();
 
-    let combined_collat_ratio_bps = 10_000_u32.saturating_sub(combined.cash_ratio_bps);
+    let combined_collat_ratio_bps = if total_capital == 0 {
+        0
+    } else {
+        10_000_u32.saturating_sub(combined.cash_ratio_bps)
+    };
     let execution_guards = build_execution_guards(&state.execution_protection);
 
     Json(RiskRulesOverviewDto {
