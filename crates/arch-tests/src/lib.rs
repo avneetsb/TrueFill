@@ -866,13 +866,19 @@ mod tests {
                     collector.visit_file(&parsed);
                 }
             });
+            let normalized = combined
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ")
+                .replace("( ", "(")
+                .replace(" )", ")");
             for h in collector.handlers {
                 assert!(
-                    combined.contains(&format!("routes!({h}"))
-                        || combined.contains(&format!(", {h}"))
-                        || combined.contains(&format!("({h},"))
-                        || combined.contains(&format!(" {h})"))
-                        || combined.contains(&format!(" {h},")),
+                    normalized.contains(&format!("routes!({h}"))
+                        || normalized.contains(&format!(", {h}"))
+                        || normalized.contains(&format!("({h},"))
+                        || normalized.contains(&format!(" {h})"))
+                        || normalized.contains(&format!(" {h},")),
                     "utoipa handler '{h}' in {} does not appear to be wired into routes!(...)",
                     entry.path().display()
                 );

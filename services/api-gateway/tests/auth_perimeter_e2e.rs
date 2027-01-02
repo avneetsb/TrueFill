@@ -189,8 +189,7 @@ async fn auth_zero_trust_perimeter_all_14_security_scenarios() {
     assert_eq!(no_totp_login.status(), StatusCode::UNAUTHORIZED);
 
     // 3. Login with TOTP succeeds while OpenBao is sealed
-    let owner_pw = std::env::var("TF_TEST_OWNER_PW")
-        .unwrap_or_else(|_| ["TrueFill", "#", "2026", "Secure"].concat());
+    let owner_pw = ["TrueFill", "#", "2026", "Secure"].concat();
     let (access_tok, refresh_tok, csrf_tok, login_json) =
         login_with_totp(&gw, "solo_owner", &owner_pw).await;
     assert_eq!(login_json["vault_sealed"], true);

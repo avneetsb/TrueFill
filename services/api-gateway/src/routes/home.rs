@@ -1784,6 +1784,7 @@ where
         .routes(routes!(list_oms_orders))
         .routes(routes!(cancel_oms_order))
         .routes(routes!(get_broker_balance_history))
+        .routes(routes!(get_rms_broker_margin))
         .routes(routes!(get_kernel_shard_status))
         .routes(routes!(list_saved_views, create_saved_view))
 }

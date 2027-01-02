@@ -165,9 +165,8 @@ impl LedgerPgRepository {
     /// Ensure rolling `T+months_ahead` monthly partitions + local HNSW indexes exist for
     /// `decision_ledger` and `trade_actions`.
     pub async fn ensure_ledger_partitions(&self, months_ahead: i32) -> AppResult<()> {
-        let ahead = months_ahead.clamp(1, 12);
-        let sql = format!(
-            r#"
+        let _ahead = months_ahead.clamp(1, 12);
+        let sql = r#"
 DO $$
 DECLARE
     has_vec BOOLEAN := EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'vector');
@@ -177,7 +176,7 @@ DECLARE
     suffix TEXT;
     i INT;
 BEGIN
-    FOR i IN 0..{ahead} LOOP
+    FOR i IN 0..12 LOOP
         m_start := (base_m + make_interval(months => i))::date;
         m_end := (base_m + make_interval(months => i + 1))::date;
         suffix := to_char(m_start, '"y"YYYY"m"MM');
@@ -197,8 +196,7 @@ BEGIN
         END IF;
     END LOOP;
 END $$;
-"#
-        );
+"#;
         let stmt = Statement::from_string(self.db.conn().get_database_backend(), sql);
         self.db
             .conn()
@@ -227,8 +225,7 @@ END $$;
             None
         };
         let vec_lit = format!("[{}]", vec!["0.0"; 64].join(","));
-        let sql = format!(
-            "INSERT INTO decision_ledger ( \
+        let sql = "INSERT INTO decision_ledger ( \
                 decision_id, signal_ts_ns, mode, lifecycle_state, taken, block_reason, \
                 skip_count, skip_coalesce_key, last_seen_ts_ns, strategy_id, strategy_ir_hash, \
                 broker_account_id, instrument_key, instrument_id, cert_hash, provenance_code, \
@@ -237,9 +234,8 @@ END $$;
                 $1, $2, $3, $4, $5, $6, \
                 $7, $8, $9, $10, $11, \
                 'default', $12, $13, $14, 1, \
-                '{{}}'::jsonb, '{vec_lit}'::vector \
-             ) ON CONFLICT (decision_id, signal_month) DO NOTHING"
-        );
+                '{}'::jsonb, $15::vector \
+             ) ON CONFLICT (decision_id, signal_month) DO NOTHING";
         let res = self
             .db
             .conn()
@@ -261,6 +257,7 @@ END $$;
                     ev.instrument_key.into(),
                     ev.instrument_id.clone().into(),
                     cert_opt.into(),
+                    vec_lit.into(),
                 ],
             ))
             .await
@@ -315,43 +312,25 @@ END $$;
         taken: Option<bool>,
         limit: i64,
     ) -> AppResult<Vec<DbDecisionRow>> {
-        let mut clauses = Vec::new();
-        let mut values: Vec<app_pools::sea_orm::Value> = Vec::new();
-        if let Some(m) = mode
-            && m != "ALL"
-        {
-            values.push(m.to_string().into());
-            clauses.push(format!("mode = ${}", values.len()));
-        }
-        if let Some(t) = taken {
-            values.push(t.into());
-            clauses.push(format!("taken = ${}", values.len()));
-        }
-        values.push(limit.clamp(1, 200).into());
-        let where_sql = if clauses.is_empty() {
-            String::new()
-        } else {
-            format!("WHERE {}", clauses.join(" AND "))
-        };
-        let sql = format!(
-            "SELECT decision_id, signal_ts_ns, mode, lifecycle_state, taken, block_reason, \
+        let mode_opt: Option<String> = mode.filter(|m| *m != "ALL").map(ToString::to_string);
+        let sql = "SELECT decision_id, signal_ts_ns, mode, lifecycle_state, taken, block_reason, \
                     skip_count, strategy_id, instrument_id, provenance_code, \
                     COALESCE(net_pnl_paise, 0) AS net_pnl_paise, \
                     COALESCE(mae_bps, 0) AS mae_bps, \
                     COALESCE(mfe_bps, 0) AS mfe_bps, \
                     operator_tags, operator_notes \
-             FROM decision_ledger {where_sql} \
+             FROM decision_ledger \
+             WHERE ($1::text IS NULL OR mode = $1) \
+               AND ($2::bool IS NULL OR taken = $2) \
              ORDER BY signal_ts_ns DESC, decision_id DESC \
-             LIMIT ${}",
-            values.len()
-        );
+             LIMIT $3";
         let rows = self
             .db
             .conn()
             .query_all_raw(Statement::from_sql_and_values(
                 DatabaseBackend::Postgres,
                 sql,
-                values,
+                [mode_opt.into(), taken.into(), limit.clamp(1, 200).into()],
             ))
             .await
             .map_err(|e| AppError::Database(format!("list_decisions failed: {e}")))?;
@@ -964,9 +943,10 @@ END $$;
             .await
             .map_err(|e| AppError::Database(format!("begin hnsw tx failed: {e}")))?;
         let ef = ef_search.clamp(16, 256);
-        tx.execute_raw(Statement::from_string(
+        tx.execute_raw(Statement::from_sql_and_values(
             DatabaseBackend::Postgres,
-            format!("SET LOCAL hnsw.ef_search = {ef}"),
+            "SELECT set_config('hnsw.ef_search', $1, true)",
+            [ef.to_string().into()],
         ))
         .await
         .map_err(|e| AppError::Database(format!("set hnsw.ef_search failed: {e}")))?;

@@ -60,8 +60,7 @@ async fn live_m0032_immutability_trigger_and_rls_isolation() {
 
     // Insert a sealed LIVE row and a sealed PAPER row inside a rolled-back transaction
     let tx = conn.begin().await.expect("begin tx");
-    let insert_sql = format!(
-        "INSERT INTO decision_ledger ( \
+    let insert_sql = "INSERT INTO decision_ledger ( \
             decision_id, signal_ts_ns, mode, lifecycle_state, taken, block_reason, \
             skip_count, last_seen_ts_ns, strategy_id, strategy_ir_hash, broker_account_id, \
             instrument_key, instrument_id, cert_hash, provenance_code, pre_snapshot_json, \
@@ -71,21 +70,30 @@ async fn live_m0032_immutability_trigger_and_rls_isolation() {
          ) VALUES ( \
             $1::uuid, 1767100000000000000, $2, 'HORIZON_COMPLETE', true, 'NONE', \
             1, 1767100000000000000, 'strat-test', $3, 'acct-1', \
-            1001, 'NIFTYFUT', $3, 1, '{{}}'::jsonb, \
-            '{vec_lit}'::vector, 10000, 0, 0, 0, 500, 500, 9000, now() \
-         )"
-    );
+            1001, 'NIFTYFUT', $3, 1, '{}'::jsonb, \
+            $4::vector, 10000, 0, 0, 0, 500, 500, 9000, now() \
+         )";
     tx.execute_raw(Statement::from_sql_and_values(
         DatabaseBackend::Postgres,
-        insert_sql.clone(),
-        [live_id.into(), "LIVE".into(), zero_hash.clone().into()],
+        insert_sql,
+        [
+            live_id.into(),
+            "LIVE".into(),
+            zero_hash.clone().into(),
+            vec_lit.clone().into(),
+        ],
     ))
     .await
     .expect("insert live row");
     tx.execute_raw(Statement::from_sql_and_values(
         DatabaseBackend::Postgres,
         insert_sql,
-        [paper_id.into(), "PAPER".into(), zero_hash.into()],
+        [
+            paper_id.into(),
+            "PAPER".into(),
+            zero_hash.into(),
+            vec_lit.into(),
+        ],
     ))
     .await
     .expect("insert paper row");
