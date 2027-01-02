@@ -45,7 +45,9 @@ pub type StreamPublishHook = Arc<dyn Fn(&str, &str, serde_json::Value) + Send + 
 fn ist_offset() -> FixedOffset {
     // `5h30m` is always a valid offset; the UTC fallback only exists to avoid a panic path.
     FixedOffset::east_opt(5 * 3600 + 30 * 60).unwrap_or_else(|| {
-        chrono::offset::Offset::fix(&Utc.offset_from_utc_datetime(&chrono::DateTime::UNIX_EPOCH.naive_utc()))
+        chrono::offset::Offset::fix(
+            &Utc.offset_from_utc_datetime(&chrono::DateTime::UNIX_EPOCH.naive_utc()),
+        )
     })
 }
 
@@ -1662,24 +1664,27 @@ impl HomeGatewayState {
             now.with_timezone(&ist_offset()).weekday(),
             chrono::Weekday::Sat | chrono::Weekday::Sun
         );
-        let (market_session_phase, holiday_label) = if !session.any_live_exchange_active
-            && !phases.iter().any(is_closing_auction)
-        {
-            (
-                "MARKET_CLOSED_HOLIDAY".to_string(),
-                Some(if weekend {
-                    "Weekend".to_string()
-                } else {
-                    "Outside trading hours or exchange holiday".to_string()
-                }),
-            )
-        } else if phases.iter().any(is_closing_auction) {
-            ("CAS_LOCKOUT".to_string(), None)
-        } else if phases.iter().any(is_pre_open) && !phases.iter().any(|ph| matches!(ph, tf_rules::calendar::SessionPhase::Continuous)) {
-            ("PRE_MARKET_CAS".to_string(), None)
-        } else {
-            ("LIVE_TRADING".to_string(), None)
-        };
+        let (market_session_phase, holiday_label) =
+            if !session.any_live_exchange_active && !phases.iter().any(is_closing_auction) {
+                (
+                    "MARKET_CLOSED_HOLIDAY".to_string(),
+                    Some(if weekend {
+                        "Weekend".to_string()
+                    } else {
+                        "Outside trading hours or exchange holiday".to_string()
+                    }),
+                )
+            } else if phases.iter().any(is_closing_auction) {
+                ("CAS_LOCKOUT".to_string(), None)
+            } else if phases.iter().any(is_pre_open)
+                && !phases
+                    .iter()
+                    .any(|ph| matches!(ph, tf_rules::calendar::SessionPhase::Continuous))
+            {
+                ("PRE_MARKET_CAS".to_string(), None)
+            } else {
+                ("LIVE_TRADING".to_string(), None)
+            };
 
         let market_mood_label = if killed {
             "Halted · Safe Lock".to_string()

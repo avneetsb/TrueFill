@@ -34,8 +34,7 @@ use tf_black76::pricing::black76_greeks;
 use tf_core::Paise;
 use tf_rms::collateral::{evaluate_sebi_50_50, reconcile_dual_truth_margin};
 use tf_rms::stress::{
-    MAX_SHOCKED_IV, MIN_SHOCKED_IV, SPOT_SHOCKS_BPS, StressPositionLeg,
-    evaluate_7x3_stress_matrix,
+    MAX_SHOCKED_IV, MIN_SHOCKED_IV, SPOT_SHOCKS_BPS, StressPositionLeg, evaluate_7x3_stress_matrix,
 };
 use tf_rules::{
     BiTemporalPoint, FeeInstrumentKind, FeeKind, FeeSide, MarketSegment, RulesExchange,
@@ -1049,10 +1048,7 @@ fn combine_broker_snapshots(brokers: &[MarginSnapshotDto]) -> MarginSnapshotDto 
     }
 }
 
-fn resolve_broker_snapshot(
-    brokers: &[MarginSnapshotDto],
-    key: &str,
-) -> Option<MarginSnapshotDto> {
+fn resolve_broker_snapshot(brokers: &[MarginSnapshotDto], key: &str) -> Option<MarginSnapshotDto> {
     let norm = key.trim().to_ascii_lowercase();
     if norm == "all" || norm == "combined" {
         return Some(combine_broker_snapshots(brokers));
@@ -1063,11 +1059,14 @@ fn resolve_broker_snapshot(
         "3" | "fyers" => Some("fyers"),
         _ => None,
     };
-    brokers.iter().find(|b| {
-        b.broker_slug == norm
-            || slug_match == Some(b.broker_slug.as_str())
-            || b.broker_account_id.eq_ignore_ascii_case(&norm)
-    }).cloned()
+    brokers
+        .iter()
+        .find(|b| {
+            b.broker_slug == norm
+                || slug_match == Some(b.broker_slug.as_str())
+                || b.broker_account_id.eq_ignore_ascii_case(&norm)
+        })
+        .cloned()
 }
 
 fn sample_hedged_legs_for_broker(broker_slug: &str) -> Vec<StressPositionLeg> {
@@ -1200,7 +1199,9 @@ fn compute_stress_matrix(broker_slug: &str, cash_available_paise: i64) -> Stress
             }
             let cash_left = cash_available_paise.saturating_add(pnl_paise).max(0);
             let inside_buffer = cash_left > 0
-                && (pnl_paise >= 0 || i128::from(pnl_paise.saturating_abs()) * 2 <= i128::from(cash_available_paise));
+                && (pnl_paise >= 0
+                    || i128::from(pnl_paise.saturating_abs()) * 2
+                        <= i128::from(cash_available_paise));
             cells.push(StressMatrixCellDto {
                 spot_bps,
                 vol_bps,
@@ -1418,7 +1419,8 @@ fn compute_bitemporal_charges_paise(
 
     if let Ok(sched) = snap.fee_schedule_as_of(exchange, segment, pt) {
         for e in sched.entries {
-            let kind_matches = e.instrument_kind == inst_kind || e.instrument_kind == FeeInstrumentKind::All;
+            let kind_matches =
+                e.instrument_kind == inst_kind || e.instrument_kind == FeeInstrumentKind::All;
             let side_matches = e.side == FeeSide::Both || e.side == side;
             if !kind_matches || !side_matches {
                 continue;
@@ -1439,14 +1441,15 @@ fn compute_bitemporal_charges_paise(
     if stt_ctt == 0 && side == FeeSide::Sell {
         stt_ctt = match inst_kind {
             FeeInstrumentKind::Opt => apply_rate_1e8(turnover_paise, 150_000), // 0.15% Budget 2026 OPT STT
-            FeeInstrumentKind::Fut => apply_rate_1e8(turnover_paise, 50_000),  // 0.05% Budget 2026 FUT STT
+            FeeInstrumentKind::Fut => apply_rate_1e8(turnover_paise, 50_000), // 0.05% Budget 2026 FUT STT
             FeeInstrumentKind::EqMis => apply_rate_1e8(turnover_paise, 25_000),
             _ => apply_rate_1e8(turnover_paise, 10_000),
         };
     }
 
     let brokerage = 2_000_i64; // Flat ₹20 per order
-    let gst_base = i128::from(brokerage) + i128::from(exch_txn) + i128::from(sebi_fee) + i128::from(ipft);
+    let gst_base =
+        i128::from(brokerage) + i128::from(exch_txn) + i128::from(sebi_fee) + i128::from(ipft);
     let gst = ((gst_base * 1_800 + 5_000) / 10_000) as i64;
     let total = brokerage
         .saturating_add(stt_ctt)
@@ -1493,11 +1496,13 @@ pub async fn get_rms_overview(State(state): State<RmsGatewayState>) -> Json<Risk
         .max(0);
     let daily_loss_cap = active_policy.global.risk.max_daily_loss_paise.0.max(1);
     let daily_loss_headroom = daily_loss_cap.saturating_sub(daily_loss_used).max(0);
-    let daily_loss_used_bps = ((i128::from(daily_loss_used) * 10_000) / i128::from(daily_loss_cap))
-        .min(10_000) as u32;
-    let total_capital = combined
-        .cash_available_paise
-        .saturating_add(combined.pledged_collateral_paise.saturating_sub(combined.haircut_paise));
+    let daily_loss_used_bps =
+        ((i128::from(daily_loss_used) * 10_000) / i128::from(daily_loss_cap)).min(10_000) as u32;
+    let total_capital = combined.cash_available_paise.saturating_add(
+        combined
+            .pledged_collateral_paise
+            .saturating_sub(combined.haircut_paise),
+    );
     let monthly_drawdown_brake_bps = u32::from(active_policy.global.risk.max_trailing_drawdown_bps);
     let monthly_drawdown_cap_paise = active_policy.global.risk.max_monthly_loss_paise.0;
 
@@ -1518,11 +1523,7 @@ pub async fn get_rms_overview(State(state): State<RmsGatewayState>) -> Json<Risk
     } else {
         0
     };
-    let last_sync = state
-        .rules_last_synced_at
-        .read()
-        .map(|d| *d)
-        .unwrap_or(now);
+    let last_sync = state.rules_last_synced_at.read().map(|d| *d).unwrap_or(now);
     let rules_sync_age_hours = (now - last_sync).num_hours().max(0) as u64;
     let rules_sync_stale = rules_sync_age_hours >= RULES_SYNC_STALE_HOURS as u64;
 
@@ -1536,7 +1537,8 @@ pub async fn get_rms_overview(State(state): State<RmsGatewayState>) -> Json<Risk
         stress.buffer_multiple_x100 / 100,
         (stress.buffer_multiple_x100 % 100) / 10
     );
-    let max_order_risk_used = daily_loss_used.min(active_policy.global.risk.max_risk_per_trade_paise.0);
+    let max_order_risk_used =
+        daily_loss_used.min(active_policy.global.risk.max_risk_per_trade_paise.0);
 
     let checklist = vec![
         SebiChecklistItemDto {
@@ -1544,7 +1546,8 @@ pub async fn get_rms_overview(State(state): State<RmsGatewayState>) -> Json<Risk
             rule_name: "Live Cash Cushion (50:50)".to_string(),
             current_value: cash_pct_str,
             limit_label: "≥ 50.0% Cash".to_string(),
-            what_this_means: "Keeps enough cash so brokers never charge penalty interest.".to_string(),
+            what_this_means: "Keeps enough cash so brokers never charge penalty interest."
+                .to_string(),
             status: if combined.cash_ratio_bps < 5_000 {
                 "BLOCK"
             } else if combined.cash_ratio_bps < CASH_RATIO_CRIMSON_BPS {
@@ -1573,7 +1576,10 @@ pub async fn get_rms_overview(State(state): State<RmsGatewayState>) -> Json<Risk
             index: 3,
             rule_name: "Single-Trade Risk Cap".to_string(),
             current_value: format!("₹{} max", max_order_risk_used / 100),
-            limit_label: format!("Max ₹{}", active_policy.global.risk.max_risk_per_trade_paise.0 / 100),
+            limit_label: format!(
+                "Max ₹{}",
+                active_policy.global.risk.max_risk_per_trade_paise.0 / 100
+            ),
             what_this_means: "No single trade can take a big bite out of your account.".to_string(),
             status: "PASS".to_string(),
         },
@@ -1582,7 +1588,8 @@ pub async fn get_rms_overview(State(state): State<RmsGatewayState>) -> Json<Risk
             rule_name: "Order Rate Limit (Per Sec)".to_string(),
             current_value: "2 orders/sec".to_string(),
             limit_label: "≤ 8 orders/sec".to_string(),
-            what_this_means: "Prevents runaway loops and stays well under exchange rules.".to_string(),
+            what_this_means: "Prevents runaway loops and stays well under exchange rules."
+                .to_string(),
             status: "PASS".to_string(),
         },
         SebiChecklistItemDto {
@@ -1598,7 +1605,8 @@ pub async fn get_rms_overview(State(state): State<RmsGatewayState>) -> Json<Risk
             rule_name: "Duplicate Order Protection".to_string(),
             current_value: "0 duplicates".to_string(),
             limit_label: "Strict unique".to_string(),
-            what_this_means: "Ensures a flaky click or retry never doubles your position.".to_string(),
+            what_this_means: "Ensures a flaky click or retry never doubles your position."
+                .to_string(),
             status: "PASS".to_string(),
         },
         SebiChecklistItemDto {
@@ -1606,8 +1614,14 @@ pub async fn get_rms_overview(State(state): State<RmsGatewayState>) -> Json<Risk
             rule_name: "Fresh Broker Balance (<30s)".to_string(),
             current_value: format!("{}s ago", combined.fetched_age_secs),
             limit_label: "≤ 30s old".to_string(),
-            what_this_means: "Blocks entries if cash figures haven't refreshed recently.".to_string(),
-            status: if combined.capital_stale { "WARN" } else { "PASS" }.to_string(),
+            what_this_means: "Blocks entries if cash figures haven't refreshed recently."
+                .to_string(),
+            status: if combined.capital_stale {
+                "WARN"
+            } else {
+                "PASS"
+            }
+            .to_string(),
         },
         SebiChecklistItemDto {
             index: 8,
@@ -1618,15 +1632,21 @@ pub async fn get_rms_overview(State(state): State<RmsGatewayState>) -> Json<Risk
                 format!("{in_ban_count} close-only")
             },
             limit_label: "< 95% OI limit".to_string(),
-            what_this_means: "Blocks new trades in stocks banned by the exchange today.".to_string(),
+            what_this_means: "Blocks new trades in stocks banned by the exchange today."
+                .to_string(),
             status: "PASS".to_string(),
         },
         SebiChecklistItemDto {
             index: 9,
             rule_name: "Top-20 Ranked Ideas / Broker".to_string(),
-            current_value: format!("{} / {} active", combined.active_symbols.len(), MAX_ACTIVE_SYMBOLS_CAP),
+            current_value: format!(
+                "{} / {} active",
+                combined.active_symbols.len(),
+                MAX_ACTIVE_SYMBOLS_CAP
+            ),
             limit_label: "≤ 20 per broker".to_string(),
-            what_this_means: "Zerodha Stocks, Dhan F&O, Fyers Commodities stay cleanly isolated.".to_string(),
+            what_this_means: "Zerodha Stocks, Dhan F&O, Fyers Commodities stay cleanly isolated."
+                .to_string(),
             status: "PASS".to_string(),
         },
         SebiChecklistItemDto {
@@ -1646,8 +1666,14 @@ pub async fn get_rms_overview(State(state): State<RmsGatewayState>) -> Json<Risk
                 "Check IP".to_string()
             },
             limit_label: "Daily login".to_string(),
-            what_this_means: "Matches registered exchange login session and approved IP.".to_string(),
-            status: if combined.static_ip_verified { "PASS" } else { "WARN" }.to_string(),
+            what_this_means: "Matches registered exchange login session and approved IP."
+                .to_string(),
+            status: if combined.static_ip_verified {
+                "PASS"
+            } else {
+                "WARN"
+            }
+            .to_string(),
         },
     ];
 
@@ -1810,19 +1836,25 @@ pub async fn post_what_if_margin(
         .into_response());
     };
 
-    let exchange = match req.exchange.as_deref().unwrap_or(match snap.broker_slug.as_str() {
-        "fyers" => "MCX",
-        _ => "NSE",
-    }) {
+    let exchange = match req
+        .exchange
+        .as_deref()
+        .unwrap_or(match snap.broker_slug.as_str() {
+            "fyers" => "MCX",
+            _ => "NSE",
+        }) {
         "BSE" | "BFO" => RulesExchange::Bse,
         "MCX" => RulesExchange::Mcx,
         _ => RulesExchange::Nse,
     };
-    let segment = match req.segment.as_deref().unwrap_or(match snap.broker_slug.as_str() {
-        "zerodha" => "EQ",
-        "fyers" => "COM",
-        _ => "FNO",
-    }) {
+    let segment = match req
+        .segment
+        .as_deref()
+        .unwrap_or(match snap.broker_slug.as_str() {
+            "zerodha" => "EQ",
+            "fyers" => "COM",
+            _ => "FNO",
+        }) {
         "EQ" => MarketSegment::Eq,
         "COM" => MarketSegment::Com,
         "AGRI" => MarketSegment::Agri,
@@ -1835,11 +1867,14 @@ pub async fn post_what_if_margin(
     let rules_lot = rules_snap
         .contract_rule_as_of(exchange, segment, &symbol, None, pt)
         .map(|r| r.lot_size);
-    let lot_size = req.lot_size.or(rules_lot).unwrap_or(match snap.broker_slug.as_str() {
-        "zerodha" => 100,
-        "fyers" => 100,
-        _ => 75,
-    });
+    let lot_size = req
+        .lot_size
+        .or(rules_lot)
+        .unwrap_or(match snap.broker_slug.as_str() {
+            "zerodha" => 100,
+            "fyers" => 100,
+            _ => 75,
+        });
     let total_qty = u64::from(req.lots).saturating_mul(u64::from(lot_size));
 
     let ref_price_1e4 = req.price_1e4.unwrap_or(match snap.broker_slug.as_str() {
@@ -1874,8 +1909,8 @@ pub async fn post_what_if_margin(
             (per_lot_spread, elm)
         }
     };
-    let additional_margin_paise = i64::try_from(base_margin_i128.saturating_add(extra_elm_i128))
-        .unwrap_or(i64::MAX / 4);
+    let additional_margin_paise =
+        i64::try_from(base_margin_i128.saturating_add(extra_elm_i128)).unwrap_or(i64::MAX / 4);
     let extra_expiry_elm_paise = i64::try_from(extra_elm_i128).unwrap_or(0);
     let vol_spike_15pct_margin_paise =
         ((i128::from(additional_margin_paise) * 11_680 + 5_000) / 10_000) as i64;
@@ -1885,9 +1920,10 @@ pub async fn post_what_if_margin(
     let total_used_after = snap
         .effective_used_paise
         .saturating_add(additional_margin_paise);
-    let total_net = snap
-        .cash_available_paise
-        .saturating_add(snap.pledged_collateral_paise.saturating_sub(snap.haircut_paise));
+    let total_net = snap.cash_available_paise.saturating_add(
+        snap.pledged_collateral_paise
+            .saturating_sub(snap.haircut_paise),
+    );
     let free_margin_after = total_net.saturating_sub(total_used_after);
     let cash_ratio_after_bps = if total_used_after > 0 {
         ((i128::from(snap.cash_available_paise) * 10_000) / i128::from(total_used_after))
@@ -1917,8 +1953,14 @@ pub async fn post_what_if_margin(
     } else {
         FeeSide::Sell
     };
-    let (estimated_charges_paise, estimated_stt_ctt_paise) =
-        compute_bitemporal_charges_paise(&state.rules, exchange, segment, fee_inst, fee_side, notional_paise_i128);
+    let (estimated_charges_paise, estimated_stt_ctt_paise) = compute_bitemporal_charges_paise(
+        &state.rules,
+        exchange,
+        segment,
+        fee_inst,
+        fee_side,
+        notional_paise_i128,
+    );
 
     // Check MWPL ban via market rules surveillance snapshot + RMS ban watch.
     let trading_date = (Utc::now() + chrono::Duration::minutes(330)).date_naive();
@@ -1932,7 +1974,9 @@ pub async fn post_what_if_margin(
 
     let mut warnings = Vec::new();
     if mwpl_banned {
-        warnings.push(format!("{symbol} is currently in exchange F&O ban (close-only)."));
+        warnings.push(format!(
+            "{symbol} is currently in exchange F&O ban (close-only)."
+        ));
     }
     if cash_ratio_status == "BREACH" {
         warnings.push("Simulated trade drops cash cushion below SEBI 50:50 rule.".to_string());
@@ -1943,7 +1987,9 @@ pub async fn post_what_if_margin(
         warnings.push("Insufficient live free margin for this lot count.".to_string());
     }
     if is_expiry {
-        warnings.push("Expiry-day +2% extra ELM applied with zero calendar-spread benefit.".to_string());
+        warnings.push(
+            "Expiry-day +2% extra ELM applied with zero calendar-spread benefit.".to_string(),
+        );
     }
     let safety_buffer_holds = free_margin_after >= 0 && cash_ratio_after_bps >= 5_000;
     let mut passed = 11_u8;
@@ -2066,7 +2112,11 @@ pub async fn put_rms_limit_profile(
     }
 
     let key = (level_up.clone(), target_key.clone());
-    let existing = state.profiles.read().ok().and_then(|g| g.get(&key).cloned());
+    let existing = state
+        .profiles
+        .read()
+        .ok()
+        .and_then(|g| g.get(&key).cloned());
     let loosening = existing
         .as_ref()
         .is_some_and(|old| is_profile_loosening(old, &req));
@@ -2243,7 +2293,10 @@ mod tests {
         assert_eq!(stress.grid_7x3_paise.len(), 7);
         assert_eq!(stress.grid_7x3_paise[0].len(), 3);
         assert!(stress.buffer_multiple_x100 > 0);
-        assert_eq!(stress.spot_shocks_bps, vec![-1000, -500, -200, 0, 200, 500, 1000]);
+        assert_eq!(
+            stress.spot_shocks_bps,
+            vec![-1000, -500, -200, 0, 200, 500, 1000]
+        );
         assert_eq!(stress.vol_shocks_bps, vec![2000, 1000, 0, -1000, -2000]);
     }
 }

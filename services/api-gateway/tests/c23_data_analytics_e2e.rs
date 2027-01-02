@@ -119,7 +119,11 @@ async fn run_c23_data_analytics_e2e() {
             .oneshot(Request::builder().uri(uri).body(Body::empty()).unwrap())
             .await
             .unwrap();
-        assert_eq!(resp.status(), StatusCode::UNAUTHORIZED, "GET {uri} must 401");
+        assert_eq!(
+            resp.status(),
+            StatusCode::UNAUTHORIZED,
+            "GET {uri} must 401"
+        );
     }
 
     // 2. Authenticate interactive owner session.
@@ -419,7 +423,9 @@ async fn run_c23_data_analytics_e2e() {
     assert!(
         exp_json["content"]
             .as_str()
-            .is_some_and(|c| c.contains("READINESS") && c.contains("GAP") && c.contains("COVERAGE"))
+            .is_some_and(|c| c.contains("READINESS")
+                && c.contains("GAP")
+                && c.contains("COVERAGE"))
     );
 
     // 13. Unsupported export format rejected (400).

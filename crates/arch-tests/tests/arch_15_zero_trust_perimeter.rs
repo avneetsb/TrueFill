@@ -444,7 +444,10 @@ fn c25_vault_policy_parity_docker_hardening_cli_and_worker_schedules() {
     // 2. compose.yaml & compose.prod.yaml must drop ALL caps, mount policies, accept exit 2, and mount blobs_data on event-worker
     let compose = fs::read_to_string(root.join("compose.yaml")).unwrap();
     let compose_prod = fs::read_to_string(root.join("compose.prod.yaml")).unwrap();
-    for (label, text) in [("compose.yaml", &compose), ("compose.prod.yaml", &compose_prod)] {
+    for (label, text) in [
+        ("compose.yaml", &compose),
+        ("compose.prod.yaml", &compose_prod),
+    ] {
         assert!(
             text.contains("./infra/openbao/policies:/openbao/policies:ro"),
             "{label} OpenBao must mount ./infra/openbao/policies:ro"
@@ -470,7 +473,9 @@ fn c25_vault_policy_parity_docker_hardening_cli_and_worker_schedules() {
 
     // 3. bins/tf-cli/src/vault.rs must never expose secret CLI flags
     let cli_vault = fs::read_to_string(root.join("bins/tf-cli/src/vault.rs")).unwrap();
-    let enum_end = cli_vault.find("/// Redacted JSON").unwrap_or(cli_vault.len());
+    let enum_end = cli_vault
+        .find("/// Redacted JSON")
+        .unwrap_or(cli_vault.len());
     for forbidden_flag in ["share:", "passphrase:", "root_token:"] {
         assert!(
             !cli_vault[..enum_end].contains(forbidden_flag),
@@ -521,7 +526,13 @@ fn broker_hub_envoy_openbao_cli_and_ws_origin_invariants() {
         .find("/// Machine-readable CLI output")
         .unwrap_or(cli_brokers.len());
     let enum_src = &cli_brokers[..enum_end];
-    for forbidden in ["password:", "api_secret:", "api_key:", "totp_seed:", "access_token:"] {
+    for forbidden in [
+        "password:",
+        "api_secret:",
+        "api_key:",
+        "totp_seed:",
+        "access_token:",
+    ] {
         assert!(
             !enum_src.contains(forbidden),
             "bins/tf-cli/src/brokers.rs BrokersSubcommand must never accept `{forbidden}` CLI flag"

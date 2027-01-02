@@ -634,7 +634,9 @@ async fn totp_lockout_after_five_failures_and_open_positions_block_retire() {
                 .header("x-api-key", &key2)
                 .header("x-totp-code", &code2)
                 .header("content-type", "application/json")
-                .body(Body::from(r#"{"operator_notes":"approve for retire test"}"#))
+                .body(Body::from(
+                    r#"{"operator_notes":"approve for retire test"}"#,
+                ))
                 .expect("req"),
         )
         .await
@@ -701,7 +703,9 @@ async fn migration_initializes_new_broker_at_zero_headroom_and_lists_migrations(
                 .header("x-api-key", &api_key)
                 .header("x-totp-code", &code_approve)
                 .header("content-type", "application/json")
-                .body(Body::from(r#"{"operator_notes":"approve before migration"}"#))
+                .body(Body::from(
+                    r#"{"operator_notes":"approve before migration"}"#,
+                ))
                 .expect("req"),
         )
         .await
@@ -757,5 +761,8 @@ async fn migration_initializes_new_broker_at_zero_headroom_and_lists_migrations(
         .await
         .expect("resp");
     assert_eq!(list_resp.status(), StatusCode::OK);
-    assert_eq!(read_json(list_resp).await.as_array().expect("migs").len(), 1);
+    assert_eq!(
+        read_json(list_resp).await.as_array().expect("migs").len(),
+        1
+    );
 }

@@ -881,14 +881,12 @@ async fn main() -> anyhow::Result<()> {
             config.tf_lakehouse_bronze_retention_days,
         ),
     ));
-    job_registry.register(Arc::new(
-        jobs::governance::C18DrainDeadlineWatcherJob::new(
-            db.clone(),
-            http.clone(),
-            Arc::clone(&notifier),
-            config.oob_kill_url.clone(),
-        ),
-    ));
+    job_registry.register(Arc::new(jobs::governance::C18DrainDeadlineWatcherJob::new(
+        db.clone(),
+        http.clone(),
+        Arc::clone(&notifier),
+        config.oob_kill_url.clone(),
+    )));
     job_registry.register(Arc::new(jobs::governance::C18CertExpiryHygieneJob::new(
         db.clone(),
         Arc::clone(&notifier),

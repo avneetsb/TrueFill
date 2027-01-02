@@ -28,7 +28,9 @@ use app_secrets::snapshot::{
     inspect_usb_mount, verify_snapshot_in_dir, write_recovery_kit_to_usb,
 };
 use axum::Json;
-use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade, rejection::WebSocketUpgradeRejection};
+use axum::extract::ws::{
+    Message, WebSocket, WebSocketUpgrade, rejection::WebSocketUpgradeRejection,
+};
 use axum::extract::{Extension, Path, Query, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
@@ -425,7 +427,11 @@ pub struct VaultHealthResponse {
 }
 
 impl VaultHealthResponse {
-    fn from_state(h: VaultHealthState, open_positions_count: u32, emergency_stop_active: bool) -> Self {
+    fn from_state(
+        h: VaultHealthState,
+        open_positions_count: u32,
+        emergency_stop_active: bool,
+    ) -> Self {
         let storage_mode = match h.storage_mode {
             StorageMode::PersistentRaft => "PersistentRaft",
             StorageMode::LocalDevMemoryOnly => "LocalDevMemoryOnly",
@@ -819,7 +825,10 @@ pub async fn vault_unseal(
     headers: HeaderMap,
     Json(req): Json<VaultUnsealRequest>,
 ) -> Response {
-    if let Err(resp) = state.check_rate_limit(&rate_limit_key(&headers, "unseal")).await {
+    if let Err(resp) = state
+        .check_rate_limit(&rate_limit_key(&headers, "unseal"))
+        .await
+    {
         return resp;
     }
     let _guard = match state.op_lock.try_acquire("unseal") {
@@ -1049,7 +1058,10 @@ pub async fn vault_unseal_usb(
     headers: HeaderMap,
     Json(req): Json<VaultUnsealUsbRequest>,
 ) -> Response {
-    if let Err(resp) = state.check_rate_limit(&rate_limit_key(&headers, "unseal_usb")).await {
+    if let Err(resp) = state
+        .check_rate_limit(&rate_limit_key(&headers, "unseal_usb"))
+        .await
+    {
         return resp;
     }
     let _guard = match state.op_lock.try_acquire("unseal_usb") {
@@ -1313,9 +1325,7 @@ pub async fn vault_seal(
         .await;
     state.broadcast_status("HEALTH_UPDATED");
 
-    with_no_store(
-        Json(VaultHealthResponse::from_state(health, open_pos, estop)).into_response(),
-    )
+    with_no_store(Json(VaultHealthResponse::from_state(health, open_pos, estop)).into_response())
 }
 
 /// `GET /api/v1/vault/secrets`
@@ -1453,7 +1463,12 @@ pub async fn vault_rollback_secret(
     };
     match state
         .catalog
-        .rollback_secret(&id, req.target_version, actor_session_from_ext(&ext_op), Utc::now())
+        .rollback_secret(
+            &id,
+            req.target_version,
+            actor_session_from_ext(&ext_op),
+            Utc::now(),
+        )
         .await
     {
         Ok(dto) => {
@@ -1788,7 +1803,10 @@ pub async fn vault_verify_snapshot(
     headers: HeaderMap,
     Json(req): Json<VerifySnapshotRequest>,
 ) -> Response {
-    if let Err(resp) = state.check_rate_limit(&rate_limit_key(&headers, "verify_snapshot")).await {
+    if let Err(resp) = state
+        .check_rate_limit(&rate_limit_key(&headers, "verify_snapshot"))
+        .await
+    {
         return resp;
     }
     let found = state.snapshots.read().ok().and_then(|g| {
@@ -2118,7 +2136,8 @@ pub mod tests {
         handle.join().unwrap();
     }
 
-    async fn vault_routes_enforce_auth_step_up_409_open_positions_no_store_and_bulk_test_all_inner() {
+    async fn vault_routes_enforce_auth_step_up_409_open_positions_no_store_and_bulk_test_all_inner()
+    {
         let gw = build_phase2_test_gateway().unwrap();
         let api_key = gw.config.owner_api_key.expose().to_string();
 
@@ -2213,10 +2232,7 @@ pub mod tests {
             .await
             .unwrap();
         assert_eq!(test_all.status(), StatusCode::OK);
-        assert_eq!(
-            test_all.headers().get("cache-control").unwrap(),
-            "no-store"
-        );
+        assert_eq!(test_all.headers().get("cache-control").unwrap(), "no-store");
         let test_all_json: serde_json::Value =
             serde_json::from_slice(&to_bytes(test_all.into_body(), 1024 * 1024).await.unwrap())
                 .unwrap();

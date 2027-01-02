@@ -1,9 +1,9 @@
 //! Weekly `JournalLearningBrief` Lane 2 job persisting `rl_feedback_directives` (`m0023`).
 
-use chrono::Utc;
 use app_core::AppResult;
 use app_jobs::{JobContext, JobHandler};
 use async_trait::async_trait;
+use chrono::Utc;
 use tf_ledger::pg_store::LedgerPgRepository;
 use uuid::Uuid;
 

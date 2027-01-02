@@ -37,7 +37,13 @@ async fn read_json(resp: axum::response::Response) -> serde_json::Value {
     serde_json::from_slice(&bytes).expect("valid json")
 }
 
-fn sample_order(order_id: &str, mode: &str, intent: OrderIntent, qty: u32, lot_size: u32) -> PendingApprovalOrder {
+fn sample_order(
+    order_id: &str,
+    mode: &str,
+    intent: OrderIntent,
+    qty: u32,
+    lot_size: u32,
+) -> PendingApprovalOrder {
     PendingApprovalOrder {
         order_id: order_id.to_string(),
         mode: mode.to_string(),
@@ -90,12 +96,21 @@ async fn action_center_zero_trust_and_all_workflows() {
             .oneshot(Request::builder().uri(uri).body(Body::empty()).unwrap())
             .await
             .unwrap();
-        assert_eq!(resp.status(), StatusCode::UNAUTHORIZED, "expected 401 on {uri}");
+        assert_eq!(
+            resp.status(),
+            StatusCode::UNAUTHORIZED,
+            "expected 401 on {uri}"
+        );
     }
 
     // 2. Seed LIVE opening order (qty 150, lot 75), LIVE risk-reducing order, and expired order.
-    gw.oms
-        .enqueue_approval(sample_order("ord-live-1", "LIVE", OrderIntent::Opening, 150, 75));
+    gw.oms.enqueue_approval(sample_order(
+        "ord-live-1",
+        "LIVE",
+        OrderIntent::Opening,
+        150,
+        75,
+    ));
     gw.oms.enqueue_approval(sample_order(
         "ord-live-rr",
         "LIVE",
@@ -191,7 +206,9 @@ async fn action_center_zero_trust_and_all_workflows() {
                 .header("x-api-key", &api_key)
                 .header("x-totp-code", &code)
                 .header("content-type", "application/json")
-                .body(Body::from(r#"{"decision":"APPROVE","override_qty":75,"reason":"Halved size"}"#))
+                .body(Body::from(
+                    r#"{"decision":"APPROVE","override_qty":75,"reason":"Halved size"}"#,
+                ))
                 .unwrap(),
         )
         .await
@@ -203,7 +220,10 @@ async fn action_center_zero_trust_and_all_workflows() {
     assert_eq!(ack["approved_qty"], 75);
 
     // 7. Re-check & dismiss expired approval + refresh stale broker balance.
-    gw.oms.gates.broker_capital_age_secs.store(45, Ordering::SeqCst);
+    gw.oms
+        .gates
+        .broker_capital_age_secs
+        .store(45, Ordering::SeqCst);
     let recheck_stale = gw
         .app
         .clone()
@@ -305,7 +325,10 @@ async fn action_center_zero_trust_and_all_workflows() {
         .await
         .unwrap();
     assert_eq!(seg_resp.status(), StatusCode::UNPROCESSABLE_ENTITY);
-    assert_eq!(read_json(seg_resp).await["code"], ERR_WEBHOOK_SEGMENT_MISMATCH);
+    assert_eq!(
+        read_json(seg_resp).await["code"],
+        ERR_WEBHOOK_SEGMENT_MISMATCH
+    );
 
     // 9. P0 unacked mute rejected with 409 ERR_P0_CANNOT_MUTE.
     let p0_alert = ScrubbedAlert::from_raw(
@@ -351,20 +374,23 @@ async fn action_center_zero_trust_and_all_workflows() {
                 .uri("/api/v1/notifications/routes")
                 .header("x-api-key", &api_key)
                 .header("content-type", "application/json")
-                .body(Body::from(serde_json::json!({
-                    "rules": [{
-                        "rule_key": "urgent_risk",
-                        "display_name": "Urgent Risk",
-                        "description": "Test",
-                        "severity": "P0",
-                        "primary_channels": ["TELEGRAM"],
-                        "backup_channels": [],
-                        "enabled": true,
-                        "bypass_quiet_hours": false,
-                        "quiet_hours_start_ist": "23:30",
-                        "quiet_hours_end_ist": "08:15"
-                    }]
-                }).to_string()))
+                .body(Body::from(
+                    serde_json::json!({
+                        "rules": [{
+                            "rule_key": "urgent_risk",
+                            "display_name": "Urgent Risk",
+                            "description": "Test",
+                            "severity": "P0",
+                            "primary_channels": ["TELEGRAM"],
+                            "backup_channels": [],
+                            "enabled": true,
+                            "bypass_quiet_hours": false,
+                            "quiet_hours_start_ist": "23:30",
+                            "quiet_hours_end_ist": "08:15"
+                        }]
+                    })
+                    .to_string(),
+                ))
                 .unwrap(),
         )
         .await
@@ -382,12 +408,15 @@ async fn action_center_zero_trust_and_all_workflows() {
                 .uri("/api/v1/notifications/push-subscriptions")
                 .header("x-api-key", &api_key)
                 .header("content-type", "application/json")
-                .body(Body::from(serde_json::json!({
-                    "device_label": "Evil Device",
-                    "endpoint_url": "http://127.0.0.1:9999/push",
-                    "p256dh_key": "key123",
-                    "auth_secret": "sec123"
-                }).to_string()))
+                .body(Body::from(
+                    serde_json::json!({
+                        "device_label": "Evil Device",
+                        "endpoint_url": "http://127.0.0.1:9999/push",
+                        "p256dh_key": "key123",
+                        "auth_secret": "sec123"
+                    })
+                    .to_string(),
+                ))
                 .unwrap(),
         )
         .await

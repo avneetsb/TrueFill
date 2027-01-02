@@ -104,18 +104,12 @@ const MIGRATION_SOURCES: &[(&str, &str)] = &[
         "m0033",
         include_str!("../src/m0033_tf_broker_hub_hardening.rs"),
     ),
-    (
-        "m0034",
-        include_str!("../src/m0034_tf_vault_hardening.rs"),
-    ),
+    ("m0034", include_str!("../src/m0034_tf_vault_hardening.rs")),
     (
         "m0039",
         include_str!("../src/m0039_tf_screener_hardening.rs"),
     ),
-    (
-        "m0040",
-        include_str!("../src/m0040_tf_tax_hardening.rs"),
-    ),
+    ("m0040", include_str!("../src/m0040_tf_tax_hardening.rs")),
 ];
 
 fn extract_created_non_partition_tables(up_sql: &str) -> BTreeSet<String> {

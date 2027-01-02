@@ -1578,8 +1578,11 @@ async fn main() -> anyhow::Result<()> {
     if let Err(err) = strategies_state.hydrate_from_db().await {
         tracing::warn!(error = %err, "strategies DB hydration skipped; using seeded baseline");
     }
-    let screener_state = api_gateway::screener::ScreenerGatewayState::default()
-        .with_infra(db.clone(), Arc::clone(&cache), Arc::clone(&events));
+    let screener_state = api_gateway::screener::ScreenerGatewayState::default().with_infra(
+        db.clone(),
+        Arc::clone(&cache),
+        Arc::clone(&events),
+    );
     if let Err(err) = screener_state.hydrate_from_db().await {
         tracing::warn!(error = %err, "screener DB hydration skipped; using seeded baseline");
     }
@@ -1695,7 +1698,8 @@ async fn main() -> anyhow::Result<()> {
         Some(Arc::clone(&alert_dispatcher)),
     )
     .with_db(db.clone());
-    let chaos_state = api_gateway::chaos::ChaosScorecardsGatewayState::default().with_db(db.clone());
+    let chaos_state =
+        api_gateway::chaos::ChaosScorecardsGatewayState::default().with_db(db.clone());
     let compute_state = api_gateway::compute::ComputeGatewayState::new().with_db(db.clone());
     let state = AppState {
         config: Arc::clone(&config),
@@ -2361,7 +2365,10 @@ async fn receive_alertmanager_webhook(
         );
         let _ = state.alert_dispatcher.dispatch(scrubbed, false).await;
         state.ui_stream_hub.publish(ws::stream::StreamEvent {
-            topic: format!("tf.alerts.emit.{}", alert_sev.as_label().to_ascii_lowercase()),
+            topic: format!(
+                "tf.alerts.emit.{}",
+                alert_sev.as_label().to_ascii_lowercase()
+            ),
             key: name.to_string(),
             payload: serde_json::json!({
                 "alert": name,

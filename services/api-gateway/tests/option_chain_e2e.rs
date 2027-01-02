@@ -20,9 +20,7 @@ async fn read_json(resp: axum::response::Response) -> Value {
     serde_json::from_slice(&bytes).expect("valid json")
 }
 
-async fn login_cookie_pair(
-    gw: &api_gateway::Phase2TestGateway,
-) -> (String, String) {
+async fn login_cookie_pair(gw: &api_gateway::Phase2TestGateway) -> (String, String) {
     let init_resp = gw
         .app
         .clone()
@@ -181,7 +179,12 @@ async fn option_chain_rules_svi_gex_payoff_and_lakehouse_work() {
     .await;
     assert_eq!(expiry_day["rule_meta"]["expiry_elm_active"], true);
     assert_eq!(expiry_day["rule_meta"]["expiry_elm_bps"], 200);
-    assert!(expiry_day["rule_meta"]["expiry_elm_addon_paise"].as_i64().unwrap() > 0);
+    assert!(
+        expiry_day["rule_meta"]["expiry_elm_addon_paise"]
+            .as_i64()
+            .unwrap()
+            > 0
+    );
     assert_eq!(expiry_day["rule_meta"]["calendar_spread_benefit_paise"], 0);
 
     // 4. Holiday simulation returns empty rows + HOLIDAY session phase
@@ -396,7 +399,10 @@ async fn c27_strict_zero_trust_protects_option_chain_routes() {
         .oneshot(
             Request::builder()
                 .uri("/api/v1/instruments/chain")
-                .header("authorization", format!("Bearer {}", created.plaintext_token.expose()))
+                .header(
+                    "authorization",
+                    format!("Bearer {}", created.plaintext_token.expose()),
+                )
                 .body(Body::empty())
                 .unwrap(),
         )
@@ -411,15 +417,23 @@ async fn c27_strict_zero_trust_protects_option_chain_routes() {
             Request::builder()
                 .method(Method::POST)
                 .uri("/api/v1/instruments/chain/payoff-preview")
-                .header("authorization", format!("Bearer {}", created.plaintext_token.expose()))
+                .header(
+                    "authorization",
+                    format!("Bearer {}", created.plaintext_token.expose()),
+                )
                 .header("content-type", "application/json")
-                .body(Body::from(r#"{"exchange":"NSE","underlying":"NIFTY","expiry":"2026-12-31","legs":[]}"#))
+                .body(Body::from(
+                    r#"{"exchange":"NSE","underlying":"NIFTY","expiry":"2026-12-31","legs":[]}"#,
+                ))
                 .unwrap(),
         )
         .await
         .unwrap();
     assert_eq!(post_denied.status(), StatusCode::FORBIDDEN);
-    assert_eq!(read_json(post_denied).await["code"], "ERR_API_KEY_READ_ONLY");
+    assert_eq!(
+        read_json(post_denied).await["code"],
+        "ERR_API_KEY_READ_ONLY"
+    );
 
     // 3. Cookie session POST without X-CSRF-Token returns 403 ERR_CSRF_INVALID
     let (cookie, csrf) = login_cookie_pair(&gw).await;

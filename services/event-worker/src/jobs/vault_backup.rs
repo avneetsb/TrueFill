@@ -322,7 +322,10 @@ impl JobHandler for VaultBackupJob {
                     None,
                     None,
                     "OK",
-                    &format!("scheduled=02:15_IST file={} blake3={}", rec.file_name, rec.blake3_hex),
+                    &format!(
+                        "scheduled=02:15_IST file={} blake3={}",
+                        rec.file_name, rec.blake3_hex
+                    ),
                     now,
                 )
                 .await;

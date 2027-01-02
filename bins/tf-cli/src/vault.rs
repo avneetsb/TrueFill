@@ -203,7 +203,10 @@ pub async fn execute_vault_command_live(
                 status: if prog.sealed { "PROGRESS" } else { "UNSEALED" }.to_string(),
                 storage_mode: mode_label(h.storage_mode),
                 policies_compliant: true,
-                message: format!("progress={}/{} sealed={}", prog.progress, prog.threshold, prog.sealed),
+                message: format!(
+                    "progress={}/{} sealed={}",
+                    prog.progress, prog.threshold, prog.sealed
+                ),
             })
         }
         VaultSubcommand::Seal {
@@ -256,7 +259,12 @@ pub async fn execute_vault_command_live(
                 .map_err(|e| e.to_string())?;
             Ok(VaultCliReport {
                 action: "vault.repair-policies".to_string(),
-                status: if rep.all_compliant { "OK" } else { "DRIFT_DETECTED" }.to_string(),
+                status: if rep.all_compliant {
+                    "OK"
+                } else {
+                    "DRIFT_DETECTED"
+                }
+                .to_string(),
                 storage_mode: "PersistentRaft".to_string(),
                 policies_compliant: rep.all_compliant,
                 message: format!(
