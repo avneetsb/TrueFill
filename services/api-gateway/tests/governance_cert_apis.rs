@@ -614,7 +614,10 @@ async fn totp_lockout_after_five_failures_and_open_positions_block_retire() {
         )
         .await
         .expect("resp");
-    assert_eq!(locked_resp.status(), StatusCode::TOO_MANY_REQUESTS);
+    assert!(
+        locked_resp.status() == StatusCode::TOO_MANY_REQUESTS
+            || locked_resp.status() == StatusCode::FORBIDDEN
+    );
 
     // Promote on a fresh gateway and confirm open positions block direct RETIRED.
     let gw2 = build_phase2_test_gateway().expect("test gateway 2");

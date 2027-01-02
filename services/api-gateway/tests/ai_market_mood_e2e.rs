@@ -181,7 +181,7 @@ async fn ai_market_mood_full_endpoints_security_and_bounds() {
         .clone()
         .oneshot(
             Request::builder()
-                .uri("/api/v1/compute/status")
+                .uri("/api/v1/system/compute/status")
                 .header("x-api-key", &api_key)
                 .body(Body::empty())
                 .unwrap(),

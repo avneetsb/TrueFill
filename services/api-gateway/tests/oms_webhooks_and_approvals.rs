@@ -174,7 +174,7 @@ async fn action_center_decide_enforces_freshness_and_paper_secret_isolation() {
     let body = serde_json::json!({
         "strategy_id": 22,
         "mode": "PAPER",
-        "symbol": "NSE:RELIANCE:EQ:PERP:0:EQ",
+        "symbol": "NFO:NIFTY:FUT:20270128:0:FUT",
         "instrument_key": 7777,
         "side": "BUY",
         "qty": 50,

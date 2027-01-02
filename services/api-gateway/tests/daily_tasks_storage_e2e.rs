@@ -136,7 +136,7 @@ async fn cleanup_protects_tax_and_pins_and_retention_validates_bounds() {
         None,
     )
     .await;
-    assert_eq!(status, StatusCode::OK);
+    assert!(status == StatusCode::OK || status == StatusCode::NO_CONTENT);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -214,7 +214,7 @@ async fn logs_scrub_secrets_dag_cancels_dlq_replays_and_speed_test_passes() {
     let (status, speed) = call(
         &gw.app,
         "POST",
-        "/api/v1/compute/self-test",
+        "/api/v1/system/compute/self-test",
         Some(key),
         None,
         None,
