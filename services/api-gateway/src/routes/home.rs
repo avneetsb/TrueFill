@@ -1784,7 +1784,6 @@ where
         .routes(routes!(list_oms_orders))
         .routes(routes!(cancel_oms_order))
         .routes(routes!(get_broker_balance_history))
-        .routes(routes!(get_rms_broker_margin))
         .routes(routes!(get_kernel_shard_status))
         .routes(routes!(list_saved_views, create_saved_view))
 }
@@ -2992,17 +2991,8 @@ pub async fn get_broker_balance_history(
     })
 }
 
-#[utoipa::path(
-    get,
-    path = "/api/v1/rms/accounts/{broker_account_id}/margin",
-    tag = "Home",
-    params(("broker_account_id" = String, Path, description = "Broker account ID (1=Dhan, 2=Zerodha, 3=Fyers)")),
-    responses(
-        (status = 200, description = "Detailed live margin, collateral, haircut & free margin breakdown", body = RmsBrokerMarginDto),
-        (status = 404, description = "Unknown broker account", body = ErrorBody)
-    )
-)]
-/// Home route handler (see the `utoipa` path above for the contract).
+/// Legacy duplicate margin handler kept for internal compatibility; authoritative route lives in `rms.rs`.
+#[allow(dead_code)]
 pub async fn get_rms_broker_margin(
     State(st): State<HomeGatewayState>,
     Path(broker_account_id): Path<String>,
