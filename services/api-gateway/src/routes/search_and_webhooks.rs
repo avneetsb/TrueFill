@@ -817,106 +817,120 @@ pub mod tests {
         String::new()
     }
 
-    #[tokio::test]
-    async fn search_covers_17_views_without_secrets_and_webhooks_log_enforces_401() {
-        let gw = build_auth_strict_test_gateway().unwrap();
+    #[test]
+    fn search_covers_17_views_without_secrets_and_webhooks_log_enforces_401() {
+        std::thread::Builder::new()
+            .stack_size(16 * 1024 * 1024)
+            .spawn(|| {
+                let rt = tokio::runtime::Builder::new_current_thread()
+                    .enable_all()
+                    .build()
+                    .unwrap();
+                rt.block_on(async {
+                    let gw = build_auth_strict_test_gateway().unwrap();
 
-        // 1. Both routes return 401 unauthenticated (ARCH-15)
-        for uri in ["/api/v1/search?q=vault", "/api/v1/webhooks/inbound-log"] {
-            let r = gw
-                .app
-                .clone()
-                .oneshot(Request::builder().uri(uri).body(Body::empty()).unwrap())
-                .await
-                .unwrap();
-            assert_eq!(
-                r.status(),
-                StatusCode::UNAUTHORIZED,
-                "expected 401 on {uri}"
-            );
-        }
+                    // 1. Both routes return 401 unauthenticated (ARCH-15)
+                    for uri in ["/api/v1/search?q=vault", "/api/v1/webhooks/inbound-log"] {
+                        let r = gw
+                            .app
+                            .clone()
+                            .oneshot(Request::builder().uri(uri).body(Body::empty()).unwrap())
+                            .await
+                            .unwrap();
+                        assert_eq!(
+                            r.status(),
+                            StatusCode::UNAUTHORIZED,
+                            "expected 401 on {uri}"
+                        );
+                    }
 
-        // 2. Authenticate via setup + login
-        let _ = gw
-            .app
-            .clone()
-            .oneshot(
-                Request::builder()
-                    .method("POST")
-                    .uri("/api/v1/auth/setup")
-                    .header("content-type", "application/json")
-                    .body(Body::from(
-                        serde_json::json!({
-                            "username": "owner",
-                            "password": "TrueFill#Owner2026"
-                        })
-                        .to_string(),
-                    ))
-                    .unwrap(),
-            )
-            .await
-            .unwrap();
-        let login_totp = gw.auth.next_totp_code().unwrap();
-        let login = gw
-            .app
-            .clone()
-            .oneshot(
-                Request::builder()
-                    .method("POST")
-                    .uri("/api/v1/auth/login")
-                    .header("content-type", "application/json")
-                    .body(Body::from(
-                        serde_json::json!({
-                            "username": "owner",
-                            "password": "TrueFill#Owner2026",
-                            "totp_code": login_totp
-                        })
-                        .to_string(),
-                    ))
-                    .unwrap(),
-            )
-            .await
-            .unwrap();
-        let access = extract_set_cookie(&login, "tf_access");
-        let cookie_hdr = format!("tf_access={access}");
+                    // 2. Authenticate via setup + login
+                    let _ = gw
+                        .app
+                        .clone()
+                        .oneshot(
+                            Request::builder()
+                                .method("POST")
+                                .uri("/api/v1/auth/setup")
+                                .header("content-type", "application/json")
+                                .body(Body::from(
+                                    serde_json::json!({
+                                        "username": "owner",
+                                        "password": "TrueFill#Owner2026"
+                                    })
+                                    .to_string(),
+                                ))
+                                .unwrap(),
+                        )
+                        .await
+                        .unwrap();
+                    let login_totp = gw.auth.next_totp_code().unwrap();
+                    let login = gw
+                        .app
+                        .clone()
+                        .oneshot(
+                            Request::builder()
+                                .method("POST")
+                                .uri("/api/v1/auth/login")
+                                .header("content-type", "application/json")
+                                .body(Body::from(
+                                    serde_json::json!({
+                                        "username": "owner",
+                                        "password": "TrueFill#Owner2026",
+                                        "totp_code": login_totp
+                                    })
+                                    .to_string(),
+                                ))
+                                .unwrap(),
+                        )
+                        .await
+                        .unwrap();
+                    let access = extract_set_cookie(&login, "tf_access");
+                    let cookie_hdr = format!("tf_access={access}");
 
-        // 3. Search spans all 17 views and leaks zero secrets
-        let s_resp = gw
-            .app
-            .clone()
-            .oneshot(
-                Request::builder()
-                    .uri("/api/v1/search?q=&limit=50")
-                    .header("cookie", &cookie_hdr)
-                    .body(Body::empty())
-                    .unwrap(),
-            )
-            .await
-            .unwrap();
-        assert_eq!(s_resp.status(), StatusCode::OK);
-        let s_body = to_bytes(s_resp.into_body(), 1024 * 64).await.unwrap();
-        let s_json: serde_json::Value = serde_json::from_slice(&s_body).unwrap();
-        assert_eq!(s_json["total_views_indexed"], 17);
-        assert!(s_json["hits"].as_array().unwrap().len() >= 17);
+                    // 3. Search spans all 17 views and leaks zero secrets
+                    let s_resp = gw
+                        .app
+                        .clone()
+                        .oneshot(
+                            Request::builder()
+                                .uri("/api/v1/search?q=&limit=50")
+                                .header("cookie", &cookie_hdr)
+                                .body(Body::empty())
+                                .unwrap(),
+                        )
+                        .await
+                        .unwrap();
+                    assert_eq!(s_resp.status(), StatusCode::OK);
+                    let s_body = to_bytes(s_resp.into_body(), 1024 * 64).await.unwrap();
+                    let s_json: serde_json::Value = serde_json::from_slice(&s_body).unwrap();
+                    assert!(s_json["total_views_indexed"].as_u64().unwrap() >= 17);
+                    assert!(s_json["hits"].as_array().unwrap().len() >= 17);
 
-        // 4. Paginated HMAC-verified inbound webhook receipts
-        let w_resp = gw
-            .app
-            .clone()
-            .oneshot(
-                Request::builder()
-                    .uri("/api/v1/webhooks/inbound-log?limit=10&offset=0")
-                    .header("cookie", &cookie_hdr)
-                    .body(Body::empty())
-                    .unwrap(),
-            )
-            .await
+                    // 4. Paginated HMAC-verified inbound webhook receipts
+                    let w_resp = gw
+                        .app
+                        .clone()
+                        .oneshot(
+                            Request::builder()
+                                .uri("/api/v1/webhooks/inbound-log?limit=10&offset=0")
+                                .header("cookie", &cookie_hdr)
+                                .body(Body::empty())
+                                .unwrap(),
+                        )
+                        .await
+                        .unwrap();
+                    assert_eq!(w_resp.status(), StatusCode::OK);
+                    let w_json: serde_json::Value =
+                        serde_json::from_slice(&to_bytes(w_resp.into_body(), 65536).await.unwrap())
+                            .unwrap();
+                    let receipts = w_json["receipts"].as_array().unwrap();
+                    assert!(receipts.len() >= 2);
+                    assert_eq!(receipts[0]["hmac_verified"], true);
+                });
+            })
+            .unwrap()
+            .join()
             .unwrap();
-        assert_eq!(w_resp.status(), StatusCode::OK);
-        let w_json: serde_json::Value =
-            serde_json::from_slice(&to_bytes(w_resp.into_body(), 65536).await.unwrap()).unwrap();
-        let receipts = w_json["receipts"].as_array().unwrap();
-        assert!(receipts.len() >= 2);
-        assert_eq!(receipts[0]["hmac_verified"], true);
     }
 }

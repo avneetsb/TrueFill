@@ -2030,9 +2030,16 @@ pub mod tests {
         String::new()
     }
 
-    #[tokio::test]
-    async fn brokers_routes_enforce_401_403_totp_409_open_positions_412_dev_vault_and_302_callback()
-    {
+    #[test]
+    fn brokers_routes_enforce_401_403_totp_409_open_positions_412_dev_vault_and_302_callback() {
+        std::thread::Builder::new()
+            .stack_size(16 * 1024 * 1024)
+            .spawn(|| {
+                let rt = tokio::runtime::Builder::new_current_thread()
+                    .enable_all()
+                    .build()
+                    .unwrap();
+                rt.block_on(async {
         let gw = build_auth_strict_test_gateway().unwrap();
 
         // 1. Unauthenticated returns 401
@@ -2271,10 +2278,23 @@ pub mod tests {
                 .and_then(|v| v.to_str().ok()),
             Some("/brokers?connected=dhan")
         );
+                });
+            })
+            .unwrap()
+            .join()
+            .unwrap();
     }
 
-    #[tokio::test]
-    async fn brokers_dry_run_backfill_pause_token_id_callback_and_cswsh_origin_guard() {
+    #[test]
+    fn brokers_dry_run_backfill_pause_token_id_callback_and_cswsh_origin_guard() {
+        std::thread::Builder::new()
+            .stack_size(16 * 1024 * 1024)
+            .spawn(|| {
+                let rt = tokio::runtime::Builder::new_current_thread()
+                    .enable_all()
+                    .build()
+                    .unwrap();
+                rt.block_on(async {
         let gw = build_auth_strict_test_gateway().unwrap();
 
         let _ = gw
@@ -2434,5 +2454,10 @@ pub mod tests {
             .await
             .unwrap();
         assert_eq!(evil_ws.status(), StatusCode::FORBIDDEN);
+                });
+            })
+            .unwrap()
+            .join()
+            .unwrap();
     }
 }

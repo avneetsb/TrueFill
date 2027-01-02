@@ -3938,8 +3938,16 @@ pub mod tests {
         panic!("missing Set-Cookie for {name}");
     }
 
-    #[tokio::test]
-    async fn auth_routes_enforce_401_403_csrf_423_lock_verify_forward_and_csv_export() {
+    #[test]
+    fn auth_routes_enforce_401_403_csrf_423_lock_verify_forward_and_csv_export() {
+        std::thread::Builder::new()
+            .stack_size(16 * 1024 * 1024)
+            .spawn(|| {
+                let rt = tokio::runtime::Builder::new_current_thread()
+                    .enable_all()
+                    .build()
+                    .unwrap();
+                rt.block_on(async {
         let gw = build_auth_strict_test_gateway().unwrap();
 
         // 1. Missing cookie -> 401
@@ -4194,5 +4202,10 @@ pub mod tests {
         )
         .unwrap();
         assert!(csv_text.starts_with("created_at,event_type,ip_addr,detail_redacted"));
+                });
+            })
+            .unwrap()
+            .join()
+            .unwrap();
     }
 }

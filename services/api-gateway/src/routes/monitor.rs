@@ -2383,104 +2383,118 @@ pub mod tests {
 
     use crate::build_auth_strict_test_gateway;
 
-    #[tokio::test]
-    async fn monitor_routes_enforce_401_api_key_read_200_write_403_grafana_status_and_150ms_ws_batch()
-     {
-        let gw = build_auth_strict_test_gateway().unwrap();
+    #[test]
+    fn monitor_routes_enforce_401_api_key_read_200_write_403_grafana_status_and_150ms_ws_batch() {
+        std::thread::Builder::new()
+            .stack_size(16 * 1024 * 1024)
+            .spawn(|| {
+                let rt = tokio::runtime::Builder::new_current_thread()
+                    .enable_all()
+                    .build()
+                    .unwrap();
+                rt.block_on(async {
+                    let gw = build_auth_strict_test_gateway().unwrap();
 
-        // 1. Unauthenticated -> 401
-        let unauth = gw
-            .app
-            .clone()
-            .oneshot(
-                Request::builder()
-                    .uri("/api/v1/monitor/health")
-                    .body(Body::empty())
-                    .unwrap(),
-            )
-            .await
+                    // 1. Unauthenticated -> 401
+                    let unauth = gw
+                        .app
+                        .clone()
+                        .oneshot(
+                            Request::builder()
+                                .uri("/api/v1/monitor/health")
+                                .body(Body::empty())
+                                .unwrap(),
+                        )
+                        .await
+                        .unwrap();
+                    assert_eq!(unauth.status(), StatusCode::UNAUTHORIZED);
+
+                    // 2. Scoped read:metrics + read:logs API key gets 200 on read endpoints
+                    let issued = gw
+                        .auth
+                        .api_keys
+                        .create_api_key(
+                            Uuid::now_v7(),
+                            "Prom Scraper",
+                            vec![ApiKeyScope::ReadMetrics, ApiKeyScope::ReadLogs],
+                            Some(Utc::now() + chrono::Duration::days(30)),
+                            Utc::now(),
+                        )
+                        .unwrap();
+                    let bearer = format!("Bearer {}", issued.plaintext_token.expose());
+
+                    for uri in [
+                        "/api/v1/monitor/health",
+                        "/api/v1/monitor/metrics/query_range?query_id=order_latency_p95&window=1h",
+                        "/api/v1/monitor/grafana-status",
+                        "/ws/v1/monitor/logs",
+                    ] {
+                        let r = gw
+                            .app
+                            .clone()
+                            .oneshot(
+                                Request::builder()
+                                    .uri(uri)
+                                    .header("authorization", &bearer)
+                                    .body(Body::empty())
+                                    .unwrap(),
+                            )
+                            .await
+                            .unwrap();
+                        assert_eq!(r.status(), StatusCode::OK, "expected 200 for {uri}");
+                        if uri == "/ws/v1/monitor/logs" {
+                            let json: serde_json::Value = serde_json::from_slice(
+                                &to_bytes(r.into_body(), 65536).await.unwrap(),
+                            )
+                            .unwrap();
+                            assert_eq!(json["batch_interval_ms"], 150);
+                            assert_eq!(json["max_lines_per_frame"], 200);
+                        }
+                    }
+
+                    // 3. Read-only API key gets 403 on ALL mutating endpoints (including export-bundle)
+                    for uri in [
+                        "/api/v1/monitor/alerts/p2-warn/silence",
+                        "/api/v1/monitor/storage/trim",
+                        "/api/v1/monitor/saved-views",
+                        "/api/v1/monitor/bookmarks",
+                        "/api/v1/monitor/export-bundle",
+                    ] {
+                        let r = gw
+                            .app
+                            .clone()
+                            .oneshot(
+                                Request::builder()
+                                    .method("POST")
+                                    .uri(uri)
+                                    .header("authorization", &bearer)
+                                    .header("content-type", "application/json")
+                                    .body(Body::from("{}"))
+                                    .unwrap(),
+                            )
+                            .await
+                            .unwrap();
+                        assert_eq!(r.status(), StatusCode::FORBIDDEN, "expected 403 on {uri}");
+                    }
+
+                    // 4. Trace ID path traversal rejected with 400
+                    let bad_trace = gw
+                        .app
+                        .clone()
+                        .oneshot(
+                            Request::builder()
+                                .uri("/api/v1/monitor/traces/..%2F..%2Fstatus")
+                                .header("authorization", &bearer)
+                                .body(Body::empty())
+                                .unwrap(),
+                        )
+                        .await
+                        .unwrap();
+                    assert_eq!(bad_trace.status(), StatusCode::BAD_REQUEST);
+                });
+            })
+            .unwrap()
+            .join()
             .unwrap();
-        assert_eq!(unauth.status(), StatusCode::UNAUTHORIZED);
-
-        // 2. Scoped read:metrics + read:logs API key gets 200 on read endpoints
-        let issued = gw
-            .auth
-            .api_keys
-            .create_api_key(
-                Uuid::now_v7(),
-                "Prom Scraper",
-                vec![ApiKeyScope::ReadMetrics, ApiKeyScope::ReadLogs],
-                Some(Utc::now() + chrono::Duration::days(30)),
-                Utc::now(),
-            )
-            .unwrap();
-        let bearer = format!("Bearer {}", issued.plaintext_token.expose());
-
-        for uri in [
-            "/api/v1/monitor/health",
-            "/api/v1/monitor/metrics/query_range?query_id=order_latency_p95&window=1h",
-            "/api/v1/monitor/grafana-status",
-            "/ws/v1/monitor/logs",
-        ] {
-            let r = gw
-                .app
-                .clone()
-                .oneshot(
-                    Request::builder()
-                        .uri(uri)
-                        .header("authorization", &bearer)
-                        .body(Body::empty())
-                        .unwrap(),
-                )
-                .await
-                .unwrap();
-            assert_eq!(r.status(), StatusCode::OK, "expected 200 for {uri}");
-            if uri == "/ws/v1/monitor/logs" {
-                let json: serde_json::Value =
-                    serde_json::from_slice(&to_bytes(r.into_body(), 65536).await.unwrap()).unwrap();
-                assert_eq!(json["batch_interval_ms"], 150);
-                assert_eq!(json["max_lines_per_frame"], 200);
-            }
-        }
-
-        // 3. Read-only API key gets 403 on ALL mutating endpoints (including export-bundle)
-        for uri in [
-            "/api/v1/monitor/alerts/p2-warn/silence",
-            "/api/v1/monitor/storage/trim",
-            "/api/v1/monitor/saved-views",
-            "/api/v1/monitor/bookmarks",
-            "/api/v1/monitor/export-bundle",
-        ] {
-            let r = gw
-                .app
-                .clone()
-                .oneshot(
-                    Request::builder()
-                        .method("POST")
-                        .uri(uri)
-                        .header("authorization", &bearer)
-                        .header("content-type", "application/json")
-                        .body(Body::from("{}"))
-                        .unwrap(),
-                )
-                .await
-                .unwrap();
-            assert_eq!(r.status(), StatusCode::FORBIDDEN, "expected 403 on {uri}");
-        }
-
-        // 4. Trace ID path traversal rejected with 400
-        let bad_trace = gw
-            .app
-            .clone()
-            .oneshot(
-                Request::builder()
-                    .uri("/api/v1/monitor/traces/..%2F..%2Fstatus")
-                    .header("authorization", &bearer)
-                    .body(Body::empty())
-                    .unwrap(),
-            )
-            .await
-            .unwrap();
-        assert_eq!(bad_trace.status(), StatusCode::BAD_REQUEST);
     }
 }
